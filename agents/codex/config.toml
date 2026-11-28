@@ -7,10 +7,8 @@ approvals_reviewer = "guardian_subagent"
 # Use the OS keyring where one exists (macOS); on hosts without one (the SSH-only Linux
 # servers) fall back to ~/.codex/auth.json instead of failing to load the login.
 cli_auth_credentials_store = "auto"
-# `[permissions.guarded.filesystem]` is appended by `agent-harness
-# generate-codex-config-source`. Do not set `default_permissions = "guarded"` by default:
-# Codex treats that profile as the full filesystem sandbox policy, so a profile
-# containing only harness files prevents even read-only commands from starting.
+# Commands run in the guarded profile below; agent-harness appends its secret path entries.
+default_permissions = "guarded"
 
 [sandbox_workspace_write]
 network_access = true
@@ -24,6 +22,48 @@ GIT_CONFIG_KEY_1 = "commit.gpgsign"
 GIT_CONFIG_VALUE_1 = "false"
 GIT_CONFIG_KEY_2 = "tag.gpgsign"
 GIT_CONFIG_VALUE_2 = "false"
+
+# Codex treats this profile as the whole filesystem policy: everything is readable, and commands
+# write only the workspace, temporary directories, and the caches Claude's sandbox lets them
+# write, so the harness roots stay read-only.
+[permissions.guarded.filesystem]
+":root" = "read"
+# SSH keys, including the GitHub App key the host mints the agent token from.
+"~/.ssh" = "deny"
+":tmpdir" = "write"
+":slash_tmp" = "write"
+"~/.cache/nix" = "write"
+"~/.cache/uv" = "write"
+"~/Library/Caches/dprint" = "write"
+"~/.cache/dprint" = "write"
+"~/.local/state/agent-harness" = "write"
+"~/.local/share/pnpm" = "write"
+"~/go/pkg/mod" = "write"
+"~/go/pkg/sumdb" = "write"
+"~/Library/Caches/go-build" = "write"
+"~/Library/Caches/golangci-lint" = "write"
+"~/.cargo/registry" = "write"
+"~/.cargo/git" = "write"
+"~/.cargo/.package-cache" = "write"
+"~/.cargo/.package-cache-mutate" = "write"
+"~/.cargo/.global-cache" = "write"
+"~/.cargo/.global-cache-journal" = "write"
+# Hook-owned state, as in Claude's denyWrite: commands read it but only the hooks write it.
+"~/.local/state/agent-harness/verification" = "read"
+"~/.local/state/agent-harness/model-rules" = "read"
+"~/.local/state/agent-harness/trusted-owners" = "read"
+"~/.local/state/agent-harness/audit" = "read"
+
+[permissions.guarded.filesystem.":workspace_roots"]
+"." = "write"
+# Git runs these outside the sandbox on the user's next command, as in Claude's denyWrite. A glob
+# entry may only deny, and Git must read config.worktree, so all of .git/worktrees is read-only.
+".git/hooks" = "read"
+".git/config" = "read"
+".git/worktrees" = "read"
+
+[permissions.guarded.network]
+enabled = true
 
 [notice]
 fast_default_opt_out = true

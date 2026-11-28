@@ -48,14 +48,31 @@ def _load_policy(path: Path, field: str) -> list:
         raise ValueError(f"invalid policy: {path}") from error
 
 
-def _protected_reason(value: str, path: Path) -> str:
+def harness_roots(path: Path) -> list[Path]:
+    """Load the home-expanded harness roots that file tools must not write.
+
+    Raises:
+        ValueError: The file is unreadable, has an unsupported version, is empty, or holds a root
+            without a path.
+    """
     try:
-        paths = _load_policy(path, "paths")
-        if not all(isinstance(item, str) and item for item in paths):
-            raise ValueError("invalid path")
+        roots = _load_policy(path, "roots")
+        if not all(isinstance(root, dict) and isinstance(root.get("path"), str) and root["path"] for root in roots):
+            raise ValueError("invalid root")
     except ValueError as error:
-        raise ValueError(f"invalid protected path policy: {path}") from error
-    if home_expanded(value) not in {home_expanded(item) for item in paths}:
+        raise ValueError(f"invalid harness roots policy: {path}") from error
+    return [home_expanded(root["path"]) for root in roots]
+
+
+def _harness_reason(value: str, path: Path) -> str:
+    """Refuse a target inside a root, read as written or through its symlinks.
+
+    A relative target is taken from the current directory, which the caller sets to the tool's.
+    Both readings are needed: an installed root holds links into the Nix store, and a link
+    elsewhere can point into a root.
+    """
+    target = home_expanded(value)
+    if not any(_inside(target, root) for root in harness_roots(path)):
         return ""
     return (
         f"{value} is part of the agent harness boundary.\n\n"
@@ -64,12 +81,21 @@ def _protected_reason(value: str, path: Path) -> str:
     )
 
 
+def _inside(target: Path, root: Path) -> bool:
+    return lexical_path(target).is_relative_to(lexical_path(root)) or target.resolve().is_relative_to(root.resolve())
+
+
 def home_expanded(value: str) -> Path:
     """Expand a leading `~`; a `~user` whose home is unknown stays literal, so it matches no protected path."""
     try:
         return Path(value).expanduser()
     except RuntimeError:
         return Path(value)
+
+
+def lexical_path(path: Path) -> Path:
+    """The absolute path with `.` and `..` collapsed but symlinks kept, so a detour cannot leave a root unnoticed."""
+    return Path(os.path.normpath(path.absolute()))
 
 
 def commit_filename_rules(path: Path) -> list[dict]:
@@ -289,9 +315,9 @@ def check(mode: str, payload: dict, directory: Path = ROOT) -> int:
         value = hook_input.file_path(payload.get("tool_input") or {})
         if not value:
             return 0
-        reason = _protected_reason(
-            value, _policy_path("AGENT_PROTECTED_PATH_POLICY", "protected_paths.json", directory)
-        )
+        policy = _policy_path("AGENT_HARNESS_ROOTS_POLICY", "harness_roots.json", directory).absolute()
+        with hook_input.payload_directory(payload):
+            reason = _harness_reason(value, policy)
         if not reason:
             return 0
     except (OSError, ValueError, TypeError, AttributeError) as error:

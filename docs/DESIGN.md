@@ -204,6 +204,12 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
 
 - Denials are reserved for deny prefixes, forbidden patterns, dangerous Git operations, secret
     policies, and missing verification registration.
+- File tools never write a harness root (`~/.claude`, `~/.codex`, and the others listed in
+    `agents/hooks/rules/harness_roots.json`): each provider's settings deny the roots natively where it has
+    rules, `guard_file.py harness` denies them for every provider, and sandboxed commands write only an
+    allowlist that excludes them. The GitHub hosts and the sandboxed `gh` are declared in the source; the host
+    mints the token and supplies `GH_CONFIG_DIR`; see
+    [ADR-0031](adr/0031_own_the_harness_protection_and_agent_github_policy_in_the_source.md).
 - A command inside an approved family whose form the precise rules do not list, a command the
     static inspection cannot decode, or a tool target outside both the worktree and the session temp
     directories is escalated to the provider's permission prompt instead; see

@@ -1,0 +1,30 @@
+{
+  "agentMode": "",
+  "enableTerminalSandbox": true,
+  "permissions": {
+    "allow": [
+      "read_file(/nix)",
+      "read_file(/run)"
+    ],
+    "deny": [
+      "read_file(~/.ssh)",
+      "read_file(/run/credentials)",
+      "read_file(/run/secrets)",
+      "read_file(/run/secrets.d)",
+      "read_file(/run/secrets-for-users)",
+      "read_file(/run/agenix)",
+      "read_file(/run/agenix.d)",
+      "read_file(/run/keys)",
+      "read_file(/run/user)",
+      "write_file(~/.claude)",
+      "write_file(~/.codex)",
+      "write_file(~/.devin)",
+      "write_file(~/.config/devin/config.json)",
+      "write_file(~/.hermes)",
+      "write_file(~/.pi)",
+      "write_file(~/.dsh)",
+      "write_file(~/.gemini/config)",
+      "write_file(~/.gemini/antigravity-cli/settings.json)"
+    ]
+  }
+}

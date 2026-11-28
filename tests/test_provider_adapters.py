@@ -22,12 +22,11 @@ def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     home.mkdir()
     rules = root / ".claude/hooks/rules"
     rules.mkdir(parents=True)
-    paths = [f"~/.{provider}/hooks/hook_adapter.py" for provider in PROVIDERS]
-    (rules / "protected_paths.json").write_text(json.dumps({"version": 1, "paths": paths}))
+    shutil.copyfile(REPO_ROOT / "agents/hooks/rules/harness_roots.json", rules / "harness_roots.json")
     shutil.copyfile(REPO_ROOT / "agents/hooks/rules/secret_path_policy.json", rules / "secret_path_policy.json")
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("AGENT_HARNESS_ROOT", str(root))
-    for name in ("AGENT_PROTECTED_PATH_POLICY", "AGENT_SECRET_PATH_POLICY", "DEVIN_PROJECT_DIR"):
+    for name in ("AGENT_HARNESS_ROOTS_POLICY", "AGENT_SECRET_PATH_POLICY", "DEVIN_PROJECT_DIR"):
         monkeypatch.delenv(name, raising=False)
     return root
 

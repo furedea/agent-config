@@ -20,7 +20,17 @@
       "Bash(dangerouslyDisableSandbox:true)"
     ],
     "deny": [
-      "Read(~/.codex/auth.json)"
+      "Read(~/.codex/auth.json)",
+      "Read(~/.ssh/**)",
+      "Edit(~/.claude/**)",
+      "Edit(~/.codex/**)",
+      "Edit(~/.devin/**)",
+      "Edit(~/.config/devin/config.json)",
+      "Edit(~/.hermes/**)",
+      "Edit(~/.pi/**)",
+      "Edit(~/.dsh/**)",
+      "Edit(~/.gemini/config/**)",
+      "Edit(~/.gemini/antigravity-cli/settings.json)"
     ]
   },
   "model": "opus",
@@ -79,7 +89,8 @@
       ],
       "denyRead": [
         "~/.codex/auth.json",
-        "~/Library/Group Containers/2BUA8C4S2C.com.1password/**"
+        "~/Library/Group Containers/2BUA8C4S2C.com.1password/**",
+        "~/.ssh"
       ],
       "denyWrite": [
         "~/.local/state/agent-harness/verification",
@@ -93,9 +104,11 @@
     },
     "network": {
       "allowedDomains": [
+        "api.github.com",
         "api.osv.dev",
         "channels.nixos.org",
         "files.pythonhosted.org",
+        "github.com",
         "index.crates.io",
         "plugins.dprint.dev",
         "proxy.golang.org",
@@ -116,7 +129,6 @@
       "agent-browser *",
       "agent-desktop *",
       "docker *",
-      "gh *",
       "hc *",
       "herdr *",
       "node \"~/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-companion.mjs\" *",

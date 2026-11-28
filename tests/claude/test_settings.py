@@ -28,7 +28,7 @@ def test_verification_and_agent_tools_work_without_escaping_the_sandbox() -> Non
         "~/.cache/dprint",
         "~/.local/state/agent-harness",
     } <= set(sandbox["filesystem"]["allowWrite"])
-    assert {"gh *", "herdr *"} <= set(sandbox["excludedCommands"])
+    assert "herdr *" in sandbox["excludedCommands"]
 
 
 def test_cleanup_sandbox_exclusions_are_exact_tilde_calls() -> None:
@@ -155,7 +155,6 @@ def test_cargo_fetches_crates_from_the_sparse_crates_io_registry_inside_the_sand
     sandbox = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]
     domains = set(sandbox["network"]["allowedDomains"])
     assert {"index.crates.io", "static.crates.io"} <= domains
-    assert "github.com" not in domains
 
 
 def test_cargo_caches_fetched_sources_and_takes_its_cache_locks_from_inside_the_sandbox() -> None:

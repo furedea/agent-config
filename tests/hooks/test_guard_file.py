@@ -84,6 +84,46 @@ def test_invalid_harness_roots_fail_closed(run_cli: CliRunner, roots_policy: Pat
     assert "invalid harness roots policy" in result.stderr
 
 
+@pytest.fixture
+def temporary_root(tmp_path: Path, roots_policy: Path) -> Path:
+    root = tmp_path / "harness"
+    (root / "hooks").mkdir(parents=True)
+    (tmp_path / "project").mkdir()
+    roots_policy.write_text(json.dumps({"version": 1, "roots": [{"path": str(root), "kind": "directory"}]}))
+    return root
+
+
+@pytest.mark.parametrize("name", ["../harness/settings.json", "../project/../harness/hooks/x.py"])
+def test_a_relative_target_is_judged_from_the_tool_directory(
+    run_cli: CliRunner, temporary_root: Path, name: str
+) -> None:
+    payload = {"cwd": str(temporary_root.parent / "project"), "tool_input": {"file_path": name}}
+    result = run_cli(SCRIPT, "harness", payload=payload)
+    assert result.returncode == 2
+
+
+def test_a_symlink_into_a_harness_root_is_blocked(run_cli: CliRunner, temporary_root: Path) -> None:
+    link = temporary_root.parent / "project/link"
+    link.symlink_to(temporary_root)
+    result = run_cli(SCRIPT, "harness", payload={"tool_input": {"file_path": str(link / "settings.json")}})
+    assert result.returncode == 2
+
+
+def test_a_root_entry_that_links_elsewhere_stays_protected(run_cli: CliRunner, temporary_root: Path) -> None:
+    store = temporary_root.parent / "store"
+    store.mkdir()
+    (temporary_root / "rules").symlink_to(store)
+    result = run_cli(SCRIPT, "harness", payload={"tool_input": {"file_path": str(temporary_root / "rules/x.json")}})
+    assert result.returncode == 2
+
+
+@pytest.mark.usefixtures("temporary_root")
+def test_a_relative_target_outside_every_root_is_allowed(run_cli: CliRunner, tmp_path: Path) -> None:
+    payload = {"cwd": str(tmp_path / "project"), "tool_input": {"file_path": "src/main.py"}}
+    result = run_cli(SCRIPT, "harness", payload=payload)
+    assert result.returncode == 0
+
+
 @pytest.mark.usefixtures("roots_policy")
 def test_a_roots_override_replaces_the_declared_roots(run_cli: CliRunner) -> None:
     result = run_cli(SCRIPT, "harness", payload={"tool_input": {"file_path": "~/.codex/config.toml"}})

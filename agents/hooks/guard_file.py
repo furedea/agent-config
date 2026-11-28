@@ -61,18 +61,28 @@ def harness_roots(path: Path) -> list[Path]:
             raise ValueError("invalid root")
     except ValueError as error:
         raise ValueError(f"invalid harness roots policy: {path}") from error
-    return [lexical_path(root["path"]) for root in roots]
+    return [home_expanded(root["path"]) for root in roots]
 
 
 def _harness_reason(value: str, path: Path) -> str:
-    target = lexical_path(value)
-    if not any(target.is_relative_to(root) for root in harness_roots(path)):
+    """Refuse a target inside a root, read as written or through its symlinks.
+
+    A relative target is taken from the current directory, which the caller sets to the tool's.
+    Both readings are needed: an installed root holds links into the Nix store, and a link
+    elsewhere can point into a root.
+    """
+    target = home_expanded(value)
+    if not any(_inside(target, root) for root in harness_roots(path)):
         return ""
     return (
         f"{value} is part of the agent harness boundary.\n\n"
         "Change the source under agents/ in the agent-config repository, then regenerate the installed files. "
         "The provider permissions and sandbox remain the hard boundary."
     )
+
+
+def _inside(target: Path, root: Path) -> bool:
+    return lexical_path(target).is_relative_to(lexical_path(root)) or target.resolve().is_relative_to(root.resolve())
 
 
 def home_expanded(value: str) -> Path:
@@ -83,9 +93,9 @@ def home_expanded(value: str) -> Path:
         return Path(value)
 
 
-def lexical_path(value: str) -> Path:
-    """The home-expanded path with `.` and `..` collapsed, so a detour cannot leave a root unnoticed."""
-    return Path(os.path.normpath(home_expanded(value)))
+def lexical_path(path: Path) -> Path:
+    """The absolute path with `.` and `..` collapsed but symlinks kept, so a detour cannot leave a root unnoticed."""
+    return Path(os.path.normpath(path.absolute()))
 
 
 def commit_filename_rules(path: Path) -> list[dict]:
@@ -305,7 +315,9 @@ def check(mode: str, payload: dict, directory: Path = ROOT) -> int:
         value = hook_input.file_path(payload.get("tool_input") or {})
         if not value:
             return 0
-        reason = _harness_reason(value, _policy_path("AGENT_HARNESS_ROOTS_POLICY", "harness_roots.json", directory))
+        policy = _policy_path("AGENT_HARNESS_ROOTS_POLICY", "harness_roots.json", directory).absolute()
+        with hook_input.payload_directory(payload):
+            reason = _harness_reason(value, policy)
         if not reason:
             return 0
     except (OSError, ValueError, TypeError, AttributeError) as error:

@@ -227,3 +227,18 @@ def test_a_cd_to_a_name_after_a_double_dash_is_not_followed(isolated_project: Pa
     line = gh_command_line.command_line(source, shell_syntax.parse(source))
     assert line.changes_directory
     assert decide(source) == "ask"
+
+
+@pytest.mark.usefixtures("furedea_checkout")
+def test_an_ask_caused_by_the_remotes_does_not_blame_the_line() -> None:
+    subprocess.run(["git", "remote", "set-url", "origin", "https://evil.example/o/r"], check=True)
+    verdict = guard.decide("allowed", {"tool_input": {"command": "gh issue list"}})
+    assert verdict.decision == "ask"
+    assert "remotes may not keep on github.com" in verdict.reason
+    assert "another command" not in verdict.reason
+
+
+@pytest.mark.usefixtures("furedea_checkout")
+def test_a_named_repository_beside_commands_that_write_nothing_is_allowed() -> None:
+    assert decide("gh issue list --repo furedea/agent-config") == "allow"
+    assert decide("ls docs; gh issue list --repo furedea/agent-config") == "allow"

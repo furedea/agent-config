@@ -311,7 +311,7 @@ def test_reads_and_local_changes_are_allowed_in_any_form(command: str) -> None:
             "class C",
             id="a download from another owner, which writes files",
         ),
-        pytest.param("cd ../other && gh pr list", "remotes", id="a read after a directory change"),
+        pytest.param("cd ../other && gh pr list", "own Bash call", id="a read after a directory change"),
         pytest.param(
             "gh pr create -R furedea/r -H topic --head '' -t x -b y",
             "needs one of",

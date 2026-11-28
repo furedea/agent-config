@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "roots": [
+    { "path": "~/.claude", "kind": "directory" },
+    { "path": "~/.codex", "kind": "directory" },
+    { "path": "~/.devin", "kind": "directory" },
+    { "path": "~/.config/devin/config.json", "kind": "file" },
+    { "path": "~/.hermes", "kind": "directory" },
+    { "path": "~/.pi", "kind": "directory" },
+    { "path": "~/.dsh", "kind": "directory" },
+    { "path": "~/.gemini/config", "kind": "directory" },
+    { "path": "~/.gemini/antigravity-cli/settings.json", "kind": "file" }
+  ]
+}

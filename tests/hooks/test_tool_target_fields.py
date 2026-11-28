@@ -13,11 +13,8 @@ hook_input = load_script_module("agents/hooks/lib/hook_input.py", "hook_input")
 
 @pytest.fixture(autouse=True)
 def policies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    protected = tmp_path / "protected.json"
-    protected.write_text(json.dumps({"version": 1, "paths": ["~/.claude/settings.json"]}))
     patterns = tmp_path / "patterns.json"
     patterns.write_text(json.dumps({"fixture": {"pattern": MARKER, "message": "Fixture detected"}}))
-    monkeypatch.setenv("AGENT_PROTECTED_PATH_POLICY", str(protected))
     monkeypatch.setenv("AGENT_SECRET_CONTENT_PATTERNS", str(patterns))
 
 

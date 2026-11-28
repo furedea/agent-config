@@ -48,14 +48,25 @@ def _load_policy(path: Path, field: str) -> list:
         raise ValueError(f"invalid policy: {path}") from error
 
 
-def _protected_reason(value: str, path: Path) -> str:
+def harness_roots(path: Path) -> list[Path]:
+    """Load the home-expanded harness roots that file tools must not write.
+
+    Raises:
+        ValueError: The file is unreadable, has an unsupported version, is empty, or holds a root
+            without a path.
+    """
     try:
-        paths = _load_policy(path, "paths")
-        if not all(isinstance(item, str) and item for item in paths):
-            raise ValueError("invalid path")
+        roots = _load_policy(path, "roots")
+        if not all(isinstance(root, dict) and isinstance(root.get("path"), str) and root["path"] for root in roots):
+            raise ValueError("invalid root")
     except ValueError as error:
-        raise ValueError(f"invalid protected path policy: {path}") from error
-    if home_expanded(value) not in {home_expanded(item) for item in paths}:
+        raise ValueError(f"invalid harness roots policy: {path}") from error
+    return [lexical_path(root["path"]) for root in roots]
+
+
+def _harness_reason(value: str, path: Path) -> str:
+    target = lexical_path(value)
+    if not any(target.is_relative_to(root) for root in harness_roots(path)):
         return ""
     return (
         f"{value} is part of the agent harness boundary.\n\n"
@@ -70,6 +81,11 @@ def home_expanded(value: str) -> Path:
         return Path(value).expanduser()
     except RuntimeError:
         return Path(value)
+
+
+def lexical_path(value: str) -> Path:
+    """The home-expanded path with `.` and `..` collapsed, so a detour cannot leave a root unnoticed."""
+    return Path(os.path.normpath(home_expanded(value)))
 
 
 def commit_filename_rules(path: Path) -> list[dict]:
@@ -289,9 +305,7 @@ def check(mode: str, payload: dict, directory: Path = ROOT) -> int:
         value = hook_input.file_path(payload.get("tool_input") or {})
         if not value:
             return 0
-        reason = _protected_reason(
-            value, _policy_path("AGENT_PROTECTED_PATH_POLICY", "protected_paths.json", directory)
-        )
+        reason = _harness_reason(value, _policy_path("AGENT_HARNESS_ROOTS_POLICY", "harness_roots.json", directory))
         if not reason:
             return 0
     except (OSError, ValueError, TypeError, AttributeError) as error:

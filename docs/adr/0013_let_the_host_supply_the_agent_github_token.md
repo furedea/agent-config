@@ -1,6 +1,9 @@
 ---
 status: accepted
 date: 2026-10-24
+partly-superseded-by: [ADR-0031]
+amended:
+  - "2026-11-29: the GitHub hosts and the sandboxed gh are declared in the source; the host still mints the token and supplies GH_CONFIG_DIR (ADR-0031)"
 ---
 
 # ADR-0013: Let the host supply the agent GitHub token

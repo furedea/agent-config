@@ -1,0 +1,154 @@
+"""Each provider's own settings keep agents out of the harness roots and let gh use the agent token."""
+
+import json
+import tomllib
+from pathlib import PurePosixPath
+
+import pytest
+
+from tests.runtime import REPO_ROOT, load_script_module
+
+secret_paths = load_script_module("agents/hooks/lib/secret_path_policy.py", "secret_path_policy")
+SECRET_RULES = secret_paths.load(REPO_ROOT / "agents/hooks/rules/secret_path_policy.json")
+ROOTS = json.loads((REPO_ROOT / "agents/hooks/rules/harness_roots.json").read_text())["roots"]
+# The secret mounts of NixOS and its secret managers, which agy may otherwise read under /run.
+RUN_SECRETS = (
+    "/run/credentials",
+    "/run/secrets",
+    "/run/secrets.d",
+    "/run/secrets-for-users",
+    "/run/agenix",
+    "/run/agenix.d",
+    "/run/keys",
+    "/run/user",
+)
+
+
+def claude_settings() -> dict:
+    return json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())
+
+
+def codex_config() -> dict:
+    return tomllib.loads((REPO_ROOT / "agents/codex/config.toml").read_text())
+
+
+def antigravity_settings() -> dict:
+    return json.loads((REPO_ROOT / "agents/antigravity/settings.json").read_text())
+
+
+def overlaps(path: str, root: str) -> bool:
+    first, second = PurePosixPath(path), PurePosixPath(root)
+    return first == second or first.is_relative_to(second) or second.is_relative_to(first)
+
+
+def test_every_harness_root_is_a_home_path_of_a_known_kind() -> None:
+    assert ROOTS
+    for root in ROOTS:
+        assert root["path"].startswith("~/")
+        assert root["kind"] in {"directory", "file"}
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "~/.claude",
+        "~/.codex",
+        "~/.devin",
+        "~/.config/devin/config.json",
+        "~/.hermes",
+        "~/.pi",
+        "~/.dsh",
+        "~/.gemini/config",
+        "~/.gemini/antigravity-cli/settings.json",
+    ],
+)
+def test_every_harness_the_source_installs_has_a_root(path: str) -> None:
+    assert path in {root["path"] for root in ROOTS}
+
+
+def test_claude_file_tools_cannot_write_any_harness_root() -> None:
+    deny = set(claude_settings()["permissions"]["deny"])
+    for root in ROOTS:
+        rule = f"Edit({root['path']}/**)" if root["kind"] == "directory" else f"Edit({root['path']})"
+        assert rule in deny
+
+
+def test_claude_sandboxed_commands_cannot_write_any_harness_root() -> None:
+    writable = claude_settings()["sandbox"]["filesystem"]["allowWrite"]
+    assert [(path, root["path"]) for path in writable for root in ROOTS if overlaps(path, root["path"])] == []
+
+
+def test_codex_runs_every_command_in_the_guarded_profile() -> None:
+    config = codex_config()
+    assert config["default_permissions"] == "guarded"
+    filesystem = config["permissions"]["guarded"]["filesystem"]
+    assert filesystem[":root"] == "read"
+    assert filesystem[":workspace_roots"]["."] == "write"
+
+
+def test_codex_writes_only_where_claude_sandboxed_commands_write() -> None:
+    filesystem = codex_config()["permissions"]["guarded"]["filesystem"]
+    writable = {path for path, access in filesystem.items() if access == "write"}
+    assert writable == {":tmpdir", ":slash_tmp", *claude_settings()["sandbox"]["filesystem"]["allowWrite"]}
+
+
+def test_codex_commands_cannot_write_any_harness_root() -> None:
+    filesystem = codex_config()["permissions"]["guarded"]["filesystem"]
+    writable = [path for path, access in filesystem.items() if access == "write" and not path.startswith(":")]
+    assert [(path, root["path"]) for path in writable for root in ROOTS if overlaps(path, root["path"])] == []
+
+
+def test_codex_guarded_commands_reach_the_network() -> None:
+    assert codex_config()["permissions"]["guarded"]["network"]["enabled"] is True
+
+
+def test_antigravity_tools_cannot_write_any_harness_root() -> None:
+    deny = set(antigravity_settings()["permissions"]["deny"])
+    assert {f"write_file({root['path']})" for root in ROOTS} <= deny
+
+
+def test_antigravity_runs_its_terminal_in_the_sandbox_with_the_default_mode() -> None:
+    settings = antigravity_settings()
+    assert settings["agentMode"] == ""
+    assert settings["enableTerminalSandbox"] is True
+
+
+def test_antigravity_reads_the_nix_store_and_run_but_not_its_secret_mounts() -> None:
+    permissions = antigravity_settings()["permissions"]
+    assert {"read_file(/nix)", "read_file(/run)"} <= set(permissions["allow"])
+    assert {f"read_file({path})" for path in RUN_SECRETS} <= set(permissions["deny"])
+
+
+def test_gh_runs_inside_the_claude_sandbox_and_reaches_github() -> None:
+    sandbox = claude_settings()["sandbox"]
+    assert [command for command in sandbox["excludedCommands"] if command.split()[0] == "gh"] == []
+    assert {"github.com", "api.github.com"} <= set(sandbox["network"]["allowedDomains"])
+    assert sandbox["enableWeakerNetworkIsolation"] is True
+
+
+def test_the_host_supplies_the_agent_gh_config_directory() -> None:
+    assert "GH_CONFIG_DIR" not in claude_settings()["env"]
+    assert "GH_CONFIG_DIR" not in codex_config()["shell_environment_policy"]["set"]
+
+
+@pytest.mark.parametrize("path", ["~/.ssh/github_app.pem", "/srv/keys/agent-app.private-key.pem"])
+def test_agents_cannot_read_an_app_key_in_the_usual_places(path: str) -> None:
+    assert secret_paths.blocked_rule(path, SECRET_RULES) is not None
+
+
+def test_agents_can_read_the_agent_gh_config_the_host_mints() -> None:
+    assert secret_paths.blocked_rule("~/.config/agent-harness/gh/hosts.yml", SECRET_RULES) is None
+
+
+def test_claude_tools_and_sandboxed_commands_cannot_read_the_ssh_directory() -> None:
+    settings = claude_settings()
+    assert "Read(~/.ssh/**)" in settings["permissions"]["deny"]
+    assert "~/.ssh" in settings["sandbox"]["filesystem"]["denyRead"]
+
+
+def test_codex_commands_cannot_read_the_ssh_directory() -> None:
+    assert codex_config()["permissions"]["guarded"]["filesystem"]["~/.ssh"] == "deny"
+
+
+def test_antigravity_tools_cannot_read_the_ssh_directory() -> None:
+    assert "read_file(~/.ssh)" in antigravity_settings()["permissions"]["deny"]

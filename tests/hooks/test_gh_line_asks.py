@@ -26,3 +26,23 @@ def test_an_ask_caused_by_another_command_names_that_cause_and_the_fix(command: 
     assert "another command on the line" in verdict.reason
     assert "own Bash call" in verdict.reason
     assert "remotes" not in verdict.reason
+
+
+@pytest.mark.parametrize("pinned_host", [None, "github.com"])
+def test_a_named_repository_still_asks_beside_a_command_that_may_rewrite_gh_configuration(
+    pinned_host: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Kept deliberately (#282), also with GH_HOST pinned to github.com.
+
+    Pinning settles the host, because go-gh's DefaultHost reads GH_HOST before the configuration. It does not
+    settle the request: the configuration's `http_unix_socket` sends gh's HTTP traffic, the token included, to a
+    local socket whatever the host is, and a program on the same line may write that key after the hook looked.
+    """
+    if pinned_host:
+        monkeypatch.setenv("GH_HOST", pinned_host)
+    source = "nix eval --raw .#x; gh issue list --repo furedea/agent-config"
+    verdict = guard.decide("allowed", {"tool_input": {"command": source}})
+    assert verdict.decision == "ask"
+    assert "another command on the line" in verdict.reason
+    alone = guard.decide("allowed", {"tool_input": {"command": "gh issue list --repo furedea/agent-config"}})
+    assert alone.decision == "allow"

@@ -161,6 +161,11 @@ def _read_host_problem(call: GhCall, line: CommandLine) -> str:
     Another command on the line that may write a file or run a program can rewrite that configuration, or the
     remotes, after the hook has read them, so --repo does not settle the host there (#282); only a line of
     commands that write nothing does.
+
+    Pinning GH_HOST=github.com would settle the host, since go-gh's DefaultHost reads GH_HOST before the
+    configuration. It would not settle the request: the configuration's `http_unix_socket` sends gh's HTTP
+    traffic, the token included, to a local socket whatever the host is. So a pinned host alone does not let a
+    --repo read share a line with a command that may rewrite the configuration.
     """
     if line.changes_directory:
         return LINE_READ_REASON

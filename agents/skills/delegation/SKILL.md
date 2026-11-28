@@ -146,17 +146,6 @@ Preserve pre-existing changes and resolve conflicting ownership before starting 
 implementation inside the assigned scope; report dependencies on another repository or a
 broader change instead of silently expanding the assignment.
 
-Tell the worker to run `gh` so that the command hook needs no approval, since an approval stops
-the lane until the user answers (furedea/agent-config#282):
-
-- Run each `gh` call as its own Bash call, never joined with `;`, `&&`, `|`, or a `cd`, a
-    variable assignment, `git fetch`, `nix`, or any other command on the same line.
-- Pass the repository literally, as `--repo OWNER/REPO`, instead of relying on the working
-    directory's remotes or a variable.
-- Pass a body or message as `--body-file` with a literal path to a file already written, instead of
-    inline text built by a substitution, a variable, or a heredoc.
-- Keep the path and the repository free of variables; resolve `$TMPDIR` to its literal path first.
-
 Ask the worker to return:
 
 - What changed and how it satisfies the requested outcome.

@@ -239,10 +239,6 @@ def test_an_ask_caused_by_the_remotes_does_not_blame_the_line() -> None:
 
 
 @pytest.mark.usefixtures("furedea_checkout")
-def test_a_named_repository_still_asks_beside_a_command_that_may_rewrite_gh_configuration() -> None:
-    """Kept deliberately (#282): `--repo OWNER/REPO` names no host, so gh takes GH_HOST or the default host in its
-    configuration, which a program on the same line may rewrite after the hook has read it. A line of commands
-    that write nothing, or a lone gh call, keeps `--repo` enough."""
+def test_a_named_repository_beside_commands_that_write_nothing_is_allowed() -> None:
     assert decide("gh issue list --repo furedea/agent-config") == "allow"
     assert decide("ls docs; gh issue list --repo furedea/agent-config") == "allow"
-    assert decide("nix eval --raw .#x; gh issue list --repo furedea/agent-config") == "ask"

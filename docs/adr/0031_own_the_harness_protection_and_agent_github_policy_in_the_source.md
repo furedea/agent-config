@@ -46,5 +46,8 @@ minting of the token from a key only some hosts hold.
 - Good, because the source carries no host path or key name.
 - Bad, because file tools can no longer write anything under a root, including Claude Code's plan files in
     `~/.claude/plans` and `~/.claude/keybindings.json`; the user edits those directly.
+- Bad, because sandboxed commands can send anything they read to GitHub with the readable App token, as they could
+    when the harness composed the same wiring; the App's repository selection and permissions bound what that token
+    can reach, so the host keeps them narrow.
 - Bad, because a host without an App key now also opens GitHub in the sandbox and runs `gh` there unauthenticated,
     instead of running `gh` outside the sandbox with the user's own login.

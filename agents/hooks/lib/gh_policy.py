@@ -39,6 +39,11 @@ INPUT_FILE = re.compile(r"^<\s*((?:~/)?[^\s$`'\"\\*?\[<>&(~][^\s$`'\"\\*?\[<>&(]
 RUN_TIME_FILE = re.compile(r'^<\s*"[^"`]*\$[^"`]*"$')
 # A plain parameter in the line's text; one the environment lacks expands to nothing, as in the shell.
 PLAIN_PARAMETER = re.compile(r"\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})")
+LINE_READ_REASON = (
+    "shares its line with another command on the line that may write a file or run a program, so the guard "
+    "cannot tell which host gh will reach; run gh as its own Bash call, with --repo given literally, "
+    "and no cd or variable assignment on the same line"
+)
 IRREVERSIBLE_REASON = "cannot be taken back or promotes work (class D)"
 TARGET_REASONS = {
     TargetClass.UNTRUSTED: "writes to a repository whose owner is not in trusted_owners.json (class C)",
@@ -137,10 +142,9 @@ def _ask(reason: str, preview: str, operation: str = "") -> Verdict:
 
 def _ungranted(call: GhCall, line: CommandLine, rules: GhRules) -> str:
     """Why no grant allows the call where it acts, or an empty string when one does."""
-    if call.reads_working_repository and (
-        line.changes_directory or not (call.names_repository or _remotes_on_github())
-    ):
-        return "reads a repository whose host the working directory's remotes may not keep on github.com"
+    if call.reads_working_repository:
+        if problem := _read_host_problem(call, line):
+            return problem
     target = _target(call, line, rules.trusted)
     granted = rules.listed or all(rules.catalog.grant(target, operation, call.effect) for operation in call.operations)
     if not granted:
@@ -148,6 +152,21 @@ def _ungranted(call: GhCall, line: CommandLine, rules: GhRules) -> str:
     if "repo.clone" in call.operations and gh_environment.clone_may_run_code():
         return "clones with a hook template, hooks path, filter, or credential helper that may run code"
     return _file_problem(call, line)
+
+
+def _read_host_problem(call: GhCall, line: CommandLine) -> str:
+    """Why the host a read reaches cannot be settled before the call, or an empty string.
+
+    A literal --repo OWNER/REPO names no host: gh takes GH_HOST or the default host of its configuration.
+    Another command on the line that may write a file or run a program can rewrite that configuration, or the
+    remotes, after the hook has read them, so --repo does not settle the host there (#282); only a line of
+    commands that write nothing does.
+    """
+    if line.changes_directory:
+        return LINE_READ_REASON
+    if not (call.names_repository or _remotes_on_github()):
+        return "reads a repository whose host the working directory's remotes may not keep on github.com"
+    return ""
 
 
 def _file_problem(call: GhCall, line: CommandLine) -> str:

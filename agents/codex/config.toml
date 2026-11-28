@@ -48,9 +48,19 @@ GIT_CONFIG_VALUE_2 = "false"
 "~/.cargo/.package-cache-mutate" = "write"
 "~/.cargo/.global-cache" = "write"
 "~/.cargo/.global-cache-journal" = "write"
+# Hook-owned state, as in Claude's denyWrite: commands read it but only the hooks write it.
+"~/.local/state/agent-harness/verification" = "read"
+"~/.local/state/agent-harness/model-rules" = "read"
+"~/.local/state/agent-harness/trusted-owners" = "read"
+"~/.local/state/agent-harness/audit" = "read"
 
 [permissions.guarded.filesystem.":workspace_roots"]
 "." = "write"
+# Git runs these outside the sandbox on the user's next command, as in Claude's denyWrite. A glob
+# entry may only deny, and Git must read config.worktree, so all of .git/worktrees is read-only.
+".git/hooks" = "read"
+".git/config" = "read"
+".git/worktrees" = "read"
 
 [permissions.guarded.network]
 enabled = true

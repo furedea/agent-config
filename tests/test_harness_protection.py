@@ -152,3 +152,22 @@ def test_codex_commands_cannot_read_the_ssh_directory() -> None:
 
 def test_antigravity_tools_cannot_read_the_ssh_directory() -> None:
     assert "read_file(~/.ssh)" in antigravity_settings()["permissions"]["deny"]
+
+
+def test_codex_commands_cannot_write_what_claude_sandboxed_commands_cannot() -> None:
+    filesystem = codex_config()["permissions"]["guarded"]["filesystem"]
+    workspace = filesystem[":workspace_roots"]
+    for path in claude_settings()["sandbox"]["filesystem"]["denyWrite"]:
+        table, entry = (workspace, path.removeprefix("~/**/")) if path.startswith("~/**/") else (filesystem, path)
+        covering = [
+            table[str(prefix)]
+            for prefix in (PurePosixPath(entry), *PurePosixPath(entry).parents)
+            if str(prefix) in table
+        ]
+        assert covering[:1] in (["read"], ["none"]), path
+
+
+def test_codex_path_entries_with_a_glob_only_deny() -> None:
+    filesystem = codex_config()["permissions"]["guarded"]["filesystem"]
+    entries = {**filesystem, **filesystem[":workspace_roots"]}
+    assert [path for path, access in entries.items() if "*" in path and access not in {"deny", "none"}] == []

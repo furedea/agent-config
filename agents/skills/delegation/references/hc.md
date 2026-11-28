@@ -55,7 +55,10 @@ The command hooks hold `hc` to this contract; a call outside it is denied or ask
     the `address` and `created_ms` that a successful plain `hc run --json` prints; before each call
     they ask the core with `hc get` that the address still names that terminal. A name asks, since a
     later terminal can take it once the first finishes; any other address may be the user's or the
-    parent's, and a core that cannot answer cannot vouch for one.
+    parent's, and a core that cannot answer cannot vouch for one. That `hc get` starts a core
+    like any other `hc` command when none runs, such as after the Herdr app quits; the new core
+    does not know the address, so the call is still refused, but the core stays running. Keep the
+    app running while a lane is open.
 - `ls`, `get`, `read`, `wait` with a terminal, `templates`, `--help`, `--version`, and `--skill` run
     as reads. Every other subcommand (`exec`, `file`, `keys`, `interrupt`, `attach`, `machine`,
     `server`, and the rest) and `send --force` ask.

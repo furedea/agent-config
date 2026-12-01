@@ -19,11 +19,20 @@ gh_environment = sys.modules["command_objections"].gh_policy.gh_environment
 pytestmark = pytest.mark.usefixtures("plain_gh_environment", "furedea_checkout")
 
 FETCH_THEN_READ = "git fetch -q origin && gh issue list --repo furedea/agent-config"
+GH_CONFIG = "gh-config"
 JOINED_READS = [
     pytest.param(FETCH_THEN_READ, id="git fetch"),
     pytest.param("nix eval --raw .#x; gh pr view 12 --repo furedea/agent-config", id="nix eval"),
     pytest.param("cd $TMPDIR && gh pr view 1 --repo furedea/agent-config --json body", id="cd to a run-time path"),
 ]
+
+
+def declare(directory: Path, purpose: str) -> Path:
+    """Declare the directory as the only write-protected path, in the file the fixture points the guard at."""
+    declaration = directory.parent / "write_protected_paths.json"
+    entry = {"path": str(directory), "kind": "directory", "purpose": purpose}
+    declaration.write_text(json.dumps({"version": 1, "paths": [entry]}))
+    return declaration
 
 
 def decide(command: str, provider: str | None = None) -> str:
@@ -39,10 +48,7 @@ def protected(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Monk
     directory = root / "gh"
     directory.mkdir()
     (directory / "config.yml").write_text("git_protocol: https\n")
-    declaration = root / "write_protected_paths.json"
-    entry = {"path": str(directory), "kind": "directory", "purpose": "gh-config"}
-    declaration.write_text(json.dumps({"version": 1, "paths": [entry]}))
-    monkeypatch.setenv("AGENT_WRITE_PROTECTED_PATHS", str(declaration))
+    monkeypatch.setenv("AGENT_WRITE_PROTECTED_PATHS", str(declare(directory, GH_CONFIG)))
     monkeypatch.setenv("GH_CONFIG_DIR", str(directory))
     # The temporary directory stands in for a home directory outside the agent roots.
     monkeypatch.setattr(gh_environment, "in_agent_roots", lambda path: Path(path).is_relative_to(Path.cwd()))
@@ -104,9 +110,7 @@ def test_a_declared_gh_config_directory_that_does_not_exist_yet_still_asks(
 
 def test_a_gh_config_directory_inside_a_harness_root_still_asks(protected: Path) -> None:
     """Only the gh configuration is denied to sandboxed commands; hook-only providers' shells may write a root."""
-    declaration = protected.parent / "write_protected_paths.json"
-    entry = {"path": str(protected), "kind": "directory", "purpose": "harness"}
-    declaration.write_text(json.dumps({"version": 1, "paths": [entry]}))
+    declare(protected, "harness")
     assert decide(FETCH_THEN_READ) == "ask"
 
 
@@ -129,9 +133,7 @@ def test_a_declared_gh_config_directory_that_links_elsewhere_still_asks(
     (target / "config.yml").write_text("git_protocol: https\n")
     link = protected.parent / "linked"
     link.symlink_to(target)
-    declaration = protected.parent / "write_protected_paths.json"
-    entry = {"path": str(link), "kind": "directory", "purpose": "gh-config"}
-    declaration.write_text(json.dumps({"version": 1, "paths": [entry]}))
+    declare(link, GH_CONFIG)
     monkeypatch.setenv("GH_CONFIG_DIR", str(link))
     assert decide(FETCH_THEN_READ) == "ask"
 

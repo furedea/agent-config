@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.0](https://github.com/furedea/agent-config/compare/v0.5.1...v0.6.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **settings:** declare the harness protection and the agent GitHub policy ([#286](https://github.com/furedea/agent-config/issues/286))
+
+### Features
+
+* **delegation:** offer herdr-core terminals as an alternative lane transport ([#281](https://github.com/furedea/agent-config/issues/281)) ([e0488ef](https://github.com/furedea/agent-config/commit/e0488ef54565dbaaa3cb2346308fed497435190c))
+* **settings:** declare the harness protection and the agent GitHub policy ([#286](https://github.com/furedea/agent-config/issues/286)) ([ac335be](https://github.com/furedea/agent-config/commit/ac335bef3274da70b483cc28fb41a400d89f7d6b))
+
+
+### Bug Fixes
+
+* **hooks:** explain gh asks caused by other commands on the line ([#284](https://github.com/furedea/agent-config/issues/284)) ([16ecae8](https://github.com/furedea/agent-config/commit/16ecae84ea612364c96b0ba276adb2c8512982bb))
+
 ## [0.5.1](https://github.com/furedea/agent-config/compare/v0.5.0...v0.5.1) (2026-11-21)
 
 

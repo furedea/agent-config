@@ -62,6 +62,8 @@ class GhRules:
     secret_patterns: Path
     # The paths no agent can write, where a gh configuration directory is out of reach of the line.
     protected: write_protected_paths.WriteProtectedPaths
+    # The calling provider's commands run in a sandbox that keeps them out of the gh configuration path.
+    sandboxed_commands: bool = False
     # A trusted project's listing rule covers the call: the table's classification and grants do not apply.
     listed: bool = False
 
@@ -140,7 +142,7 @@ def _ask(reason: str, preview: str, operation: str = "") -> Verdict:
 def _ungranted(call: GhCall, line: CommandLine, rules: GhRules) -> str:
     """Why no grant allows the call where it acts, or an empty string when one does."""
     if call.reads_working_repository:
-        if problem := _read_host_problem(call, line, rules.protected):
+        if problem := _read_host_problem(call, line, rules):
             return problem
     target = _target(call, line, rules.trusted)
     granted = rules.listed or all(rules.catalog.grant(target, operation, call.effect) for operation in call.operations)
@@ -151,7 +153,7 @@ def _ungranted(call: GhCall, line: CommandLine, rules: GhRules) -> str:
     return _file_problem(call, line)
 
 
-def _read_host_problem(call: GhCall, line: CommandLine, protected: write_protected_paths.WriteProtectedPaths) -> str:
+def _read_host_problem(call: GhCall, line: CommandLine, rules: GhRules) -> str:
     """Why the host a read reaches cannot be settled before the call, or an empty string.
 
     A literal --repo OWNER/REPO names no host: gh takes GH_HOST or the default host of its configuration, and
@@ -162,15 +164,25 @@ def _read_host_problem(call: GhCall, line: CommandLine, protected: write_protect
     environment, which the line could change only by an assignment that already asks:
 
     - GH_HOST, GH_REPO, GH_CONFIG_DIR, HOME, XDG_CONFIG_HOME, proxies, and CA bundles are variables.
-    - Aliases, the pager, and `http_unix_socket` live in config.yml and hosts.yml, inside the protected directory.
+    - Aliases, the pager, and `http_unix_socket` live in config.yml and hosts.yml, inside the protected directory,
+      which only a provider that sandboxes commands keeps from shell writes.
     - The working directory's remotes and git configuration are not read once --repo names the repository.
     - Extensions cannot shadow a built-in command, and the state and cache directories choose no host.
     """
-    if line.changes_directory and not (call.names_repository and gh_environment.config_is_protected(protected)):
+    if line.changes_directory and not (call.names_repository and _config_out_of_reach(rules)):
         return LINE_READ_REASON
     if not (call.names_repository or _remotes_on_github()):
         return "reads a repository whose host the working directory's remotes may not keep on github.com"
     return ""
+
+
+def _config_out_of_reach(rules: GhRules) -> bool:
+    """Whether no command on the line can write gh's configuration: file tools and the sandbox both refuse it.
+
+    The file guard refuses the path for every provider, but only Claude's sandbox and Codex's guarded profile keep
+    shell commands out; the other providers' shells could still write it.
+    """
+    return rules.sandboxed_commands and gh_environment.config_is_protected(rules.protected)
 
 
 def _file_problem(call: GhCall, line: CommandLine) -> str:

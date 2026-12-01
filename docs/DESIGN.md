@@ -231,7 +231,8 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     cannot classify, and every body that matches `secret_content_patterns.json` asks.
 - A read beside another command that may write a file or run a program asks, because that command could
     rewrite gh's configuration or the remotes after the hook read them, unless the read names its repository with
-    a literal `--repo` and `GH_CONFIG_DIR` lies inside a write-protected path declared for the gh configuration; see
+    a literal `--repo`, `GH_CONFIG_DIR` lies inside a write-protected path declared for the gh configuration, and
+    the provider's sandbox keeps commands out of it (Claude, Codex); see
     [ADR-0032](adr/0032_declare_every_write_protected_path_and_trust_a_protected_gh_configuration.md).
 - `agent-browser` and `agent-desktop` run outside the sandbox, and their listed forms run without
     a prompt. `file:` and `chrome:` URLs, and terminals, System Settings, and credential apps, are

@@ -35,7 +35,8 @@ guard, and the gh guard need the same answer to one question, whether an agent c
 would make each of them read two lists that tests must keep aligned. The purpose keeps the refusal accurate: a harness
 root changes in this source, the gh configuration on the host.
 
-- The gh guard runs a read that names its repository with a literal `--repo` beside another command when
+- The gh guard runs a read that names its repository with a literal `--repo` beside another command, for a
+    provider whose sandbox keeps shell commands out of the gh configuration (Claude and Codex), when
     `GH_CONFIG_DIR` is absolute, exists, and its real location, and that of each `config.yml` and `hosts.yml` in it, lies inside
     a path declared with the `gh-config` purpose as written; a harness root does not count, because only the gh
     configuration is denied to sandboxed commands of every provider. Everything else gh reads for such a call comes from variables, which the line can
@@ -49,8 +50,10 @@ root changes in this source, the gh configuration on the host.
 ### Consequences
 
 - Good, because file tools of every provider now refuse the gh configuration, and the declaration says why.
-- Good, because joined lines with a literal `--repo` no longer wait for approval on a host that supplies
-    `GH_CONFIG_DIR`.
+- Good, because joined lines with a literal `--repo` no longer wait for approval in Claude and Codex on a host
+    that supplies `GH_CONFIG_DIR`.
+- Bad, because Antigravity and the hook-only providers keep asking: the file guard covers only their file tools,
+    and no sandbox rule here keeps their shells out of the gh configuration.
 - Bad, because the guard's allowance rests on the provider settings being installed as declared; a host that renders
     older settings, or a provider whose sandbox ignores `denyWrite`, loses the guarantee without the guard noticing.
 - Bad, because a host without `GH_CONFIG_DIR` keeps asking, as before, since gh then reads `~/.config/gh`, which no

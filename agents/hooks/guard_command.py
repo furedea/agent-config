@@ -37,6 +37,12 @@ import trusted_owners
 import write_protected_paths
 from hook_decision import Verdict
 
+# Claude runs this guard itself, so its payload names no provider; every adapter adds its own name.
+CLAUDE = "claude"
+# Providers whose sandbox keeps shell commands out of the gh configuration (Claude's denyWrite, Codex's guarded
+# profile). Antigravity's terminal sandbox and the hook-only providers declare no such rule here.
+COMMAND_SANDBOX_PROVIDERS = frozenset({CLAUDE, "codex"})
+
 
 @dataclass(frozen=True, slots=True)
 class Policy:
@@ -164,6 +170,8 @@ def command_verdict(kind: str, payload: dict, policy: Policy) -> Verdict:
         return line
     if not literal_words.allows_literal_rules(command, commands):
         policy = replace(policy, literal_words=False)
+    if policy.gh is not None and payload.get("provider", CLAUDE) in COMMAND_SANDBOX_PROVIDERS:
+        policy = replace(policy, gh=replace(policy.gh, sandboxed_commands=True))
     verdicts = (command_objections.objection(kind, item, policy) for item in commands)
     verdict = next((item for item in verdicts if item.decision != "allow"), hook_decision.ALLOW)
     if verdict.decision == "allow":

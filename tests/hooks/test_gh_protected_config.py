@@ -26,8 +26,10 @@ JOINED_READS = [
 ]
 
 
-def decide(command: str) -> str:
-    return guard.decide("allowed", {"tool_input": {"command": command}}).decision
+def decide(command: str, provider: str | None = None) -> str:
+    """Claude calls the guard directly with no provider field; every adapter names its provider."""
+    payload = {"tool_input": {"command": command}} | ({"provider": provider} if provider else {})
+    return guard.decide("allowed", payload).decision
 
 
 @pytest.fixture
@@ -51,6 +53,18 @@ def protected(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Monk
 @pytest.mark.parametrize("command", JOINED_READS)
 def test_a_named_repository_read_beside_other_commands_runs_when_gh_config_is_protected(command: str) -> None:
     assert decide(command) == "allow"
+
+
+@pytest.mark.usefixtures("protected")
+def test_codex_commands_run_in_the_guarded_profile_that_keeps_gh_config_read_only() -> None:
+    assert decide(FETCH_THEN_READ, "codex") == "allow"
+
+
+@pytest.mark.usefixtures("protected")
+@pytest.mark.parametrize("provider", ["antigravity", "devin", "dsh", "hermes", "pi"])
+def test_a_provider_whose_commands_no_declared_sandbox_keeps_out_of_gh_config_still_asks(provider: str) -> None:
+    """guard_file.py covers only their file tools; their shells may still write gh's configuration."""
+    assert decide(FETCH_THEN_READ, provider) == "ask"
 
 
 @pytest.mark.usefixtures("protected")

@@ -2,13 +2,26 @@
 
 A lane that joined a gh read to `git fetch`, `nix eval`, or a `cd` once took the remotes reason for the
 cause. The reason now says the line is the cause and tells the caller to run gh as its own Bash call.
+Here gh's configuration lies where an agent may write it; test_gh_protected_config covers the other case.
 """
+
+import json
+from pathlib import Path
 
 import pytest
 from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
-pytestmark = pytest.mark.usefixtures("plain_gh_environment", "furedea_checkout")
+pytestmark = pytest.mark.usefixtures("plain_gh_environment", "furedea_checkout", "unprotected_gh_config")
+
+
+@pytest.fixture
+def unprotected_gh_config(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Declare no path that holds gh's configuration, whatever GH_CONFIG_DIR the environment names."""
+    declaration = tmp_path_factory.mktemp("rules") / "write_protected_paths.json"
+    entry = {"path": str(Path.home() / ".claude"), "kind": "directory", "purpose": "harness"}
+    declaration.write_text(json.dumps({"version": 1, "paths": [entry]}))
+    monkeypatch.setenv("AGENT_WRITE_PROTECTED_PATHS", str(declaration))
 
 
 @pytest.mark.usefixtures("furedea_checkout")
@@ -32,7 +45,7 @@ def test_an_ask_caused_by_another_command_names_that_cause_and_the_fix(command: 
 def test_a_named_repository_still_asks_beside_a_command_that_may_rewrite_gh_configuration(
     pinned_host: str | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Kept deliberately (#282), also with GH_HOST pinned to github.com.
+    """Kept deliberately (#282) while an agent may write gh's configuration, also with GH_HOST pinned to github.com.
 
     Pinning settles the host, because go-gh's DefaultHost reads GH_HOST before the configuration. It does not
     settle the request: the configuration's `http_unix_socket` sends gh's HTTP traffic, the token included, to a

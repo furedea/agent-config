@@ -23,7 +23,7 @@ def harness(isolated_project: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     home.mkdir()
     rules = root / ".claude/hooks/rules"
     rules.mkdir(parents=True)
-    shutil.copyfile(REPO_ROOT / "agents/hooks/rules/harness_roots.json", rules / "harness_roots.json")
+    shutil.copyfile(REPO_ROOT / "agents/hooks/rules/write_protected_paths.json", rules / "write_protected_paths.json")
     shutil.copyfile(REPO_ROOT / "agents/hooks/rules/secret_path_policy.json", rules / "secret_path_policy.json")
     shutil.copyfile(REPO_ROOT / "agents/hooks/rules/secret_commit_policy.json", rules / "secret_commit_policy.json")
     shutil.copyfile(REPO_ROOT / "agents/hooks/rules/forbidden_commands.json", rules / "forbidden_commands.json")
@@ -35,7 +35,7 @@ def harness(isolated_project: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("AGENT_HARNESS_ROOT", str(root))
     for name in (
-        "AGENT_HARNESS_ROOTS_POLICY",
+        "AGENT_WRITE_PROTECTED_PATHS",
         "AGENT_SECRET_PATH_POLICY",
         "AGENT_SECRET_CONTENT_PATTERNS",
         "AGENT_COMMAND_PERMISSIONS",

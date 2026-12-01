@@ -25,7 +25,7 @@ GIT_CONFIG_VALUE_2 = "false"
 
 # Codex treats this profile as the whole filesystem policy: everything is readable, and commands
 # write only the workspace, temporary directories, and the caches Claude's sandbox lets them
-# write, so the harness roots stay read-only.
+# write, so the write-protected paths stay read-only.
 [permissions.guarded.filesystem]
 ":root" = "read"
 # SSH keys, including the GitHub App key the host mints the agent token from.
@@ -53,6 +53,9 @@ GIT_CONFIG_VALUE_2 = "false"
 "~/.local/state/agent-harness/model-rules" = "read"
 "~/.local/state/agent-harness/trusted-owners" = "read"
 "~/.local/state/agent-harness/audit" = "read"
+# The gh configuration the host mints for agents, as in Claude's denyWrite: the gh guard trusts it
+# only because no agent can write it, even from a workspace or temporary directory inside it.
+"~/.config/agent-harness/gh" = "read"
 
 [permissions.guarded.filesystem.":workspace_roots"]
 "." = "write"

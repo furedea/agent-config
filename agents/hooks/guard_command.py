@@ -23,6 +23,7 @@ import automation_paths
 import command_objections
 import command_policy
 import foreign_shell_policy
+import gh_catalog
 import gh_command_line
 import gh_policy
 import hc_terminal
@@ -33,7 +34,14 @@ import removal_paths
 import shell_syntax
 import t3_thread
 import trusted_owners
+import write_protected_paths
 from hook_decision import Verdict
+
+# Claude runs this guard itself, so its payload names no provider; every adapter adds its own name.
+CLAUDE = "claude"
+# Providers whose sandbox keeps shell commands out of the gh configuration (Claude's denyWrite, Codex's guarded
+# profile). Antigravity's terminal sandbox and the hook-only providers declare no such rule here.
+COMMAND_SANDBOX_PROVIDERS = frozenset({CLAUDE, "codex"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,11 +103,12 @@ def policies(kind: str, directory: Path) -> Policy:
 
 
 def gh_rules(directory: Path) -> gh_policy.GhRules:
-    """The gh policy table, trusted owners, and secret patterns the gh judgement reads."""
-    return gh_policy.load(
-        Path(os.environ.get("AGENT_GH_POLICY", str(directory / "rules/gh_policy.json"))),
-        trusted_owners_path(directory),
+    """The gh policy table, trusted owners, secret patterns, and write-protected paths the gh judgement reads."""
+    return gh_policy.GhRules(
+        gh_catalog.load(Path(os.environ.get("AGENT_GH_POLICY", str(directory / "rules/gh_policy.json")))),
+        trusted_owners.load(trusted_owners_path(directory)),
         Path(os.environ.get("AGENT_SECRET_CONTENT_PATTERNS", str(directory / "rules/secret_content_patterns.json"))),
+        write_protected_paths.load(write_protected_paths.declaration(directory)),
     )
 
 
@@ -161,6 +170,8 @@ def command_verdict(kind: str, payload: dict, policy: Policy) -> Verdict:
         return line
     if not literal_words.allows_literal_rules(command, commands):
         policy = replace(policy, literal_words=False)
+    if policy.gh is not None and payload.get("provider", CLAUDE) in COMMAND_SANDBOX_PROVIDERS:
+        policy = replace(policy, gh=replace(policy.gh, sandboxed_commands=True))
     verdicts = (command_objections.objection(kind, item, policy) for item in commands)
     verdict = next((item for item in verdicts if item.decision != "allow"), hook_decision.ALLOW)
     if verdict.decision == "allow":

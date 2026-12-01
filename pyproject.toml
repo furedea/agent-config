@@ -99,6 +99,7 @@ known_first_party = [
   "t3_thread",
   "trusted_owners",
   "verification_session",
+  "write_protected_paths",
 ]
 
 [tool.deptry.per_rule_ignores]

@@ -18,12 +18,26 @@ import hook_decision
 import hook_input
 import secret_content
 import shell_syntax
+import write_protected_paths
 from command_policy import regex_matches
+from write_protected_paths import Purpose
 
 # Environment variables through which a commit can use another repository or index than the directory's own.
 REPOSITORY_VARIABLE = re.compile(r"\bGIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY)\+?=")
 COMMIT_HOOK = "guard_secret_commit.sh"
 EDITOR_MUTATIONS = frozenset({"create", "str_replace", "insert"})
+PROTECTION_REASONS = {
+    Purpose.HARNESS: (
+        "{value} is part of the agent harness boundary.\n\n"
+        "Change the source under agents/ in the agent-config repository, then regenerate the installed files. "
+        "The provider permissions and sandbox remain the hard boundary."
+    ),
+    Purpose.GH_CONFIG: (
+        "{value} is the gh configuration the host supplies to agents.\n\n"
+        "The host writes it; a change belongs in the host's dotfiles. "
+        "The provider permissions and sandbox remain the hard boundary."
+    ),
+}
 UNKNOWN_REPOSITORY = (
     "cannot tell which repository this commit uses, because a shell expansion, a directory stack, "
     "or a GIT_DIR-like variable picks it.\n\n"
@@ -48,54 +62,15 @@ def _load_policy(path: Path, field: str) -> list:
         raise ValueError(f"invalid policy: {path}") from error
 
 
-def harness_roots(path: Path) -> list[Path]:
-    """Load the home-expanded harness roots that file tools must not write.
-
-    Raises:
-        ValueError: The file is unreadable, has an unsupported version, is empty, or holds a root
-            without a path.
-    """
-    try:
-        roots = _load_policy(path, "roots")
-        if not all(isinstance(root, dict) and isinstance(root.get("path"), str) and root["path"] for root in roots):
-            raise ValueError("invalid root")
-    except ValueError as error:
-        raise ValueError(f"invalid harness roots policy: {path}") from error
-    return [home_expanded(root["path"]) for root in roots]
-
-
-def _harness_reason(value: str, path: Path) -> str:
-    """Refuse a target inside a root, read as written or through its symlinks.
+def _protection_reason(value: str, policy: Path) -> str:
+    """Refuse a target inside a write-protected path, telling the agent who changes it instead.
 
     A relative target is taken from the current directory, which the caller sets to the tool's.
-    Both readings are needed: an installed root holds links into the Nix store, and a link
-    elsewhere can point into a root.
     """
-    target = home_expanded(value)
-    if not any(_inside(target, root) for root in harness_roots(path)):
+    entry = write_protected_paths.load(policy).covering(write_protected_paths.home_expanded(value))
+    if entry is None:
         return ""
-    return (
-        f"{value} is part of the agent harness boundary.\n\n"
-        "Change the source under agents/ in the agent-config repository, then regenerate the installed files. "
-        "The provider permissions and sandbox remain the hard boundary."
-    )
-
-
-def _inside(target: Path, root: Path) -> bool:
-    return lexical_path(target).is_relative_to(lexical_path(root)) or target.resolve().is_relative_to(root.resolve())
-
-
-def home_expanded(value: str) -> Path:
-    """Expand a leading `~`; a `~user` whose home is unknown stays literal, so it matches no protected path."""
-    try:
-        return Path(value).expanduser()
-    except RuntimeError:
-        return Path(value)
-
-
-def lexical_path(path: Path) -> Path:
-    """The absolute path with `.` and `..` collapsed but symlinks kept, so a detour cannot leave a root unnoticed."""
-    return Path(os.path.normpath(path.absolute()))
+    return PROTECTION_REASONS[entry.purpose].format(value=value)
 
 
 def commit_filename_rules(path: Path) -> list[dict]:
@@ -315,9 +290,9 @@ def check(mode: str, payload: dict, directory: Path = ROOT) -> int:
         value = hook_input.file_path(payload.get("tool_input") or {})
         if not value:
             return 0
-        policy = _policy_path("AGENT_HARNESS_ROOTS_POLICY", "harness_roots.json", directory).absolute()
+        policy = write_protected_paths.declaration(directory)
         with hook_input.payload_directory(payload):
-            reason = _harness_reason(value, policy)
+            reason = _protection_reason(value, policy)
         if not reason:
             return 0
     except (OSError, ValueError, TypeError, AttributeError) as error:

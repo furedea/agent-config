@@ -17,7 +17,7 @@ def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     home.mkdir()
     rules = root / ".claude/hooks/rules"
     rules.mkdir(parents=True)
-    shutil.copyfile(REPO_ROOT / "agents/hooks/rules/harness_roots.json", rules / "harness_roots.json")
+    shutil.copyfile(REPO_ROOT / "agents/hooks/rules/write_protected_paths.json", rules / "write_protected_paths.json")
     shutil.copyfile(REPO_ROOT / "agents/hooks/rules/secret_path_policy.json", rules / "secret_path_policy.json")
     (rules / "secret_content_patterns.json").write_text(
         json.dumps(
@@ -28,7 +28,7 @@ def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("AGENT_HARNESS_ROOT", str(root))
-    for name in ("AGENT_HARNESS_ROOTS_POLICY", "AGENT_SECRET_PATH_POLICY", "AGENT_SECRET_CONTENT_PATTERNS"):
+    for name in ("AGENT_WRITE_PROTECTED_PATHS", "AGENT_SECRET_PATH_POLICY", "AGENT_SECRET_CONTENT_PATTERNS"):
         monkeypatch.delenv(name, raising=False)
     return root
 
@@ -114,7 +114,7 @@ def test_harness_defaults_to_home(run_cli: CliRunner, harness: Path, monkeypatch
 @pytest.mark.parametrize(
     "mode,filename,payload",
     [
-        (("harness",), "harness_roots.json", patch_payload("src/main.py")),
+        (("harness",), "write_protected_paths.json", patch_payload("src/main.py")),
         (("paths", "command"), "secret_path_policy.json", {"tool_input": {"command": "cat README.md"}}),
     ],
 )

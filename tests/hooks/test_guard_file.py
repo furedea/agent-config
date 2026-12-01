@@ -10,11 +10,15 @@ from tests.runtime import CliRunner
 SCRIPT = "agents/hooks/guard_file.py"
 
 
+def protected_path(path: str, purpose: str = "harness") -> dict:
+    return {"path": path, "kind": "directory", "purpose": purpose}
+
+
 @pytest.fixture
 def roots_policy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    path = tmp_path / "harness_roots.json"
-    path.write_text(json.dumps({"version": 1, "roots": [{"path": "~/.claude", "kind": "directory"}]}))
-    monkeypatch.setenv("AGENT_HARNESS_ROOTS_POLICY", str(path))
+    path = tmp_path / "write_protected_paths.json"
+    path.write_text(json.dumps({"version": 1, "paths": [protected_path("~/.claude")]}))
+    monkeypatch.setenv("AGENT_WRITE_PROTECTED_PATHS", str(path))
     return path
 
 
@@ -59,6 +63,20 @@ def test_edits_inside_a_harness_root_are_blocked(run_cli: CliRunner, name: str, 
         assert result.stdout == result.stderr == ""
 
 
+@pytest.mark.parametrize("name", ["~/.config/agent-harness/gh/config.yml", "~/.config/agent-harness/gh/hosts.yml"])
+def test_edits_inside_the_agent_gh_config_directory_are_blocked_as_host_owned(run_cli: CliRunner, name: str) -> None:
+    result = run_cli(SCRIPT, "harness", payload={"tool_name": "Write", "tool_input": {"file_path": name}})
+    assert result.returncode == 2
+    assert "gh configuration" in result.stderr
+    assert "agent harness boundary" not in result.stderr
+
+
+@pytest.mark.parametrize("name", ["~/.config/agent-harness/ghost.yml", "~/.config/agent-harness/other/config.yml"])
+def test_edits_beside_the_agent_gh_config_directory_are_not_blocked(run_cli: CliRunner, name: str) -> None:
+    result = run_cli(SCRIPT, "harness", payload={"tool_name": "Write", "tool_input": {"file_path": name}})
+    assert result.returncode == 0
+
+
 def test_an_absolute_path_inside_a_harness_root_is_blocked(run_cli: CliRunner) -> None:
     path = str(Path.home() / ".codex/AGENTS.md")
     result = run_cli(SCRIPT, "harness", payload={"tool_name": "Write", "tool_input": {"file_path": path}})
@@ -77,11 +95,22 @@ def test_the_hook_does_not_read_a_generated_protection_list(run_cli: CliRunner, 
     assert result.returncode == 0
 
 
-def test_invalid_harness_roots_fail_closed(run_cli: CliRunner, roots_policy: Path) -> None:
-    roots_policy.write_text('{"version":1,"roots":[]}')
+@pytest.mark.parametrize(
+    "paths",
+    [
+        [],
+        [{"path": "~/.claude", "kind": "directory"}],
+        [protected_path("~/.claude", "unknown")],
+        [protected_path("")],
+    ],
+)
+def test_an_invalid_write_protection_declaration_fails_closed(
+    run_cli: CliRunner, roots_policy: Path, paths: list
+) -> None:
+    roots_policy.write_text(json.dumps({"version": 1, "paths": paths}))
     result = run_cli(SCRIPT, "harness", payload={"tool_input": {"file_path": "src/main.py"}})
     assert result.returncode == 2
-    assert "invalid harness roots policy" in result.stderr
+    assert "invalid write protection policy" in result.stderr
 
 
 @pytest.fixture
@@ -89,7 +118,7 @@ def temporary_root(tmp_path: Path, roots_policy: Path) -> Path:
     root = tmp_path / "harness"
     (root / "hooks").mkdir(parents=True)
     (tmp_path / "project").mkdir()
-    roots_policy.write_text(json.dumps({"version": 1, "roots": [{"path": str(root), "kind": "directory"}]}))
+    roots_policy.write_text(json.dumps({"version": 1, "paths": [protected_path(str(root))]}))
     return root
 
 

@@ -81,13 +81,11 @@ see [ADR-0003](adr/0003_register_verification_in_native_hooks.md).
     model-rule verdict cache decide what Stop reruns and what is trusted, so only the hooks, which run outside
     the sandbox, write `verification/`, `model-rules/`, `trusted-owners/`, and `audit/` under
     `agent-harness/`. The Claude sandbox keeps `~/.local/state/agent-harness` writable (the editor log lives there),
-    and `agents/claude/settings.json` lists those four directories in `denyWrite`. **That sandbox rule is not in
-    effect yet:** agent-harness replaces `denyWrite` with its own list when it renders the settings
-    ([agent-harness#213](https://github.com/furedea/agent-harness/issues/213)), so until that is fixed a command
-    that names a receipt and writes to it is not stopped. `secret_path_policy.json` already refuses file-tool
-    edits that name the directories, but lets commands and read tools read them,
-    because the agent reads the failure logs. Tools that run outside the sandbox
-    (`excludedCommands`) are not contained by the sandbox rule even then. An unreadable or malformed record is never
+    and `agents/claude/settings.json` lists those four directories in `denyWrite`, which agent-harness keeps when it
+    renders the settings ([agent-harness#213](https://github.com/furedea/agent-harness/issues/213)).
+    `secret_path_policy.json` also refuses file-tool edits that name the directories, but lets commands and read
+    tools read them, because the agent reads the failure logs. Tools that run outside the sandbox
+    (`excludedCommands`) are not contained by the sandbox rule. An unreadable or malformed record is never
     reused: Stop reports `Verification unresolved`.
 - Ended or inactive records expire after seven days. Failure logs are capped at 1 MiB each and
     100 MiB in total.
@@ -204,12 +202,15 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
 
 - Denials are reserved for deny prefixes, forbidden patterns, dangerous Git operations, secret
     policies, and missing verification registration.
-- File tools never write a harness root (`~/.claude`, `~/.codex`, and the others listed in
-    `agents/hooks/rules/harness_roots.json`): each provider's settings deny the roots natively where it has
-    rules, `guard_file.py harness` denies them for every provider, and sandboxed commands write only an
-    allowlist that excludes them. The GitHub hosts and the sandboxed `gh` are declared in the source; the host
-    mints the token and supplies `GH_CONFIG_DIR`; see
-    [ADR-0031](adr/0031_own_the_harness_protection_and_agent_github_policy_in_the_source.md).
+- File tools never write a write-protected path, declared once in `agents/hooks/rules/write_protected_paths.json`:
+    the harness roots (`~/.claude`, `~/.codex`, and the others) and the gh configuration the host mints for agents
+    (`~/.config/agent-harness/gh`). Each provider's settings deny them natively where it has rules,
+    `guard_file.py harness` denies them for every provider, and sandboxed commands write only an allowlist that
+    excludes them; the gh configuration is also in Claude's `denyWrite` and read-only in Codex's `guarded` profile,
+    because the working directory and temporary directories stay writable whatever the allowlist says. The GitHub
+    hosts and the sandboxed `gh` are declared in the source; the host mints the token and supplies `GH_CONFIG_DIR`;
+    see [ADR-0031](adr/0031_own_the_harness_protection_and_agent_github_policy_in_the_source.md) and
+    [ADR-0032](adr/0032_declare_every_write_protected_path_and_trust_a_protected_gh_configuration.md).
 - A command inside an approved family whose form the precise rules do not list, a command the
     static inspection cannot decode, or a tool target outside both the worktree and the session temp
     directories is escalated to the provider's permission prompt instead; see
@@ -228,6 +229,11 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     repository, reversible writes run on repositories whose owner `trusted_owners.json` lists,
     allowlisted review-thread mutations run by node ID, and every other write, every call the guard
     cannot classify, and every body that matches `secret_content_patterns.json` asks.
+- A read beside another command that may write a file or run a program asks, because that command could
+    rewrite gh's configuration or the remotes after the hook read them, unless the read names its repository with
+    a literal `--repo`, `GH_CONFIG_DIR` lies inside a write-protected path declared for the gh configuration, and
+    the provider's sandbox keeps commands out of it (Claude, Codex); see
+    [ADR-0032](adr/0032_declare_every_write_protected_path_and_trust_a_protected_gh_configuration.md).
 - `agent-browser` and `agent-desktop` run outside the sandbox, and their listed forms run without
     a prompt. `file:` and `chrome:` URLs, and terminals, System Settings, and credential apps, are
     denied, and forms that reach logged-in sessions or unnamed targets ask; see

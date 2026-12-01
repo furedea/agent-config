@@ -5,6 +5,7 @@ working directory picks, or another command on the line, still asks. A glob stay
 Between the hook's check and gh's run the files and variables may change (TOCTOU); #181 closes that gap.
 """
 
+import os
 import subprocess
 
 import pytest
@@ -72,5 +73,9 @@ def test_an_unquoted_glob_in_a_read_endpoint_still_asks() -> None:
 
 
 @pytest.mark.usefixtures("furedea_checkout")
-def test_a_repository_option_does_not_skip_a_command_that_may_plant_git_on_path() -> None:
-    assert decide("cp x later/git; gh pr list -R furedea/agent-config") == "ask"
+@pytest.mark.parametrize("program", ["git", "gh"])
+def test_a_repository_option_does_not_skip_a_command_that_may_plant_a_program_on_path(
+    monkeypatch: pytest.MonkeyPatch, program: str
+) -> None:
+    monkeypatch.setenv("PATH", os.pathsep.join(["later", os.environ["PATH"]]))
+    assert decide(f"cp x later/{program}; gh pr list -R furedea/agent-config") == "ask"

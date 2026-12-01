@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "paths": [
+    { "path": "~/.claude", "kind": "directory", "purpose": "harness" },
+    { "path": "~/.codex", "kind": "directory", "purpose": "harness" },
+    { "path": "~/.devin", "kind": "directory", "purpose": "harness" },
+    { "path": "~/.config/devin/config.json", "kind": "file", "purpose": "harness" },
+    { "path": "~/.hermes", "kind": "directory", "purpose": "harness" },
+    { "path": "~/.pi", "kind": "directory", "purpose": "harness" },
+    { "path": "~/.dsh", "kind": "directory", "purpose": "harness" },
+    { "path": "~/.gemini/config", "kind": "directory", "purpose": "harness" },
+    { "path": "~/.gemini/antigravity-cli/settings.json", "kind": "file", "purpose": "harness" },
+    { "path": "~/.config/agent-harness/gh", "kind": "directory", "purpose": "gh-config" }
+  ]
+}

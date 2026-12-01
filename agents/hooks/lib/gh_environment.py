@@ -154,15 +154,16 @@ def _gh_config_problem() -> str:
 def config_is_protected(protected: write_protected_paths.WriteProtectedPaths) -> bool:
     """Whether gh reads its configuration only from where no agent can write: GH_CONFIG_DIR inside a declared path.
 
-    An unset GH_CONFIG_DIR leaves gh in XDG_CONFIG_HOME or ~/.config, and a relative one moves with a cd. Each
-    file gh reads there must also resolve inside, so a link cannot send gh to a file another command writes.
+    An unset GH_CONFIG_DIR leaves gh in XDG_CONFIG_HOME or ~/.config, and a relative one moves with a cd. The
+    directory must exist, since a sandbox may not deny writes to a missing path, and each file gh reads there must
+    also resolve inside, so a link cannot send gh to a file another command writes.
     """
     value = os.environ.get("GH_CONFIG_DIR", "")
     if not Path(value).is_absolute():
         return False
     directory = Path(value)
     present = [path for path in (directory / name for name in GH_CONFIG_FILES) if path.is_symlink() or path.exists()]
-    return protected.hold(directory) and all(protected.hold(path) for path in present)
+    return directory.is_dir() and protected.hold(directory) and all(protected.hold(path) for path in present)
 
 
 def _gh_config_value(key: str) -> str | None:

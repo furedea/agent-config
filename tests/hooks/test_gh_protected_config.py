@@ -79,6 +79,14 @@ def test_a_relative_gh_config_directory_still_asks(protected: Path, monkeypatch:
     assert decide("git fetch -q origin && gh issue list --repo furedea/agent-config") == "ask"
 
 
+def test_a_declared_gh_config_directory_that_does_not_exist_yet_still_asks(
+    protected: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sandbox may not deny writes to a missing path, so another command could create it with a socket."""
+    monkeypatch.setenv("GH_CONFIG_DIR", str(protected / "missing"))
+    assert decide("git fetch -q origin && gh issue list --repo furedea/agent-config") == "ask"
+
+
 def test_a_gh_config_file_linked_out_of_the_declaration_still_asks(
     protected: Path, tmp_path_factory: pytest.TempPathFactory
 ) -> None:

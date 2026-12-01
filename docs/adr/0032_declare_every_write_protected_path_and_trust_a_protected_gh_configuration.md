@@ -36,7 +36,7 @@ would make each of them read two lists that tests must keep aligned. The purpose
 root changes in this source, the gh configuration on the host.
 
 - The gh guard runs a read that names its repository with a literal `--repo` beside another command when
-    `GH_CONFIG_DIR` is absolute and its real location, and that of each `config.yml` and `hosts.yml` in it, lies inside
+    `GH_CONFIG_DIR` is absolute, exists, and its real location, and that of each `config.yml` and `hosts.yml` in it, lies inside
     a declared path as written. Everything else gh reads for such a call comes from variables, which the line can
     change only by an assignment that still asks; `_read_host_problem` lists the vectors and
     `tests/hooks/test_gh_protected_config.py` holds them.

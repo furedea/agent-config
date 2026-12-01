@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/furedea/agent-config/compare/v0.6.0...v0.7.0) (2026-12-01)
+
+
+### Features
+
+* **settings:** protect the agent gh config directory and let the gh guard rely on it ([#290](https://github.com/furedea/agent-config/issues/290)) ([8dbb4bf](https://github.com/furedea/agent-config/commit/8dbb4bf540b5ebdee074479f5e0f9b3c392c1525))
+
 ## [0.6.0](https://github.com/furedea/agent-config/compare/v0.5.1...v0.6.0) (2026-12-01)
 
 

@@ -18,8 +18,9 @@ guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 gh_environment = sys.modules["command_objections"].gh_policy.gh_environment
 pytestmark = pytest.mark.usefixtures("plain_gh_environment", "furedea_checkout")
 
+FETCH_THEN_READ = "git fetch -q origin && gh issue list --repo furedea/agent-config"
 JOINED_READS = [
-    pytest.param("git fetch -q origin && gh issue list --repo furedea/agent-config", id="git fetch"),
+    pytest.param(FETCH_THEN_READ, id="git fetch"),
     pytest.param("nix eval --raw .#x; gh pr view 12 --repo furedea/agent-config", id="nix eval"),
     pytest.param("cd $TMPDIR && gh pr view 1 --repo furedea/agent-config --json body", id="cd to a run-time path"),
 ]
@@ -69,14 +70,14 @@ def test_an_unset_gh_config_directory_still_asks(
     """gh then reads XDG_CONFIG_HOME/gh or ~/.config/gh, which no declaration keeps from the agent."""
     monkeypatch.delenv("GH_CONFIG_DIR")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg")))
-    assert decide("git fetch -q origin && gh issue list --repo furedea/agent-config") == "ask"
+    assert decide(FETCH_THEN_READ) == "ask"
 
 
 def test_a_relative_gh_config_directory_still_asks(protected: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A cd on the line moves the directory a relative GH_CONFIG_DIR names."""
     monkeypatch.chdir(protected.parent)
     monkeypatch.setenv("GH_CONFIG_DIR", "gh")
-    assert decide("git fetch -q origin && gh issue list --repo furedea/agent-config") == "ask"
+    assert decide(FETCH_THEN_READ) == "ask"
 
 
 def test_a_declared_gh_config_directory_that_does_not_exist_yet_still_asks(
@@ -84,7 +85,7 @@ def test_a_declared_gh_config_directory_that_does_not_exist_yet_still_asks(
 ) -> None:
     """A sandbox may not deny writes to a missing path, so another command could create it with a socket."""
     monkeypatch.setenv("GH_CONFIG_DIR", str(protected / "missing"))
-    assert decide("git fetch -q origin && gh issue list --repo furedea/agent-config") == "ask"
+    assert decide(FETCH_THEN_READ) == "ask"
 
 
 def test_a_gh_config_file_linked_out_of_the_declaration_still_asks(
@@ -95,7 +96,7 @@ def test_a_gh_config_file_linked_out_of_the_declaration_still_asks(
     outside.write_text("git_protocol: https\n")
     (protected / "config.yml").unlink()
     (protected / "config.yml").symlink_to(outside)
-    assert decide("git fetch -q origin && gh issue list --repo furedea/agent-config") == "ask"
+    assert decide(FETCH_THEN_READ) == "ask"
 
 
 def test_a_declared_gh_config_directory_that_links_elsewhere_still_asks(
@@ -110,7 +111,7 @@ def test_a_declared_gh_config_directory_that_links_elsewhere_still_asks(
     entry = {"path": str(link), "kind": "directory", "purpose": "gh-config"}
     declaration.write_text(json.dumps({"version": 1, "paths": [entry]}))
     monkeypatch.setenv("GH_CONFIG_DIR", str(link))
-    assert decide("git fetch -q origin && gh issue list --repo furedea/agent-config") == "ask"
+    assert decide(FETCH_THEN_READ) == "ask"
 
 
 @pytest.mark.usefixtures("protected")

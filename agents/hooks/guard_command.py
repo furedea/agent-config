@@ -23,6 +23,7 @@ import automation_paths
 import command_objections
 import command_policy
 import foreign_shell_policy
+import gh_catalog
 import gh_command_line
 import gh_policy
 import hc_terminal
@@ -33,6 +34,7 @@ import removal_paths
 import shell_syntax
 import t3_thread
 import trusted_owners
+import write_protected_paths
 from hook_decision import Verdict
 
 
@@ -95,11 +97,12 @@ def policies(kind: str, directory: Path) -> Policy:
 
 
 def gh_rules(directory: Path) -> gh_policy.GhRules:
-    """The gh policy table, trusted owners, and secret patterns the gh judgement reads."""
-    return gh_policy.load(
-        Path(os.environ.get("AGENT_GH_POLICY", str(directory / "rules/gh_policy.json"))),
-        trusted_owners_path(directory),
+    """The gh policy table, trusted owners, secret patterns, and write-protected paths the gh judgement reads."""
+    return gh_policy.GhRules(
+        gh_catalog.load(Path(os.environ.get("AGENT_GH_POLICY", str(directory / "rules/gh_policy.json")))),
+        trusted_owners.load(trusted_owners_path(directory)),
         Path(os.environ.get("AGENT_SECRET_CONTENT_PATTERNS", str(directory / "rules/secret_content_patterns.json"))),
+        write_protected_paths.load(write_protected_paths.declaration(directory)),
     )
 
 

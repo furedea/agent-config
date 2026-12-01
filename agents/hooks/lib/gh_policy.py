@@ -10,7 +10,6 @@ import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-import gh_catalog
 import gh_environment
 import gh_invocation
 import gh_options
@@ -19,6 +18,7 @@ import hook_decision
 import secret_content
 import shell_syntax
 import trusted_owners
+import write_protected_paths
 from gh_catalog import Catalog, Effect, TargetClass
 from gh_command_line import (
     QUOTED_HEREDOC,
@@ -60,13 +60,10 @@ class GhRules:
     catalog: Catalog
     trusted: trusted_owners.TrustedOwners
     secret_patterns: Path
+    # The paths no agent can write, where a gh configuration directory is out of reach of the line.
+    protected: write_protected_paths.WriteProtectedPaths
     # A trusted project's listing rule covers the call: the table's classification and grants do not apply.
     listed: bool = False
-
-
-def load(path: Path, trusted: Path, secret_patterns: Path) -> GhRules:
-    """Load the policy table and trusted owners at the boundary."""
-    return GhRules(gh_catalog.load(path), trusted_owners.load(trusted), secret_patterns)
 
 
 def verdict(candidate: shell_syntax.Command, line: CommandLine, rules: GhRules) -> Verdict:
@@ -143,7 +140,7 @@ def _ask(reason: str, preview: str, operation: str = "") -> Verdict:
 def _ungranted(call: GhCall, line: CommandLine, rules: GhRules) -> str:
     """Why no grant allows the call where it acts, or an empty string when one does."""
     if call.reads_working_repository:
-        if problem := _read_host_problem(call, line):
+        if problem := _read_host_problem(call, line, rules.protected):
             return problem
     target = _target(call, line, rules.trusted)
     granted = rules.listed or all(rules.catalog.grant(target, operation, call.effect) for operation in call.operations)
@@ -154,20 +151,22 @@ def _ungranted(call: GhCall, line: CommandLine, rules: GhRules) -> str:
     return _file_problem(call, line)
 
 
-def _read_host_problem(call: GhCall, line: CommandLine) -> str:
+def _read_host_problem(call: GhCall, line: CommandLine, protected: write_protected_paths.WriteProtectedPaths) -> str:
     """Why the host a read reaches cannot be settled before the call, or an empty string.
 
-    A literal --repo OWNER/REPO names no host: gh takes GH_HOST or the default host of its configuration.
-    Another command on the line that may write a file or run a program can rewrite that configuration, or the
-    remotes, after the hook has read them, so --repo does not settle the host there (#282); only a line of
-    commands that write nothing does.
+    A literal --repo OWNER/REPO names no host: gh takes GH_HOST or the default host of its configuration, and
+    the configuration's `http_unix_socket` sends gh's HTTP traffic, the token included, to a local socket
+    whatever the host is (#282). Another command on the line that may write a file or run a program can rewrite
+    that configuration, or the remotes, after the hook has read them. So beside such a command only a --repo read
+    whose configuration no agent can write passes (#289); everything else it reads for that call comes from the
+    environment, which the line could change only by an assignment that already asks:
 
-    Pinning GH_HOST=github.com would settle the host, since go-gh's DefaultHost reads GH_HOST before the
-    configuration. It would not settle the request: the configuration's `http_unix_socket` sends gh's HTTP
-    traffic, the token included, to a local socket whatever the host is. So a pinned host alone does not let a
-    --repo read share a line with a command that may rewrite the configuration.
+    - GH_HOST, GH_REPO, GH_CONFIG_DIR, HOME, XDG_CONFIG_HOME, proxies, and CA bundles are variables.
+    - Aliases, the pager, and `http_unix_socket` live in config.yml and hosts.yml, inside the protected directory.
+    - The working directory's remotes and git configuration are not read once --repo names the repository.
+    - Extensions cannot shadow a built-in command, and the state and cache directories choose no host.
     """
-    if line.changes_directory:
+    if line.changes_directory and not (call.names_repository and gh_environment.config_is_protected(protected)):
         return LINE_READ_REASON
     if not (call.names_repository or _remotes_on_github()):
         return "reads a repository whose host the working directory's remotes may not keep on github.com"

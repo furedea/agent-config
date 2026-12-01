@@ -489,14 +489,18 @@
     "tests/hooks/test_gh_targets.py",
     "tests/hooks/test_gh_config.py",
     "tests/hooks/test_gh_round_fixes.py",
-    "tests/hooks/test_gh_run_time_body_files.py"
+    "tests/hooks/test_gh_run_time_body_files.py",
+    "tests/hooks/test_gh_protected_config.py",
+    "tests/hooks/test_gh_line_asks.py"
   ],
   "agents/hooks/lib/gh_environment.py": [
     "tests/hooks/test_gh_targets.py",
     "tests/hooks/test_gh_config.py",
     "tests/hooks/test_gh_environment.py",
     "tests/hooks/test_gh_effects.py",
-    "tests/hooks/test_gh_round_fixes.py"
+    "tests/hooks/test_gh_round_fixes.py",
+    "tests/hooks/test_gh_protected_config.py",
+    "tests/hooks/test_gh_line_asks.py"
   ],
   "agents/hooks/lib/graphql_document.py": [
     "tests/hooks/test_graphql_document.py",
@@ -541,5 +545,17 @@
     "tests/hooks/test_gh_environment.py",
     "tests/hooks/test_gh_targets.py",
     "tests/hooks/test_gh_environment.py"
+  ],
+  "agents/hooks/rules/write_protected_paths.json": [
+    "tests/test_harness_protection.py",
+    "tests/hooks/test_guard_file.py",
+    "tests/hooks/test_gh_protected_config.py",
+    "tests/hooks/test_gh_line_asks.py"
+  ],
+  "agents/hooks/lib/write_protected_paths.py": [
+    "tests/test_harness_protection.py",
+    "tests/hooks/test_guard_file.py",
+    "tests/hooks/test_gh_protected_config.py",
+    "tests/hooks/test_gh_line_asks.py"
   ]
 }

@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 import gh_repository
+import write_protected_paths
 from gh_command_line import (
     PROGRAM,
     CommandLine,
@@ -42,6 +43,8 @@ LFS_FILTER = re.compile(r"filter\.lfs\.(?:smudge git-lfs smudge -- %f|process gi
 BOOLEAN_FSMONITOR = re.compile(r"core\.fsmonitor (?:true|false|yes|no|on|off|1|0)?", re.IGNORECASE)
 # The only http_unix_socket line gh's configuration may hold: the key with an empty value, at any level.
 EMPTY_UNIX_SOCKET = re.compile(r"""\s*http_unix_socket:\s*(?:""|'')?\s*(?:#.*)?""")
+# The files gh reads from its configuration directory.
+GH_CONFIG_FILES = ("config.yml", "hosts.yml")
 KNOWN_PAGERS = frozenset({"less", "more", "cat"})
 PAGER_FLAGS = re.compile(r"-[A-Za-z]+")
 # less runs these as input filters or reads key bindings from them, and +cmd in LESS runs a command.
@@ -131,7 +134,7 @@ def _gh_config_problem() -> str:
     directory = Path(os.environ.get("GH_CONFIG_DIR") or Path(xdg) / "gh").absolute()
     if in_agent_roots(directory) or in_agent_roots(directory.resolve()):
         return "gh reads its configuration from a directory the agent can write"
-    for name in ("config.yml", "hosts.yml"):
+    for name in GH_CONFIG_FILES:
         if in_agent_roots((directory / name).resolve()):
             return f"gh's {name} links into a directory the agent can write"
         try:
@@ -146,6 +149,20 @@ def _gh_config_problem() -> str:
     if _gh_config_value("http_unix_socket") != "":
         return "gh's configuration sends its requests through a Unix socket, or cannot be read"
     return ""
+
+
+def config_is_protected(protected: write_protected_paths.WriteProtectedPaths) -> bool:
+    """Whether gh reads its configuration only from where no agent can write: GH_CONFIG_DIR inside a declared path.
+
+    An unset GH_CONFIG_DIR leaves gh in XDG_CONFIG_HOME or ~/.config, and a relative one moves with a cd. Each
+    file gh reads there must also resolve inside, so a link cannot send gh to a file another command writes.
+    """
+    value = os.environ.get("GH_CONFIG_DIR", "")
+    if not Path(value).is_absolute():
+        return False
+    directory = Path(value)
+    present = [path for path in (directory / name for name in GH_CONFIG_FILES) if path.is_symlink() or path.exists()]
+    return protected.hold(directory) and all(protected.hold(path) for path in present)
 
 
 def _gh_config_value(key: str) -> str | None:

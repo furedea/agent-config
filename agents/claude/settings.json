@@ -30,7 +30,8 @@
       "Edit(~/.pi/**)",
       "Edit(~/.dsh/**)",
       "Edit(~/.gemini/config/**)",
-      "Edit(~/.gemini/antigravity-cli/settings.json)"
+      "Edit(~/.gemini/antigravity-cli/settings.json)",
+      "Edit(~/.config/agent-harness/gh/**)"
     ]
   },
   "model": "opus",
@@ -97,6 +98,7 @@
         "~/.local/state/agent-harness/model-rules",
         "~/.local/state/agent-harness/trusted-owners",
         "~/.local/state/agent-harness/audit",
+        "~/.config/agent-harness/gh",
         "~/**/.git/hooks",
         "~/**/.git/config",
         "~/**/.git/worktrees/*/config.worktree"

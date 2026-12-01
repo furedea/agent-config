@@ -3,6 +3,9 @@ status: accepted
 date: 2026-11-29
 supersedes: [ADR-0013]
 related: [ADR-0008, ADR-0011]
+partly-superseded-by: [ADR-0032]
+amended:
+  - "2026-12-01: the harness roots moved into write_protected_paths.json beside the agent gh configuration, which the gh guard trusts (ADR-0032)"
 ---
 
 # Own the harness protection and the agent GitHub policy in the source

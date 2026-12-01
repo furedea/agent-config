@@ -1,4 +1,4 @@
-"""Each provider's own settings keep agents out of the harness roots and let gh use the agent token."""
+"""Each provider's own settings keep agents out of the write-protected paths and let gh use the agent token."""
 
 import json
 import tomllib
@@ -10,7 +10,7 @@ from tests.runtime import REPO_ROOT, load_script_module
 
 secret_paths = load_script_module("agents/hooks/lib/secret_path_policy.py", "secret_path_policy")
 SECRET_RULES = secret_paths.load(REPO_ROOT / "agents/hooks/rules/secret_path_policy.json")
-ROOTS = json.loads((REPO_ROOT / "agents/hooks/rules/harness_roots.json").read_text())["roots"]
+ROOTS = json.loads((REPO_ROOT / "agents/hooks/rules/write_protected_paths.json").read_text())["paths"]
 # The secret mounts of NixOS and its secret managers, which agy may otherwise read under /run.
 RUN_SECRETS = (
     "/run/credentials",
@@ -41,11 +41,12 @@ def overlaps(path: str, root: str) -> bool:
     return first == second or first.is_relative_to(second) or second.is_relative_to(first)
 
 
-def test_every_harness_root_is_a_home_path_of_a_known_kind() -> None:
+def test_every_write_protected_path_is_a_home_path_of_a_known_kind_and_purpose() -> None:
     assert ROOTS
     for root in ROOTS:
         assert root["path"].startswith("~/")
         assert root["kind"] in {"directory", "file"}
+        assert root["purpose"] in {"harness", "gh-config"}
 
 
 @pytest.mark.parametrize(
@@ -63,19 +64,31 @@ def test_every_harness_root_is_a_home_path_of_a_known_kind() -> None:
     ],
 )
 def test_every_harness_the_source_installs_has_a_root(path: str) -> None:
-    assert path in {root["path"] for root in ROOTS}
+    assert {"path": path, "purpose": "harness"}.items() <= next(root for root in ROOTS if root["path"] == path).items()
 
 
-def test_claude_file_tools_cannot_write_any_harness_root() -> None:
+def test_the_agent_gh_config_directory_the_host_supplies_is_write_protected() -> None:
+    """An agent that wrote gh's config.yml could add an alias or http_unix_socket the gh guard never sees."""
+    entry = {"path": "~/.config/agent-harness/gh", "kind": "directory", "purpose": "gh-config"}
+    assert entry in ROOTS
+
+
+def test_claude_file_tools_cannot_write_any_protected_path() -> None:
     deny = set(claude_settings()["permissions"]["deny"])
     for root in ROOTS:
         rule = f"Edit({root['path']}/**)" if root["kind"] == "directory" else f"Edit({root['path']})"
         assert rule in deny
 
 
-def test_claude_sandboxed_commands_cannot_write_any_harness_root() -> None:
+def test_claude_sandboxed_commands_cannot_write_any_protected_path() -> None:
     writable = claude_settings()["sandbox"]["filesystem"]["allowWrite"]
     assert [(path, root["path"]) for path in writable for root in ROOTS if overlaps(path, root["path"])] == []
+
+
+def test_claude_sandboxed_commands_cannot_write_the_gh_config_even_from_the_working_directory() -> None:
+    """The sandbox always writes the working directory and TMPDIR, so the allowlist alone would not keep it out."""
+    deny = claude_settings()["sandbox"]["filesystem"]["denyWrite"]
+    assert {root["path"] for root in ROOTS if root["purpose"] == "gh-config"} <= set(deny)
 
 
 def test_codex_runs_every_command_in_the_guarded_profile() -> None:
@@ -92,7 +105,7 @@ def test_codex_writes_only_where_claude_sandboxed_commands_write() -> None:
     assert writable == {":tmpdir", ":slash_tmp", *claude_settings()["sandbox"]["filesystem"]["allowWrite"]}
 
 
-def test_codex_commands_cannot_write_any_harness_root() -> None:
+def test_codex_commands_cannot_write_any_protected_path() -> None:
     filesystem = codex_config()["permissions"]["guarded"]["filesystem"]
     writable = [path for path, access in filesystem.items() if access == "write" and not path.startswith(":")]
     assert [(path, root["path"]) for path in writable for root in ROOTS if overlaps(path, root["path"])] == []
@@ -102,7 +115,7 @@ def test_codex_guarded_commands_reach_the_network() -> None:
     assert codex_config()["permissions"]["guarded"]["network"]["enabled"] is True
 
 
-def test_antigravity_tools_cannot_write_any_harness_root() -> None:
+def test_antigravity_tools_cannot_write_any_protected_path() -> None:
     deny = set(antigravity_settings()["permissions"]["deny"])
     assert {f"write_file({root['path']})" for root in ROOTS} <= deny
 

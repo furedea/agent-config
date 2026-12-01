@@ -21,6 +21,7 @@ from gh_command_line import (
     in_agent_roots,
     is_system_program,
 )
+from write_protected_paths import Purpose
 
 GITHUB_HOST = "github.com"
 REMOTE_LOOKUP_TIMEOUT_SECONDS = 5
@@ -152,7 +153,7 @@ def _gh_config_problem() -> str:
 
 
 def config_is_protected(protected: write_protected_paths.WriteProtectedPaths) -> bool:
-    """Whether gh reads its configuration only from where no agent can write: GH_CONFIG_DIR inside a declared path.
+    """Whether gh reads its configuration only from where no agent can write: GH_CONFIG_DIR in a gh-config path.
 
     An unset GH_CONFIG_DIR leaves gh in XDG_CONFIG_HOME or ~/.config, and a relative one moves with a cd. The
     directory must exist, since a sandbox may not deny writes to a missing path, and each file gh reads there must
@@ -163,7 +164,8 @@ def config_is_protected(protected: write_protected_paths.WriteProtectedPaths) ->
         return False
     directory = Path(value)
     present = [path for path in (directory / name for name in GH_CONFIG_FILES) if path.is_symlink() or path.exists()]
-    return directory.is_dir() and protected.hold(directory) and all(protected.hold(path) for path in present)
+    # Only the gh configuration is denied to sandboxed commands of every provider; a harness root is not.
+    return directory.is_dir() and all(protected.hold(path, Purpose.GH_CONFIG) for path in (directory, *present))
 
 
 def _gh_config_value(key: str) -> str | None:

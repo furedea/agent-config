@@ -59,9 +59,9 @@ class WriteProtectedPaths:
         """The first declared path a write to the target would land in, read either way."""
         return next((entry for entry in self.entries if entry.covers(target)), None)
 
-    def hold(self, target: Path) -> bool:
-        """Whether the target's real location lies inside a declared path, so no agent can write it there."""
-        return any(entry.holds(target) for entry in self.entries)
+    def hold(self, target: Path, purpose: Purpose) -> bool:
+        """Whether the target's real location lies inside a path declared for the purpose."""
+        return any(entry.purpose is purpose and entry.holds(target) for entry in self.entries)
 
 
 def declaration(directory: Path) -> Path:

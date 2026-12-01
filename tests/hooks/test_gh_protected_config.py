@@ -88,6 +88,14 @@ def test_a_declared_gh_config_directory_that_does_not_exist_yet_still_asks(
     assert decide(FETCH_THEN_READ) == "ask"
 
 
+def test_a_gh_config_directory_inside_a_harness_root_still_asks(protected: Path) -> None:
+    """Only the gh configuration is denied to sandboxed commands; hook-only providers' shells may write a root."""
+    declaration = protected.parent / "write_protected_paths.json"
+    entry = {"path": str(protected), "kind": "directory", "purpose": "harness"}
+    declaration.write_text(json.dumps({"version": 1, "paths": [entry]}))
+    assert decide(FETCH_THEN_READ) == "ask"
+
+
 def test_a_gh_config_file_linked_out_of_the_declaration_still_asks(
     protected: Path, tmp_path_factory: pytest.TempPathFactory
 ) -> None:

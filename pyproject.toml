@@ -127,7 +127,7 @@ exclude-newer = "1 week"
 
 [dependency-groups]
 lint = [
-  "ruff==0.17.0",
+  "ruff==0.17.6",
 ]
 typecheck = [
   "adr-check",

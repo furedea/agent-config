@@ -28,18 +28,22 @@ T3 Code", because the guarantee has to sit in settings and code, not in a senten
     upgrades T3 and not CI; an installed `t3` whose bundle cannot be read fails it.
 - The bootstrap script keeps these denials when the host's `claude_settings_override.json` replaces the `deny`
     array.
-- Codex is not covered: T3 sets `disabled_tools` of `mcp_servers.t3-code` for each thread, and that value replaces
-    any `disabled_tools` in `config.toml`. The Codex side stays open until the Issue settles another way.
+- T3 lanes use Claude only, for now. Codex cannot be bound: T3 sets `disabled_tools` of `mcp_servers.t3-code` for each
+    thread at run time, and that value replaces any `disabled_tools` in `config.toml`, so the user-credential GitHub
+    write tools cannot be disabled for it. Codex also cannot write to git in its sandbox today, so it does not work as an
+    implementation lane either.
 
 Prose only was rejected because it is not enforced. Waiting for T3 was rejected because it leaves the path open
-meanwhile; the request to pingdotgg/t3code stays, and this decision is dropped when T3 separates the login.
+meanwhile; no request is made to pingdotgg/t3code, and this decision is revisited if T3 separates the login or lets
+user config disable the tools of the server it injects.
 
 ### Consequences
 
 - Good, because a lane cannot create, merge, or approve as the user, and a new T3 tool cannot be used unclassified.
 - Bad, because a lane cannot use T3's PR tools for writes and uses `gh`, and every T3 upgrade may need a
     classification.
-- Bad, because Codex lanes can still call the denied tools until a separate decision.
+- Bad, because Codex cannot be used for T3 lanes until the tools can be disabled for it and its git writes work.
 
-Related: [ADR-0031](0031_own_the_harness_protection_and_agent_github_policy_in_the_source.md),
+Related: [ADR-0035](0035_carry_lanes_only_on_t3_code_and_drop_herdr.md),
+[ADR-0031](0031_own_the_harness_protection_and_agent_github_policy_in_the_source.md),
 [ADR-0028](0028_hand_approved_lanes_to_t3_code_threads.md).

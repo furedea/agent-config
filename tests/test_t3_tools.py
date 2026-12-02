@@ -13,6 +13,8 @@ POLICY = json.loads((REPO_ROOT / "agents/t3_tools.json").read_text())
 CLAUDE_PERMISSIONS = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["permissions"]
 SERVER_PREFIX = f"mcp__{POLICY['server']}__"
 TOOL_NAME_PATTERN = re.compile(r"^\t([a-z][a-z0-9_]*): tool\(\[", re.MULTILINE)
+DENIED = "denied"
+ALLOWED = "allowed"
 TOOLS_TABLE_START = "const T3_MCP_TOOLS = {"
 TOOLS_TABLE_END = "const T3_MCP_TOOL_NAMES"
 
@@ -22,7 +24,7 @@ def grouped(decision: str) -> list[str]:
 
 
 def classified_tools() -> list[str]:
-    return grouped("denied") + grouped("allowed")
+    return grouped(DENIED) + grouped(ALLOWED)
 
 
 def installed_t3_tool_names() -> set[str]:
@@ -45,11 +47,11 @@ def test_every_classified_tool_has_exactly_one_decision() -> None:
 
 def test_claude_denies_exactly_the_denied_t3_tools() -> None:
     denied = {rule for rule in CLAUDE_PERMISSIONS["deny"] if rule.startswith(SERVER_PREFIX)}
-    assert denied == {SERVER_PREFIX + tool for tool in grouped("denied")}
+    assert denied == {SERVER_PREFIX + tool for tool in grouped(DENIED)}
 
 
 def test_claude_denies_no_t3_tool_it_allows() -> None:
-    allowed = {SERVER_PREFIX + tool for tool in grouped("allowed")}
+    allowed = {SERVER_PREFIX + tool for tool in grouped(ALLOWED)}
     assert allowed.isdisjoint(CLAUDE_PERMISSIONS["deny"])
 
 
@@ -73,7 +75,7 @@ def test_lanes_cannot_write_to_github_as_the_user(tool: str) -> None:
 
 @pytest.mark.parametrize("tool", ["watch_pull_request", "pull_request_read", "ci_logs", "send_to_user"])
 def test_lanes_keep_reading_watching_and_notifying(tool: str) -> None:
-    assert tool in grouped("allowed")
+    assert tool in grouped(ALLOWED)
 
 
 def test_every_tool_the_installed_t3_exposes_is_classified() -> None:

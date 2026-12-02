@@ -75,7 +75,11 @@
     "tests/hooks/test_cleanup_worktrees_trust.py",
     "tests/test_command_permission_sync.py",
     "tests/test_hook_generation.py",
-    "tests/codex/test_config.py"
+    "tests/codex/test_config.py",
+    "tests/test_t3_tools.py"
+  ],
+  "agents/t3_tools.json": [
+    "tests/test_t3_tools.py"
   ],
   "agents/codex/config.toml": [
     "tests/test_notification.py",

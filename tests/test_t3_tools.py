@@ -25,22 +25,17 @@ def classified_tools() -> list[str]:
     return grouped("denied") + grouped("allowed")
 
 
-def installed_t3_tool_names() -> set[str] | None:
-    """Read the tool table from the installed T3 Code server bundle, or None when it is not found."""
+def installed_t3_tool_names() -> set[str]:
+    """Read the tool table from the installed T3 Code server bundle; fail when `t3` is there but unreadable."""
     executable = shutil.which("t3")
-    if executable is None:
-        return None
+    assert executable is not None
     completions = Path(executable).resolve().parents[1] / "share/zsh/site-functions/_t3"
-    if not completions.exists():
-        return None
     package = completions.resolve().parents[3]
-    bundles = list((package / "libexec/t3code/apps/server/dist").glob("WorkflowStore-*.mjs"))
-    for bundle in bundles:
-        source = bundle.read_text()
-        if TOOLS_TABLE_START in source:
-            table = source.split(TOOLS_TABLE_START, 1)[1].split(TOOLS_TABLE_END, 1)[0]
-            return set(TOOL_NAME_PATTERN.findall(table))
-    return None
+    bundles = (package / "libexec/t3code/apps/server/dist").glob("WorkflowStore-*.mjs")
+    sources = [source for source in (bundle.read_text() for bundle in bundles) if TOOLS_TABLE_START in source]
+    assert sources, "the T3 Code bundle layout changed; update installed_t3_tool_names"
+    table = sources[0].split(TOOLS_TABLE_START, 1)[1].split(TOOLS_TABLE_END, 1)[0]
+    return set(TOOL_NAME_PATTERN.findall(table))
 
 
 def test_every_classified_tool_has_exactly_one_decision() -> None:
@@ -82,8 +77,8 @@ def test_lanes_keep_reading_watching_and_notifying(tool: str) -> None:
 
 
 def test_every_tool_the_installed_t3_exposes_is_classified() -> None:
+    if shutil.which("t3") is None:
+        pytest.skip("T3 Code is not installed here; compare agents/t3_tools.json by hand when upgrading T3")
     installed = installed_t3_tool_names()
-    if installed is None:
-        pytest.skip("the installed T3 Code bundle is not readable; update agents/t3_tools.json by hand")
     classified = set(classified_tools())
     assert (installed - classified, classified - installed) == (set(), set())

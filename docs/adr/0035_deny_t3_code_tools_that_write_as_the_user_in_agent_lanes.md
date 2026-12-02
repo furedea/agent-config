@@ -24,7 +24,10 @@ T3 Code", because the guarantee has to sit in settings and code, not in a senten
     and preview stay allowed.
 - Claude's `permissions.deny` lists the denied tools as `mcp__t3-code__<tool>`; a test keeps the two equal.
 - A test reads the tool table of the installed T3 Code and fails for an unclassified or removed tool, so a T3 upgrade
-    has to be classified before it is used. It skips when the bundle is not readable.
+    has to be classified before it is used. It skips only when `t3` is not installed, so it protects the host that
+    upgrades T3 and not CI; an installed `t3` whose bundle cannot be read fails it.
+- The bootstrap script keeps these denials when the host's `claude_settings_override.json` replaces the `deny`
+    array.
 - Codex is not covered: T3 sets `disabled_tools` of `mcp_servers.t3-code` for each thread, and that value replaces
     any `disabled_tools` in `config.toml`. The Codex side stays open until the Issue settles another way.
 

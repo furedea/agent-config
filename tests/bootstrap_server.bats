@@ -390,13 +390,13 @@ PY
 
 @test "preserves settings Claude Code added while generated keys win" {
   mkdir -p "$HOME_DIR/.claude"
-  printf '%s\n' '{"model":"stale","permissions":{"allow":["Bash(ls)"]}}' >|"$HOME_DIR/.claude/settings.json"
+  printf '%s\n' '{"model":"stale","outputStyle":"concise"}' >|"$HOME_DIR/.claude/settings.json"
 
   run bootstrap_server
 
   [ "$status" -eq 0 ]
   [ "$(jq -r '.model' "$HOME_DIR/.claude/settings.json")" = "fable" ]
-  [ "$(jq -r '.permissions.allow[0]' "$HOME_DIR/.claude/settings.json")" = "Bash(ls)" ]
+  [ "$(jq -r '.outputStyle' "$HOME_DIR/.claude/settings.json")" = "concise" ]
 }
 
 @test "preserves keys Devin added to its config while generated keys win" {
@@ -492,8 +492,22 @@ PY
   [ "$status" -eq 0 ]
   local _settings="$HOME_DIR/.claude/settings.json"
   [ "$(jq -c '.sandbox.network.allowedDomains' "$_settings")" = '["example.com","github.com","api.github.com"]' ]
-  [ "$(jq -c '.permissions.deny' "$_settings")" = '["Read(~/notes)","Read(/'"$HOME_DIR"'/app.pem)"]' ]
+  [ "$(jq -c '[.permissions.deny[] | select(startswith("mcp__t3-code__") | not)]' "$_settings")" = '["Read(~/notes)","Read(/'"$HOME_DIR"'/app.pem)"]' ]
   [ "$(jq -c '.sandbox.filesystem.denyRead' "$_settings")" = '["~/notes","'"$HOME_DIR"'/app.pem"]' ]
+}
+
+@test "keeps the T3 Code tool denials over the host settings override" {
+  write_host_env 'AGENT_GITHUB_APP_ID=123' "AGENT_GITHUB_APP_PRIVATE_KEY=$HOME_DIR/app.pem"
+  printf '%s\n' '{"permissions":{"deny":["Read(~/notes)"]}}' \
+    >|"$HOME_DIR/.config/agent-config/claude_settings_override.json"
+
+  run bootstrap_server
+
+  [ "$status" -eq 0 ]
+  local _settings="$HOME_DIR/.claude/settings.json"
+  [ "$(jq -r '.permissions.deny | index("Read(~/notes)") != null' "$_settings")" = "true" ]
+  [ "$(jq -r '.permissions.deny | index("mcp__t3-code__pull_request_merge") != null' "$_settings")" = "true" ]
+  [ "$(jq -r '.permissions.deny | index("mcp__t3-code__pull_request_create") != null' "$_settings")" = "true" ]
 }
 
 @test "points Codex shell commands at the agent token and lets its sandbox reach GitHub" {

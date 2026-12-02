@@ -24,7 +24,7 @@ Out of scope and delegated elsewhere:
 
 - Turning an accepted observable contract into executable evidence and applying Red, Green, and
     Refactor → the `tsdd` skill.
-- Creating, reviewing, superseding, or deprecating architecture decision records → the `adr`
+- Creating, reviewing, updating, or replacing architecture decision records → the `adr`
     skill.
 - Language-specific documentation and code conventions → the relevant `*-style` skill and project
     rules.

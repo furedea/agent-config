@@ -1,12 +1,6 @@
 ---
-status: proposed            # proposed, accepted, rejected, deprecated, or superseded
 date: YYYY-MM-DD            # ISO date of the decision
-# supersedes: [ADR-NNNN]            # optional; list of ADR IDs
-# superseded-by: [ADR-NNNN]         # present exactly when status is superseded
-# partly-superseded-by: [ADR-NNNN]  # optional
-# amended:                          # optional; list of "YYYY-MM-DD: what changed"
-#   - "YYYY-MM-DD: what changed"
-# related: [ADR-NNNN]               # optional
+# related: [ADR-NNNN]       # optional; ADR IDs, <repository>/ADR-NNNN for another repository
 # decision-makers, consulted, informed: optional MADR keys
 ---
 

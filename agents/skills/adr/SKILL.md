@@ -1,7 +1,7 @@
 ---
 name: adr
 description: >
-    Use to create, review, update, supersede, or deprecate ADRs under docs/adr/, or when a change
+    Use to create, review, update, or replace ADRs under docs/adr/, or when a change
     selects a library, framework, database, protocol, hosting, or tool among real alternatives;
     picks an architectural pattern; sets a durable constraint not obvious from code; or reverses
     a previous decision. Not for local implementation details understandable from the code.
@@ -11,8 +11,9 @@ description: >
 
 Record a broad decision in `docs/adr/` in the same task that makes it; create the directory if it does not exist.
 `tsdd` owns the tests, this skill owns the rationale. New ADRs use [MADR](https://github.com/adr/madr), unless the
-repository already has ADRs in another format: then follow that repository's format, file naming, and status values,
-and adopt MADR only when asked.
+repository already has ADRs in another format: then follow that repository's format and file naming, and adopt MADR
+only when asked. Every ADR present is a decision in force: there is no status, and a decision that is not implemented
+yet is not an ADR.
 
 ## Decision Test
 
@@ -22,24 +23,29 @@ justify one for a local, easily reversible choice; use code, tests, or a comment
 
 ## Inspect First
 
-1. Read the titles and metadata (front matter or whatever form the repository uses) of the existing ADRs, then search them for the topic, the chosen option, and the
-   rejected alternatives.
+1. Read the titles of the existing ADRs, then search them for the topic, the chosen option, and the rejected
+   alternatives.
 2. If an ADR already covers the decision, make the code follow it instead of writing a duplicate.
-3. If the decision reverses or materially changes an accepted ADR, write a new one that supersedes it.
+3. If the decision reverses or materially changes an existing ADR, replace it as described under Write.
 
 ## Write
 
 These steps apply to a repository with no ADRs yet or with MADR ADRs. If its ADRs use another format, write in that
-format with its own template, naming, and status values, and mark superseded ADRs the way it does.
+format with its own template and naming, and replace ADRs the way it does.
 
 1. Copy [references/template.md](references/template.md) to `docs/adr/NNNN_words.md`: NNNN is the highest existing ID
-   plus one (`0001` in an empty directory; never reuse an ID), and the words are underscore-separated unless the
+   plus one (`0001` in an empty directory), and an ID is never reused, so skip the ID of an ADR that was deleted
+   (`git log --diff-filter=D --name-only -- docs/adr`). The words are underscore-separated unless the
    existing files differ. The ID comes from the file name.
-2. Fill the front matter. Use `accepted` when the decision is implemented in the same change, `proposed` when it is
-   not. The title line is `# <short title>` without an ID.
+2. Fill the front matter: `date`, and optionally `related`. The title line is `# <short title>` without an ID. Write
+   the ADR in the change that implements the decision, so that it is true when it merges; the template has no status.
 3. Fill the template and delete its source comment and the unused front-matter lines. Add MADR's full-variant sections only when the minimal ones are too compressed.
-4. To supersede, set `supersedes` in the new ADR and `status: superseded` plus `superseded-by` in the old one, in the
-   same change. Edit nothing else in an accepted ADR's body; record later changes in `amended`.
+4. To replace a decision, write a new ADR whose Considered Options names the dropped approach and why it was dropped,
+   and delete the old ADR in the same change; git keeps its history. When only a detail of an existing ADR is
+   replaced and its Chosen option still holds, delete just that detail from it, and write a new ADR only when the new
+   detail's reason meets the Decision Test. When the Chosen option itself changed, replace the whole ADR.
+5. To correct or extend a decision that still holds, edit its ADR in place; keep no list of amendments.
+6. Fix every `related` entry and link that points at a deleted ADR.
 
 ## Writing Rules
 

@@ -85,7 +85,8 @@ Options.
 * Bad, because git cannot tell an ADR that was renamed and rewritten heavily from a replacement by a different
   decision, so such a change is reported as an ID reuse. This was accepted over treating a same-ID delete and add as a
   rename, which would let a replacement keep a removed ID. The message names the way out: keep the file name while
-  rewriting, or rename in a separate change, where git's rename detection applies.
+  rewriting, or rename in a separate change, where git's rename detection applies. Conversely, a replacement that shares most of its text with the removed ADR is paired by git as a
+  rename and passes.
 * Bad, because the reuse check looks at history up to the base commit, so an ID that a change itself adds and removes can
   be taken again within the same change; counting it would report an ADR that is merely renamed after it was first
   committed.

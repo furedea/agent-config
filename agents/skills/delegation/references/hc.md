@@ -43,11 +43,12 @@ ADR-0030.
 
 The command hooks hold `hc` to this contract; a call outside it is denied or asks.
 
-- `run` starts only `claude` or `codex` by name, with `--bg`, `--no-parent`, `--json`, `--name`, and
+- `run` starts only `claude` or `codex` by name, with `--bg`, `--no-notify`, `--json`, `--name`, and
     `--cwd`, optionally `--label`, and exactly one message after the agent's options. A message of
     one word asks, since it may be a subcommand such as `claude update`. An agent option other than `--model` and `--effort` for Claude, or `--no-daemon` and `--model` for Codex,
     is denied: it could switch off the agent's sandbox, hooks, or approvals. Another program, a
-    template, `--on`, and any other hc option ask.
+    template, `--on`, and any other hc option ask, `--no-parent`, `--outlive-parent`, and `--parent`
+    included.
 - `run --cwd` takes an absolute path inside this session's checkout or inside a worktree this
     session created with `herdr worktree create`; any other directory asks, since the lane's sandbox
     is rooted where it starts.
@@ -71,7 +72,7 @@ The command hooks hold `hc` to this contract; a call outside it is denied or ask
     herdr workspace list                                         # is the primary checkout already open?
     herdr workspace create --cwd <primary-checkout> --label <repo> --no-focus   # only when it is not open
     herdr worktree create --workspace <primary-id> --branch <branch> --base origin/<base> --label <branch> --no-focus
-    hc run --bg --no-parent --json --name <lane-name> --cwd <worktree> --label herdr.space=<repo> --label herdr.tab=<lane-name> claude --model sonnet --effort medium "Read your brief at <scratchpad>/briefs/<lane-name>.md and carry it out."
+    hc run --bg --no-notify --json --name <lane-name> --cwd <worktree> --label herdr.space=<repo> --label herdr.tab=<lane-name> claude --model sonnet --effort medium "Read your brief at <scratchpad>/briefs/<lane-name>.md and carry it out."
     ```
 
     Pass `<primary-id>` from `.result.workspace.workspace_id` of the list or create output, and take
@@ -79,8 +80,13 @@ The command hooks hold `hc` to this contract; a call outside it is denied or ask
     Before `worktree create`, check that `<branch>` exists neither locally nor in another worktree
     (`git branch --list <branch>` and `git worktree list`, each as its own call). `<lane-name>`
     matches `[a-z0-9_-]{1,32}` and is not live in `hc ls`. The `herdr.space` and `herdr.tab` labels
-    make the Herdr app show the terminal; `--no-parent` keeps the lane alive when this session's own
-    terminal ends and keeps hc from typing notes into it. `run --json` prints the terminal; keep its
+    make the Herdr app show the terminal. `--no-notify` keeps hc from typing a note about the lane
+    (blocked, error, exit) into this session's terminal, where it would reach whatever reads that
+    input, a shell included; the background `hc wait` already reports those states. The lane stays this
+    terminal's child, so closing this terminal ends it, while a restart of the agent inside a
+    shell terminal leaves it running. Outside herdr-core (T3 Code, a plain terminal) it has no
+    parent. Never add `--no-parent` or `--outlive-parent`: a lane whose terminal is gone has no one to
+    evaluate it, and its work state lives in the Issue, brief, and pull request. `run --json` prints the terminal; keep its
     `address`, such as `t7`, as the recipient identity, and use that address, never the name, in
     every later call.
 - **Start** a plan review the same way, without the `herdr` calls and with `--cwd` set to the

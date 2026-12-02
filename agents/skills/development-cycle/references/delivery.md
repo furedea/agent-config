@@ -70,13 +70,19 @@ repository is not a failure.
     600000 ms) and re-runs the same command until the checks finish: ending the turn while CI runs
     makes the lane look `done` to its parent. Do not poll: one blocking command is fine; repeated
     manual checks across turns are not.
-2. The checks register shortly after the push. If the command ends at once because no check is
-    reported yet, run it again after a short pause (a separate `sleep 15` call), up to a fixed
-    bound (for example 2 minutes). If none appears within it, the workflow did not trigger: stop and
-    report instead of waiting forever.
-3. When the command has finished, confirm the `all-green` row of its output; where the
-    repository has none, confirm the checks it requires. Do not use `--required`:
-    it does not see a ruleset's required check.
+2. The checks register shortly after the push, and the command watches only the checks registered so
+    far for the PR head at that moment. It can therefore end at once because no check is reported
+    yet, with the previous commit's finished checks while the PR head still shows the previous
+    commit, or before a slower workflow (`all-green`, `claude-review`, `codex-review`) has
+    registered. In each case run it again after a short pause (a separate `sleep 15` call), up to a
+    fixed bound (for example 2 minutes) while the result is not yet conclusive. If it is still
+    inconclusive within the bound, the workflow did not trigger: stop and report instead of waiting
+    forever.
+3. When the command has finished, confirm that the result is the pushed commit's: the output of
+    `gh pr view <n> --json headRefOid` equals that of `git rev-parse HEAD`, run as two separate commands. Then confirm the
+    `all-green` row of the output is present and finished; where the repository has none, confirm
+    the checks it requires. A missing `all-green` row means a slower workflow has not registered:
+    return to step 2. Do not use `--required`: it does not see a ruleset's required check.
 4. On failure, identify the failing check in the same output and read its log with
     `gh run view <run-id> --log-failed`; the run id is in the check's link
     (`.../actions/runs/<run-id>/...`).

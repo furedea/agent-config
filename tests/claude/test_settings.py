@@ -119,7 +119,7 @@ def test_uv_fetches_packages_from_pypi_inside_the_sandbox() -> None:
 def test_gh_run_view_fetches_failed_ci_logs_from_the_actions_results_host_inside_the_sandbox() -> None:
     sandbox = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]
     domains = set(sandbox["network"]["allowedDomains"])
-    assert "results-receiver.actions.githubusercontent.com" in domains
+    assert {"results-receiver.actions.githubusercontent.com"} <= domains
     assert not {domain for domain in domains if domain.startswith("*")}
 
 

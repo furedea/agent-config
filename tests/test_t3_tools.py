@@ -15,6 +15,7 @@ SERVER_PREFIX = f"mcp__{POLICY['server']}__"
 TOOL_NAME_PATTERN = re.compile(r"^\t([a-z][a-z0-9_]*): tool\(\[", re.MULTILINE)
 DENIED = "denied"
 ALLOWED = "allowed"
+TOOL_DEFINITION_PATTERN = re.compile(r'^const \w+ = make\$\d+\("([a-z][a-z0-9_]*)", \{', re.MULTILINE)
 TOOLS_TABLE_START = "const T3_MCP_TOOLS = {"
 TOOLS_TABLE_END = "const T3_MCP_TOOL_NAMES"
 
@@ -28,16 +29,22 @@ def classified_tools() -> list[str]:
 
 
 def installed_t3_tool_names() -> set[str]:
-    """Read the tool table from the installed T3 Code server bundle; fail when `t3` is there but unreadable."""
+    """Collect tool names from the installed T3 Code bundle; fail when `t3` is there but unreadable.
+
+    The presentation table lists every tool T3 labels, and the server's own definitions list the tools it
+    registers; their union catches a tool that appears in only one of them.
+    """
     executable = shutil.which("t3")
     assert executable is not None
     completions = Path(executable).resolve().parents[1] / "share/zsh/site-functions/_t3"
-    package = completions.resolve().parents[3]
-    bundles = (package / "libexec/t3code/apps/server/dist").glob("WorkflowStore-*.mjs")
-    sources = [source for source in (bundle.read_text() for bundle in bundles) if TOOLS_TABLE_START in source]
-    assert sources, "the T3 Code bundle layout changed; update installed_t3_tool_names"
-    table = sources[0].split(TOOLS_TABLE_START, 1)[1].split(TOOLS_TABLE_END, 1)[0]
-    return set(TOOL_NAME_PATTERN.findall(table))
+    dist = completions.resolve().parents[3] / "libexec/t3code/apps/server/dist"
+    sources = [bundle.read_text() for bundle in dist.glob("*.mjs")]
+    tables = [source for source in sources if TOOLS_TABLE_START in source]
+    definitions = [bundle.read_text() for bundle in dist.glob("server-*.mjs")]
+    assert tables and definitions, "the T3 Code bundle layout changed; update installed_t3_tool_names"
+    table = tables[0].split(TOOLS_TABLE_START, 1)[1].split(TOOLS_TABLE_END, 1)[0]
+    defined = {name for source in definitions for name in TOOL_DEFINITION_PATTERN.findall(source)}
+    return set(TOOL_NAME_PATTERN.findall(table)) | defined
 
 
 def test_every_classified_tool_has_exactly_one_decision() -> None:

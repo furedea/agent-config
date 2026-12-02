@@ -5,8 +5,8 @@ the same development cycle and handed off to each other by prose, facing a choic
 merging them into one skill, and merging `tsdd` in as well, we decided for merging the three into one skill
 `development-cycle` whose `SKILL.md` is the map (the stages in order, a routing table, and the authorization rules
 stated once) and whose references hold the former content (`project_setup.md`, `repository_setup.md`, `dev_environment.md`,
-`issue_plan.md`, `branches.md`, `commits.md`, `delivery.md`, `stacked_prs.md`), for keeping `tsdd` and
-`herdr-delegation` as separate skills, and against keeping all skills separate and against merging `tsdd` too, to
+`issue_plan.md`, `branches.md`, `commits.md`, `delivery.md`, `stacked_prs.md`), for keeping `tsdd` as a
+separate skill, and against keeping all skills separate and against merging `tsdd` too, to
 achieve one trigger for the whole cycle (a request such as "start a new project" enters the cycle at its start stage
 without the user naming a skill), one statement of what each kind of request authorizes, and no handoff prose between
 stages, accepting that the description of `development-cycle` is broad, that its content is thinned only by the later
@@ -15,8 +15,7 @@ phases of #169, and that references load only when the routing table sends the a
 `tsdd` stays separate because its content is permanent judgement that #181 keeps at the skill tier, because it is used
 outside the cycle (test design, lanes, the style skills, local work without GitHub), and because it couples to the
 cycle only at "verify before delivery". The issue and Git parts are interim and shrink as #181 lands; mixing the two
-lifetimes in one skill would blur which part to remove. `herdr-delegation` stays separate because it triggers only
-when Herdr is used.
+lifetimes in one skill would blur which part to remove.
 
 Rejected alternatives:
 

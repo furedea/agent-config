@@ -6,7 +6,7 @@ reserves prompts for effects the sandbox cannot contain, facing sessions that re
 sandbox disabled, a retry that the `Bash(dangerouslyDisableSandbox:true)` ask rule turns into a
 prompt that no hook can answer, and Nix commands that needed the escape only because the daemon
 socket was unreachable, we decided for closing the escape with `allowUnsandboxedCommands: false`,
-for reaching the Nix daemon socket from inside the sandbox, and for keeping Herdr, Docker, and
+for reaching the Nix daemon socket from inside the sandbox, and for keeping Docker and
 Watchman as the only excluded tools, and against denying escapes per command in a hook, telling
 agents in instructions not to escape, or moving `gh` back outside the sandbox, to remove the
 source of those prompts rather than answer them one by one, accepting that a command the sandbox

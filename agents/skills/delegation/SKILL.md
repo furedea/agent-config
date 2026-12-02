@@ -20,13 +20,10 @@ the request, evaluates the returned work, and reports the outcome to the user.
     Run independent lanes of an approved plan in parallel, each in its own task worktree, instead
     of one after another; lanes that change the same lines are the exception and run in sequence.
 - A transport is the tool that starts, prompts, and waits for the other session. T3 Code is the
-    default transport. Use any other transport only when the user explicitly names it; Herdr TUI
-    panes are deprecated and used only on such an explicit request. Read the transport's reference
-    before operating it: the file in `references/` named after it, such as [T3 Code](references/t3.md),
-    or, for a transport with no file there, the skill that `development-cycle` names for it. If T3
+    only transport; read its reference, [T3 Code](references/t3.md), before operating it. If T3
     Code is not available, start no session: report the reason to the user, as
     [Branches and worktrees](../development-cycle/references/branches.md) in `development-cycle`
-    describes, and never switch to Herdr TUI panes on your own.
+    describes.
 - The transport only carries the session. Work state stays outside it: the Issue, the plan
     comment, the brief file, the pull request, and the lane's final `LANE-READY` or `LANE-BLOCKED`.
     Never use a session, thread, or terminal ID from the transport as the identity of the work.

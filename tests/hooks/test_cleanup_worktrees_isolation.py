@@ -223,7 +223,7 @@ def test_lane_fsmonitor_is_never_executed_and_git_and_gh_run_from_the_primary(
     current = task_worktree(primary, "feat/current")
     if entry == "sweep":
         home = tmp_path / "home"
-        lane = home / ".herdr/worktrees/repo/feat-planted"
+        lane = home / ".t3/worktrees/repo/feat-planted-0123456789abcdef"
         lane.parent.mkdir(parents=True)
         git("worktree", "move", str(path), str(lane), cwd=primary)
         path = lane
@@ -278,7 +278,7 @@ def test_a_planted_git_entry_inside_a_lane_is_neither_current_nor_primary(
     primary: Path, merged: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, planted: str
 ) -> None:
     home = tmp_path / "home"
-    path = home / ".herdr/worktrees/repo/feat-here"
+    path = home / ".t3/worktrees/repo/feat-here-0123456789abcdef"
     path.parent.mkdir(parents=True)
     original = task_worktree(primary, "feat/here")
     git("worktree", "move", str(original), str(path), cwd=primary)

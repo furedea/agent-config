@@ -8,7 +8,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "lib"))
 
-import herdr_ownership
 import hook_input
 import patch_input
 import session_gate
@@ -126,7 +125,6 @@ def _check_scope(record: SessionRecord, payload: dict) -> None:
             _require_inside(record, cwd / directory)
     command = value.get("command", value.get("cmd", ""))
     if isinstance(command, str):
-        herdr_ownership.check(record, command)
         t3_ownership.check(record, command)
     try:
         patch = hook_input.patch_body(value, payload.get("tool_name"))
@@ -152,7 +150,6 @@ def _confirm_tool(record: SessionRecord, payload: dict) -> None:
     value = payload.get("tool_input", {})
     command = value.get("command", value.get("cmd", "")) if isinstance(value, dict) else ""
     if isinstance(command, str):
-        herdr_ownership.confirm(record, command, payload.get("tool_response"))
         t3_ownership.confirm(record, command, payload.get("tool_response"))
 
 

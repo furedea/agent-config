@@ -8,10 +8,10 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-import herdr_ownership
 import pytest
 import session_store as store
-from tests.hooks.herdr_runtime import CREATE, created, hook, set_agents
+import t3_ownership
+from tests.hooks.hook_runtime import hook
 
 
 def start_hook(
@@ -25,7 +25,7 @@ import runpy
 import sys
 sys.path.insert(0, str(Path(sys.argv[1]).parent / 'lib'))
 import session_store
-import herdr_ownership
+import t3_ownership
 if sys.argv[4]:
     session_store.LOCK_WAIT_SECONDS = float(sys.argv[4])
 flock = fcntl.flock
@@ -73,13 +73,13 @@ def wait_for_contention(markers: list[Path]) -> None:
         time.sleep(0.001)
 
 
-@pytest.mark.parametrize("event", ["post-agent", "post-workspace", "session-start", "resume"])
+@pytest.mark.parametrize("event", ["post-thread", "session-start", "resume"])
 def test_concurrent_hook_entries_wait_and_preserve_results(repository: Path, tmp_path: Path, event: str) -> None:
     record = store.register(repository, "codex", "session")
     lock_path = (
         record.directory.parent / ".register.lock"
         if event == "session-start"
-        else record.directory / (".herdr.lock" if event.startswith("post-") else ".lock")
+        else record.directory / (".t3.lock" if event.startswith("post-") else ".lock")
     )
     count = 2
     markers = [tmp_path / f"waiting-{index}" for index in range(count)]
@@ -101,9 +101,7 @@ def test_concurrent_hook_entries_wait_and_preserve_results(repository: Path, tmp
         else:
             assert output == {}, output
     if event.startswith("post-"):
-        key = "workspaces" if event == "post-workspace" else "agents"
-        expected = {f"w{index}" if key == "workspaces" else f"lane-{index}" for index in range(count)}
-        assert set(herdr_ownership.entries(record, key)) == expected
+        assert t3_ownership.threads(record) == {f"thread-{index}" for index in range(count)}
 
 
 def hook_payload(repository: Path, event: str, index: int) -> dict:
@@ -114,22 +112,13 @@ def hook_payload(repository: Path, event: str, index: int) -> dict:
         return {**payload, "source": "resume"}
     if not event.startswith("post-"):
         return payload
-    command, response = successful_result(event, index)
+    command, response = successful_result(index)
     return {**payload, "tool_name": "Bash", "tool_input": {"command": command}, "tool_response": {"stdout": response}}
 
 
-def successful_result(event: str, index: int) -> tuple[str, str]:
-    if event == "post-workspace":
-        return CREATE, created(f"w{index}")
-    command = f"herdr agent start lane-{index} --kind claude --pane w{index}:p1"
-    agent = {
-        "name": f"lane-{index}",
-        "terminal_id": f"term_{index}",
-        "pane_id": "p1",
-        "workspace_id": f"w{index}",
-        "agent_session": {"value": f"session_{index}"},
-    }
-    return command, json.dumps({"result": {"type": "agent_started", "agent": agent}})
+def successful_result(index: int) -> tuple[str, str]:
+    command = "t3 thread start --provider codex --model gpt-5.5 --json . 'Read /tmp/brief.md'"
+    return command, json.dumps({"threadId": f"thread-{index}", "projectId": "project-1", "runId": "run-1"})
 
 
 def hook_output(process: subprocess.Popen[str]) -> dict:
@@ -143,7 +132,7 @@ def hook_output(process: subprocess.Popen[str]) -> dict:
     return json.loads(stdout)
 
 
-@pytest.mark.parametrize("event", ["session-start", "resume", "post-agent"])
+@pytest.mark.parametrize("event", ["session-start", "resume", "post-thread"])
 def test_hook_reports_the_lock_held_past_the_wait_limit(repository: Path, tmp_path: Path, event: str) -> None:
     record = store.register(repository, "codex", "session")
     lock_path = record.directory / ".lock"
@@ -157,9 +146,9 @@ def test_hook_reports_the_lock_held_past_the_wait_limit(repository: Path, tmp_pa
         payload["source"] = "resume"
         record.end(now=1)
         os.utime(record.directory, (1, 1))
-    elif event == "post-agent":
+    elif event == "post-thread":
         native_event = "post-tool-use"
-        lock_path = record.directory / ".herdr.lock"
+        lock_path = record.directory / ".t3.lock"
         payload = hook_payload(repository, event, 0)
     with (
         store.file_lock(lock_path),
@@ -216,20 +205,19 @@ def test_busy_gc_does_not_fail_hooks(repository: Path, tmp_path: Path, event: st
         assert output == {}
 
 
-def test_tools_keep_herdr_ownership_during_verification(repository: Path, tmp_path: Path, herdr: Path) -> None:
+def test_tools_keep_t3_ownership_during_verification(repository: Path, tmp_path: Path) -> None:
     record = store.register(repository, "codex", "session")
     with record.lock():
         with start_hook("pre-tool-use", hook_payload(repository, "pre-tool-use", 0), tmp_path / "pre") as process:
             assert hook_output(process) == {}
-        with start_hook("post-tool-use", hook_payload(repository, "post-agent", 0), tmp_path / "post") as process:
+        with start_hook("post-tool-use", hook_payload(repository, "post-thread", 0), tmp_path / "post") as process:
             assert hook_output(process) == {}
-        assert set(herdr_ownership.entries(record, "agents")) == {"lane-0"}
-        set_agents(herdr, "lane-0 w0 term_0 session_0")
+        assert t3_ownership.threads(record) == {"thread-0"}
         payload = {
             "cwd": str(repository),
             "session_id": "session",
             "tool_name": "Bash",
-            "tool_input": {"command": "herdr agent prompt lane-0 --text hello"},
+            "tool_input": {"command": "t3 thread send thread-0 hello"},
         }
         with start_hook("pre-tool-use", payload, tmp_path / "prompt") as process:
             assert hook_output(process) == {}

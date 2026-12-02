@@ -127,7 +127,6 @@ def codex_policy(agent_harness: CliRunner, tmp_path_factory: pytest.TempPathFact
         ("prompt", "git stash drop"),
         ("prompt", "git remote add upstream https://example.com/repo.git"),
         ("prompt", "kill 1234"),
-        ("prompt", "herdr server stop"),
         ("forbidden", "rm -rf /tmp/example"),
         ("forbidden", "brew install ffmpeg"),
         ("forbidden", "uv python install 3.11"),

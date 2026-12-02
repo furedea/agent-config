@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
-from tests.hooks.herdr_runtime import after, decision, run
+from tests.hooks.hook_runtime import after, decision, run
 from tests.runtime import REPO_ROOT
 
 START = "t3 thread start --provider codex --model gpt-5.5 --json . 'Read /tmp/brief.md'"

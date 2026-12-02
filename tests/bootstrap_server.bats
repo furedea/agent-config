@@ -477,7 +477,7 @@ PY
   [ "$(jq -r '.env.GH_CONFIG_DIR' "$_settings")" = "$HOME_DIR/.config/agent-harness/gh" ]
   [ "$(jq -c '.sandbox.network.allowedDomains' "$_settings")" = '["pypi.org","github.com","api.github.com"]' ]
   [ "$(jq -r '.sandbox.enableWeakerNetworkIsolation' "$_settings")" = "true" ]
-  [ "$(jq -c '.sandbox.excludedCommands' "$_settings")" = '["herdr *"]' ]
+  [ "$(jq -c '.sandbox.excludedCommands' "$_settings")" = '["docker *"]' ]
   [ "$(jq -r '.permissions.deny | index("Read(/'"$HOME_DIR"'/app.pem)") != null' "$_settings")" = "true" ]
   [ "$(jq -r '.sandbox.filesystem.denyRead | index("'"$HOME_DIR"'/app.pem") != null' "$_settings")" = "true" ]
 }

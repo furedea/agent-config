@@ -5,7 +5,7 @@ A branch goes only when a merged pull request's head is exactly its tip and its 
 clean, so a squash merge counts as merged while later or uncommitted work is kept. The primary
 checkout, the worktree the caller runs in, and the default branch are never removed; after a
 removal the default branch fast-forwards to the merges unless that would disturb work. The sweep
-covers the caller's repository and every repository with a Herdr or T3 Code task worktree, so
+covers the caller's repository and every repository with a T3 Code task worktree, so
 lanes merged elsewhere go wherever the next session starts.
 
 Usage: cleanup_worktrees.py [--dry-run]
@@ -21,8 +21,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 
-import primary_workspaces
-
 PROTECTED_BRANCHES = frozenset({"main", "master"})
 MERGED_PULL_REQUEST_LIMIT = "200"
 TIMEOUT_SECONDS = 30
@@ -32,10 +30,8 @@ REGENERABLE_NAMES |= frozenset({".hypothesis", ".astro", "dist", "test-results",
 REGENERABLE_PREFIXES = ("result-",)
 CLAUDE_DIRECTORY = ".claude"
 SESSION_SCRATCH = ".cc-writes"
-HERDR_WORKTREES = Path(".herdr/worktrees")
-"""Herdr's default worktrees.directory, holding <repo>/<branch-slug> checkouts."""
-LANE_WORKTREES = (HERDR_WORKTREES, Path(".t3/worktrees"))
-"""Herdr's and T3 Code's lane roots; T3 Code holds <repo>/<branch-prefix>-<hash>[-n] checkouts."""
+LANE_WORKTREES = Path(".t3/worktrees")
+"""T3 Code's lane root, holding <repo>/<branch-prefix>-<hash>[-n] checkouts."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,7 +75,7 @@ def main(arguments: list[str]) -> int:
 def sweep(cwd: Path, *, dry_run: bool) -> list[str]:
     """Clean the caller's repository and every repository with a real (not symlinked) lane worktree."""
     current = toplevel(cwd)
-    found = (path for root in LANE_WORKTREES for path in (Path.home() / root).glob("*/*"))
+    found = (Path.home() / LANE_WORKTREES).glob("*/*")
     lanes = [path for path in found if path.is_dir() and not path.is_symlink() and not path.parent.is_symlink()]
     primaries = {primary for path in [current, *lanes] if path and (primary := _primary_checkout(path))}
     report = []
@@ -149,7 +145,7 @@ def _real_primary(path: Path) -> bool:
     return (
         (path / ".git").is_dir()
         and not (path / ".git").is_symlink()
-        and not any(path.is_relative_to((Path.home() / root).resolve()) for root in LANE_WORKTREES)
+        and not path.is_relative_to((Path.home() / LANE_WORKTREES).resolve())
     )
 
 
@@ -176,7 +172,7 @@ def untrusted_locations() -> set[Path]:
         Path("/private/tmp"),
         Path("/tmp/claude"),
         Path("/private/tmp/claude"),
-        *(Path.home().resolve() / root for root in LANE_WORKTREES),
+        Path.home().resolve() / LANE_WORKTREES,
     }
     if temporary := os.environ.get("TMPDIR"):
         paths.add(Path(temporary))
@@ -188,20 +184,17 @@ def cleanup(primary: Path, current: Path | None, *, dry_run: bool) -> list[str]:
     merged = merged_heads(primary)
     worktrees = linked_worktrees(primary)
     checked_out = {worktree.branch for worktree in worktrees} | {_current_branch(primary)}
-    workspaces = herdr_workspaces(primary)
     report = []
     kept = []
-    removed = set()
     for worktree in worktrees:
         if worktree.path in {primary, current} or not _is_merged(primary, worktree.branch, merged):
             continue
         if reason := keep_reason(primary, worktree):
             kept.append(f"keep worktree {worktree.path}: {reason}")
             continue
-        removed.add(worktree.path)
         report.append(f"remove worktree {worktree.path} and branch {worktree.branch}")
         if not dry_run:
-            remove_worktree(primary, worktree, workspaces.get(worktree.path))
+            remove_worktree(primary, worktree)
             run("git", "branch", "-D", "--", worktree.branch, cwd=primary)
     for branch in _local_branches(primary) - checked_out:
         if not _is_merged(primary, branch, merged):
@@ -211,11 +204,6 @@ def cleanup(primary: Path, current: Path | None, *, dry_run: bool) -> list[str]:
             run("git", "branch", "-D", "--", branch, cwd=primary)
     if report:
         report += fast_forward_default_branch(primary, dry_run=dry_run)
-    remaining = worktrees if dry_run else linked_worktrees(primary)
-    if removed and not any(
-        worktree.path != primary and (not dry_run or worktree.path not in removed) for worktree in remaining
-    ):
-        report += close_primary_workspaces(primary, dry_run=dry_run)
     return report + kept
 
 
@@ -317,25 +305,6 @@ def is_regenerable(primary: Path, command: tuple[str, ...], path: str) -> bool:
     )
 
 
-def close_primary_workspaces(primary: Path, *, dry_run: bool) -> list[str]:
-    """Close an agent-created primary only while its identity matches and no agent occupies it."""
-    try:
-        identities = primary_workspaces.idle_primary_workspaces(primary)
-    except OSError, subprocess.SubprocessError, ValueError, TypeError:
-        return []
-    if dry_run:
-        return [f"close primary workspace {identity} ({primary})" for identity in identities]
-    report = []
-    for identity in identities:
-        try:
-            run("herdr", "workspace", "close", identity, cwd=primary)
-        except subprocess.CalledProcessError as error:
-            report.append(f"failed to close primary workspace {identity} ({primary}): {error}")
-            continue
-        report.append(f"close primary workspace {identity} ({primary})")
-    return report
-
-
 def fast_forward_default_branch(primary: Path, *, dry_run: bool) -> list[str]:
     """Bring the default branch up to the merges just cleaned up, without touching other work.
 
@@ -430,25 +399,9 @@ def _current_branch(primary: Path) -> str:
     return run("git", "branch", "--show-current", cwd=primary)
 
 
-def herdr_workspaces(primary: Path) -> dict[Path, str]:
-    """Map open Herdr worktree workspaces by path; without Herdr there are none to close."""
-    try:
-        output = run("herdr", "worktree", "list", "--cwd", str(primary), cwd=primary)
-        worktrees = json.loads(output)["result"]["worktrees"]
-    except OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError:
-        return {}
-    return {
-        Path(item["path"]).resolve(): item["open_workspace_id"]
-        for item in worktrees
-        if isinstance(item, dict) and item.get("path") and item.get("open_workspace_id")
-    }
-
-
-def remove_worktree(primary: Path, worktree: Worktree, workspace: str | None) -> None:
-    """Remove a checkout already verified clean, closing its Herdr workspace when one is open."""
+def remove_worktree(primary: Path, worktree: Worktree) -> None:
+    """Remove a checkout already verified clean."""
     run("git", "worktree", "remove", "--force", "--", str(worktree.path), cwd=primary)
-    if workspace:
-        run("herdr", "workspace", "close", workspace, cwd=primary)
 
 
 def run(*command: str, cwd: Path) -> str:

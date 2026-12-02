@@ -59,15 +59,15 @@ Options.
   matter against `tools/adr-check/src/adrcheck/front_matter.schema.json`, reports the five legacy keys as errors that say
   to remove the key and to delete a replaced ADR, and checks across files that IDs are unique and that every unprefixed
   `related` ID exists. With `--base <commit>` it also fails when an ADR added since that commit takes an ID that history
-  added and removed before it. Removing and rewriting ADRs is allowed.
+  removed before it. Removing and rewriting ADRs is allowed.
 * The input is the fixed shape only. A file that does not match is a violation and is never interpreted, and IDs with a
   repository prefix are not resolved.
 * The command is a Python project with its own `tools/adr-check/pyproject.toml`, the one place that declares its name,
   version, dependencies (`jsonschema`, `ruamel.yaml`), and entry point; it is a uv workspace member so that ty, ruff, and
   the tests see the same dependencies. The hooks stay standard-library-only and call the command; `lint_format.py` runs it,
   without `--base`, on the directory of an edited or deleted `docs/adr/*.md` and returns the findings as context without
-  blocking, as ADR-0021 specifies for static rules. The reuse check needs a base commit, so only CI enforces it, with
-  `nix run github:furedea/agent-config/<sha>#adr-check -- --base <base> docs/adr`.
+  blocking, as ADR-0021 specifies for static rules. The reuse check needs a base commit, so only CI enforces it: the `adr-lint` workflow of
+  `furedea/reusable-workflows` runs `nix run github:furedea/agent-config/<sha>#adr-check -- --base <base> docs/adr`.
 * Section structure and links are checked by markdownlint MD043 and `lychee --offline` in CI, and writing quality by the
   advisory Jev rules.
 
@@ -86,6 +86,9 @@ Options.
   decision, so such a change is reported as an ID reuse. This was accepted over treating a same-ID delete and add as a
   rename, which would let a replacement keep a removed ID. The message names the way out: keep the file name while
   rewriting, or rename in a separate change, where git's rename detection applies.
+* Bad, because the reuse check looks at history up to the base commit, so an ID that a change itself adds and removes can
+  be taken again within the same change; counting it would report an ADR that is merely renamed after it was first
+  committed.
 * Bad, because the command exists only where Nix provides it; the hook stays silent without it, so a machine without the
   package gets the CI verdict only.
 * Bad, because the command runs on the stable channel's Python, not the 3.15 of the hooks, and its source must stay valid

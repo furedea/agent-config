@@ -35,6 +35,6 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--base",
         metavar="REV",
-        help="also fail when an ADR added since REV reuses an ID that history added and removed before REV",
+        help="also fail when an ADR added since REV reuses an ID that history removed before REV",
     )
     return parser

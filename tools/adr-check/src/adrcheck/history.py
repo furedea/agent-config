@@ -14,7 +14,7 @@ class BaseUnreadableError(Exception):
 def check(directory: Path, base: str) -> tuple[Finding, ...]:
     """Findings for each ADR file added since `base` that takes an ID which history up to `base` had used.
 
-    An ID is used when a file at `base` has it or history up to `base` added a file with it, so replacing an ADR by a
+    An ID is used when a file at `base` has it or history up to `base` removed a file with it, so replacing an ADR by a
     file of another name with the same ID is a reuse too. A rename that keeps the ID is not an addition; one that
     changes the ID is. Removing an ADR is allowed, since its history stays in git.
     """
@@ -23,7 +23,7 @@ def check(directory: Path, base: str) -> tuple[Finding, ...]:
         _git(
             directory,
             "log",
-            "--diff-filter=A",
+            "--diff-filter=D",
             "--no-renames",
             "--relative",
             "-z",

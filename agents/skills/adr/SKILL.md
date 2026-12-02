@@ -12,8 +12,8 @@ description: >
 Record a broad decision in `docs/adr/` in the same task that makes it; create the directory if it does not exist.
 `tsdd` owns the tests, this skill owns the rationale. New ADRs use [MADR](https://github.com/adr/madr), unless the
 repository already has ADRs in another format: then follow that repository's format and file naming, and adopt MADR
-only when asked. Every ADR present is a decision in force: there is no status, and a decision that is not implemented
-yet is not an ADR.
+only when asked. In a repository with MADR ADRs or none yet, every ADR present is a decision in force: there is no
+status, and a decision that is not implemented yet is not an ADR.
 
 ## Decision Test
 

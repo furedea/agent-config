@@ -1,52 +1,49 @@
-"""Protect accepted ADRs: against a base commit they may not be removed, renumbered, or have their body changed."""
+"""Keep ADR IDs unique over time: against a base commit, a new ADR may not take an ID that was used and removed."""
 
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Iterable
 from pathlib import Path
 
-from adrcheck.document import Document, InvalidDocumentError, adr_number, parse
+from adrcheck.document import adr_number
 from adrcheck.references import Finding
-
-ACCEPTED = "accepted"
 
 
 class BaseUnreadableError(Exception):
-    """git could not give the ADRs at the base commit."""
+    """git could not give the ADR history up to the base commit."""
 
 
-def check(directory: Path, base: str, current: Mapping[str, Document | None]) -> tuple[Finding, ...]:
-    """Findings for each ADR accepted at `base` that `current` removed or rewrote.
+def check(directory: Path, base: str, current_files: Iterable[str]) -> tuple[Finding, ...]:
+    """Findings for each file of `current_files` that is new since `base` and reuses an ID that was removed before it.
 
-    `current` maps each ID number present now to its document, or to None when the file cannot be read as one; the
-    file is still there, and the parse failure is reported elsewhere.
+    An ID is reused when no file at `base` has it, yet history up to `base` added a file with it. The removal itself
+    is allowed, since the history of a deleted ADR stays in git.
     """
-    findings = []
-    for file_name, text in _files_at(directory, base).items():
-        accepted = _accepted_at_base(file_name, text)
-        if accepted is None:
-            continue
-        if accepted.number not in current:
-            findings.append(Finding(file_name, f"accepted at {base} but removed or renumbered"))
-        elif (now := current[accepted.number]) is not None and now.body != accepted.body:
-            findings.append(Finding(file_name, f"accepted at {base} but its body changed; record changes in amended"))
-    return tuple(findings)
+    at_base = _numbers(_git(directory, "ls-tree", "--name-only", "-z", base, "./"))
+    ever_added = _numbers(
+        _git(
+            directory,
+            "log",
+            "--diff-filter=A",
+            "--no-renames",
+            "--relative",
+            "-z",
+            "--format=",
+            "--name-only",
+            base,
+            "--",
+            "./",
+        )
+    )
+    reused = ever_added - at_base
+    return tuple(
+        Finding(name, f"ID ADR-{number} was used by an ADR that is now removed; an ID is never reused, take a new one")
+        for name in current_files
+        if (number := adr_number(name)) in reused
+    )
 
 
-def _accepted_at_base(file_name: str, text: str) -> Document | None:
-    try:
-        document = parse(file_name, text)
-    except InvalidDocumentError:
-        return None
-    front_matter = document.front_matter
-    if isinstance(front_matter, dict) and front_matter.get("status") == ACCEPTED:
-        return document
-    return None
-
-
-def _files_at(directory: Path, base: str) -> dict[str, str]:
-    listing = _git(directory, "ls-tree", "--name-only", "-z", base, "./")
-    names = [name for name in listing.split("\0") if adr_number(name) is not None]
-    return {name: _git(directory, "show", f"{base}:./{name}") for name in names}
+def _numbers(listing: str) -> frozenset[str]:
+    return frozenset(number for name in listing.split("\0") if (number := adr_number(name)) is not None)
 
 
 def _git(directory: Path, *arguments: str) -> str:

@@ -1,4 +1,4 @@
-"""adr-check rejects every departure from the ADR-0025 front-matter shape and every broken reference."""
+"""adr-check rejects departures from the ADR-0033 front-matter shape, legacy keys, and broken references."""
 
 import subprocess
 import textwrap
@@ -14,8 +14,8 @@ def adr(front_matter: str, body: str = BODY) -> str:
     return f"---\n{textwrap.dedent(front_matter).strip()}\n---\n{body}"
 
 
-def accepted(extra: str = "") -> str:
-    return adr(f"status: accepted\ndate: 2026-01-01\n{extra}")
+def current(extra: str = "") -> str:
+    return adr(f"date: 2026-01-01\n{extra}")
 
 
 def run(directory: Path, *options: str) -> subprocess.CompletedProcess[str]:
@@ -40,18 +40,9 @@ def test_conforming_directory_passes(tmp_path: Path) -> None:
         tmp_path / "adr",
         {
             "0001_first.md": adr(
-                """
-                status: superseded
-                date: 2026-01-01
-                superseded-by: [ADR-0002]
-                amended:
-                  - "2026-02-01: clarified the scope"
-                decision-makers: [alice, bob]
-                """
+                "date: 2026-01-01\ndecision-makers: [alice, bob]\nconsulted: [carol]\ninformed: [dave]"
             ),
-            "0002_second.md": accepted("supersedes: [ADR-0001]\nrelated: [other-repo/ADR-0099]  # a comment"),
-            "0003_third.md": accepted("partly-superseded-by: [ADR-0004]"),
-            "0004_fourth.md": accepted("supersedes: [ADR-0003]"),
+            "0002_second.md": current("related: [ADR-0001, other-repo/ADR-0099]  # a comment"),
         },
     )
     result = run(directory)
@@ -67,23 +58,18 @@ def test_this_repositorys_adrs_pass() -> None:
     ("text", "expected"),
     [
         ("# Title\n\nText.\n", "front matter is missing"),
-        ("---\nstatus: accepted\n# Title\n", "front matter is missing"),
-        (accepted("owner: alice"), "owner"),
-        (adr("status: maybe\ndate: 2026-01-01"), "status"),
-        (adr("status: accepted\ndate: 01/01/2026"), "date"),
-        (adr("status: accepted\ndate: 2026-02-30"), "date"),
-        (adr("status: accepted"), "'date' is a required property"),
-        (accepted("related:"), "related"),
-        (accepted("related: ADR-0002"), "related"),
-        (accepted('related: ["see ADR-0002"]'), "related"),
-        (accepted("related: [ADR-2]"), "related"),
-        (accepted('amended: ["clarified"]'), "amended"),
-        (accepted("amended: [2026-02-01]"), "amended"),
-        (adr("status: superseded\ndate: 2026-01-01"), "superseded-by"),
-        (accepted("superseded-by: [ADR-0002]"), "superseded-by"),
-        (adr("status: accepted\nstatus: proposed\ndate: 2026-01-01"), "not valid YAML"),
-        (adr("status: [accepted\ndate: 2026-01-01"), "not valid YAML"),
-        ("---\n- accepted\n---\n# Title\n", "front matter"),
+        ("---\ndate: 2026-01-01\n# Title\n", "front matter is missing"),
+        (current("owner: alice"), "owner"),
+        (adr("date: 01/01/2026"), "date"),
+        (adr("date: 2026-02-30"), "date"),
+        (adr("related: [ADR-0002]"), "'date' is a required property"),
+        (current("related:"), "related"),
+        (current("related: ADR-0002"), "related"),
+        (current('related: ["see ADR-0002"]'), "related"),
+        (current("related: [ADR-2]"), "related"),
+        (adr("date: 2026-01-01\ndate: 2026-01-02"), "not valid YAML"),
+        (adr("date: [2026-01-01"), "not valid YAML"),
+        ("---\n- 2026-01-01\n---\n# Title\n", "front matter"),
     ],
 )
 def test_front_matter_outside_the_schema_is_a_violation(tmp_path: Path, text: str, expected: str) -> None:
@@ -92,45 +78,45 @@ def test_front_matter_outside_the_schema_is_a_violation(tmp_path: Path, text: st
     assert expected in output
 
 
+@pytest.mark.parametrize(
+    "legacy",
+    [
+        "status: accepted",
+        "supersedes: [ADR-0002]",
+        "superseded-by: [ADR-0002]",
+        "partly-superseded-by: [ADR-0002]",
+        'amended: ["2026-02-01: clarified"]',
+    ],
+)
+def test_legacy_key_is_reported_with_how_to_migrate(tmp_path: Path, legacy: str) -> None:
+    output = findings(tmp_path, {"0001_a.md": current(legacy), "0002_b.md": current()})
+    key = legacy.split(":", maxsplit=1)[0]
+    assert f"0001_a.md: {key}: " in output
+    assert "remove the key" in output
+    assert "delete a replaced ADR" in output
+
+
 def test_file_name_without_an_id_is_a_violation(tmp_path: Path) -> None:
-    assert "NNNN_words.md" in findings(tmp_path, {"decision.md": accepted()})
+    assert "NNNN_words.md" in findings(tmp_path, {"decision.md": current()})
 
 
 def test_duplicate_id_is_reported_for_both_files(tmp_path: Path) -> None:
-    output = findings(tmp_path, {"0001_a.md": accepted(), "0001_b.md": accepted()})
+    output = findings(tmp_path, {"0001_a.md": current(), "0001_b.md": current()})
     assert "0001_a.md: ID ADR-0001 is also used by 0001_b.md" in output
     assert "0001_b.md: ID ADR-0001 is also used by 0001_a.md" in output
 
 
 def test_unprefixed_reference_to_a_missing_adr_is_a_violation(tmp_path: Path) -> None:
-    assert "ADR-0099, which does not exist" in findings(tmp_path, {"0001_a.md": accepted("related: [ADR-0099]")})
+    assert "ADR-0099, which does not exist" in findings(tmp_path, {"0001_a.md": current("related: [ADR-0099]")})
 
 
 def test_prefixed_reference_is_not_resolved(tmp_path: Path) -> None:
-    result = run(write_all(tmp_path / "adr", {"0001_a.md": accepted("related: [elsewhere/ADR-0099]")}))
+    result = run(write_all(tmp_path / "adr", {"0001_a.md": current("related: [elsewhere/ADR-0099]")}))
     assert result.returncode == 0
 
 
-def test_supersedes_needs_the_target_to_name_the_successor(tmp_path: Path) -> None:
-    output = findings(tmp_path, {"0001_a.md": accepted(), "0002_b.md": accepted("supersedes: [ADR-0001]")})
-    assert "0002_b.md: supersedes ADR-0001" in output
-
-
-def test_superseded_by_needs_the_successor_to_list_supersedes(tmp_path: Path) -> None:
-    old = adr("status: superseded\ndate: 2026-01-01\nsuperseded-by: [ADR-0002]")
-    output = findings(tmp_path, {"0001_a.md": old, "0002_b.md": accepted()})
-    assert "0001_a.md: names ADR-0002 as its successor" in output
-
-
-def test_partly_superseded_by_needs_the_successor_to_list_supersedes(tmp_path: Path) -> None:
-    output = findings(tmp_path, {"0001_a.md": accepted("partly-superseded-by: [ADR-0002]"), "0002_b.md": accepted()})
-    assert "0001_a.md: names ADR-0002 as its successor" in output
-
-
 def test_all_findings_are_reported_in_one_run(tmp_path: Path) -> None:
-    output = findings(
-        tmp_path, {"0001_a.md": accepted("owner: x"), "0002_b.md": adr("status: maybe\ndate: 2026-01-01")}
-    )
+    output = findings(tmp_path, {"0001_a.md": current("owner: x"), "0002_b.md": current("status: accepted")})
     assert "0001_a.md" in output
     assert "0002_b.md" in output
 
@@ -164,6 +150,12 @@ class Repository:
         self.git("commit", "--quiet", "-m", "change")
         return self.git("rev-parse", "HEAD")
 
+    def remove(self, name: str) -> str:
+        (self.directory / name).unlink()
+        self.git("add", "-A")
+        self.git("commit", "--quiet", "-m", "remove")
+        return self.git("rev-parse", "HEAD")
+
     def check_since(self, base: str) -> subprocess.CompletedProcess[str]:
         return run(self.directory, "--base", base)
 
@@ -173,61 +165,55 @@ def repository(tmp_path: Path) -> Repository:
     return Repository(tmp_path / "repo")
 
 
-def test_front_matter_of_an_accepted_adr_may_change_after_the_base(repository: Repository) -> None:
-    base = repository.commit({"0001_a.md": accepted(), "0002_b.md": accepted()})
-    repository.commit({"0001_a.md": adr("status: superseded\ndate: 2026-01-01\nsuperseded-by: [ADR-0002]")})
-    repository.commit({"0002_b.md": accepted("supersedes: [ADR-0001]")})
-    assert repository.check_since(base).returncode == 0
-
-
-def test_new_adrs_and_unaccepted_ones_may_change_freely(repository: Repository) -> None:
-    base = repository.commit({"0001_a.md": adr("status: proposed\ndate: 2026-01-01")})
-    repository.commit({"0001_a.md": adr("status: proposed\ndate: 2026-01-01", "\n# Other\n"), "0002_b.md": accepted()})
-    assert repository.check_since(base).returncode == 0
-
-
-def test_body_change_of_an_accepted_adr_is_a_violation(repository: Repository) -> None:
-    base = repository.commit({"0001_a.md": accepted()})
-    repository.commit({"0001_a.md": accepted().replace("Text.", "Other text.")})
-    result = repository.check_since(base)
-    assert result.returncode == 1
-    assert "0001_a.md: accepted at" in result.stdout
-    assert "body changed" in result.stdout
-
-
-def test_removal_of_an_accepted_adr_is_a_violation(repository: Repository) -> None:
-    base = repository.commit({"0001_a.md": accepted()})
+def test_removing_an_adr_after_the_base_is_allowed(repository: Repository) -> None:
+    base = repository.commit({"0001_a.md": current(), "0002_b.md": current()})
     (repository.directory / "0001_a.md").unlink()
-    result = repository.check_since(base)
-    assert result.returncode == 1
-    assert "removed or renumbered" in result.stdout
+    assert repository.check_since(base).returncode == 0
 
 
-def test_renumbering_an_accepted_adr_is_a_violation(repository: Repository) -> None:
-    base = repository.commit({"0001_a.md": accepted()})
-    (repository.directory / "0001_a.md").rename(repository.directory / "0007_a.md")
+def test_editing_an_adr_after_the_base_is_allowed(repository: Repository) -> None:
+    base = repository.commit({"0001_a.md": current()})
+    repository.commit({"0001_a.md": current().replace("Text.", "Other text.")})
+    assert repository.check_since(base).returncode == 0
+
+
+def test_a_new_adr_with_an_unused_number_is_allowed(repository: Repository) -> None:
+    base = repository.commit({"0001_a.md": current()})
+    repository.commit({"0002_b.md": current()})
+    assert repository.check_since(base).returncode == 0
+
+
+def test_a_new_adr_may_take_a_number_above_a_removed_one(repository: Repository) -> None:
+    repository.commit({"0001_a.md": current(), "0002_b.md": current()})
+    base = repository.remove("0002_b.md")
+    repository.commit({"0003_c.md": current()})
+    assert repository.check_since(base).returncode == 0
+
+
+def test_a_new_adr_reusing_a_removed_number_is_a_violation(repository: Repository) -> None:
+    repository.commit({"0001_a.md": current(), "0002_b.md": current()})
+    base = repository.remove("0002_b.md")
+    repository.commit({"0002_c.md": current()})
     result = repository.check_since(base)
     assert result.returncode == 1
-    assert "0001_a.md: accepted at" in result.stdout
+    assert "0002_c.md: ID ADR-0002 was used by an ADR that is now removed" in result.stdout
+
+
+def test_renaming_an_existing_adr_keeps_its_number(repository: Repository) -> None:
+    base = repository.commit({"0001_a.md": current()})
+    (repository.directory / "0001_a.md").rename(repository.directory / "0001_renamed.md")
+    assert repository.check_since(base).returncode == 0
 
 
 def test_unknown_base_is_a_usage_error(repository: Repository) -> None:
-    repository.commit({"0001_a.md": accepted()})
+    repository.commit({"0001_a.md": current()})
     result = repository.check_since("no-such-revision")
     assert result.returncode == 2
     assert "cannot read ADRs at the base commit" in result.stderr
 
 
-def test_base_without_the_directory_has_nothing_to_protect(repository: Repository) -> None:
+def test_base_without_the_directory_has_no_numbers_to_reuse(repository: Repository) -> None:
     repository.git("commit", "--quiet", "--allow-empty", "-m", "empty")
     base = repository.git("rev-parse", "HEAD")
-    repository.commit({"0001_a.md": accepted()})
+    repository.commit({"0001_a.md": current()})
     assert repository.check_since(base).returncode == 0
-
-
-def test_unreadable_front_matter_of_an_accepted_adr_is_not_reported_as_removed(repository: Repository) -> None:
-    base = repository.commit({"0001_a.md": accepted()})
-    repository.commit({"0001_a.md": adr("status: [accepted\ndate: 2026-01-01")})
-    result = repository.check_since(base)
-    assert "not valid YAML" in result.stdout
-    assert "removed or renumbered" not in result.stdout

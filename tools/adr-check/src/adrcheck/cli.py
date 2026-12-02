@@ -33,6 +33,8 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="adr-check", description="Check the MADR ADRs in a directory.")
     parser.add_argument("directory", type=Path, help="the directory holding the ADR files, usually docs/adr")
     parser.add_argument(
-        "--base", metavar="REV", help="also fail when an ADR accepted at REV was removed, renumbered, or rewritten"
+        "--base",
+        metavar="REV",
+        help="also fail when an ADR added since REV reuses an ID that history added and removed before REV",
     )
     return parser

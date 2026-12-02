@@ -9,7 +9,7 @@ fixtures/bad_we_decided_without_reason.md:
 fixtures/clean_no_options_reason_in_sentence.md:
   - { line: 1, label: clean, window: 1, why: "no options section; the reason is in the decision sentence" }
 fixtures/clean_real_madr_with_reasons.md:
-  - { line: 1, label: clean, window: 1, why: "real ADR-0025: the chosen option carries a justification" }
+  - { line: 1, label: clean, window: 1, why: "real MADR ADR: the chosen option carries a justification" }
 fixtures/clean_real_y_statement.md:
   - { line: 1, label: clean, window: 1, why: "real ADR-0013: states the force and the reason in one sentence" }
 fixtures/clean_real_y_statement_audit_evidence.md:

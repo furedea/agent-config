@@ -1,8 +1,3 @@
----
-date: 2026-09-16
-related: [dotfiles/ADR-0029]
----
-
 # ADR-0003: Register verification in native hooks
 
 In the context of automatic verification for Claude Code and Codex, facing the
@@ -31,3 +26,5 @@ the same baseline before any agent tool runs. What the launcher design set stays
 identical inputs, an unchanged failure stays unresolved without blocking Stop again, private state lives outside the
 repository, and the policy is an execution policy, not a claim that an implementation satisfies its requirements.
 Its implementation is at <https://github.com/furedea/dotfiles/tree/eaeec4d>.
+
+Related: [dotfiles ADR-0029](https://github.com/furedea/dotfiles/blob/dbda061838d568c569635bbdfeee5b6ef33940d1/docs/adr/0029_register_verification_in_native_hooks.md).

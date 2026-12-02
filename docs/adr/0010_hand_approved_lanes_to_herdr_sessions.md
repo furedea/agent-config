@@ -1,8 +1,3 @@
----
-date: 2026-10-17
-related: [dotfiles/ADR-0037]
----
-
 # ADR-0010: Hand approved lanes to Herdr sessions
 
 In the context of a delivery flow whose only human gates are plan approval and merging, and a
@@ -18,3 +13,5 @@ to a pull request unattended while every child keeps the same sandbox and hooks,
 repository trust, pane environments, other agent kinds, renames, and driving existing panes still
 prompt, and that a session without Herdr falls back to one lane in the current checkout. T3 Code threads carry
 lanes by default (ADR-0028), so these grants apply only when the user explicitly asks for Herdr panes.
+
+Related: [dotfiles ADR-0037](https://github.com/furedea/dotfiles/blob/dbda061838d568c569635bbdfeee5b6ef33940d1/docs/adr/0037_hand_approved_lanes_to_herdr_sessions.md).

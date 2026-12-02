@@ -1,8 +1,3 @@
----
-date: 2026-11-03
-related: [ADR-0009]  # refines
----
-
 # ADR-0018: Allow browser and desktop automation except named risky forms
 
 In the context of `agent-browser` and `agent-desktop` working only outside the Claude sandbox and
@@ -21,3 +16,5 @@ accepting that Codex, whose hooks cannot ask, denies every asking form, that a r
 desktop action cannot be tied to its app from its arguments, that app names in other languages are
 not denied, and that a relative output path through a symlink the session made can still write
 outside the sandbox.
+
+Related: [ADR-0009](0009_review_only_commands_that_reach_past_the_sandbox.md) (refines it).

@@ -1,7 +1,3 @@
----
-date: 2026-10-24
----
-
 # ADR-0015: Judge only statically determinable shell text in the guards
 
 In the context of the guard hooks (`guard_git`, `guard_command`, the secret path and secret commit

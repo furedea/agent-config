@@ -1,8 +1,3 @@
----
-date: 2026-11-29
-related: [ADR-0008, ADR-0011]
----
-
 # Own the harness protection and the agent GitHub policy in the source
 
 ## Context and Problem Statement
@@ -49,3 +44,5 @@ minting of the token from a key only some hosts hold.
     can reach, so the host keeps them narrow.
 - Bad, because a host without an App key now also opens GitHub in the sandbox and runs `gh` there unauthenticated,
     instead of running `gh` outside the sandbox with the user's own login.
+
+Related: [ADR-0008](0008_run_agent_git_inside_the_sandbox_with_unsigned_commits.md), [ADR-0011](0011_close_the_sandbox_escape_and_run_nix_inside.md).

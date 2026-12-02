@@ -1,7 +1,3 @@
----
-date: 2026-10-24
----
-
 # ADR-0012: Keep the personal agent source in its own repository
 
 In the context of the personal agent-harness source that `furedea/dotfiles` ADR-0016 placed under

@@ -1,8 +1,3 @@
----
-date: 2026-09-04
-related: [dotfiles/ADR-0023]
----
-
 # ADR-0001: Define information authority for TSDD
 
 In the context of using TSDD across AI coding agents and repositories with executable contracts,
@@ -13,3 +8,5 @@ evidence and explicit ownership across TSDD, Git workflow, ADR, documentation, a
 against assigning every artifact to one exclusive information bucket, to preserve test-first
 feedback without confusing Green with complete correctness, accepting that placement decisions
 require limited judgment instead of a universal four-row matrix.
+
+Related: [dotfiles ADR-0023](https://github.com/furedea/dotfiles/blob/dbda061838d568c569635bbdfeee5b6ef33940d1/docs/adr/0023_define_information_authority_for_tsdd.md).

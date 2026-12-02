@@ -1,8 +1,3 @@
----
-date: 2026-11-03
-related: [ADR-0018]  # refines
----
-
 # ADR-0019: Resolve automation path arguments through symlinks
 
 In the context of `agent-browser` and `agent-desktop` running outside the sandbox, where an argument
@@ -32,3 +27,5 @@ that a session can still swap a link between the hook's check and the program op
 writes inside the worktree may reach paths the sandbox protects there, such as
 `.claude/settings.json`, and that an argument coinciding with the name of a symlink pointing
 elsewhere asks even when it is not a path.
+
+Related: [ADR-0018](0018_allow_browser_and_desktop_automation_except_named_risky_forms.md) (refines it).

@@ -1,8 +1,3 @@
----
-date: 2026-11-19
-related: [ADR-0020, ADR-0021]
----
-
 # Keep model-judged rules advisory and move blocking rules to static checks
 
 ## Context and Problem Statement
@@ -48,3 +43,5 @@ is already only a notice, so an outage is not the reason.)
 * Good, because each rule has one clear route: deterministic and blocking, or advisory.
 * Bad, because an agent may ignore an advisory finding and only review catches it.
 * Bad, because the prose and the check of a model-judged rule both exist for good, so they can drift.
+
+Related: [ADR-0020](0020_adopt_jev_lint_for_rules_only_a_model_can_judge.md), [ADR-0021](0021_enforce_prose_rules_with_each_tools_own_checks_that_report_before_they_block.md).

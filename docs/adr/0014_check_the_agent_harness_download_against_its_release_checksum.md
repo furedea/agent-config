@@ -1,7 +1,3 @@
----
-date: 2026-10-24
----
-
 # ADR-0014: Check the agent-harness download against its release checksum
 
 In the context of the server bootstrap that

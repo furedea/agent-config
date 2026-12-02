@@ -33,19 +33,23 @@ justify one for a local, easily reversible choice; use code, tests, or a comment
 These steps apply to a repository with no ADRs yet or with MADR ADRs. If its ADRs use another format, write in that
 format with its own template and naming, and replace ADRs the way it does.
 
-1. Copy [references/template.md](references/template.md) to `docs/adr/NNNN_words.md`: NNNN is the highest existing ID
-   plus one (`0001` in an empty directory), and an ID is never reused, so skip the ID of an ADR that was deleted
-   (`git log --diff-filter=D --name-only -- docs/adr`). The words are underscore-separated unless the
-   existing files differ. The ID comes from the file name.
-2. Fill the front matter: `date`, and optionally `related`. The title line is `# <short title>` without an ID. Write
-   the ADR in the change that implements the decision, so that it is true when it merges; the template has no status.
-3. Fill the template and delete its source comment and the unused front-matter lines. Add MADR's full-variant sections only when the minimal ones are too compressed.
+1. Copy [references/template.md](references/template.md) to `docs/adr/NNNN_words.md`: NNNN is a number that no ADR
+   file has ever had in git history, normally the highest number ever used plus one (`0001` in an empty directory);
+   `git log --diff-filter=A --name-only -- docs/adr` lists the used numbers, including those of deleted ADRs. The words
+   are lowercase and underscore-separated unless the existing files differ. The ID comes from the file name, and an
+   ADR file is never renamed.
+2. An ADR has no front matter and no status: the date and the history are git's. The title line is
+   `# <short title>` without an ID. Write the ADR in the change that implements the decision, so that it is true when
+   it merges.
+3. Fill the template and delete its source comment. Add MADR's full-variant sections only when the minimal ones are
+   too compressed.
 4. To replace a decision, write a new ADR whose Considered Options names the dropped approach and why it was dropped,
    and delete the old ADR in the same change; git keeps its history. When only a detail of an existing ADR is
    replaced and its Chosen option still holds, delete just that detail from it, and write a new ADR only when the new
    detail's reason meets the Decision Test. When the Chosen option itself changed, replace the whole ADR.
 5. To correct or extend a decision that still holds, edit its ADR in place; keep no list of amendments.
-6. Fix every `related` entry and link that points at a deleted ADR.
+6. Write a related ADR as a body link (`[title](NNNN_words.md)`, under More Information), never as bare "ADR-NNNN"
+   text, so that link checks find a broken one. Fix every link that points at a deleted ADR.
 
 ## Writing Rules
 

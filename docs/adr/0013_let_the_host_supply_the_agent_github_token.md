@@ -1,7 +1,3 @@
----
-date: 2026-10-24
----
-
 # ADR-0013: Let the host supply the agent GitHub token
 
 In the context of agents that push and call `gh` inside the Claude Code sandbox with the agent

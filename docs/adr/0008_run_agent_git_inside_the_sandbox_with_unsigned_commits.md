@@ -1,8 +1,3 @@
----
-date: 2026-10-17
-related: [dotfiles/ADR-0035, ADR-0013]  # ADR-0013: who supplies the token
----
-
 # ADR-0008: Run agent git inside the sandbox with unsigned commits
 
 In the context of Claude Code agents that commit and push through the sandbox described in
@@ -18,3 +13,5 @@ hooks' quality checks automatic while no repository-controlled code runs outside
 accepting that agent branch commits carry no user signature, that main stays signed only because
 agent changes reach it through squash merges that GitHub signs, which the dangerous-Git guard
 enforces by refusing pushes to main, and that the user's own commits keep signing and hooks.
+
+Related: [dotfiles ADR-0035](https://github.com/furedea/dotfiles/blob/dbda061838d568c569635bbdfeee5b6ef33940d1/docs/adr/0035_run_agent_git_inside_the_sandbox_with_unsigned_commits.md), [ADR-0013](0013_let_the_host_supply_the_agent_github_token.md) (who supplies the token).

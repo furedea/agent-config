@@ -1,8 +1,3 @@
----
-date: 2026-10-24
-related: [dotfiles/ADR-0026, ADR-0015]  # dotfiles/ADR-0026: the command-guard paragraph was the origin; ADR-0015: what the guards judge
----
-
 # ADR-0016: Inspect shell syntax in the supplementary command guards
 
 In the context of personal hooks that decide whether an agent's shell command may run, facing
@@ -16,3 +11,5 @@ provider rules already use, accepting a dependency on shfmt, grep, and ripgrep a
 
 The guards do not replace the provider's permissions or the sandbox boundary. The sandbox from
 [ADR-0011](0011_close_the_sandbox_escape_and_run_nix_inside.md) remains the boundary.
+
+Related: [dotfiles ADR-0026](https://github.com/furedea/dotfiles/blob/dbda061838d568c569635bbdfeee5b6ef33940d1/docs/adr/0026_use_python_for_automation_logic.md) (its command-guard paragraph was the origin), [ADR-0015](0015_judge_only_statically_determinable_shell_text_in_the_guards.md) (what the guards judge).

@@ -1,8 +1,3 @@
----
-date: 2026-12-02
-related: [ADR-0028]
----
-
 # Carry lanes only on T3 Code and drop herdr-core
 
 ## Context and Problem Statement
@@ -40,3 +35,5 @@ Removing Herdr TUI panes too was rejected as a separate decision: ADR-0028 keeps
     references shrink to the T3 Code and Herdr TUI transports.
 - Bad, because lanes cannot run when T3 Code is unavailable, and herdr-core would need its guard, ownership record, and
     reference written again to return.
+
+Related: [ADR-0028](0028_hand_approved_lanes_to_t3_code_threads.md).

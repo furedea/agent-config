@@ -1,8 +1,3 @@
----
-date: 2026-10-17
-related: [dotfiles/ADR-0038, ADR-0013]  # ADR-0013: who supplies the token
----
-
 # ADR-0011: Close the sandbox escape and run Nix inside
 
 In the context of [ADR-0009](0009_review_only_commands_that_reach_past_the_sandbox.md), which
@@ -18,3 +13,5 @@ source of those prompts rather than answer them one by one, accepting that a com
 cannot run now fails and is reported for the user to run with `!`, that builds the Nix daemon
 performs reach the network outside the sandbox proxy as they did before, and that the ask rule
 stays only as a second layer should a runtime ignore the setting.
+
+Related: [dotfiles ADR-0038](https://github.com/furedea/dotfiles/blob/dbda061838d568c569635bbdfeee5b6ef33940d1/docs/adr/0038_close_the_sandbox_escape_and_run_nix_inside.md), [ADR-0013](0013_let_the_host_supply_the_agent_github_token.md) (who supplies the token).

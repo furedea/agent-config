@@ -1,8 +1,3 @@
----
-date: 2026-11-14
-related: [ADR-0009, ADR-0006, ADR-0015, ADR-0021]  # refines ADR-0009, ADR-0006, ADR-0015; amends ADR-0021 (static ast-grep rules block; amendment in a separate change)
----
-
 # ADR-0022: Judge agent commands by their effect
 
 In the context of the command guards that decide allow, ask, or deny for agent shell commands,
@@ -102,3 +97,5 @@ only by the class D prompt.
 Twenty-four hours after deploy, count prompts: at most 10 a day, and every one class C or D. A
 prompt outside C and D is a misclassification and is fixed by the classification, not by
 widening a prefix.
+
+Related: [ADR-0009](0009_review_only_commands_that_reach_past_the_sandbox.md) (refines it), [ADR-0006](0006_escalate_unrecognized_command_forms_to_the_provider_prompt.md) (refines it), [ADR-0015](0015_judge_only_statically_determinable_shell_text_in_the_guards.md) (refines it), [ADR-0021](0021_enforce_prose_rules_with_each_tools_own_checks_that_report_before_they_block.md) (amends it: static ast-grep rules block).

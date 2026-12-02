@@ -1,8 +1,3 @@
----
-date: 2026-10-15
-related: [dotfiles/ADR-0033]
----
-
 # ADR-0006: Escalate unrecognized command forms to the provider prompt
 
 In the context of the command and verification hooks from
@@ -18,3 +13,5 @@ the precise allow rules form by form or keeping every mismatch a hard denial, to
 than the model settle an unusual form while ordinary forms still run without a prompt, accepting
 that providers whose hooks cannot prompt still receive a denial for the same cases, and that the
 prompt depends on the provider honoring a hook `ask` over its own allow rules.
+
+Related: [dotfiles ADR-0033](https://github.com/furedea/dotfiles/blob/dbda061838d568c569635bbdfeee5b6ef33940d1/docs/adr/0033_escalate_unrecognized_command_forms_to_the_provider_prompt.md).

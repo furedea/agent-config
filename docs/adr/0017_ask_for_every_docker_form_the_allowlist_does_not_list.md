@@ -1,8 +1,3 @@
----
-date: 2026-10-28
-related: [ADR-0009]  # refines
----
-
 # ADR-0017: Ask for every docker form the allowlist does not list
 
 In the context of `docker *` running outside the Claude sandbox and docker reaching host files
@@ -18,3 +13,5 @@ ask would also prompt for `docker ps`, and leaving forms that already have an as
 run`, `docker build`) to the provider's own prompt so that Codex, whose hooks cannot ask, keeps
 prompting for them, accepting that Codex denies the other unlisted forms, and that a run-time
 program name such as `$d run` is not seen.
+
+Related: [ADR-0009](0009_review_only_commands_that_reach_past_the_sandbox.md) (refines it).

@@ -15,8 +15,8 @@ def check(directory: Path, base: str) -> tuple[Finding, ...]:
     """Findings for each ADR file added since `base` that takes an ID which history up to `base` had used.
 
     An ID is used when a file at `base` has it or history up to `base` added a file with it, so replacing an ADR by a
-    file of another name with the same ID is a reuse too. A renamed file keeps its ID and is not an addition. Removing
-    an ADR is allowed, since its history stays in git.
+    file of another name with the same ID is a reuse too. A rename that keeps the ID is not an addition; one that
+    changes the ID is. Removing an ADR is allowed, since its history stays in git.
     """
     _require_full_history(directory)
     used = _numbers(_git(directory, "ls-tree", "--name-only", "-z", base, "./")) | _numbers(
@@ -45,7 +45,7 @@ def check(directory: Path, base: str) -> tuple[Finding, ...]:
 
 
 def _added_since(directory: Path, base: str) -> list[str]:
-    """File names added in the working tree since `base`, not counting renames."""
+    """File names added in the working tree since `base`; a rename counts when it changes the ID."""
     fields = _git(directory, "diff", "--name-status", "--find-renames", "--relative", "-z", base, "--", "./").split(
         "\0"
     )
@@ -53,12 +53,11 @@ def _added_since(directory: Path, base: str) -> list[str]:
     index = 0
     while index < len(fields) - 1:
         status = fields[index]
-        if status[:1] in "RC":
-            index += 3
-            continue
-        if status == "A":
-            names.append(fields[index + 1])
-        index += 2
+        width = 3 if status[:1] in "RC" else 2
+        paths = fields[index + 1 : index + width]
+        if status == "A" or (width == 3 and adr_number(paths[0]) != adr_number(paths[1])):
+            names.append(paths[-1])
+        index += width
     return names
 
 

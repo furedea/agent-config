@@ -222,6 +222,18 @@ def test_a_shallow_clone_cannot_check_reuse(repository: Repository, tmp_path: Pa
     assert "shallow" in result.stderr
 
 
+def test_renaming_an_adr_to_a_removed_number_is_a_violation(repository: Repository) -> None:
+    repository.commit({"0001_a.md": current(), "0002_b.md": current(body="\n# B\n\nOther words.\n")})
+    repository.remove("0002_b.md")
+    base = repository.commit({"0003_c.md": current()})
+    (repository.directory / "0003_c.md").rename(repository.directory / "0002_c.md")
+    repository.git("add", "-A")
+    repository.git("commit", "--quiet", "-m", "rename")
+    result = repository.check_since(base)
+    assert result.returncode == 1
+    assert "0002_c.md: ID ADR-0002 was used by an ADR" in result.stdout
+
+
 def test_renaming_an_existing_adr_keeps_its_number(repository: Repository) -> None:
     base = repository.commit({"0001_a.md": current()})
     (repository.directory / "0001_a.md").rename(repository.directory / "0001_renamed.md")

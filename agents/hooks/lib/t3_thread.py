@@ -16,9 +16,9 @@ import shell_syntax
 from hook_decision import Verdict
 
 PROGRAM = "t3"
-PROVIDERS = frozenset({"claudeAgent", "codex"})
+PROVIDERS = frozenset({"claudeAgent"})
 PROVIDER_REASON = (
-    "BLOCKED: a T3 thread must name its provider instance: --provider claudeAgent or --provider codex, "
+    "BLOCKED: a T3 thread must name its provider instance: --provider claudeAgent, "
     "with --model. Without it T3 uses the project default, which may be Antigravity, and no other "
     "agent may drive Antigravity.\n\nCommand: {preview}\n\n" + hook_decision.REVIEW_HINT
 )
@@ -169,9 +169,9 @@ def _form_problem(call: ThreadCall | Unreadable | None) -> str:
 
 def _start_problem(call: ThreadCall) -> str:
     if not (call.values("--provider") and call.values("--model")):
-        return "a thread start needs --provider claudeAgent or codex together with --model"
+        return "a thread start needs --provider claudeAgent together with --model"
     if not set(call.values("--provider")) <= PROVIDERS:
-        return "a thread start may name only the claudeAgent or codex provider instance"
+        return "a thread start may name only the claudeAgent provider instance"
     if call.positionals[0] != ".":
         return "a lane starts in this session's own project, named ., and any other project needs the user's judgment"
     return ""

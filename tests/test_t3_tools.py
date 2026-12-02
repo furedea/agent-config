@@ -42,8 +42,9 @@ def installed_t3_tool_names() -> set[str]:
     tables = [source for source in sources if TOOLS_TABLE_START in source]
     definitions = [bundle.read_text() for bundle in dist.glob("server-*.mjs")]
     assert tables and definitions, "the T3 Code bundle layout changed; update installed_t3_tool_names"
-    table = tables[0].split(TOOLS_TABLE_START, 1)[1].split(TOOLS_TABLE_END, 1)[0]
     defined = {name for source in definitions for name in TOOL_DEFINITION_PATTERN.findall(source)}
+    assert defined, "the T3 Code tool definitions changed shape; update TOOL_DEFINITION_PATTERN"
+    table = tables[0].split(TOOLS_TABLE_START, 1)[1].split(TOOLS_TABLE_END, 1)[0]
     return set(TOOL_NAME_PATTERN.findall(table)) | defined
 
 

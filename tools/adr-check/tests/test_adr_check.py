@@ -234,9 +234,17 @@ def test_renaming_an_adr_to_a_removed_number_is_a_violation(repository: Reposito
     assert "0002_c.md: ID ADR-0002 was used by an ADR" in result.stdout
 
 
+def test_an_untracked_adr_with_a_removed_number_is_a_violation(repository: Repository) -> None:
+    repository.commit({"0001_a.md": current()})
+    base = repository.remove("0001_a.md")
+    write_all(repository.directory, {"0001_b.md": current()})
+    assert repository.check_since(base).returncode == 1
+
+
 def test_renaming_an_existing_adr_keeps_its_number(repository: Repository) -> None:
     base = repository.commit({"0001_a.md": current()})
     (repository.directory / "0001_a.md").rename(repository.directory / "0001_renamed.md")
+    repository.git("add", "-A")
     assert repository.check_since(base).returncode == 0
 
 

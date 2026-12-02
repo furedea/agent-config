@@ -58,7 +58,8 @@ def _added_since(directory: Path, base: str) -> list[str]:
         if status == "A" or (width == 3 and adr_number(paths[0]) != adr_number(paths[1])):
             names.append(paths[-1])
         index += width
-    return names
+    untracked = _git(directory, "ls-files", "--others", "--exclude-standard", "-z", "--", "./").split("\0")
+    return [*names, *(name for name in untracked if adr_number(name) is not None)]
 
 
 def _require_full_history(directory: Path) -> None:

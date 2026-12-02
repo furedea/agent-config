@@ -1,10 +1,4 @@
----
-date: YYYY-MM-DD            # ISO date of the decision
-# related: [ADR-NNNN]       # optional; ADR IDs, <repository>/ADR-NNNN for another repository
-# decision-makers, consulted, informed: optional MADR keys
----
-
-<!-- Source: the minimal template of MADR (https://github.com/adr/madr, template/adr-template-minimal.md, develop branch), MIT / CC0; the front matter above is this user's, and Consequences is required here, so its "optional" comment is removed. -->
+<!-- Source: the minimal template of MADR (https://github.com/adr/madr, template/adr-template-minimal.md, develop branch), MIT / CC0; Consequences is required here, so its "optional" comment is removed. Delete this comment from the new ADR; an ADR has no front matter. -->
 
 # {short title, representative of solved problem and found solution}
 
@@ -14,10 +8,10 @@ date: YYYY-MM-DD            # ISO date of the decision
 
 ## Considered Options
 
-* {title of option 1}
-* {title of option 2}
-* {title of option 3}
-* … <!-- numbers of options can vary -->
+- {title of option 1}
+- {title of option 2}
+- {title of option 3}
+- … <!-- numbers of options can vary -->
 
 ## Decision Outcome
 
@@ -25,6 +19,10 @@ Chosen option: "{title of option 1}", because {justification. e.g., only option,
 
 ### Consequences
 
-* Good, because {positive consequence, e.g., improvement of one or more desired qualities, …}
-* Bad, because {negative consequence, e.g., compromising one or more desired qualities, …}
-* … <!-- numbers of consequences can vary -->
+- Good, because {positive consequence, e.g., improvement of one or more desired qualities, …}
+- Bad, because {negative consequence, e.g., compromising one or more desired qualities, …}
+- … <!-- numbers of consequences can vary -->
+
+## More Information
+
+{Optional. Related ADRs as links, e.g. `[short title](NNNN_words.md)`; never bare "ADR-NNNN" text.}

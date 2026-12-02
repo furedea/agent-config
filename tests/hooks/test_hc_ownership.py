@@ -9,7 +9,7 @@ from tests.hooks.herdr_runtime import PRIMARY, after, decision, open_lane, open_
 from tests.runtime import REPO_ROOT
 
 pytestmark = pytest.mark.usefixtures("core")
-START = "hc run --bg --no-parent --json --name lane-a --cwd {root} claude 'Read /tmp/brief.md'"
+START = "hc run --bg --no-notify --json --name lane-a --cwd {root} claude 'Read /tmp/brief.md'"
 CREATED_MS = 1795000000000
 
 

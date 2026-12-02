@@ -7,7 +7,7 @@ from tests.runtime import REPO_ROOT, load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 pytestmark = pytest.mark.usefixtures("isolated_project")
-RUN = "hc run --bg --no-parent --json --name lane-a --cwd /wt/lane-a --label herdr.space=repo --label herdr.tab=lane-a"
+RUN = "hc run --bg --no-notify --json --name lane-a --cwd /wt/lane-a --label herdr.space=repo --label herdr.tab=lane-a"
 
 
 def verdict(command: str) -> str:
@@ -26,7 +26,7 @@ def verdict(command: str) -> str:
         pytest.param(f"{RUN} codex --no-daemon --model gpt-6.1-sol 'Read /tmp/brief.md'", id="a Codex reviewer"),
         pytest.param(f"{RUN} -- claude 'Read /tmp/brief.md'", id="an end of hc options before the agent"),
         pytest.param(
-            "hc run --name=lane-a --cwd=/wt/a --bg --no-parent --json claude 'Read /tmp/b.md'", id="values with ="
+            "hc run --name=lane-a --cwd=/wt/a --bg --no-notify --json claude 'Read /tmp/b.md'", id="values with ="
         ),
         pytest.param("hc send t7 'Address the review'", id="a message to a terminal"),
         pytest.param("hc get t7 --json", id="a terminal read"),
@@ -80,15 +80,21 @@ def test_an_agent_option_that_can_switch_off_its_safeguards_is_refused(command: 
         pytest.param(f"{RUN} claude --model sonnet --model opus hi", id="an agent option given twice"),
         pytest.param(f"{RUN} claude -- hi", id="an end of agent options"),
         pytest.param(
-            "hc run --no-parent --json --name lane-a --cwd /wt/a claude hi", id="a run that streams into this call"
+            "hc run --no-notify --json --name lane-a --cwd /wt/a claude hi", id="a run that streams into this call"
         ),
-        pytest.param("hc run --bg --json --name lane-a --cwd /wt/a claude hi", id="a lane that ends with its parent"),
+        pytest.param("hc run --bg --json --name lane-a --cwd /wt/a claude hi", id="a lane that notes its parent"),
         pytest.param(
-            "hc run --bg --no-parent --name lane-a --cwd /wt/a claude hi", id="a start whose terminal is not recorded"
+            "hc run --bg --no-parent --json --name lane-a --cwd /wt/a claude hi", id="a lane detached from its parent"
         ),
-        pytest.param("hc run --bg --no-parent --json claude hi", id="a lane without a name"),
+        pytest.param(f"{RUN} --no-parent claude hi", id="a lane detached from its parent besides --no-notify"),
+        pytest.param(f"{RUN} --outlive-parent claude hi", id="a lane that outlives its parent"),
+        pytest.param(f"{RUN} --parent t3 claude hi", id="a lane under a parent the guard cannot vouch for"),
         pytest.param(
-            "hc run --bg --no-parent --json --name lane-a claude hi", id="a lane rooted where hc happens to run"
+            "hc run --bg --no-notify --name lane-a --cwd /wt/a claude hi", id="a start whose terminal is not recorded"
+        ),
+        pytest.param("hc run --bg --no-notify --json claude hi", id="a lane without a name"),
+        pytest.param(
+            "hc run --bg --no-notify --json --name lane-a claude hi", id="a lane rooted where hc happens to run"
         ),
         pytest.param(f"{RUN} --on vps claude hi", id="another machine"),
         pytest.param(f"{RUN} --keep claude hi", id="an unknown hc option"),

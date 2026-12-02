@@ -36,9 +36,9 @@ class Grammar:
 
 RUN = Grammar(
     frozenset({"--name", "--cwd", "--label"}),
-    frozenset({"--bg", "--json", "--no-parent"}),
+    frozenset({"--bg", "--json", "--no-notify"}),
     (1, 1 << 16),
-    frozenset({"--bg", "--json", "--no-parent", "--name", "--cwd"}),
+    frozenset({"--bg", "--json", "--no-notify", "--name", "--cwd"}),
 )
 GRAMMARS = {
     "run": RUN,
@@ -205,7 +205,7 @@ def _option_problem(call: TerminalCall) -> str:
     missing = GRAMMARS[call.action].required - set(names)
     if missing:
         return (
-            "an hc run lane needs --bg, --no-parent, --json, --name, and --cwd: "
+            "an hc run lane needs --bg, --no-notify, --json, --name, and --cwd: "
             + ", ".join(sorted(missing))
             + " missing"
         )

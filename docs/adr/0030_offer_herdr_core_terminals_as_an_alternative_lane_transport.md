@@ -23,6 +23,8 @@ terminal address is never the identity of the work (#181).
 - Keep T3 Code as the only transport
 - Go back to Herdr TUI panes (`herdr agent start`, ADR-0010)
 - Let each lane report back with `hc send` into the parent
+- Start lanes with `--no-parent`, detached from the parent's terminal
+- Leave hc's notes to the parent on
 
 ## Decision Outcome
 
@@ -36,9 +38,14 @@ carrying lanes as ADR-0028 decided, and each lane keeps the hooks, guard, and sa
 - Every `hc` command starts a core when none runs, and that core and its terminals inherit the calling shell's
     environment, so the Herdr app must be running before the first `hc` call; the parent asks the user to confirm it.
 
-- A lane runs as `hc run --bg --no-parent --json --name <lane> --cwd <worktree> --label herdr.space=<repository>
+- A lane runs as `hc run --bg --no-notify --json --name <lane> --cwd <worktree> --label herdr.space=<repository>
     --label herdr.tab=<lane> claude|codex ... "<read the brief>"`. The labels make the Herdr app show the terminal.
-    `--no-parent` keeps the lane alive when the parent's own terminal ends and keeps hc from typing notes into it.
+    `--no-notify` stops hc from typing notes about the lane (blocked, error, exit) into the parent's terminal. The lane
+    keeps its parent link, so a lane started from an hc terminal ends when that terminal is closed, and runs on when
+    only the agent inside a shell terminal restarts; outside herdr-core there is no parent. `--outlive-parent` is not
+    used: a lane without its parent terminal has no evaluator, and its work state lives in the Issue, brief, and
+    pull request, so it can be restarted. The parent link is no authority, since `--parent` can name any terminal;
+    ownership stays with the guard's record.
 - Waiting relies on the agent's own OSC 7501 status, which herdr-core stores and never guesses from the screen: Claude
     Code (2.1.295 and later) and Codex (0.163 and later) report it natively. Codex must run with `--no-daemon`, or its
     commands execute outside the terminal.
@@ -63,7 +70,12 @@ Replacing T3 Code was rejected because the human keeps T3 Code for lanes, and it
 already work (ADR-0028). Keeping T3 Code alone was rejected because lanes would stop whenever T3 Code is unavailable and
 would never show in the Herdr app. Going back to Herdr TUI panes was rejected because the Herdr iPhone app does not see
 the TUI, which leaves lanes out of the human's reach away from the desk, as ADR-0028 already found. Reporting back with `hc send` was rejected because the
-parent would have to trust text in its input that anyone could have typed.
+parent would have to trust text in its input that anyone could have typed. Leaving notes on was rejected for the same
+reason: hc types a note, with the first line of the child's OSC 7501 message, into the parent terminal's input, and once
+the parent's agent exits a shell reads it, while a sandboxed command in the lane can write that message; the parent
+already learns blocked, error, and exit from its background `hc wait`. `--no-parent` was rejected because it only
+avoided that typing, which `--no-notify` already does, and its other effect, keeping a lane alive after its parent
+terminal is closed, leaves work that no one evaluates; it also hides the lane from `hc ls --children-of`.
 
 ### Consequences
 

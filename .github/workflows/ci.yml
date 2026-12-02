@@ -294,6 +294,9 @@ jobs:
     permissions:
       contents: read
     with:
+      # The repository that ships adr-check lints its ADRs with that same commit, so a breaking adr-check change and
+      # the ADR migration it needs land together.
+      agent-config-ref: ${{ github.event.pull_request.head.sha || github.sha }}
       madr-from: 27
 
   ast-grep:

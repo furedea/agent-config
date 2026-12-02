@@ -13,7 +13,7 @@ fixtures/clean_no_rejected_option.md:
 fixtures/clean_options_with_reasons.md:
   - { line: 1, label: clean, window: 1, why: "each rejected option has a reason" }
 fixtures/clean_real_madr_with_reasons.md:
-  - { line: 1, label: clean, window: 1, why: "real ADR-0025: the chosen option carries a justification" }
+  - { line: 1, label: clean, window: 1, why: "real MADR ADR: the chosen option carries a justification" }
 fixtures/clean_real_y_statement.md:
   - { line: 1, label: clean, window: 1, why: "real ADR-0013: states the force and the reason in one sentence" }
 fixtures/clean_real_y_statement_audit_evidence.md:

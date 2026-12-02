@@ -1,8 +1,3 @@
----
-date: 2026-09-18
-related: [dotfiles/ADR-0032, ADR-0029]
----
-
 # ADR-0005: Bound external agent audit logs
 
 In the context of native Claude Code and Codex hook observations, facing repository-local logs
@@ -13,3 +8,5 @@ letting observability failures affect enforcement, to keep audit data useful wit
 repository a transcript store, accepting that existing repository logs require an explicit manual
 migration decision if they ever need to be retained elsewhere. The log covers only guard refusals and approval
 denials; per-call and compaction records live in atuin threads and Claude Code's transcript (ADR-0029).
+
+Related: [dotfiles ADR-0032](https://github.com/furedea/dotfiles/blob/dbda061838d568c569635bbdfeee5b6ef33940d1/docs/adr/0032_bound_external_agent_audit_logs.md), [ADR-0029](0029_leave_session_content_to_atuin_and_keep_only_guard_and_approval_records.md).

@@ -1,7 +1,3 @@
----
-date: 2026-11-07
----
-
 # ADR-0020: Adopt jev-lint for rules only a model can judge
 
 In the context of enforcing rules that only a model can judge (the prose rules of `AGENTS.md` and the

@@ -1,7 +1,3 @@
----
-date: 2026-11-15
----
-
 # ADR-0023: Place skill responsibilities at the earliest sufficient tier
 
 In the context of workflow skills (`git-workflow`, `herdr-delegation`, `issue-workflow`, `adr`, `project-setup`,

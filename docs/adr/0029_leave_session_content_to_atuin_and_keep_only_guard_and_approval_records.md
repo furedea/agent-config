@@ -1,8 +1,3 @@
----
-date: 2026-11-27
-related: [ADR-0003, ADR-0005]
----
-
 # Leave session content to atuin and keep only guard and approval records
 
 ## Context and Problem Statement
@@ -58,3 +53,5 @@ limits. This ADR narrows what the log covers and does not change those limits.
 - Bad, because analysis now needs atuin (threads enabled and synced) for session content, and a session atuin did not
     capture has no tool-level record here.
 - Bad, because tool time is only approximate, taken from message timestamp differences instead of a measured duration.
+
+Related: [ADR-0003](0003_register_verification_in_native_hooks.md), [ADR-0005](0005_bound_external_agent_audit_logs.md).

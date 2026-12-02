@@ -1,8 +1,3 @@
----
-date: 2026-10-17
-related: [dotfiles/ADR-0036]
----
-
 # ADR-0009: Review only commands that reach past the sandbox
 
 In the context of an OS sandbox that confines every agent command to the worktree and temp directories, allowed
@@ -32,3 +27,5 @@ times a day without anyone inspecting them. Allowing only what the sandbox conta
 file) and asking about the rest still left the classifier to judge unlisted commands, and the list could not keep up
 with the forms that the replay above shows. The hard denials of the first policy stay, as forbidden rules and the
 dangerous-Git guard.
+
+Related: [dotfiles ADR-0036](https://github.com/furedea/dotfiles/blob/dbda061838d568c569635bbdfeee5b6ef33940d1/docs/adr/0036_review_only_commands_that_reach_past_the_sandbox.md).

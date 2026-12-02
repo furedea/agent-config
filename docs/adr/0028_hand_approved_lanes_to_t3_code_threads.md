@@ -1,8 +1,3 @@
----
-date: 2026-11-21
-related: [ADR-0009]
----
-
 # Hand approved lanes to T3 Code threads
 
 ## Context and Problem Statement
@@ -61,3 +56,5 @@ choice, brief, review, waiting, cleanup) into T3, so replacing T3 would mean rew
 - Bad, because lanes stop whenever T3 is unavailable, until the user fixes T3 or explicitly asks for Herdr.
 - Bad, because the deprecated Herdr path must keep working in the skills, guard and cleanup until it is removed, and
     T3 worktrees under `~/.t3/worktrees` need their own cleanup next to Herdr's.
+
+Related: [ADR-0009](0009_review_only_commands_that_reach_past_the_sandbox.md).

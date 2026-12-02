@@ -1,7 +1,3 @@
----
-date: 2026-11-10
----
-
 # ADR-0021: Enforce prose rules with each tool's own checks that report before they block
 
 In the context of turning the prose rules of `AGENTS.md` and the style skills into machine checks (#74), facing rules

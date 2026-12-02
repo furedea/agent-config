@@ -1,8 +1,3 @@
----
-date: 2026-12-01
-related: [ADR-0013]
----
-
 # Declare every write-protected path and trust a protected gh configuration
 
 ## Context and Problem Statement
@@ -56,3 +51,5 @@ root changes in this source, the gh configuration on the host.
     older settings, or a provider whose sandbox ignores `denyWrite`, loses the guarantee without the guard noticing.
 - Bad, because a host without `GH_CONFIG_DIR` keeps asking, as before, since gh then reads `~/.config/gh`, which no
     declaration covers.
+
+Related: [ADR-0013](0013_let_the_host_supply_the_agent_github_token.md).

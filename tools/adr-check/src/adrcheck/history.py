@@ -1,7 +1,6 @@
 """Keep ADR IDs unique over time: against a base commit, a new ADR may not take an ID that was used and removed."""
 
 import subprocess
-from collections.abc import Iterable
 from pathlib import Path
 
 from adrcheck.document import adr_number
@@ -12,14 +11,15 @@ class BaseUnreadableError(Exception):
     """git could not give the ADR history up to the base commit."""
 
 
-def check(directory: Path, base: str, current_files: Iterable[str]) -> tuple[Finding, ...]:
-    """Findings for each file of `current_files` that is new since `base` and reuses an ID that was removed before it.
+def check(directory: Path, base: str) -> tuple[Finding, ...]:
+    """Findings for each ADR file added since `base` that takes an ID which history up to `base` had used.
 
-    An ID is reused when no file at `base` has it, yet history up to `base` added a file with it. The removal itself
-    is allowed, since the history of a deleted ADR stays in git.
+    An ID is used when a file at `base` has it or history up to `base` added a file with it, so replacing an ADR by a
+    file of another name with the same ID is a reuse too. A renamed file keeps its ID and is not an addition. Removing
+    an ADR is allowed, since its history stays in git.
     """
-    at_base = _numbers(_git(directory, "ls-tree", "--name-only", "-z", base, "./"))
-    ever_added = _numbers(
+    _require_full_history(directory)
+    used = _numbers(_git(directory, "ls-tree", "--name-only", "-z", base, "./")) | _numbers(
         _git(
             directory,
             "log",
@@ -34,12 +34,39 @@ def check(directory: Path, base: str, current_files: Iterable[str]) -> tuple[Fin
             "./",
         )
     )
-    reused = ever_added - at_base
     return tuple(
-        Finding(name, f"ID ADR-{number} was used by an ADR that is now removed; an ID is never reused, take a new one")
-        for name in current_files
-        if (number := adr_number(name)) in reused
+        Finding(
+            name,
+            f"ID ADR-{number} was used by an ADR that is now removed or replaced; take a new ID, never reuse one",
+        )
+        for name in _added_since(directory, base)
+        if (number := adr_number(name)) in used
     )
+
+
+def _added_since(directory: Path, base: str) -> list[str]:
+    """File names added in the working tree since `base`, not counting renames."""
+    fields = _git(directory, "diff", "--name-status", "--find-renames", "--relative", "-z", base, "--", "./").split(
+        "\0"
+    )
+    names = []
+    index = 0
+    while index < len(fields) - 1:
+        status = fields[index]
+        if status[:1] in "RC":
+            index += 3
+            continue
+        if status == "A":
+            names.append(fields[index + 1])
+        index += 2
+    return names
+
+
+def _require_full_history(directory: Path) -> None:
+    if _git(directory, "rev-parse", "--is-shallow-repository").strip() == "true":
+        raise BaseUnreadableError(
+            "the clone is shallow, so the history of removed ADR IDs is incomplete; fetch it fully"
+        )
 
 
 def _numbers(listing: str) -> frozenset[str]:

@@ -27,7 +27,7 @@ def check(directory: Path, base: str | None = None) -> tuple[Finding, ...]:
     findings += _duplicate_numbers(files)
     findings += references.check(_existing_ids(files), shapes)
     if base is not None:
-        findings += history.check(directory, base, [path.name for path in files])
+        findings += history.check(directory, base)
     return tuple(findings)
 
 

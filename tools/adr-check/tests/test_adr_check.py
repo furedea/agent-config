@@ -14,8 +14,8 @@ def adr(front_matter: str, body: str = BODY) -> str:
     return f"---\n{textwrap.dedent(front_matter).strip()}\n---\n{body}"
 
 
-def current(extra: str = "") -> str:
-    return adr(f"date: 2026-01-01\n{extra}")
+def current(extra: str = "", body: str = BODY) -> str:
+    return adr(f"date: 2026-01-01\n{extra}", body)
 
 
 def run(directory: Path, *options: str) -> subprocess.CompletedProcess[str]:
@@ -196,7 +196,30 @@ def test_a_new_adr_reusing_a_removed_number_is_a_violation(repository: Repositor
     repository.commit({"0002_c.md": current()})
     result = repository.check_since(base)
     assert result.returncode == 1
-    assert "0002_c.md: ID ADR-0002 was used by an ADR that is now removed" in result.stdout
+    assert "0002_c.md: ID ADR-0002 was used by an ADR" in result.stdout
+
+
+def test_replacing_an_adr_by_a_file_of_another_name_with_the_same_number_is_a_violation(
+    repository: Repository,
+) -> None:
+    base = repository.commit({"0001_a.md": current()})
+    (repository.directory / "0001_a.md").unlink()
+    repository.commit(
+        {"0001_other.md": current(body="\n# Other\n\nAn entirely different decision with its own words.\n")}
+    )
+    result = repository.check_since(base)
+    assert result.returncode == 1
+    assert "0001_other.md: ID ADR-0001 was used by an ADR" in result.stdout
+
+
+def test_a_shallow_clone_cannot_check_reuse(repository: Repository, tmp_path: Path) -> None:
+    repository.commit({"0001_a.md": current()})
+    repository.commit({"0002_b.md": current()})
+    shallow = tmp_path / "shallow"
+    subprocess.run(["git", "clone", "--quiet", "--depth", "1", f"file://{repository.root}", str(shallow)], check=True)
+    result = run(shallow / "docs" / "adr", "--base", "HEAD")
+    assert result.returncode == 2
+    assert "shallow" in result.stderr
 
 
 def test_renaming_an_existing_adr_keeps_its_number(repository: Repository) -> None:

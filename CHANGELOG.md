@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.8.0](https://github.com/furedea/agent-config/compare/v0.7.0...v0.8.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **adr:** drop the ADR front matter and adr-check ([#301](https://github.com/furedea/agent-config/issues/301))
+
+### Features
+
+* **adr:** drop the ADR front matter and adr-check ([#301](https://github.com/furedea/agent-config/issues/301)) ([971cccf](https://github.com/furedea/agent-config/commit/971cccf860376ce120a2f67c8c041c11627c57b8))
+* **adr:** keep only current decisions in ADRs ([#294](https://github.com/furedea/agent-config/issues/294)) ([f27eb15](https://github.com/furedea/agent-config/commit/f27eb155c8a3dc71e4cf8b856c5ea52984e63ad3))
+* **delegation:** herdr-core のレーンを --no-parent ではなく --no-notify で起動する ([#297](https://github.com/furedea/agent-config/issues/297)) ([34d251b](https://github.com/furedea/agent-config/commit/34d251bde0405918f2f7ac09ca5b6d109bb9cf96))
+* **settings:** allow GitHub Actions log host in Claude sandbox network policy ([#304](https://github.com/furedea/agent-config/issues/304)) ([e832155](https://github.com/furedea/agent-config/commit/e832155dc11e940a91efb095caf102ba17e9b153))
+
+
+### Performance Improvements
+
+* **delegation:** speed up lane CI waits and polling intervals ([#300](https://github.com/furedea/agent-config/issues/300)) ([f68c8a2](https://github.com/furedea/agent-config/commit/f68c8a2867362fc26643a53776f5d0aa50dcd78a))
+
 ## [0.7.0](https://github.com/furedea/agent-config/compare/v0.6.0...v0.7.0) (2026-12-01)
 
 

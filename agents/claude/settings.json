@@ -117,6 +117,7 @@
         "proxy.golang.org",
         "pypi.org",
         "registry.npmjs.org",
+        "results-receiver.actions.githubusercontent.com",
         "static.crates.io",
         "sum.golang.org",
         "vuln.go.dev"

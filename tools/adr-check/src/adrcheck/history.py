@@ -37,7 +37,9 @@ def check(directory: Path, base: str) -> tuple[Finding, ...]:
     return tuple(
         Finding(
             name,
-            f"ID ADR-{number} was used by an ADR that is now removed or replaced; take a new ID, never reuse one",
+            f"ID ADR-{number} was used by an ADR that is now removed or replaced; take a new ID, never reuse one "
+            "(if this is the same ADR renamed, keep its file name while rewriting it, "
+            "or rename it in a separate change)",
         )
         for name in _added_since(directory, base)
         if (number := adr_number(name)) in used

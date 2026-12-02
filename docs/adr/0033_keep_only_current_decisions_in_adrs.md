@@ -81,7 +81,11 @@ Options.
   must carry the dropped approach and its reason so that a reader does not need it.
 * Bad, because nothing now guards an accepted ADR against a wrong edit; review is the only guard.
 * Bad, because the reuse check reads git history: it exits with "cannot read" on a shallow clone, so CI must fetch the
-  full history, and a replacement file that rewrites most of an ADR under a new name is seen as a rename, not a reuse.
+  full history.
+* Bad, because git cannot tell an ADR that was renamed and rewritten heavily from a replacement by a different
+  decision, so such a change is reported as an ID reuse. This was accepted over treating a same-ID delete and add as a
+  rename, which would let a replacement keep a removed ID. The message names the way out: keep the file name while
+  rewriting, or rename in a separate change, where git's rename detection applies.
 * Bad, because the command exists only where Nix provides it; the hook stays silent without it, so a machine without the
   package gets the CI verdict only.
 * Bad, because the command runs on the stable channel's Python, not the 3.15 of the hooks, and its source must stay valid

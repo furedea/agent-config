@@ -21,7 +21,7 @@ def grep_calls(spy: Mock) -> int:
 def test_loading_validates_every_pattern_with_one_grep(mocker: MockerFixture) -> None:
     spy = mocker.spy(subprocess, "run")
     rules = policy.load_rules(ALLOWED_RULES)
-    assert sum(len(rule["patterns"]) for rule in rules) > 30
+    assert sum(len(rule["patterns"]) for rule in rules) > 10
     assert grep_calls(spy) == 1
 
 
@@ -77,7 +77,6 @@ def test_only_programs_that_reach_past_the_sandbox_are_governed() -> None:
         "agent-desktop",
         "curl",
         "wget",
-        "herdr",
         "docker",
         "docker-compose",
         "go",

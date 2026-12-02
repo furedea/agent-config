@@ -27,18 +27,18 @@ flowchart LR
   M --> C[Parent: clean up]
 ```
 
-| Step                  | Owner         | Starts                                                                                                                                                                                                                                                            | Skills                                               |
-| --------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| 1. Issue and plan     | Parent        | —                                                                                                                                                                                                                                                                 | `development-cycle`                                  |
-| 2. Approve            | User          | —                                                                                                                                                                                                                                                                 | —                                                    |
-| 3. Open lanes         | Parent        | per lane, a T3 Code thread in its own worktree running a Sonnet lane at medium effort, with a brief; when T3 is unavailable, start no lane and report the reason to the user. Herdr TUI panes are deprecated and used only when the user explicitly asks for them | `development-cycle` (branches), `delegation`         |
-| 4. Implement          | Lane          | Codex (tests first, no commits)                                                                                                                                                                                                                                   | `tsdd`, the language style skills, `domain-modeling` |
-| 5. Verify and deliver | Lane          | —                                                                                                                                                                                                                                                                 | `development-cycle` (commits, delivery)              |
-| 6. Review and fix     | Lane          | the GitHub `claude-review` and `codex-review` checks; the lane fixes every finding                                                                                                                                                                                | `development-cycle` (delivery), `delegation`         |
-| 7. Report             | Lane → Parent | the lane ends with `LANE-READY`; the parent polls `t3 thread show` until the turn ends and reads the reply; a lane waiting for an approval or an answer is answered by the user in T3                                                                             | `delegation`                                         |
-| 8. Check and report   | Parent        | —                                                                                                                                                                                                                                                                 | —                                                    |
-| 9. Merge              | User          | —                                                                                                                                                                                                                                                                 | —                                                    |
-| 10. Clean up          | Parent        | after the user merges: run `cleanup_worktrees.py` by its absolute path with the home directory expanded, as shown in the rendered `excludedCommands` entry; never remove lane worktrees by hand, in T3 or with `herdr worktree remove`                            | `development-cycle` (branches), `source-of-truth`    |
+| Step                  | Owner         | Starts                                                                                                                                                                                          | Skills                                               |
+| --------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 1. Issue and plan     | Parent        | —                                                                                                                                                                                               | `development-cycle`                                  |
+| 2. Approve            | User          | —                                                                                                                                                                                               | —                                                    |
+| 3. Open lanes         | Parent        | per lane, a T3 Code thread in its own worktree running a Sonnet lane at medium effort, with a brief; when T3 is unavailable, start no lane and report the reason to the user                    | `development-cycle` (branches), `delegation`         |
+| 4. Implement          | Lane          | Codex (tests first, no commits)                                                                                                                                                                 | `tsdd`, the language style skills, `domain-modeling` |
+| 5. Verify and deliver | Lane          | —                                                                                                                                                                                               | `development-cycle` (commits, delivery)              |
+| 6. Review and fix     | Lane          | the GitHub `claude-review` and `codex-review` checks; the lane fixes every finding                                                                                                              | `development-cycle` (delivery), `delegation`         |
+| 7. Report             | Lane → Parent | the lane ends with `LANE-READY`; the parent polls `t3 thread show` until the turn ends and reads the reply; a lane waiting for an approval or an answer is answered by the user in T3           | `delegation`                                         |
+| 8. Check and report   | Parent        | —                                                                                                                                                                                               | —                                                    |
+| 9. Merge              | User          | —                                                                                                                                                                                               | —                                                    |
+| 10. Clean up          | Parent        | after the user merges: run `cleanup_worktrees.py` by its absolute path with the home directory expanded, as shown in the rendered `excludedCommands` entry; never remove lane worktrees by hand | `development-cycle` (branches), `source-of-truth`    |
 
 | Who                   | Does                                                                            | Never does                                                        |
 | --------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -60,7 +60,7 @@ everywhere under its working directory.
 
 - The parent cannot write another repository's `.git`; lanes fetch, commit, and push there.
 - No session writes any repository's `.git/hooks` or `.git/config`, so lanes push without `-u`.
-- Run each `t3 thread` command, each `herdr` command, and each Codex plugin call as one command: no `cd`, pipe, redirect, or `$`.
+- Run each `t3 thread` command and each Codex plugin call as one command: no `cd`, pipe, redirect, or `$`.
 - Codex cannot reach the network or the Nix daemon; the lane updates dependencies and computes Nix hashes.
 - The agent's GitHub App cannot push workflow files; the user pushes them.
 - Dependencies younger than seven days are not installed (pnpm `minimumReleaseAge`, uv `exclude-newer`).
@@ -246,7 +246,7 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     [ADR-0016](adr/0016_inspect_shell_syntax_in_the_supplementary_command_guards.md).
 - The provider's own `ask` prefixes are kept for commands that widen authority (fetched or
     unpinned code, containers, other people's workspaces, outside hosts) or promote work and cannot be
-    undone (merge, release, stash drop, remote changes, signals, the Herdr server); an `ask` rule still
+    undone (merge, release, stash drop, remote changes, signals); an `ask` rule still
     prompts in Claude Code's auto mode. Dependency changes (`uv add`, `uv lock --upgrade`, `pnpm add`,
     `cargo add`, `cargo update`, `go get`, `go mod tidy`, `nix flake update`) keep asking: the guard
     cannot see every setting that lifts the package-age limit or points the change elsewhere.
@@ -259,6 +259,3 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     create a link first. So does an `rm` or wrapper that PATH resolves to anything but a root-owned
     system program, an inherited shell function or `BASH_ENV`, and a worktree on which git and the
     `.git` on disk disagree.
-- Typing into a Herdr pane (`pane send-text`, `pane send-keys`, `pane run`, `agent send-keys`)
-    always asks, even for an agent this session started: keys or text can answer that agent's
-    approval prompt or end it and reach the shell beneath it. Hand work over with `agent prompt`.

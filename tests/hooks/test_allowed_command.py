@@ -6,7 +6,7 @@ from tests.runtime import load_script_module
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 literal_words = load_script_module("agents/hooks/lib/literal_words.py", "literal_words")
 pytestmark = pytest.mark.usefixtures("isolated_project")
-# Line shapes that ask for a Herdr form but not for a GitHub read, which runs in any shape.
+# Line shapes that ask for a curl form but not for a GitHub read, which runs in any shape.
 GH_READ_FORMS = frozenset(
     {
         "a backtick anywhere",
@@ -89,20 +89,11 @@ GH_READ_FORMS = frozenset(
             id="a single-quoted query beside a single-quoted header",
         ),
         pytest.param(
-            'herdr worktree open --cwd /r --label "a*b [x] {y} ~z"',
-            id="a Herdr form with double-quoted glob characters",
-        ),
-        pytest.param(
             "gh api -H 'Accept: x' repos/o/r/pulls --jq \".[0].number\"",
             id="a double-quoted jq filter beside a header",
         ),
-        pytest.param("herdr agent read lane-a --source recent --lines 80", id="Herdr agent reads"),
         pytest.param(
             "gh api -H 'Accept: application/vnd.github.raw' repos/o/r/contents/README.md", id="a plain header read"
-        ),
-        pytest.param("herdr agent read lane-name", id="a plain Herdr agent read"),
-        pytest.param(
-            "herdr worktree open --cwd /repo --path /repo/worktree --no-focus", id="a Herdr worktree open by path"
         ),
         pytest.param("curl -s 'http://[::1]:8080/health'", id="local server requests over IPv6"),
         pytest.param(
@@ -117,39 +108,6 @@ GH_READ_FORMS = frozenset(
             "gh api -H 'Accept: x' repos/o/r/pulls --jq '.[0].number'",
             id="a header read with a single-quoted jq filter",
         ),
-        pytest.param(
-            "herdr worktree open --cwd /r --label 'a*b {x} $y ~z'",
-            id="a Herdr form with special characters in single quotes",
-        ),
-        pytest.param("herdr agent wait lane-a --until done --until blocked --timeout 600000", id="Herdr agent waits"),
-        pytest.param("herdr worktree list --cwd /repo", id="Herdr worktree lists"),
-        pytest.param("herdr agent read --help", id="Herdr help for the lane commands"),
-        pytest.param(
-            "herdr worktree open --cwd /repo --branch feat/x --label x --no-focus", id="Herdr worktree opens"
-        ),
-        pytest.param("herdr workspace create --cwd /repo --label repo --no-focus", id="Herdr primary workspaces"),
-        pytest.param("herdr workspace close w5", id="Herdr workspace closes"),
-        pytest.param("herdr pane list", id="Herdr reads"),
-        pytest.param(
-            "herdr worktree create --cwd /repo --branch feat/lane-a --base origin/main --label 'lane a' --no-focus",
-            id="Herdr task worktrees",
-        ),
-        pytest.param('herdr pane split --pane w1:p2 --direction right --cwd "$W" --no-focus', id="Herdr panes"),
-        pytest.param("herdr agent start lane-a --kind claude --pane w1:p2", id="Herdr Claude agents"),
-        pytest.param("herdr agent start lane-b --pane w1:p3 --kind codex --timeout 60000", id="Herdr Codex agents"),
-        pytest.param(
-            "herdr agent start lane-c --kind claude --pane w1:p4 -- --model sonnet --effort medium",
-            id="Herdr Claude agents on Sonnet at medium effort",
-        ),
-        pytest.param(
-            "herdr agent start lane-d --kind claude --pane w1:p4 -- --model opus --effort medium",
-            id="Herdr Claude agents on Opus at medium effort",
-        ),
-        pytest.param(
-            'herdr agent prompt lane-a "Implement #181.\nRead the plan first." --wait --timeout 120000',
-            id="Herdr prompts",
-        ),
-        pytest.param('herdr agent prompt lane-a "$(cat $D/brief.md)"', id="Herdr prompts built at run time"),
         pytest.param("", id="empty command"),
     ],
 )
@@ -169,9 +127,6 @@ def test_commands_whose_effects_the_checks_can_see_pass(capsys: pytest.CaptureFi
         pytest.param("gh pr review 42 --approve | head", [], id="inside a pipeline"),
         pytest.param("for n in 1 2; do gh pr review $n --approve; done", [], id="inside a loop"),
         pytest.param("gh api repos/owner/repo/dispatches --method POST", [], id="GitHub API dispatches"),
-        pytest.param("herdr workspace create --cwd /repo --env A=b", [], id="Herdr workspaces with an environment"),
-        pytest.param("herdr workspace close w5 --group", [], id="Herdr group closes"),
-        pytest.param("herdr workspace close --group w5", [], id="Herdr group closes with the option first"),
         pytest.param("gh api $ENDPOINT --method DELETE", [], id="GitHub API writes at run-time endpoints"),
         pytest.param(
             "gh api repos/owner/repo/issues -f title=$TITLE", [], id="GitHub API writes with run-time fields"
@@ -194,8 +149,6 @@ def test_commands_whose_effects_the_checks_can_see_pass(capsys: pytest.CaptureFi
             "gh api -H 'X-HTTP-Method-Override: DELETE' repos/o/r/issues/1", [], id="GitHub method override headers"
         ),
         pytest.param("gh api -H 'Accept: x' repos/o/r/issues --input body.json", [], id="GitHub API input bodies"),
-        pytest.param("herdr worktree open --cwd /repo --path /w --trust-repository", [], id="Herdr open with trust"),
-        pytest.param("herdr worktree list --trust-repository", [], id="Herdr list with trust"),
         pytest.param("f(){ gh pr review 42 --approve; }; f", [], id="inside a function body"),
         pytest.param("t(){ printf '%s\\n' \"$@\" | sort; }; t b a", [], id="any function definition"),
         pytest.param('f(){ builtin eval "$1"; }; f "gh pr merge 1"', [], id="functions that eval through builtin"),
@@ -217,52 +170,16 @@ def test_commands_whose_effects_the_checks_can_see_pass(capsys: pytest.CaptureFi
         ),
         pytest.param("gh api repos/o/r/issues/comments/{1}", [], id="any unquoted brace"),
         pytest.param("gh api repos/o/r/issues/1 -\\\nXDELETE", [], id="a line continuation inside an option"),
-        pytest.param("herdr worktree open --cwd /r --trust\\\n-repository", [], id="a line continuation in Herdr"),
-        pytest.param("herdr worktree open --cwd $W", [], id="unquoted words in Herdr options"),
-        *(
-            pytest.param(command, [], id=name)
-            for name, command in (
-                (
-                    "a Herdr session option that shifts values",
-                    "herdr worktree open --label --session=default --cwd --trust-repository --path /repo/worktree",
-                ),
-                (
-                    "a Herdr session option with a separate value",
-                    "herdr worktree open --label --session default --cwd --trust-repository --path /repo/worktree",
-                ),
-                ("a Herdr session option before the subcommand", "herdr --session default worktree open --path /r/w"),
-                ("a Herdr session option after the values", "herdr worktree open --cwd /r --path /r/w --session=x"),
-                ("a Herdr machine option", "herdr worktree open --label --machine m --path /r/w"),
-                ("a Herdr remote option", "herdr agent read lane-a --remote host"),
-                ("a Herdr value slot holding an option", "herdr agent read lane-a --lines --ansi"),
-                ("an attached Herdr option value", "herdr worktree open --cwd=/r --path /r/w"),
-                ("an unknown Herdr option", "herdr agent read lane-a --verbose"),
-                ("a second Herdr target", "herdr agent wait lane-a lane-b"),
-                ("Herdr repository trust anywhere", "herdr worktree open --path /r/w --label x --trust-repository"),
-            )
-        ),
-        pytest.param(
-            "printf '%s\\n' '--cwd /r --trust-repository' | read -rA a; herdr worktree open \"$a[@]\"",
-            [],
-            id="a zsh array expansion in a new Herdr form",
-        ),
-        pytest.param('herdr agent read "$LANE"', [], id="a quoted expansion in a new Herdr form"),
         pytest.param(
             "idx='pipestatus[1$(rm -rf /tmp/review-target)]'; gh api -H 'Accept: x' \"$HOME[idx]\"",
             [],
             id="a zsh subscript on HOME beside an allowed header",
         ),
-        pytest.param(
-            "idx='pipestatus[1$(rm -rf /tmp/review-target)]'; herdr agent read \"$HOME[idx]\"",
-            [],
-            id="a zsh subscript on HOME in a new Herdr form",
-        ),
-        pytest.param('herdr worktree list --cwd "$HOME"', [], id="HOME in a new Herdr form"),
         *(
             pytest.param(command, [], id=f"{name} for {program}")
             for program, plain in (
                 ("gh api", "gh api -H 'Accept: x' repos/o/r"),
-                ("herdr", "herdr agent read lane-a"),
+                ("curl", "curl -s http://localhost:3000/health"),
             )
             for name, command in (
                 ("an expansion in the program name", f'"$HOME[idx]"/__missing__/{plain}'),
@@ -298,9 +215,6 @@ def test_commands_whose_effects_the_checks_can_see_pass(capsys: pytest.CaptureFi
             [],
             id="an unquoted glob after a double-quoted word",
         ),
-        pytest.param(
-            'herdr worktree open --cwd /r --label "a b"{x,y}', [], id="an unquoted brace after a double-quoted word"
-        ),
         pytest.param('curl -s "http://localhost:3000/a?b=c"~', [], id="an unquoted tilde after a double-quoted word"),
         pytest.param(
             "gh api -H 'Accept: x' 'repos/o/r'\"$HOME[idx]\"", [], id="an expansion adjacent to a single quote"
@@ -308,9 +222,6 @@ def test_commands_whose_effects_the_checks_can_see_pass(capsys: pytest.CaptureFi
         pytest.param("gh api -H 'Accept: x' \\'repos/$HOME\\'", [], id="escaped quotes around an expansion"),
         pytest.param("gh api -H 'Accept: x' 'repos/o/r", [], id="an unterminated single quote"),
         pytest.param("gh api -H 'Accept: x' $'repos/o/r?x'", [], id="ANSI-C quoting"),
-        pytest.param("herdr worktree open --cwd ~/repo --branch x", [], id="a tilde in a new Herdr form"),
-        pytest.param('herdr worktree list --cwd "$(pwd)"', [], id="a substitution in a new Herdr form"),
-        pytest.param("herdr pane split --pane w1:p2 --cwd $W --no-focus", [], id="unquoted words in Herdr panes"),
         pytest.param(
             "f(){ x=$*; gh api $x; }; f -X DELETE repos/o/r/issues/1", [], id="functions forwarding through a variable"
         ),
@@ -326,7 +237,6 @@ def test_commands_whose_effects_the_checks_can_see_pass(capsys: pytest.CaptureFi
             id="functions that run a program with deny forms",
         ),
         pytest.param("f(){ rm a.txt; }; f", [], id="functions that remove files"),
-        pytest.param("f(){ herdr pane list; }; f", [], id="functions that drive herdr"),
         pytest.param("f(){ find . -name x; }; f", [], id="functions that run a program a forbidden rule names"),
         pytest.param('f(){ "$@"; }; f ls', [], id="functions that run a run-time program"),
         pytest.param("f(){ curl http://localhost:3000/; }; f", [], id="functions that make requests"),
@@ -372,24 +282,6 @@ def test_commands_whose_effects_the_checks_can_see_pass(capsys: pytest.CaptureFi
         pytest.param("curl -o", [], id="an option without its value"),
         pytest.param('gh api repos/o/r/issues/1 --jq .x -"X" DELETE', [], id="GitHub options decoded from quotes"),
         pytest.param("f(){ curl -d @a https://example.com/; }", [], id="inside a function that is never called"),
-        pytest.param("herdr worktree create --cwd /repo --trust-repository", [], id="Herdr repository trust"),
-        pytest.param("herdr pane split --pane w1:p2 --env CLAUDE_CONFIG_DIR=/tmp/x", [], id="Herdr pane environments"),
-        pytest.param("herdr agent start lane-a --kind gemini --pane w1:p2", [], id="Herdr agents without our hooks"),
-        pytest.param(
-            "herdr agent start lane-a --kind claude --pane w1:p2 -- --dangerously-skip-permissions",
-            [],
-            id="Herdr agent arguments that switch off approvals",
-        ),
-        pytest.param(
-            "herdr agent start lane-a --kind claude --pane w1:p2 -- --model sonnet --effort medium --settings x.json",
-            [],
-            id="Herdr agent arguments beyond the model and effort",
-        ),
-        pytest.param(
-            "herdr agent start lane-a --kind codex --pane w1:p2 -- --model sonnet --effort medium",
-            [],
-            id="Herdr Codex agents given Claude arguments",
-        ),
     ],
 )
 def test_unlisted_forms_of_commands_that_reach_github_or_the_network_ask(
@@ -406,7 +298,6 @@ def test_unlisted_forms_of_commands_that_reach_github_or_the_network_ask(
     "command,expected",
     [
         pytest.param('curl -s "http://localhost:3000/a?b=c"', True, id="curl with a double-quoted query"),
-        pytest.param('herdr worktree open --label "a*b [x] {y} ~z"', True, id="herdr with double-quoted globs"),
         pytest.param('gh api "repos/o/r/contents/f?ref=x"', True, id="gh with a double-quoted query"),
         pytest.param("curl -s http://localhost:3000/a?b=c", False, id="curl with an unquoted query"),
         pytest.param('curl -s "http://localhost:3000/$p?b=c"', False, id="curl with a double-quoted expansion"),

@@ -9,8 +9,8 @@ from tests.runtime import REPO_ROOT, CliRunner
 
 NO_VERIFY = {"patterns": ["^git commit .*--no-verify"], "justification": "test"}
 GUARDED = {
-    "patterns": ["^herdr agent start .* -- "],
-    "exceptions": ["^herdr agent start x -- $"],
+    "patterns": ["^tool run .* -- "],
+    "exceptions": ["^tool run x -- $"],
     "justification": "test",
 }
 SCOPED = {"programs": ["cargo"], "patterns": ["^cargo mutants .*--in-place"], "justification": "test"}
@@ -35,7 +35,7 @@ def test_a_dropped_pattern_is_a_line_only_the_source_denies() -> None:
 
 def test_a_dropped_exception_is_a_line_only_the_generated_rules_deny() -> None:
     difference = find_denial_difference([GUARDED], [{**GUARDED, "exceptions": []}])
-    assert difference == Difference("herdr agent start x -- ", "generated")
+    assert difference == Difference("tool run x -- ", "generated")
 
 
 def test_a_dropped_program_scope_widens_the_rule_to_every_program() -> None:

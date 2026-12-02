@@ -9,7 +9,6 @@ import automation_paths
 import command_policy
 import gh_command_line
 import gh_policy
-import herdr_grammar
 import hook_decision
 import hook_input
 import literal_words
@@ -86,7 +85,7 @@ def wrapped_ask_objection(candidate: shell_syntax.Command, prefixes: list[dict],
 
 
 def is_listed(candidate: shell_syntax.Command, rules: list[dict]) -> bool:
-    """Whether a rule lists the form; Herdr's watching commands must also keep to their documented options.
+    """Whether a rule lists the form.
 
     An automation program's form must also be listed with its quotes removed, so a quoted word can
     hide neither a subcommand nor an option from the rule's exceptions.
@@ -100,13 +99,14 @@ def is_listed(candidate: shell_syntax.Command, rules: list[dict]) -> bool:
         " ".join(candidate.arguments), rules
     ):
         return False
-    if candidate.arguments[0] == "curl" and any(
-        (option in {"-w", "--write-out"} and not SAFE_WRITE_OUT.fullmatch(value))
-        or (option == "-H" and ("\r" in value or "\n" in value))
-        for option, value in zip(candidate.arguments, candidate.arguments[1:], strict=False)
-    ):
-        return False
-    return not herdr_grammar.is_watch_command(candidate.arguments) or herdr_grammar.is_documented(candidate.arguments)
+    return not (
+        candidate.arguments[0] == "curl"
+        and any(
+            (option in {"-w", "--write-out"} and not SAFE_WRITE_OUT.fullmatch(value))
+            or (option == "-H" and ("\r" in value or "\n" in value))
+            for option, value in zip(candidate.arguments, candidate.arguments[1:], strict=False)
+        )
+    )
 
 
 def static_quoted_text(candidate: shell_syntax.Command) -> str:
@@ -153,11 +153,6 @@ def governed_objection(candidate: shell_syntax.Command, policy: Policy, preview:
         or candidate.arguments[0] not in command_policy.governed_programs(rules)
     ):
         return hook_decision.ALLOW
-    if candidate.arguments[0] == "herdr" and herdr_grammar.has_global_option(candidate.arguments):
-        return hook_decision.ask(
-            f"Needs review: a Herdr global option such as --session shifts the words after it.\n\nCommand: {preview}",
-            "herdr",
-        )
     governed = command_policy.prefix_rule(candidate.arguments, prefixes, "allow")
     if (
         governed is None

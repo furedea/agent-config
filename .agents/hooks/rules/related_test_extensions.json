@@ -89,7 +89,7 @@
     "tests/hooks/test_verification_session.py",
     "tests/test_hook_generation.py",
     "tests/codex/test_config.py",
-    "tests/hooks/test_herdr_ownership_workspaces.py"
+    "tests/hooks/test_t3_ownership.py"
   ],
   "agents/hooks/lib/session_*.py": [
     "tests/hooks/test_verification_status.py",
@@ -414,24 +414,8 @@
     "tests/hooks/test_command_cli.py",
     "tests/hooks/test_forbidden_command.py"
   ],
-  "agents/hooks/lib/herdr_grammar.py": [
-    "tests/hooks/test_herdr_ownership.py",
-    "tests/hooks/test_herdr_ownership_workspaces.py",
-    "tests/hooks/test_allowed_command.py",
-    "tests/hooks/test_command_policy.py",
-    "tests/hooks/test_forbidden_command.py"
-  ],
-  "agents/hooks/lib/herdr_ownership.py": [
-    "tests/hooks/test_herdr_ownership_concurrency.py",
-    "tests/hooks/test_herdr_ownership_workspaces.py",
-    "tests/hooks/test_hook_lock_wait.py",
-    "tests/hooks/test_cleanup_worktrees.py",
-    "tests/hooks/test_verification_session.py"
-  ],
   "agents/hooks/lib/session_store.py": [
-    "tests/hooks/test_herdr_ownership.py",
-    "tests/hooks/test_herdr_ownership_concurrency.py",
-    "tests/hooks/test_herdr_ownership_workspaces.py",
+    "tests/hooks/test_t3_ownership.py",
     "tests/hooks/test_hook_lock_wait.py",
     "tests/hooks/test_cleanup_worktrees.py",
     "tests/hooks/test_audit_log.py"

@@ -29,7 +29,7 @@ def test_verification_and_agent_tools_work_without_escaping_the_sandbox() -> Non
         "~/.cache/dprint",
         "~/.local/state/agent-harness",
     } <= set(sandbox["filesystem"]["allowWrite"])
-    assert "herdr *" in sandbox["excludedCommands"]
+    assert "herdr *" not in sandbox["excludedCommands"]
 
 
 def test_cleanup_sandbox_exclusions_are_exact_tilde_calls() -> None:

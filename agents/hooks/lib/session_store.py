@@ -18,7 +18,7 @@ SCHEMA = 1
 RETENTION_SECONDS = 7 * 24 * 60 * 60
 LOG_LIMIT_BYTES = 1024 * 1024
 TOTAL_LOG_LIMIT_BYTES = 100 * LOG_LIMIT_BYTES
-# SessionStart and Herdr ownership hooks wait 0.5 seconds to absorb brief contention
+# SessionStart and T3 ownership hooks wait 0.5 seconds to absorb brief contention
 # without stalling interactive hooks behind long-running verification.
 LOCK_WAIT_SECONDS = 0.5
 LOCK_RETRY_SECONDS = 0.01

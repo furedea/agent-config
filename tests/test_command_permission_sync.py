@@ -164,15 +164,6 @@ WIDENING_AUTHORITY = {
     ("npx",),
     ("pnpm", "dlx"),
     ("bunx",),
-    ("herdr", "pane", "run"),
-    ("herdr", "pane", "send-text"),
-    ("herdr", "pane", "send-keys"),
-    ("herdr", "agent", "send-keys"),
-    ("herdr", "workspace", "focus"),
-    ("herdr", "workspace", "rename"),
-    ("herdr", "workspace", "report-metadata"),
-    ("herdr", "tab"),
-    ("herdr", "plugin", "action"),
     ("esa", "post", "create"),
     ("esa", "post", "update"),
     ("docker", "build"),
@@ -193,7 +184,6 @@ PROMOTING_OR_IRREVERSIBLE = {
     ("gh", "stack", "unstack"),
     ("gh", "workflow", "run"),
     ("gh", "release"),
-    ("herdr", "server"),
     ("docker", "compose", "down"),
 }
 WITHIN_THE_GRANT = [
@@ -234,30 +224,8 @@ def test_a_locked_development_shell_runs_while_arbitrary_packages_ask() -> None:
     assert {("nix", "shell"), ("nix", "run")} <= ASK
 
 
-@pytest.mark.parametrize(
-    "prefix",
-    [
-        ("herdr", "worktree", "create"),
-        ("herdr", "pane", "split"),
-        ("herdr", "agent", "start"),
-        ("herdr", "agent", "prompt"),
-    ],
-)
-def test_handing_work_to_a_new_herdr_session_runs_without_approval(prefix: tuple[str, ...]) -> None:
-    assert prefix in ALLOW
-
-
-@pytest.mark.parametrize(
-    "prefix",
-    [
-        ("herdr", "agent", "read"),
-        ("herdr", "agent", "wait"),
-        ("herdr", "worktree", "open"),
-        ("herdr", "worktree", "list"),
-    ],
-)
-def test_watching_lanes_and_their_worktrees_runs_without_approval(prefix: tuple[str, ...]) -> None:
-    assert prefix in ALLOW
+def test_herdr_commands_get_no_rule_so_every_form_asks_inside_the_sandbox() -> None:
+    assert not [prefix for prefix in ALLOW | ASK if prefix[0] == "herdr"]
 
 
 def test_the_1password_cli_is_denied_for_every_subcommand(

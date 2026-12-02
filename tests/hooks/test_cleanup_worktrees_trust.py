@@ -40,8 +40,8 @@ def temporary(tmp_path: Path, sandbox_tmp: Path, location: str) -> Iterator[Path
     pytest.skip("No writable temporary directory inside the production writable locations: " + "; ".join(failures))
 
 
-def herdr_lane(primary: Path) -> Path:
-    lane = Path.home() / ".herdr/worktrees/repo/feat-done"
+def t3_lane(primary: Path) -> Path:
+    lane = Path.home() / ".t3/worktrees/repo/feat-done"
     lane.parent.mkdir(parents=True, exist_ok=True)
     git("worktree", "add", "--quiet", "-b", "feat/done", str(lane), cwd=primary)
     return lane
@@ -68,7 +68,7 @@ def record_commands(tmp_path: Path, forbidden: Path) -> Path:
 @pytest.mark.parametrize("entry", ["sweep", "caller"])
 @pytest.mark.parametrize(
     "location",
-    ["tmp", "private-tmp", "tmpdir", "tmpdir-symlink", "allow-write", "relative", "tilde", "symlink", "herdr", "t3"],
+    ["tmp", "private-tmp", "tmpdir", "tmpdir-symlink", "allow-write", "relative", "tilde", "symlink", "t3"],
 )
 def test_lane_metadata_cannot_authorize_a_sandbox_writable_primary(
     primary: Path,
@@ -87,8 +87,6 @@ def test_lane_metadata_cannot_authorize_a_sandbox_writable_primary(
         monkeypatch.setenv("TMPDIR", str(fake.parent / "temp-link" if location.endswith("symlink") else fake))
         if location.endswith("symlink"):
             (fake.parent / "temp-link").symlink_to(fake, target_is_directory=True)
-    elif location == "herdr":
-        fake = Path.home() / ".herdr/worktrees/fake/primary"
     elif location == "t3":
         fake = Path.home() / ".t3/worktrees/fake/primary-0123456789abcdef"
     elif location in {"relative", "tilde"}:
@@ -98,7 +96,7 @@ def test_lane_metadata_cannot_authorize_a_sandbox_writable_primary(
         entries = [str(fake)]
     fake.parent.mkdir(parents=True, exist_ok=True)
     git("clone", "--quiet", str(primary), str(fake), cwd=primary)
-    lane = herdr_lane(fake)
+    lane = t3_lane(fake)
     merged["feat/done"] = git("rev-parse", "HEAD", cwd=lane)
     if location == "tmp" and fake.resolve().is_relative_to(Path("/tmp").resolve()):
         alias = Path("/tmp") / fake.resolve().relative_to(Path("/tmp").resolve())
@@ -124,7 +122,7 @@ def test_lane_metadata_can_identify_another_trusted_primary(
 ) -> None:
     other = tmp_path / "other"
     git("clone", "--quiet", str(primary), str(other), cwd=primary)
-    lane = herdr_lane(other)
+    lane = t3_lane(other)
     merged["feat/done"] = git("rev-parse", "HEAD", cwd=lane)
 
     result = cleanup(tmp_path)
@@ -134,17 +132,16 @@ def test_lane_metadata_can_identify_another_trusted_primary(
     assert branches(other) == {"main"}
 
 
-@pytest.mark.parametrize("root", [".herdr/worktrees", ".t3/worktrees"])
 @pytest.mark.parametrize("link", ["repo/lane", "repo"])
 def test_a_symlink_in_a_lane_root_never_selects_a_repository(
-    primary: Path, merged: dict[str, str], tmp_path: Path, root: str, link: str
+    primary: Path, merged: dict[str, str], tmp_path: Path, link: str
 ) -> None:
     other = tmp_path / "other"
     git("clone", "--quiet", str(primary), str(other), cwd=primary)
     done = tmp_path / "other-done"
     git("worktree", "add", "--quiet", "-b", "feat/done", str(done), cwd=other)
     merged["feat/done"] = git("rev-parse", "HEAD", cwd=done)
-    planted = Path.home() / root / link
+    planted = Path.home() / ".t3/worktrees" / link
     planted.parent.mkdir(parents=True, exist_ok=True)
     if link == "repo":
         holder = tmp_path / "holder"
@@ -168,7 +165,7 @@ def test_unknown_writable_paths_skip_lane_primaries_but_clean_the_callers_reposi
 ) -> None:
     other = tmp_path / "other"
     git("clone", "--quiet", str(primary), str(other), cwd=primary)
-    lane = herdr_lane(other)
+    lane = t3_lane(other)
     merged["feat/done"] = git("rev-parse", "HEAD", cwd=lane)
     own = task_worktree(primary, "feat/own")
     merged["feat/own"] = git("rev-parse", "HEAD", cwd=own)
@@ -194,7 +191,7 @@ def test_unknown_writable_paths_skip_lane_primaries_but_clean_the_callers_reposi
 @pytest.mark.parametrize("entry", ["file", "symlink"])
 @pytest.mark.usefixtures("merged")
 def test_a_primary_without_a_real_git_directory_is_never_used(primary: Path, tmp_path: Path, entry: str) -> None:
-    lane = herdr_lane(primary)
+    lane = t3_lane(primary)
     admin = primary / ".git"
     relocated = primary / "relocated"
     admin.rename(relocated)
@@ -227,7 +224,7 @@ def test_primary_worktree_records_must_point_both_ways_before_any_lane_command(
 
 
 @pytest.mark.usefixtures("merged")
-def test_git_removal_is_isolated_and_herdr_only_closes_the_workspace(primary: Path, tmp_path: Path) -> None:
+def test_git_removal_is_isolated(primary: Path, tmp_path: Path) -> None:
     lane = task_worktree(primary, "feat/done")
     worktree = next(tree for tree in cleanup_worktrees.linked_worktrees(primary) if tree.path == lane)
     # The process wrapper rejects any invocation missing the required isolation.
@@ -242,14 +239,10 @@ def test_git_removal_is_isolated_and_herdr_only_closes_the_workspace(primary: Pa
         f'exec {shlex.quote(executable)} "$@"\n'
     )
     wrapper.chmod(0o755)
-    (tmp_path / "herdr_worktrees.json").write_text(
-        json.dumps({"result": {"worktrees": [{"path": str(lane), "open_workspace_id": "w9"}]}})
-    )
 
-    cleanup_worktrees.remove_worktree(primary, worktree, "w9")
+    cleanup_worktrees.remove_worktree(primary, worktree)
 
     assert not lane.exists()
-    assert (tmp_path / "herdr_removed.txt").read_text().splitlines() == ["workspace close w9"]
 
 
 def test_production_writable_paths_include_all_untrusted_locations(
@@ -273,7 +266,6 @@ def test_production_writable_paths_include_all_untrusted_locations(
         Path("/private/tmp"),
         Path("/tmp/claude"),
         Path("/private/tmp/claude"),
-        home / ".herdr/worktrees",
         home / ".t3/worktrees",
         tmp_path / "temporary",
         alias,
@@ -292,7 +284,7 @@ def test_fixture_policy_still_rejects_a_planted_writable_primary(
     fake = tmp_path / location
     fake.parent.mkdir(parents=True)
     git("clone", "--quiet", str(primary), str(fake), cwd=primary)
-    lane = herdr_lane(fake)
+    lane = t3_lane(fake)
     merged["feat/done"] = git("rev-parse", "HEAD", cwd=lane)
     marker = record_commands(tmp_path, fake)
 

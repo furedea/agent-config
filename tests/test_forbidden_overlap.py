@@ -36,7 +36,6 @@ FIND = (
     r"(^|[[:space:]])find[[:space:]].*[[:space:]]"
     r"-(delete|exec|execdir|ok|okdir|fprint|fprint0|fprintf|fls)([[:space:]]|$)"
 )
-HERDR = r"^herdr[[:space:]]+agent[[:space:]]+start([[:space:]].*)?[[:space:]]--([[:space:]]|$)"
 CARGO = "^cargo mutants .*--in-place"
 MUTMUT = "^uv run .*mutmut apply"
 STRYKER = "^pnpm exec stryker .*--inPlace"
@@ -72,7 +71,6 @@ REVIEWED = {
     ("python3", PIP),
     ("python", PIP),
     ("find", FIND),
-    ("herdr agent start", HERDR),
     ("xargs", VENV_PYTHON),
     ("xargs", "^" + GIT_ADD),
     ("xargs", "(^|[[:space:]])" + GIT_ADD),
@@ -80,7 +78,6 @@ REVIEWED = {
     ("xargs", "(^|[[:space:]])" + GIT_COMMIT),
     ("xargs", PIP),
     ("xargs", FIND),
-    ("xargs", HERDR),
     ("xargs", CARGO),
     ("xargs", STRYKER),
     ("xargs", MUTMUT),

@@ -93,7 +93,7 @@ FRAGMENTS = [
     " -A",
     ".venv/bin/python",
     "find . -delete",
-    "herdr agent start",
+    "pnpm exec stryker",
     " -- ",
     "cargo mutants",
     "--in-place",

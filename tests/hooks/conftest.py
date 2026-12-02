@@ -1,4 +1,4 @@
-"""Disposable verification records, counted check processes, and Herdr fixtures."""
+"""Disposable verification records, counted check processes, and cleanup fixtures."""
 
 import json
 import os
@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from tests.hooks.herdr_runtime import TERMINAL, set_agents
 from tests.runtime import REPO_ROOT, StubWriter
 
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks"))
@@ -59,26 +58,6 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
-def herdr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Live agents and panes come from files the test controls."""
-    directory = tmp_path / "bin"
-    directory.mkdir()
-    names = tmp_path / "live_agents.txt"
-    set_agents(names, "")
-    script = directory / "herdr"
-    workspaces = tmp_path / "workspaces.json"
-    workspaces.write_text('{"result":{"workspaces":[]}}')
-    worktrees = tmp_path / "worktrees.json"
-    worktrees.write_text('{"result":{"worktrees":[]}}')
-    panes = tmp_path / "panes.json"
-    panes.write_text(json.dumps({"result": {"panes": [{"pane_id": "p1", "terminal_id": TERMINAL}]}}))
-    script.symlink_to(Path(__file__).with_name("fake_herdr.sh"))
-    monkeypatch.setenv("HERDR_TEST_DIRECTORY", str(tmp_path))
-    monkeypatch.setenv("PATH", f"{directory}{os.pathsep}{os.environ['PATH']}")
-    return names
-
-
-@pytest.fixture
 def primary(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     root.mkdir()
@@ -101,24 +80,14 @@ def state_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
-def workspace_listing(tmp_path: Path) -> Path:
-    """The file the fake Herdr prints for `workspace list`; it starts with no workspaces."""
-    path = tmp_path / "herdr_workspaces.json"
-    path.write_text('{"result":{"workspaces":[]}}')
-    return path
-
-
-@pytest.fixture
 def sandbox_tmp(tmp_path: Path) -> Path:
     """The directory that stands in for the sandbox TMPDIR, which cleanup treats as untrusted."""
     return tmp_path / "sandbox-tmp"
 
 
 @pytest.fixture
-def merged(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workspace_listing: Path, sandbox_tmp: Path
-) -> dict[str, str]:
-    """Fake gh and Herdr: merged PR heads come from this dict; Herdr records removals."""
+def merged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sandbox_tmp: Path) -> dict[str, str]:
+    """A fake gh: merged PR heads come from this dict."""
     home = tmp_path / "home"
     (home / ".claude").mkdir(parents=True)
     (home / ".claude/settings.json").write_text('{"sandbox":{"filesystem":{"allowWrite":[]}}}')
@@ -127,31 +96,13 @@ def merged(
     monkeypatch.setattr(
         cleanup_worktrees,
         "untrusted_locations",
-        lambda: {tmp_path / "writable", sandbox_tmp, Path.home() / cleanup_worktrees.HERDR_WORKTREES},
+        lambda: {tmp_path / "writable", sandbox_tmp, Path.home() / cleanup_worktrees.LANE_WORKTREES},
     )
     directory = tmp_path / "bin"
     directory.mkdir()
     state = tmp_path / "merged.json"
-    removed = tmp_path / "herdr_removed.txt"
     (directory / "gh").write_text(f"#!/bin/sh\ncat {state}\n")
-    listing = tmp_path / "herdr_worktrees.json"
-    listing.write_text('{"result":{"worktrees":[]}}')
-    (tmp_path / "herdr_agents.json").write_text('{"result":{"agents":[]}}')
-    (tmp_path / "herdr_panes.json").write_text(
-        json.dumps({"result": {"panes": [{"pane_id": "p1", "terminal_id": "term_primary"}]}})
-    )
-    (directory / "herdr").write_text(
-        "#!/bin/sh\n"
-        f'if [ "$1 $2" = "pane list" ]; then cat {tmp_path / "herdr_panes.json"}; exit 0; fi\n'
-        f'if [ "$1 $2" = "workspace list" ]; then cat {workspace_listing}; exit 0; fi\n'
-        f'if [ "$1 $2" = "agent list" ]; then cat {tmp_path / "herdr_agents.json"}; exit 0; fi\n'
-        f'if [ "$1 $2" = "workspace close" ]; then echo "$@" >> {removed}; exit 0; fi\n'
-        f'if [ "$2" = list ]; then cat {listing}; exit 0; fi\n'
-        f'echo "$@" >> {removed}\n'
-        f'git worktree remove "$(cat {tmp_path / "herdr_path.txt"})"\n'
-    )
-    for name in ("gh", "herdr"):
-        (directory / name).chmod(0o755)
+    (directory / "gh").chmod(0o755)
     monkeypatch.setenv("PATH", f"{directory}{os.pathsep}{os.environ['PATH']}")
 
     class Heads(dict):

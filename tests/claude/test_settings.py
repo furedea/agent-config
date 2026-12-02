@@ -116,6 +116,13 @@ def test_uv_fetches_packages_from_pypi_inside_the_sandbox() -> None:
     assert {"pypi.org", "files.pythonhosted.org"} <= set(sandbox["network"]["allowedDomains"])
 
 
+def test_gh_run_view_fetches_failed_ci_logs_from_the_actions_results_host_inside_the_sandbox() -> None:
+    sandbox = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]
+    domains = set(sandbox["network"]["allowedDomains"])
+    assert "results-receiver.actions.githubusercontent.com" in domains
+    assert not {domain for domain in domains if domain.startswith("*")}
+
+
 def test_pnpm_installs_into_its_shared_store_from_inside_the_sandbox() -> None:
     sandbox = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]
     assert {"~/.local/share/pnpm"} <= set(sandbox["filesystem"]["allowWrite"])

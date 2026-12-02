@@ -1,7 +1,7 @@
 [project]
 name = "adr-check"
 version = "0.1.0"
-description = "Check MADR ADRs against the front-matter shape of ADR-0025."
+description = "Check MADR ADRs against the front-matter shape of ADR-0033."
 requires-python = ">= 3.13"
 dependencies = [
   "jsonschema==4.26.0",

@@ -1,7 +1,5 @@
 ---
-status: accepted
 date: 2026-10-17
-partly-superseded-by: [ADR-0028]
 related: [dotfiles/ADR-0037]
 ---
 
@@ -18,4 +16,5 @@ names another agent already holds, and against allowing Herdr control broadly, w
 sandbox to sibling checkouts, or keeping every hand-off behind a prompt, to let approved work run
 to a pull request unattended while every child keeps the same sandbox and hooks, accepting that
 repository trust, pane environments, other agent kinds, renames, and driving existing panes still
-prompt, and that a session without Herdr falls back to one lane in the current checkout.
+prompt, and that a session without Herdr falls back to one lane in the current checkout. T3 Code threads carry
+lanes by default (ADR-0028), so these grants apply only when the user explicitly asks for Herdr panes.

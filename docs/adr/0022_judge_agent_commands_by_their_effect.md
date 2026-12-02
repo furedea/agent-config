@@ -1,5 +1,4 @@
 ---
-status: accepted
 date: 2026-11-14
 related: [ADR-0009, ADR-0006, ADR-0015, ADR-0021]  # refines ADR-0009, ADR-0006, ADR-0015; amends ADR-0021 (static ast-grep rules block; amendment in a separate change)
 ---

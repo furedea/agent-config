@@ -1,5 +1,4 @@
 ---
-status: accepted
 date: 2026-10-24
 related: [dotfiles/ADR-0026, ADR-0015]  # dotfiles/ADR-0026: the command-guard paragraph was the origin; ADR-0015: what the guards judge
 ---

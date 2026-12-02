@@ -1,7 +1,5 @@
 ---
-status: accepted
 date: 2026-09-16
-supersedes: [ADR-0002]
 related: [dotfiles/ADR-0029]
 ---
 
@@ -26,3 +24,10 @@ Both [Codex](https://developers.openai.com/codex/hooks/) and
 hooks. A missing or invalid registration is explicitly denied at PreToolUse;
 disabled hooks, hook startup failures, and provider-level timeouts remain subject
 to native behavior. The scripts do not infer task completion from model prose.
+
+A launcher-owned worktree baseline, written before the provider starts, was the earlier approach. It was dropped
+because a custom launcher costs maintenance and is restricted by each provider's CLI, and native lifecycle hooks capture
+the same baseline before any agent tool runs. What the launcher design set stays: a successful receipt is reusable only for
+identical inputs, an unchanged failure stays unresolved without blocking Stop again, private state lives outside the
+repository, and the policy is an execution policy, not a claim that an implementation satisfies its requirements.
+Its implementation is at <https://github.com/furedea/dotfiles/tree/eaeec4d>.

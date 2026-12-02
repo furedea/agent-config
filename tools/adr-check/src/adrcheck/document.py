@@ -12,6 +12,8 @@ from ruamel.yaml.error import YAMLError
 
 DELIMITER = "---"
 FILE_NAME = re.compile(r"^(?P<number>[0-9]{4})_.+\.md$")
+LEGACY_KEYS = frozenset({"status", "supersedes", "superseded-by", "partly-superseded-by", "amended"})
+LEGACY_KEY_ADVICE = "remove the key, since every ADR present is in force; delete a replaced ADR instead of marking it"
 SCHEMA_PATH = Path(__file__).with_name("front_matter.schema.json")
 VALIDATOR = Draft202012Validator(
     json.loads(SCHEMA_PATH.read_text()), format_checker=Draft202012Validator.FORMAT_CHECKER
@@ -51,8 +53,14 @@ def parse(file_name: str, text: str) -> Document:
 
 def shape_errors(front_matter: object) -> tuple[str, ...]:
     """Every way `front_matter` departs from the schema, one sentence each, in a stable order."""
-    errors = sorted(VALIDATOR.iter_errors(front_matter), key=lambda error: [str(part) for part in error.path])
-    return tuple(_describe(error) for error in errors)
+    legacy = sorted(key for key in LEGACY_KEYS if isinstance(front_matter, dict) and key in front_matter)
+    current = (
+        {key: value for key, value in front_matter.items() if key not in LEGACY_KEYS}
+        if isinstance(front_matter, dict)
+        else front_matter
+    )
+    errors = sorted(VALIDATOR.iter_errors(current), key=lambda error: [str(part) for part in error.path])
+    return (*(f"{key}: {LEGACY_KEY_ADVICE}" for key in legacy), *(_describe(error) for error in errors))
 
 
 def _describe(error: ValidationError) -> str:

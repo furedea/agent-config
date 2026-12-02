@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/furedea/agent-config/tools/adr-check/front_matter.schema.json",
   "title": "ADR front matter",
-  "description": "The front-matter shape of ADR-0025. The ID comes from the file name, so it is not a key.",
+  "description": "The front-matter shape of ADR-0033. The ID comes from the file name, so it is not a key. Every ADR present is in force, so there is no status, and a replaced ADR is deleted, so there is no supersession key (adr-check reports the legacy keys itself).",
   "$defs": {
     "adr-id": {
       "description": "ADR-NNNN in this repository, or <repository>/ADR-NNNN in another one.",
@@ -11,32 +11,40 @@
     },
     "adr-id-list": {
       "type": "array",
-      "items": { "$ref": "#/$defs/adr-id" }
+      "items": {
+        "$ref": "#/$defs/adr-id"
+      }
     },
     "name-list": {
       "type": "array",
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   },
   "type": "object",
   "additionalProperties": false,
-  "required": ["status", "date"],
+  "required": [
+    "date"
+  ],
   "properties": {
-    "status": { "enum": ["proposed", "accepted", "rejected", "deprecated", "superseded"] },
-    "date": { "type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
-    "supersedes": { "$ref": "#/$defs/adr-id-list" },
-    "superseded-by": { "$ref": "#/$defs/adr-id-list" },
-    "partly-superseded-by": { "$ref": "#/$defs/adr-id-list" },
-    "related": { "$ref": "#/$defs/adr-id-list" },
-    "amended": {
-      "type": "array",
-      "items": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}: .+$" }
+    "date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
     },
-    "decision-makers": { "$ref": "#/$defs/name-list" },
-    "consulted": { "$ref": "#/$defs/name-list" },
-    "informed": { "$ref": "#/$defs/name-list" }
-  },
-  "if": { "properties": { "status": { "const": "superseded" } }, "required": ["status"] },
-  "then": { "required": ["superseded-by"] },
-  "else": { "not": { "required": ["superseded-by"] } }
+    "related": {
+      "$ref": "#/$defs/adr-id-list"
+    },
+    "decision-makers": {
+      "$ref": "#/$defs/name-list"
+    },
+    "consulted": {
+      "$ref": "#/$defs/name-list"
+    },
+    "informed": {
+      "$ref": "#/$defs/name-list"
+    }
+  }
 }

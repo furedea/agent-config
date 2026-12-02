@@ -1,8 +1,5 @@
 ---
-status: accepted
 date: 2026-11-27
-amended:
-  - "2026-11-27: atuin agent hooks are not installed, so the shell history stays human-only and an agent's shell exit codes are read from the thread content"
 related: [ADR-0003, ADR-0005]
 ---
 

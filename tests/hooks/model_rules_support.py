@@ -26,6 +26,9 @@ def install_fakes(executable: StubWriter, tmp_path: Path, monkeypatch: pytest.Mo
     """Put the fake programs in place for one test: no Keychain, no 1Password, no model, no network."""
     monkeypatch.setenv("USER", "tester")
     monkeypatch.delenv("AGENT_MODEL_RULES", raising=False)
+    # The fakes are Python: started in the C locale, Python sets LC_CTYPE in its own environment (PEP 538), which would
+    # look like a variable the hook leaked. An allowlisted LANG keeps every fake out of the C locale.
+    monkeypatch.setenv("LANG", "C.UTF-8")
     # Outside the worktree: the fakes' call log changes on every run and must not count as an edit.
     fakes = install_tools(executable, tmp_path.parent / f"{tmp_path.name}-fakes")
     # The hook names `timeout` by absolute path, so the fake has to stand at the path it uses.

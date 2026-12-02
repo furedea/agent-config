@@ -111,6 +111,10 @@ def test_reversible_writes_to_a_trusted_owner_are_allowed(command: str) -> None:
         pytest.param("gh api repos/o/r/actions/runs --paginate -H 'Accept: application/json'", id="a header read"),
         pytest.param("gh repo clone furedea/agent-config", id="a clone"),
         pytest.param('gh run watch "$R" --repo furedea/agent-config --exit-status 2>&1', id="a quoted run id"),
+        pytest.param("gh pr checks 298 --watch", id="a check watch"),
+        pytest.param(
+            "gh pr checks 298 --watch --fail-fast -R furedea/agent-config", id="a check watch naming its repository"
+        ),
         pytest.param('gh pr view "$n" --json number,state --jq .state', id="a quoted PR number"),
         pytest.param("gh repo view furedea/agent-config", id="a repository view by owner and name"),
         pytest.param("gh pr view release/v1.2/x", id="a PR view of a branch with dots and slashes"),

@@ -24,6 +24,7 @@ def test_verification_and_agent_tools_work_without_escaping_the_sandbox() -> Non
     assert {
         "~/.cache/nix",
         "~/.cache/uv",
+        "~/.cache/gh",
         "~/Library/Caches/dprint",
         "~/.cache/dprint",
         "~/.local/state/agent-harness",

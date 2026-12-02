@@ -73,6 +73,7 @@
       "allowWrite": [
         "~/.cache/nix",
         "~/.cache/uv",
+        "~/.cache/gh",
         "~/Library/Caches/dprint",
         "~/.cache/dprint",
         "~/.local/state/agent-harness",

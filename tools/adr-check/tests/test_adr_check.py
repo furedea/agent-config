@@ -251,6 +251,21 @@ def test_a_rename_with_a_heavy_rewrite_is_reported_with_the_way_out(repository: 
     assert "keep its file name while rewriting it, or rename it in a separate change" in result.stdout
 
 
+def test_an_id_removed_by_a_merge_commit_cannot_be_taken_again(repository: Repository) -> None:
+    repository.commit({"0001_a.md": current()})
+    repository.git("checkout", "--quiet", "-b", "side")
+    repository.commit({"0002_b.md": current()})
+    repository.git("checkout", "--quiet", "main")
+    repository.commit({"0003_c.md": current()})
+    repository.git("merge", "--quiet", "--no-commit", "--no-ff", "side")
+    (repository.directory / "0002_b.md").unlink()
+    repository.git("add", "-A")
+    repository.git("commit", "--quiet", "-m", "merge")
+    base = repository.git("rev-parse", "HEAD")
+    repository.commit({"0002_d.md": current(body="\n# D\n\nOther words entirely.\n")})
+    assert repository.check_since(base).returncode == 1
+
+
 def test_renaming_an_existing_adr_keeps_its_number(repository: Repository) -> None:
     base = repository.commit({"0001_a.md": current()})
     (repository.directory / "0001_a.md").rename(repository.directory / "0001_renamed.md")

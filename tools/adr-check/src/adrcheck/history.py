@@ -23,6 +23,7 @@ def check(directory: Path, base: str) -> tuple[Finding, ...]:
         _git(
             directory,
             "log",
+            "-m",
             "--diff-filter=D",
             "--no-renames",
             "--relative",

@@ -79,7 +79,7 @@ repository is not a failure.
     inconclusive within the bound, the workflow did not trigger: stop and report instead of waiting
     forever.
 3. When the command has finished, confirm that the result is the pushed commit's: the output of
-    `gh pr view <n> --json headRefOid` equals that of `git rev-parse HEAD`, run as two separate commands. Then confirm the
+    `gh pr view <n> --json headRefOid --jq .headRefOid` equals that of `git rev-parse HEAD`, run as two separate commands. Then confirm the
     `all-green` row of the output is present and finished; where the repository has none, confirm
     the checks it requires. A missing `all-green` row means a slower workflow has not registered:
     return to step 2. Do not use `--required`: it does not see a ruleset's required check.

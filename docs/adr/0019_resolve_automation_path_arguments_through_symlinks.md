@@ -1,5 +1,4 @@
 ---
-status: accepted
 date: 2026-11-03
 related: [ADR-0018]  # refines
 ---

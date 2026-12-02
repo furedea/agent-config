@@ -1,7 +1,6 @@
 ---
-status: accepted
 date: 2026-11-27
-related: [ADR-0028, ADR-0010, ADR-0007]
+related: [ADR-0028, ADR-0010]
 ---
 
 # Offer herdr-core terminals as an alternative lane transport

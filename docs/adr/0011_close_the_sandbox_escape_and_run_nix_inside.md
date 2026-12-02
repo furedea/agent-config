@@ -1,5 +1,4 @@
 ---
-status: accepted
 date: 2026-10-17
 related: [dotfiles/ADR-0038, ADR-0013]  # ADR-0013: who supplies the token
 ---

@@ -1,12 +1,5 @@
 ---
-status: proposed
 date: 2026-11-10
-supersedes: [ADR-0020]
-partly-superseded-by: [ADR-0027]
-amended:
-  - "2026-11-11: the hook behaviour, the two reviews, the Keychain"
-  - "2026-11-15: static rules block on edit; suppression; shared rules only in trusted repositories"
-  - "2026-11-19: the subject cap and the files it keeps; the run's time"
 ---
 
 # ADR-0021: Enforce prose rules with each tool's own checks that report before they block
@@ -15,15 +8,14 @@ In the context of turning the prose rules of `AGENTS.md` and the style skills in
 that differ in how they can be judged (existing linter, ast-grep, model, prose only) and a model judge whose cutoffs
 are not yet fitted (ADR-0020), we decided for making each tool's own configuration the single source of truth (linter
 config, ast-grep rule YAML with its native tests, jev-lint rule files), deleting a prose rule in the same change that
-replaces it with a check (a model-judged rule keeps its prose until it is promoted), blocking every edit that leaves a
+replaces it with a check, blocking every edit that leaves a
 static (ast-grep) finding of severity error, with no advisory tier for static rules, running the shared static rules
-only in repositories of trusted owners, leaving a real exception to a suppression comment that only the user approves, showing model-judged findings to the agent by blocking Stop once for each set of inputs and never blocking again on the same inputs, promoting a model-judged rule to a gate that blocks every time only after
-its example tests show no false positive, running model-judged rules once at Stop as `jev-lint review` over the changed functions of trusted
+only in repositories of trusted owners, leaving a real exception to a suppression comment that only the user approves, showing model-judged findings to the agent by blocking Stop once for each set of inputs and never blocking again on the same inputs, running model-judged rules once at Stop as `jev-lint review` over the changed functions of trusted
 repositories, reusing `jev-lint`'s own verdict cache stored outside the repository, and building and pinning `jev-lint` with its dependencies through Nix as `packages.<system>.jev-lint` in this
 repository (agent-config), and against a separate rule registry, advisory static rules, blocking on edit for model-judged rules, judging per edit, and running without a cache,
 to achieve one place per rule and no prose that can drift from its check, accepting that a static rule with a false
-positive stops the agent until the rule is fixed or deleted or the user approves a suppression, that an unpromoted model-judged rule can be
-ignored by the agent after it has seen the finding once, that a Stop block delays the end of a turn once per change, that an unpromoted model-judged rule exists both as prose and as a check until its promotion, that a Stop-time verdict arrives after the edits it judges, that there is no single inventory
+positive stops the agent until the rule is fixed or deleted or the user approves a suppression, that a model-judged rule can be
+ignored by the agent after it has seen the finding once, that a Stop block delays the end of a turn once per change, that a model-judged rule exists both as prose and as a check (ADR-0027), that a Stop-time verdict arrives after the edits it judges, that there is no single inventory
 of rules across tools, that the hook depends on `jev-lint`'s cache and batching behaviour, and that only the owner's
 own repositories get model judgement and the shared static rules.
 
@@ -35,8 +27,7 @@ own repositories get model judgement and the shared static rules.
     that no tool can judge stays as prose.
 - **Prose is deleted, not kept.** The change that replaces a prose rule with a check deletes that rule from
     `AGENTS.md` or the style skill in the same PR, so no second statement of the rule remains to drift. The one
-    exception is a model-judged rule that has not been promoted: its check is advisory and unfitted, so its prose stays
-    until the promotion change, which then deletes it. The
+    exception is a model-judged rule: its check is advisory, so its prose stays (ADR-0027). The
     prose-to-check mapping (original text, location, tool, tests) is recorded in that PR's body only, not in the
     repository.
 - **Static rules block.** A static (ast-grep) rule is either on, with `severity: error`, or deleted; there is no
@@ -66,10 +57,7 @@ own repositories get model judgement and the shared static rules.
     non-blocking Stop output, `systemMessage`, reaches the user and not the agent. The same findings on unchanged
     inputs are only a message (`unchanged; not rerun`) and never block again, so a finding the agent declines to
     fix cannot trap it; nothing blocks while `stop_hook_active` is set, and findings that it kept from blocking are recorded as not yet shown, so that they block once at the next Stop on the same inputs; and anything that prevents a run is only a
-    message. A model-judged rule becomes a gate that blocks every time only when its example tests pass with no false positive on
-    the conforming examples and on the repository's own files; the promotion is a reviewed change to the tool's
-    config. Model-judged rules are not promoted until their cutoff has been fitted on a larger corpus, as ADR-0020
-    requires.
+    message.
 - **Judging time.** Static rules run on the files changed by each edit. Model-judged rules run at Stop, as
     `jev-lint review --json` with all model rules (`-R <rules dir>`) over the changes made in the session, not per
     edit and not once per rule and file. `jev-lint review` has no mode for the session's changes as a whole:
@@ -152,15 +140,14 @@ own repositories get model judgement and the shared static rules.
     budget, and one that ignores `TERM` 2.96 seconds after with `-k 1`.
 - **First rules.** Each is a `jev-lint` rule file (an ast-grep rule plus `ask:`): command/query naming of functions
     (M-05), error messages that name the operation and subject (M-21), and known-defect markers (`xfail`,
-    `test.fails`) that carry a comment naming the removal condition (M-60). Their prose is kept until the rule is
-    promoted, as stated in the prose decision above.
+    `test.fails`) that carry a comment naming the removal condition (M-60). Their prose is kept, as stated in the prose
+    decision above.
 - **Backend.** `jev-lint` is built and pinned with all its dependencies through Nix as `packages.<system>.jev-lint`
     in this repository's flake, and dotfiles installs it from agent-config. It is never fetched with `npx` at run
     time, and the hook runs the `jev-lint` command directly, so replacing it later, as ADR-0020's conditions allow,
-    means changing this hook. This replaces two parts of ADR-0020: its run mode (`npx` over a Nix-provided Node,
-    whose transitive dependencies were not pinned) and its judgement backend abstraction, which is dropped because
-    nothing else implements it and the hook is the only caller. ADR-0020's choice of `jev-lint` stands, and both ADRs
-    are still Proposed. Model-judged rules are never
+    means changing this hook. Running through `npx` over a Nix-provided Node was dropped because its transitive
+    dependencies were not pinned, and no judgement backend abstraction exists because nothing else implements it and
+    the hook is the only caller. Model-judged rules are never
     skipped silently: a skip or failure is reported as in Failure behaviour.
 
 ## Which rules ast-grep may block
@@ -221,7 +208,7 @@ in the rule file instead (#196).
 - **A second Stop hook for the model rules.** Rejected: see Where it runs.
 - **Block on edit for model-judged rules.** Rejected: the model judge is not yet precise enough (ADR-0020), and a
     false positive would stop the agent on every edit.
-- **Advisory static rules, promoted to blocking after their tests pass.** Rejected (amended 2026-11-15): an advisory
+- **Advisory static rules, promoted to blocking after their tests pass.** Rejected: an advisory
     finding after an edit is easy for the agent to ignore, so the rule does not hold, and a second tier keeps rules
     that are not trusted enough to block. A structural rule's precision can be checked before it is added, so a rule
     that cannot block is deleted instead.
@@ -238,7 +225,6 @@ in the rule file instead (#196).
 - **Keeping the cache inside the repository.** Rejected: `jev-lint` treats the cache as trusted input that can silence
     rules, so it must not live where a commit can alter it. Protecting it from agent writes is the guard rule of the Cache decision, which applies to the chosen location as well.
 
-Revisit when false-positive reports after promotion show that the example tests are not a sufficient criterion, when
-the lack of a cross-tool inventory hides rules that are still prose or duplicated, when Stop-time findings are mostly
+Revisit when the lack of a cross-tool inventory hides rules that are still prose or duplicated, when Stop-time findings are mostly
 ignored or arrive too late to act on, when `jev-lint`'s cache hit rate is too low to repay the model cost, or when the replacement
 conditions of ADR-0020 are met.

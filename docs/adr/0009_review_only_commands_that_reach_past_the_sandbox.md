@@ -1,14 +1,12 @@
 ---
-status: accepted
 date: 2026-10-17
-supersedes: [ADR-0007]
 related: [dotfiles/ADR-0036]
 ---
 
 # ADR-0009: Review only commands that reach past the sandbox
 
-In the context of the sandbox tiers from
-[ADR-0007](0007_ask_only_for_effects_that_escape_the_sandbox.md) and agent git running inside the
+In the context of an OS sandbox that confines every agent command to the worktree and temp directories, allowed
+network hosts, and unreadable credential paths, and of agent git running inside the
 sandbox under [ADR-0008](0008_run_agent_git_inside_the_sandbox_with_unsigned_commits.md), facing a
 replay of a day's agent commands in which 56 of 58 prompts came from local commands that merely
 used a shell variable or a form the precise allowlist did not list, such as `git -C $W add`,
@@ -24,3 +22,13 @@ effects the sandbox cannot undo, accepting that the hard denials see only litera
 variable that expands to a forbidden flag of a local command such as `--no-verify` is not caught,
 and that the prefixes the provider itself asks about, such as `rm`, dependency changes, and
 merges, still prompt.
+
+Two earlier policies were dropped. Permitting commands by reversibility in three tiers, judged on the canonical command
+a wrapper eventually runs (allow what reflog or HEAD can undo, ask for merges, dependency changes, and uninspectable
+scripts, deny credential access, global installs, system state, recursive `rm`, and Git history rewrites), predates
+the sandbox, so script execution, in-place edits, and read-only inspection with globs or variables prompted dozens of
+times a day without anyone inspecting them. Allowing only what the sandbox contains by listing forms (`python`, `node`,
+`uv run python`, `sed -i`, `tee`, trivial builtins, read-only programs with any argument unless a redirection writes a
+file) and asking about the rest still left the classifier to judge unlisted commands, and the list could not keep up
+with the forms that the replay above shows. The hard denials of the first policy stay, as forbidden rules and the
+dangerous-Git guard.

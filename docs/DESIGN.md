@@ -218,7 +218,6 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
 - Commands whose effects the sandbox contains, such as script execution, in-place edits, and
     read-only inspection with any argument, run without a prompt. Only effects that escape the
     sandbox or cannot be undone ask; see
-    [ADR-0007](adr/0007_ask_only_for_effects_that_escape_the_sandbox.md), refined by
     [ADR-0009](adr/0009_review_only_commands_that_reach_past_the_sandbox.md).
 - Docker runs outside the sandbox, so only its read-only inspection forms run without a prompt and
     every other form asks; see

@@ -1,7 +1,5 @@
 ---
-status: accepted
 date: 2026-12-01
-supersedes: [ADR-0031]
 related: [ADR-0013]
 ---
 

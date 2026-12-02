@@ -1,11 +1,6 @@
 ---
-status: accepted
 date: 2026-11-29
-supersedes: [ADR-0013]
 related: [ADR-0008, ADR-0011]
-partly-superseded-by: [ADR-0032]
-amended:
-  - "2026-12-01: the harness roots moved into write_protected_paths.json beside the agent gh configuration, which the gh guard trusts (ADR-0032)"
 ---
 
 # Own the harness protection and the agent GitHub policy in the source
@@ -22,7 +17,7 @@ Where do these rules live now, and in what form?
 
 ## Considered Options
 
-- One declared root per harness (`agents/hooks/rules/harness_roots.json`), mirrored in each provider's native
+- One declared root per harness, mirrored in each provider's native
     settings, plus the GitHub policy in the source settings with `GH_CONFIG_DIR` supplied by the host
 - Copy the per-file list the old harness generated into the source settings and the hook
 - Keep the GitHub policy on the host, as ADR-0013 decided, and only move the protection

@@ -42,6 +42,8 @@ user config disable the tools of the server it injects.
 - Good, because a lane cannot create, merge, or approve as the user, and a new T3 tool cannot be used unclassified.
 - Bad, because a lane cannot use T3's PR tools for writes and uses `gh`, and every T3 upgrade may need a
     classification.
+- Bad, because the allowed `preview_*` tools run in T3's preview browser, outside the Claude sandbox's network
+    allowlist, so a lane could send data out through them; the owner accepted this, as it writes nowhere as the user.
 - Bad, because Codex cannot be used for T3 lanes until the tools can be disabled for it and its git writes work.
 
 Related: [ADR-0035](0035_carry_lanes_only_on_t3_code_and_drop_herdr.md),

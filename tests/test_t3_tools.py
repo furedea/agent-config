@@ -100,3 +100,15 @@ def test_the_installed_t3_is_the_version_the_classification_was_made_for() -> No
         pytest.skip("T3 Code is not installed here; compare agents/t3_tools.json by hand when upgrading T3")
     output = subprocess.run(["t3", "--version"], check=True, capture_output=True, text=True, timeout=30).stdout
     assert output.strip().removeprefix("t3 v") == POLICY["t3_version"], "reclassify the tools, then update t3_version"
+
+
+@pytest.mark.parametrize(
+    "tool", ["preview_act", "preview_evaluate", "preview_dialog", "preview_upload", "preview_type"]
+)
+def test_lanes_cannot_drive_a_preview_page_that_may_hold_the_users_login(tool: str) -> None:
+    assert SERVER_PREFIX + tool in CLAUDE_PERMISSIONS["deny"]
+
+
+@pytest.mark.parametrize("tool", ["preview_open", "preview_navigate", "preview_snapshot", "preview_wait_for"])
+def test_lanes_keep_viewing_a_preview_page(tool: str) -> None:
+    assert tool in grouped(ALLOWED)

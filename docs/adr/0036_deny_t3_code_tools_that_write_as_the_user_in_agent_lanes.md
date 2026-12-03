@@ -20,8 +20,10 @@ Chosen option: "Deny the tools in the agent settings, classified in one file tha
 T3 Code", because the guarantee has to sit in settings and code, not in a sentence a lane may ignore.
 
 - `agents/t3_tools.json` holds the decision for every tool. The denied groups are GitHub writes, changes to T3 itself
-    and secrets, spawning and steering threads, scheduling, and device control. Reads, watching, linking, notification,
-    and preview stay allowed.
+    and secrets, spawning and steering threads, scheduling, device control, and the preview tools that act on a page or run code in it (`preview_act`, `preview_click`,
+    `preview_type`, `preview_press`, `preview_select`, `preview_drag`, `preview_upload`, `preview_evaluate`,
+    `preview_dialog`), because the preview browser may hold the user's login and could reach GitHub as the user around
+    the denied tools. Reads, watching, linking, notification, and the viewing preview tools stay allowed.
 - Claude's `permissions.deny` lists the denied tools as `mcp__t3-code__<tool>`; a test keeps the two equal.
 - A test reads the tool table of the installed T3 Code and fails for an unclassified or removed tool, so a T3 upgrade
     has to be classified before it is used. It skips only when `t3` is not installed, so it protects the host that
@@ -42,8 +44,9 @@ user config disable the tools of the server it injects.
 - Good, because a lane cannot create, merge, or approve as the user, and a new T3 tool cannot be used unclassified.
 - Bad, because a lane cannot use T3's PR tools for writes and uses `gh`, and every T3 upgrade may need a
     classification.
-- Bad, because the allowed `preview_*` tools run in T3's preview browser, outside the Claude sandbox's network
-    allowlist, so a lane could send data out through them; the owner accepted this, as it writes nowhere as the user.
+- Bad, because the allowed `open`, `navigate`, and `snapshot` preview tools run in T3's preview browser, outside the
+    Claude sandbox's network allowlist, so a lane could still load a URL or read a page through them; the owner accepted
+    this because they cannot act on a page.
 - Bad, because Codex cannot be used for T3 lanes until the tools can be disabled for it and its git writes work.
 
 Related: [ADR-0035](0035_carry_lanes_only_on_t3_code_and_drop_herdr.md),

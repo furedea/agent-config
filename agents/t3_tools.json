@@ -63,6 +63,17 @@
       "device_open",
       "device_screenshot",
       "device_close"
+    ],
+    "preview_interaction": [
+      "preview_act",
+      "preview_click",
+      "preview_type",
+      "preview_press",
+      "preview_select",
+      "preview_drag",
+      "preview_upload",
+      "preview_evaluate",
+      "preview_dialog"
     ]
   },
   "allowed": {
@@ -73,19 +84,10 @@
       "preview_status",
       "preview_open",
       "preview_navigate",
-      "preview_dialog",
       "preview_snapshot",
-      "preview_act",
-      "preview_click",
-      "preview_press",
-      "preview_type",
       "preview_hover",
-      "preview_select",
-      "preview_drag",
-      "preview_upload",
       "preview_scroll",
       "preview_resize",
-      "preview_evaluate",
       "preview_wait_for",
       "preview_set_appearance",
       "preview_recording_start",

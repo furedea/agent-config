@@ -25,6 +25,10 @@ T3 Code", because the guarantee has to sit in settings and code, not in a senten
     `preview_dialog`), because the preview browser may hold the user's login and could reach GitHub as the user around
     the denied tools. Reads, watching, linking, notification, and the viewing preview tools stay allowed.
 - Claude's `permissions.deny` lists the denied tools as `mcp__t3-code__<tool>`; a test keeps the two equal.
+- Antigravity's `permissions.deny` lists the same tools as `mcp(t3-code/<tool>)`, the `mcp(<server>/<tool>)` rule
+    form of Antigravity CLI 1.5.21, in the order of `agents/t3_tools.json`; a test keeps the two equal. Antigravity is
+    never a lane, but T3 gives the same server to an Antigravity thread the user starts there. Whether Antigravity
+    enforces these rules in a T3 thread that runs with full access is verified on the host after the change is merged.
 - A test reads the tool table of the installed T3 Code and fails for an unclassified or removed tool, so a T3 upgrade
     has to be classified before it is used. It skips only when `t3` is not installed, so it protects the host that
     upgrades T3 and not CI; an installed `t3` whose bundle cannot be read fails it.

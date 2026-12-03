@@ -12,7 +12,9 @@ from tests.runtime import REPO_ROOT
 
 POLICY = json.loads((REPO_ROOT / "agents/t3_tools.json").read_text())
 CLAUDE_PERMISSIONS = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["permissions"]
+ANTIGRAVITY_PERMISSIONS = json.loads((REPO_ROOT / "agents/antigravity/settings.json").read_text())["permissions"]
 SERVER_PREFIX = f"mcp__{POLICY['server']}__"
+ANTIGRAVITY_PREFIX = f"mcp({POLICY['server']}/"
 TOOL_NAME_PATTERN = re.compile(r"^\t([a-z][a-z0-9_]*): tool\(\[", re.MULTILINE)
 NOT_INSTALLED = "T3 Code is not installed here; compare agents/t3_tools.json by hand when upgrading T3"
 DENIED = "denied"
@@ -63,6 +65,15 @@ def test_claude_denies_exactly_the_denied_t3_tools() -> None:
 def test_claude_denies_no_t3_tool_it_allows() -> None:
     allowed = {SERVER_PREFIX + tool for tool in grouped(ALLOWED)}
     assert allowed.isdisjoint(CLAUDE_PERMISSIONS["deny"])
+
+
+def antigravity_rule(tool: str) -> str:
+    return f"{ANTIGRAVITY_PREFIX}{tool})"
+
+
+def test_antigravity_denies_exactly_the_denied_t3_tools() -> None:
+    denied = [rule for rule in ANTIGRAVITY_PERMISSIONS["deny"] if rule.startswith(ANTIGRAVITY_PREFIX)]
+    assert denied == [antigravity_rule(tool) for tool in grouped(DENIED)]
 
 
 @pytest.mark.parametrize(

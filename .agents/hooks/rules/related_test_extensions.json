@@ -78,6 +78,10 @@
     "tests/codex/test_config.py",
     "tests/test_t3_tools.py"
   ],
+  "agents/antigravity/settings.json": [
+    "tests/test_harness_protection.py",
+    "tests/test_t3_tools.py"
+  ],
   "agents/t3_tools.json": [
     "tests/test_t3_tools.py"
   ],

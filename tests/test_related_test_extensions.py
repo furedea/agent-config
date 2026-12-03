@@ -81,6 +81,8 @@ def test_every_extension_target_exists(extension: dict[str, list[str]]) -> None:
         ("agents/hooks/lib/trusted_owners.py", "tests/hooks/test_trusted_owners.py"),
         ("agents/hooks/rules/related_test_defaults.json", "tests/hooks/test_check_selection.py"),
         ("agents/claude/settings.json", "tests/claude/test_settings.py"),
+        ("agents/antigravity/settings.json", "tests/test_t3_tools.py"),
+        ("agents/antigravity/settings.json", "tests/test_harness_protection.py"),
         ("agents/codex/config.toml", "tests/codex/test_config.py"),
         ("agents/hooks.json", "tests/test_hook_generation.py"),
         ("agents/hooks/lib/provider_adapter.py", "tests/test_provider_adapters.py"),

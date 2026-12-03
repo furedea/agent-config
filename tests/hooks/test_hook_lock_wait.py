@@ -117,7 +117,7 @@ def hook_payload(repository: Path, event: str, index: int) -> dict:
 
 
 def successful_result(index: int) -> tuple[str, str]:
-    command = "t3 thread start --provider codex --model gpt-5.5 --json . 'Read /tmp/brief.md'"
+    command = "t3 thread start --provider claudeAgent --model gpt-5.5 --json . 'Read /tmp/brief.md'"
     return command, json.dumps({"threadId": f"thread-{index}", "projectId": "project-1", "runId": "run-1"})
 
 

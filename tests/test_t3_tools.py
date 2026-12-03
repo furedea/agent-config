@@ -3,6 +3,7 @@
 import json
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -92,3 +93,10 @@ def test_every_tool_the_installed_t3_exposes_is_classified() -> None:
     installed = installed_t3_tool_names()
     classified = set(classified_tools())
     assert (installed - classified, classified - installed) == (set(), set())
+
+
+def test_the_installed_t3_is_the_version_the_classification_was_made_for() -> None:
+    if shutil.which("t3") is None:
+        pytest.skip("T3 Code is not installed here; compare agents/t3_tools.json by hand when upgrading T3")
+    output = subprocess.run(["t3", "--version"], check=True, capture_output=True, text=True, timeout=30).stdout
+    assert output.strip().removeprefix("t3 v") == POLICY["t3_version"], "reclassify the tools, then update t3_version"

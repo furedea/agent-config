@@ -25,10 +25,16 @@ T3 Code", because the guarantee has to sit in settings and code, not in a senten
     `preview_dialog`), because the preview browser may hold the user's login and could reach GitHub as the user around
     the denied tools. Reads, watching, linking, notification, and the viewing preview tools stay allowed.
 - Claude's `permissions.deny` lists the denied tools as `mcp__t3-code__<tool>`; a test keeps the two equal.
-- Antigravity's `permissions.deny` lists the same tools as `mcp(t3-code/<tool>)`, the `mcp(<server>/<tool>)` rule
-    form of Antigravity CLI 1.5.21, in the order of `agents/t3_tools.json`; a test keeps the two equal. Antigravity is
-    never a lane, but T3 gives the same server to an Antigravity thread the user starts there. Whether Antigravity
-    enforces these rules in a T3 thread that runs with full access is verified on the host after the change is merged.
+- `agents/antigravity/settings.json` is the single source of Antigravity's permissions. Its `permissions.deny` lists
+    the same tools as `mcp(t3-code/<tool>)`, the `mcp(<server>/<tool>)` rule form of Antigravity CLI 1.5.21, in the
+    order of `agents/t3_tools.json`; a test keeps the two equal. Antigravity is never a lane, but T3 gives the same
+    server to an Antigravity thread the user starts there.
+- This repository alone does not reach those threads: T3 Code 0.1.13 starts Antigravity with its own profile and, at
+    each start, overwrites `<profile>/antigravity-acp/settings.json` with the authentication settings only. The
+    `agy` wrapper of furedea/dotfiles applies the rules instead
+    ([furedea/dotfiles#557](https://github.com/furedea/dotfiles/issues/557)): right before `agy acp` starts,
+    `scripts/agy/run_agy.sh` merges `permissions` of `~/.gemini/antigravity-cli/settings.json` into the profile
+    settings and links `hooks.json` into the profile.
 - A test reads the tool table of the installed T3 Code and fails for an unclassified or removed tool, so a T3 upgrade
     has to be classified before it is used. It skips only when `t3` is not installed, so it protects the host that
     upgrades T3 and not CI; an installed `t3` whose bundle cannot be read fails it.
@@ -51,6 +57,8 @@ user config disable the tools of the server it injects.
 - Bad, because the allowed `open`, `navigate`, and `snapshot` preview tools run in T3's preview browser, outside the
     Claude sandbox's network allowlist, so a lane could still load a URL or read a page through them; the owner accepted
     this because they cannot act on a page.
+- Bad, because the Antigravity rules reach a T3 thread only through the furedea/dotfiles wrapper, which has to follow
+    any change in how T3 writes the profile.
 - Bad, because Codex cannot be used for T3 lanes until the tools can be disabled for it and its git writes work.
 
 Related: [ADR-0035](0035_carry_lanes_only_on_t3_code_and_drop_herdr.md),

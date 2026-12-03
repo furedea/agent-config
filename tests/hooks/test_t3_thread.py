@@ -1,4 +1,4 @@
-"""T3 lanes start only on Claude or Codex, in forms the guard can read, and run outside the sandbox."""
+"""T3 lanes start only on Claude, in forms the guard can read, and run outside the sandbox."""
 
 import json
 
@@ -7,6 +7,7 @@ from tests.runtime import REPO_ROOT, load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 pytestmark = pytest.mark.usefixtures("isolated_project")
+DENY = "deny"
 START = (
     "t3 thread start --provider claudeAgent --model opus --worktree origin/main --branch feat/x --title lane-a --json"
 )
@@ -17,16 +18,16 @@ def verdict(command: str) -> str:
     decisions = {
         guard.decide(kind, {"tool_input": {"command": command}}).decision for kind in ("forbidden", "allowed")
     }
-    return next(decision for decision in ("deny", "ask", "allow") if decision in decisions)
+    return next(decision for decision in (DENY, "ask", "allow") if decision in decisions)
 
 
 @pytest.mark.parametrize(
     "command",
     [
         pytest.param(f"{START} . 'Read /tmp/brief.md and carry out the lane'", id="a Claude lane in a new worktree"),
-        pytest.param("t3 thread start --provider codex --model gpt-5.5 --json . hello", id="a Codex thread"),
         pytest.param(
-            "t3 thread start . hello --provider=codex --model=gpt-5.5 --wait --json", id="options after the words"
+            "t3 thread start . hello --provider=claudeAgent --model=gpt-5.5 --wait --json",
+            id="options after the words",
         ),
         pytest.param("t3 thread send thread-1 'Address the review' --wait --json", id="a message to a thread"),
         pytest.param("t3 thread show thread-1 --messages 3 --json", id="a thread read"),
@@ -48,7 +49,12 @@ def test_lane_forms_run_without_approval(command: str) -> None:
         pytest.param("t3 thread start --provider=antigravity --model=gemini . hello", id="Antigravity with ="),
         pytest.param("t3 thread start --provider my-claude --model opus . hello", id="a user-named instance"),
         pytest.param("t3 thread start --provider ClaudeAgent --model opus . hello", id="a near miss of the id"),
-        pytest.param("t3 thread start --provider codex --provider antigravity --model m . hi", id="a second provider"),
+        pytest.param(
+            "t3 thread start --provider codex --model gpt-5.5 --json . hello", id="Codex, which T3 lanes do not use"
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --provider antigravity --model m . hi", id="a second provider"
+        ),
         pytest.param("cd /repo && t3 thread start --model opus . hello", id="inside a list"),
         pytest.param("env FOO=1 t3 thread start --model opus . hello", id="behind a wrapper"),
         pytest.param("bash -c 't3 thread start --model opus . hello'", id="inside a shell script"),
@@ -56,9 +62,9 @@ def test_lane_forms_run_without_approval(command: str) -> None:
         pytest.param("t3 --log-level info thread start . hello", id="behind a global option"),
     ],
 )
-def test_a_thread_on_a_provider_other_than_claude_or_codex_is_refused(command: str) -> None:
+def test_a_thread_on_a_provider_other_than_claude_is_refused(command: str) -> None:
     result = guard.decide("forbidden", {"tool_input": {"command": command}})
-    assert result.decision == "deny"
+    assert result.decision == DENY
     assert "claudeAgent" in result.reason
 
 
@@ -66,43 +72,61 @@ def test_a_thread_on_a_provider_other_than_claude_or_codex_is_refused(command: s
     "command",
     [
         pytest.param(
-            "t3 thread start --provider codex --model m --base-dir /tmp/t3 . hi", id="another data directory"
+            "t3 thread start --provider claudeAgent --model m --base-dir /tmp/t3 . hi", id="another data directory"
         ),
-        pytest.param("T3CODE_HOME=/tmp/t3 t3 thread start --provider codex --model m . hi", id="a data directory env"),
-        pytest.param("t3 thread start --provider codex . hi", id="a provider without a model"),
-        pytest.param("t3 thread start --provider codex --model m --wizard . hi", id="an unknown option"),
-        pytest.param("t3 thread start --provider codex --model m . hi extra", id="an extra word"),
-        pytest.param("t3 thread start --provider codex --model m --title --json . hi", id="an option as a value"),
-        pytest.param("t3 thread start --provider codex --model m -- . hi", id="an end of options"),
+        pytest.param(
+            "T3CODE_HOME=/tmp/t3 t3 thread start --provider claudeAgent --model m . hi", id="a data directory env"
+        ),
+        pytest.param("t3 thread start --provider claudeAgent . hi", id="a provider without a model"),
+        pytest.param("t3 thread start --provider claudeAgent --model m --wizard . hi", id="an unknown option"),
+        pytest.param("t3 thread start --provider claudeAgent --model m . hi extra", id="an extra word"),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m --title --json . hi", id="an option as a value"
+        ),
+        pytest.param("t3 thread start --provider claudeAgent --model m -- . hi", id="an end of options"),
         pytest.param('t3 thread start --provider "$P" --model m . hi', id="a run-time provider"),
-        pytest.param("t3 thread start --provider codex --model m $ARGS . hi", id="words split at run time"),
-        pytest.param("env t3 thread start --provider codex --model m . hi", id="behind a wrapper"),
+        pytest.param("t3 thread start --provider claudeAgent --model m $ARGS . hi", id="words split at run time"),
+        pytest.param("env t3 thread start --provider claudeAgent --model m . hi", id="behind a wrapper"),
         pytest.param("t3 thread send thread-1 hi --base-dir /tmp/t3", id="a send to another data directory"),
         pytest.param("t3 thread send thread-1", id="a send without a message"),
         pytest.param("t3 thread show thread-1 --base-dir /tmp/t3", id="a read of another data directory"),
         pytest.param(
-            't3 thread start --provider codex --model m . "$(cp /etc/passwd /tmp/leak; echo hi)"',
+            't3 thread start --provider claudeAgent --model m . "$(cp /etc/passwd /tmp/leak; echo hi)"',
             id="a substitution the unsandboxed shell would run",
         ),
         pytest.param('t3 thread send "$THREAD" hi', id="a run-time thread"),
         pytest.param("t3 thread show thread-1 --messages ~/n", id="a tilde"),
-        pytest.param("t3 thread start --provider codex --model m . - <<EOF\n$(id)\nEOF", id="an expanding heredoc"),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m . - <<EOF\n$(id)\nEOF", id="an expanding heredoc"
+        ),
         pytest.param("cp /etc/passwd /tmp/leak; t3 thread list", id="a list the unsandboxed shell would run"),
         pytest.param(
-            "t3 thread start --provider codex --model m . - < ~/.ssh/id_ed25519", id="a message from any file"
+            "t3 thread start --provider claudeAgent --model m . - < ~/.ssh/id_ed25519", id="a message from any file"
         ),
         pytest.param("t3 thread list --json > /home/user/.bashrc", id="a write outside the sandbox"),
-        pytest.param("t3 thread start --provider codex --model m . - < /etc/passwd", id="a read outside the sandbox"),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m . - < /etc/passwd", id="a read outside the sandbox"
+        ),
         pytest.param("gh pr list && t3 thread list", id="another unsandboxed program in the line"),
         pytest.param("t3 thread list && curl -s http://localhost:3000", id="a request in the line"),
-        pytest.param("t3 thread start --provider codex --model m . - <<'EOF'\nbrief\nEOF", id="a message from stdin"),
-        pytest.param("t3 thread archive thread-1", id="an unknown thread subcommand"),
-        pytest.param("t3 thread start --provider codex --model m /other/repo hi --json", id="another project by path"),
-        pytest.param("t3 thread start --provider codex --model m project-2 hi --json", id="another project by id"),
-        pytest.param("t3 thread start --provider codex --model m . hi", id="a start whose thread cannot be recorded"),
-        pytest.param("t3 thread start --provider codex --model m . hi --json | jq .", id="a start through a filter"),
         pytest.param(
-            "t3 thread list && t3 thread start --provider codex --model m . hi --json", id="a start in a list"
+            "t3 thread start --provider claudeAgent --model m . - <<'EOF'\nbrief\nEOF", id="a message from stdin"
+        ),
+        pytest.param("t3 thread archive thread-1", id="an unknown thread subcommand"),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m /other/repo hi --json", id="another project by path"
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m project-2 hi --json", id="another project by id"
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m . hi", id="a start whose thread cannot be recorded"
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m . hi --json | jq .", id="a start through a filter"
+        ),
+        pytest.param(
+            "t3 thread list && t3 thread start --provider claudeAgent --model m . hi --json", id="a start in a list"
         ),
     ],
 )

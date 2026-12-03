@@ -558,10 +558,17 @@ The agent GitHub token expires in one hour. Refresh it every 5 minutes with eith
 EOF
 }
 
+# The override's arrays replace the generated ones, but the denial of T3 Code tools that write as the
+# user must stay: it keeps lanes from creating, merging, or approving pull requests under the user's login.
 function apply_claude_settings_override() {
   [[ -f "$CLAUDE_SETTINGS_OVERRIDE" ]] || return 0
   local _merged="$WORK_DIR/settings.json"
-  "$BIN_DIR/jq" -s '.[0] * .[1]' "$CLAUDE_SETTINGS" "$CLAUDE_SETTINGS_OVERRIDE" >|"$_merged"
+  # shellcheck disable=SC2016  # $t3_denials and $rule are jq variables
+  "$BIN_DIR/jq" -s '
+    (.[0].permissions.deny // [] | map(select(startswith("mcp__t3-code__")))) as $t3_denials
+    | .[0] * .[1]
+    | .permissions.deny |= reduce ((. // []) + $t3_denials)[] as $rule ([]; if index([$rule]) then . else . + [$rule] end)
+  ' "$CLAUDE_SETTINGS" "$CLAUDE_SETTINGS_OVERRIDE" >|"$_merged"
   install -m 0600 "$_merged" "$CLAUDE_SETTINGS"
   printf 'override %s\n' "$CLAUDE_SETTINGS"
 }

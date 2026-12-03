@@ -1,5 +1,6 @@
 """Load command policy once and preserve the existing POSIX ERE matching contract."""
 
+import functools
 import json
 import os
 import re
@@ -31,18 +32,25 @@ def any_regex_matches(patterns: Sequence[str], value: str, insensitive: bool = F
     if not patterns:
         return False
     flags = "-qiE" if insensitive else "-qE"
-    selectors = [argument for pattern in patterns for argument in ("-e", pattern)]
-    result = subprocess.run(
-        ["grep", flags, *selectors],
-        input=re.sub(r"[\r\n]", " ", value),
+    selectors = (argument for pattern in patterns for argument in ("-e", pattern))
+    status = _grep_status(("grep", flags, *selectors), re.sub(r"[\r\n]", " ", value), tuple(os.environ.items()))
+    if status > 1:
+        raise ValueError("invalid POSIX extended regex rule")
+    return status == 0
+
+
+@functools.lru_cache(maxsize=1024)
+def _grep_status(arguments: tuple[str, ...], line: str, environment: tuple[tuple[str, str], ...]) -> int:
+    """Ask grep once per question and environment; one decision asks the same question of several checks."""
+    return subprocess.run(
+        arguments,
+        input=line,
         text=True,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        env=dict(environment),
         check=False,
-    )
-    if result.returncode > 1:
-        raise ValueError("invalid POSIX extended regex rule")
-    return result.returncode == 0
+    ).returncode
 
 
 def load_rules(path: Path, prefixes: bool = False) -> list[dict]:

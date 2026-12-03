@@ -7,6 +7,7 @@ change the data directory, the provider, or the target unseen. Whether a send ta
 this session started is the session's ownership check (`t3_ownership`).
 """
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,6 +23,8 @@ PROVIDER_REASON = (
     "with --model. Without it T3 uses the project default, which may be Antigravity, and no other "
     "agent may drive Antigravity.\n\nCommand: {preview}\n\n" + hook_decision.REVIEW_HINT
 )
+MODEL_OPTION = "--option"
+MODEL_OPTION_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9]*=[A-Za-z0-9._-]+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,7 +38,9 @@ class Grammar:
 
 GRAMMARS = {
     "start": Grammar(
-        frozenset({"--title", "--provider", "--model", "--worktree", "--branch"}), frozenset({"--wait", "--json"}), 2
+        frozenset({"--title", "--provider", "--model", MODEL_OPTION, "--worktree", "--branch"}),
+        frozenset({"--wait", "--json"}),
+        2,
     ),
     "send": Grammar(frozenset(), frozenset({"--wait", "--json"}), 2),
     "show": Grammar(frozenset({"--messages"}), frozenset({"--json"}), 1),
@@ -161,7 +166,7 @@ def _form_problem(call: ThreadCall | Unreadable | None) -> str:
         return call.reason
     if call is None:
         return ""
-    names = [name for name, _ in call.options]
+    names = [name for name, _ in call.options if name != MODEL_OPTION]
     if len(names) != len(set(names)):
         return "an option given twice may be read either way"
     return _start_problem(call) if call.action == "start" else ""
@@ -172,6 +177,12 @@ def _start_problem(call: ThreadCall) -> str:
         return "a thread start needs --provider claudeAgent together with --model"
     if not set(call.values("--provider")) <= PROVIDERS:
         return "a thread start may name only the claudeAgent provider instance"
+    model_options = call.values(MODEL_OPTION)
+    if not all(MODEL_OPTION_PATTERN.fullmatch(entry) for entry in model_options):
+        return "a model option must be one literal id=value word"
+    model_option_ids = [entry.partition("=")[0] for entry in model_options]
+    if len(model_option_ids) != len(set(model_option_ids)):
+        return "a model option id given twice may be read either way"
     if call.positionals[0] != ".":
         return "a lane starts in this session's own project, named ., and any other project needs the user's judgment"
     return ""

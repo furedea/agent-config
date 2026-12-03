@@ -29,6 +29,14 @@ def verdict(command: str) -> str:
             "t3 thread start . hello --provider=claudeAgent --model=gpt-5.5 --wait --json",
             id="options after the words",
         ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model claude-opus-5-5 --option effort=high --json . hi",
+            id="a Claude lane at a chosen effort",
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m --option=effort=high --option fastMode=true --json . hi",
+            id="model options with distinct ids",
+        ),
         pytest.param("t3 thread send thread-1 'Address the review' --wait --json", id="a message to a thread"),
         pytest.param("t3 thread show thread-1 --messages 3 --json", id="a thread read"),
         pytest.param("t3 thread list --project . --json", id="a thread listing"),
@@ -45,6 +53,10 @@ def test_lane_forms_run_without_approval(command: str) -> None:
     [
         pytest.param("t3 thread start --model opus . hello", id="no provider, so the project default"),
         pytest.param("t3 thread start . hello", id="no provider or model"),
+        pytest.param(
+            "t3 thread start --model claude-opus-5-5 --option effort=high --json . hi",
+            id="a model option without a provider",
+        ),
         pytest.param("t3 thread start --provider antigravity --model gemini . hello", id="Antigravity"),
         pytest.param("t3 thread start --provider=antigravity --model=gemini . hello", id="Antigravity with ="),
         pytest.param("t3 thread start --provider my-claude --model opus . hello", id="a user-named instance"),
@@ -80,6 +92,35 @@ def test_a_thread_on_a_provider_other_than_claude_is_refused(command: str) -> No
         pytest.param("t3 thread start --provider claudeAgent . hi", id="a provider without a model"),
         pytest.param("t3 thread start --provider claudeAgent --model m --wizard . hi", id="an unknown option"),
         pytest.param("t3 thread start --provider claudeAgent --model m . hi extra", id="an extra word"),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m --option effort --json . hi",
+            id="a model option without =",
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m --option =high --json . hi",
+            id="a model option without id",
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m --option effort= --json . hi",
+            id="a model option without value",
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m --option 'effort= high' --json . hi",
+            id="a model option with a space",
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m --option=--provider=codex --json . hi",
+            id="a model option that reads as an option",
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m --option effort=high --option effort=low --json . hi",
+            id="a model option id given twice",
+        ),
+        pytest.param(
+            't3 thread start --provider claudeAgent --model m --option "$EFFORT" --json . hi',
+            id="a run-time model option",
+        ),
+        pytest.param("t3 thread send thread-1 hi --option effort=high", id="a model option on a send"),
         pytest.param(
             "t3 thread start --provider claudeAgent --model m --title --json . hi", id="an option as a value"
         ),

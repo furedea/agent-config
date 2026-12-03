@@ -1,4 +1,4 @@
-"""T3 lanes start only on Claude or Codex, in forms the guard can read, and run outside the sandbox."""
+"""T3 lanes start only on Claude, in forms the guard can read, and run outside the sandbox."""
 
 import json
 
@@ -7,6 +7,7 @@ from tests.runtime import REPO_ROOT, load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 pytestmark = pytest.mark.usefixtures("isolated_project")
+DENY = "deny"
 START = (
     "t3 thread start --provider claudeAgent --model opus --worktree origin/main --branch feat/x --title lane-a --json"
 )
@@ -17,7 +18,7 @@ def verdict(command: str) -> str:
     decisions = {
         guard.decide(kind, {"tool_input": {"command": command}}).decision for kind in ("forbidden", "allowed")
     }
-    return next(decision for decision in ("deny", "ask", "allow") if decision in decisions)
+    return next(decision for decision in (DENY, "ask", "allow") if decision in decisions)
 
 
 @pytest.mark.parametrize(
@@ -63,7 +64,7 @@ def test_lane_forms_run_without_approval(command: str) -> None:
 )
 def test_a_thread_on_a_provider_other_than_claude_is_refused(command: str) -> None:
     result = guard.decide("forbidden", {"tool_input": {"command": command}})
-    assert result.decision == "deny"
+    assert result.decision == DENY
     assert "claudeAgent" in result.reason
 
 

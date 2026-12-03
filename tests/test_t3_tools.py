@@ -14,6 +14,7 @@ POLICY = json.loads((REPO_ROOT / "agents/t3_tools.json").read_text())
 CLAUDE_PERMISSIONS = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["permissions"]
 SERVER_PREFIX = f"mcp__{POLICY['server']}__"
 TOOL_NAME_PATTERN = re.compile(r"^\t([a-z][a-z0-9_]*): tool\(\[", re.MULTILINE)
+NOT_INSTALLED = "T3 Code is not installed here; compare agents/t3_tools.json by hand when upgrading T3"
 DENIED = "denied"
 ALLOWED = "allowed"
 TOOL_DEFINITION_PATTERN = re.compile(r'^const \w+ = make\$\d+\("([a-z][a-z0-9_]*)", \{', re.MULTILINE)
@@ -89,7 +90,7 @@ def test_lanes_keep_reading_watching_and_notifying(tool: str) -> None:
 
 def test_every_tool_the_installed_t3_exposes_is_classified() -> None:
     if shutil.which("t3") is None:
-        pytest.skip("T3 Code is not installed here; compare agents/t3_tools.json by hand when upgrading T3")
+        pytest.skip(NOT_INSTALLED)
     installed = installed_t3_tool_names()
     classified = set(classified_tools())
     assert (installed - classified, classified - installed) == (set(), set())
@@ -97,7 +98,7 @@ def test_every_tool_the_installed_t3_exposes_is_classified() -> None:
 
 def test_the_installed_t3_is_the_version_the_classification_was_made_for() -> None:
     if shutil.which("t3") is None:
-        pytest.skip("T3 Code is not installed here; compare agents/t3_tools.json by hand when upgrading T3")
+        pytest.skip(NOT_INSTALLED)
     output = subprocess.run(["t3", "--version"], check=True, capture_output=True, text=True, timeout=30).stdout
     assert output.strip().removeprefix("t3 v") == POLICY["t3_version"], "reclassify the tools, then update t3_version"
 

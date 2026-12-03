@@ -49,13 +49,13 @@ this skill names only the operations.
 
 ## Choose the Task and Recipient
 
-| Request                                    | Default recipient                                                                   | Authority                                              |
-| ------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Review a plan                              | Claude for a Codex-authored plan; Codex for a Claude-authored plan                  | Findings only; do not rewrite the plan or implement it |
-| Implement in another directory or worktree | A separate Claude session, since a Codex session cannot commit in a linked worktree | Changes limited to the delegated scope                 |
+| Request                                    | Default recipient                                                                    | Authority                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| Review a plan                              | Claude for a Codex-authored plan; for a Claude-authored plan, a Claude session in T3 | Findings only; do not rewrite the plan or implement it |
+| Implement in another directory or worktree | A separate Claude session, since a Codex session cannot commit in a linked worktree  | Changes limited to the delegated scope                 |
 
-A recipient is a Claude or Codex session only; the transport reference names any provider it
-offers that must never be a recipient.
+A recipient is a Claude session in T3 Code: it refuses to start a Codex thread, as [T3 Code](references/t3.md#github-writes-from-a-lane)
+explains. The transport reference names any other provider that must never be a recipient.
 
 When the user asks for Codex to implement, the parent writes the Codex command into the brief
 complete, and the lane runs it verbatim as its own Bash call with nothing appended:
@@ -171,7 +171,7 @@ When the Wait returns at the end of the turn, Read the reply. For an implementat
 as incomplete work. When the Wait returns for another reason, such as a timeout, a failed run,
 or a pending answer, follow the reference to tell them apart: keep waiting while the recipient
 still works or waits for the user, and report a failed or stopped run to the user instead of
-restarting it. This works for Claude and Codex recipients alike.
+restarting it.
 Successful submission or a settled session state does not prove that the assigned task is
 complete; read the response and compare it with the requested outcome.
 

@@ -3,19 +3,45 @@
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
-from pytest_mock import MockerFixture
+from pytest_mock import MockerFixture, MockType
 from tests.runtime import REPO_ROOT, load_script_module
 
 policy = load_script_module("agents/hooks/lib/command_policy.py", "command_policy")
 ALLOWED_RULES = REPO_ROOT / "agents/hooks/rules/allowed_commands.json"
 
 
-def grep_calls(spy: Mock) -> int:
+@pytest.fixture(autouse=True)
+def own_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each test judges in an environment of its own, as each hook process does, so grep counts start afresh."""
+    monkeypatch.setenv("AGENT_TEST_ENVIRONMENT", str(tmp_path))
+
+
+def grep_calls(spy: MockType) -> int:
     return sum(1 for call in spy.call_args_list if Path(str(call.args[0][0])).name == "grep")
+
+
+def test_asking_the_same_question_again_reuses_greps_answer(mocker: MockerFixture) -> None:
+    spy = mocker.spy(subprocess, "run")
+    assert policy.any_regex_matches(("^git status$",), "git status")
+    assert policy.any_regex_matches(("^git status$",), "git status")
+    assert grep_calls(spy) == 1
+
+
+def test_the_grep_a_changed_path_names_answers_instead_of_the_earlier_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert policy.any_regex_matches(("^git status$",), "git status")
+    directory = tmp_path / "bin"
+    directory.mkdir()
+    rejecting = directory / "grep"
+    rejecting.write_text(f"#!{sys.executable} -I\nraise SystemExit(1)\n")
+    rejecting.chmod(0o700)
+    monkeypatch.setenv("PATH", str(directory) + os.pathsep + os.environ["PATH"])
+    assert not policy.any_regex_matches(("^git status$",), "git status")
 
 
 def test_loading_validates_every_pattern_with_one_grep(mocker: MockerFixture) -> None:

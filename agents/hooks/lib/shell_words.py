@@ -1,8 +1,12 @@
-"""Decode shfmt word nodes into literal values, or into source text the shell computes at run time."""
+"""Obtain shfmt's syntax tree and decode its word nodes into literal values, or into run-time source text."""
 
+import json
+import os
 import re
 import shlex
+import subprocess
 from collections.abc import Iterator
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -224,6 +228,41 @@ def home_directory() -> str:
         raise UnsupportedSyntaxError(
             "the home directory is unknown, so its expansion requires explicit review", "expansion"
         ) from error
+
+
+def syntax_tree(source: str) -> dict:
+    """Obtain shfmt's syntax tree, refusing to guess about input it cannot parse.
+
+    Every call returns a tree of its own, so a caller may change it without affecting the next one.
+    """
+    try:
+        return json.loads(_shfmt_json(source, tuple(os.environ.items())))
+    except json.JSONDecodeError as error:
+        raise UnsupportedSyntaxError(
+            "shell parser unavailable; command cannot be validated", "parse-failure"
+        ) from error
+
+
+@lru_cache(maxsize=1024)
+def _shfmt_json(source: str, environment: tuple[tuple[str, str], ...]) -> str:
+    """Run shfmt once per source and environment; one decision inspects the same source several times."""
+    try:
+        result = subprocess.run(
+            ["shfmt", "-ln", "bash", "--to-json"],
+            input=source,
+            text=True,
+            capture_output=True,
+            timeout=5,
+            env=dict(environment),
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise UnsupportedSyntaxError(
+            "shell parser unavailable; command cannot be validated", "parse-failure"
+        ) from error
+    if result.returncode:
+        raise UnsupportedSyntaxError("unsupported or invalid shell syntax", "parse-failure")
+    return result.stdout
 
 
 def nodes(value: object) -> Iterator[dict]:

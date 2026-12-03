@@ -1,8 +1,6 @@
 """Inspect a conservative shell subset using shfmt's parser, never by executing input."""
 
-import json
 import re
-import subprocess
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, replace
@@ -13,7 +11,15 @@ from typing import Self
 import fish_script
 import powershell_options
 import shell_input
-from shell_words import UnsupportedSyntaxError, literal_word, nodes, single_quoted_source, source_text, spreads
+from shell_words import (
+    UnsupportedSyntaxError,
+    literal_word,
+    nodes,
+    single_quoted_source,
+    source_text,
+    spreads,
+    syntax_tree,
+)
 from shell_wrappers import ASSIGNMENT, WRAPPERS, OptionScan, script_index, wrapped_index
 
 COMMAND_PREVIEW_LIMIT = 200
@@ -325,21 +331,6 @@ def is_one_simple_command(source: str) -> bool:
         and command.get("Type") == "CallExpr"
         and not command.get("Assigns")
     )
-
-
-def syntax_tree(source: str) -> dict:
-    """Obtain shfmt's syntax tree, refusing to guess about input it cannot parse."""
-    try:
-        result = subprocess.run(
-            ["shfmt", "-ln", "bash", "--to-json"], input=source, text=True, capture_output=True, timeout=5, check=False
-        )
-        if result.returncode:
-            raise UnsupportedSyntaxError("unsupported or invalid shell syntax", "parse-failure")
-        return json.loads(result.stdout)
-    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError) as error:
-        raise UnsupportedSyntaxError(
-            "shell parser unavailable; command cannot be validated", "parse-failure"
-        ) from error
 
 
 def literal_command(node: dict, owner: dict, data: bytes) -> Command:

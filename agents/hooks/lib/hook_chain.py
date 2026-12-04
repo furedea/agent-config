@@ -193,7 +193,7 @@ def _deadline(seconds: float) -> Generator[None]:
         return
 
     def expire(_signal: int, _frame: object) -> None:
-        raise HookTimeoutError
+        raise HookTimeoutError(f"running the hook took longer than {seconds:g} seconds")
 
     previous = signal.signal(signal.SIGALRM, expire)
     signal.setitimer(signal.ITIMER_REAL, max(seconds, 0.001))

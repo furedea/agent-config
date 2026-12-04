@@ -4,7 +4,7 @@
 
 Every tool call started each PreToolUse hook as its own Python process: five for a Claude `Bash` call, up to ten for
 Antigravity. Each process paid the interpreter start and the policy imports again, and the shfmt and grep results that
-#315 keeps per process could not be shared between the command guards. The provider combined the answers: any denial
+PR #315 keeps per process could not be shared between the command guards. The provider combined the answers: any denial
 blocked, and a hook that crashed or timed out did not block in Claude Code. Issue #317 asks for one process per tool
 call without changing what the guards decide.
 

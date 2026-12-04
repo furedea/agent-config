@@ -7,6 +7,7 @@ provider's contract; this entry point only runs the matching ones in turn and ke
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -38,7 +39,7 @@ def main(arguments: list[str]) -> int:
         return 2
     try:
         payload = sys.stdin.read()
-        hooks = hook_dispatch.matching_hooks(providers[arguments[0]], tool_name(payload))
+        hooks = [_rooted(hook) for hook in hook_dispatch.matching_hooks(providers[arguments[0]], tool_name(payload))]
         outcome = hook_chain.run(hooks, payload, BUDGET_SECONDS)
     except Exception as error:
         print(f"BLOCKED: {type(error).__name__}: {error}", file=sys.stderr)
@@ -57,6 +58,17 @@ def tool_name(payload: str) -> str:
     call = data.get("toolCall")
     name = data.get("tool_name") or (call.get("name") if isinstance(call, dict) else "")
     return name if isinstance(name, str) else ""
+
+
+def _rooted(hook: object) -> object:
+    """Point a declared `$HOME/` path at the harness root, as agent-harness does for the commands it renders.
+
+    An install with a runtime root names it in AGENT_HARNESS_ROOT; without one the hooks live under the home directory.
+    """
+    if not isinstance(hook, dict) or not isinstance(command := hook.get("command"), str):
+        return hook
+    root = os.environ.get("AGENT_HARNESS_ROOT") or str(Path.home())
+    return hook | {"command": command.replace("$HOME/", root.rstrip("/") + "/")}
 
 
 def _providers(manifest: Path) -> dict[str, list]:

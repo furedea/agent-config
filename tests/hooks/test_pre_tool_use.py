@@ -213,3 +213,18 @@ def test_a_failure_outside_the_hooks_denies(monkeypatch: pytest.MonkeyPatch, cap
 
     assert dispatcher.main(["claude"]) == 2
     assert capsys.readouterr().err.startswith("BLOCKED: FileNotFoundError: working directory removed")
+
+
+def test_declared_hooks_run_from_the_harness_root_when_one_is_set(
+    home: Path, worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """agent-harness installs under a runtime root and names it in AGENT_HARNESS_ROOT instead of HOME."""
+    register(home, "claude", worktree)
+    payload = claude_call(worktree, "Bash", {"command": FORBIDDEN})
+    expected = run(home, ".claude/hooks/guard_command.py", "forbidden", payload=payload, cwd=worktree)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.setenv("AGENT_HARNESS_ROOT", str(home))
+    monkeypatch.setenv("HOME", str(elsewhere))
+
+    assert run(home, DISPATCHER, "claude", payload=payload, cwd=worktree) == expected

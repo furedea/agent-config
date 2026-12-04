@@ -10,6 +10,9 @@ from pathlib import Path
 import pytest
 from tests.runtime import REPO_ROOT, load_script_module
 
+sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
+from hook_chain import Outcome
+
 DISPATCHER = ".claude/hooks/pre_tool_use.py"
 INSTALLED = {
     ".claude/hooks": "agents/hooks",
@@ -228,3 +231,28 @@ def test_declared_hooks_run_from_the_harness_root_when_one_is_set(
     monkeypatch.setenv("HOME", str(elsewhere))
 
     assert run(home, DISPATCHER, "claude", payload=payload, cwd=worktree) == expected
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [Outcome(2, "", "BLOCKED: PreToolUse hooks timed out after 50 seconds\n"), FileNotFoundError("gone")],
+    ids=["exhausted budget", "crash"],
+)
+def test_antigravity_reads_a_chain_failure_as_its_json_refusal(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture, failure: Outcome | Exception
+) -> None:
+    """Antigravity reads one JSON object, not the exit status, so a refusal it cannot read would let the call pass."""
+    dispatcher = load_script_module("agents/hooks/pre_tool_use.py", "pre_tool_use_antigravity_failure")
+
+    def chain(*_: object, **__: object) -> Outcome:
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    monkeypatch.setattr(dispatcher.hook_chain, "run", chain)
+    monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
+
+    assert dispatcher.main(["antigravity"]) == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["decision"] == "deny"
+    assert answer["reason"].startswith("BLOCKED:")

@@ -20,6 +20,9 @@ import hook_dispatch
 MANIFEST = ROOT / "rules/pre_tool_use.json"
 # The prefix agent-harness rewrites to the harness root in the commands it renders.
 HOME_PREFIX = "$HOME/"
+# Providers that read one JSON object instead of the exit status, with how each encodes a refusal; this mirrors
+# `refusal` in agents/antigravity/hooks/hook_adapter.py, which its in-process hooks already answer with.
+JSON_REFUSALS = {"antigravity": lambda reason: {"decision": "deny", "reason": reason}}
 # The providers give the dispatcher 60 seconds; the hooks get less, so a slow one denies instead of being killed.
 BUDGET_SECONDS = 50.0
 
@@ -27,26 +30,40 @@ BUDGET_SECONDS = 50.0
 def main(arguments: list[str]) -> int:
     """Run the hooks declared for the provider named by the single argument on the payload from stdin.
 
-    Returns 2, which refuses the call, after printing usage for a missing or unknown provider, when the declaration
-    cannot be read, or when running the hooks fails, so a broken installation never lets a call through. Otherwise
-    the status is the combined answer's.
+    Refuses the call, after printing usage for a missing or unknown provider, when the declaration cannot be read, or
+    when running the hooks fails, so a broken installation never lets a call through. Otherwise the status is the
+    combined answer's.
     """
+    provider = arguments[0] if len(arguments) == 1 else ""
+    return hook_chain.emit(_refused(provider, _outcome(arguments)))
+
+
+def _outcome(arguments: list[str]) -> hook_chain.Outcome:
     try:
         providers = _providers(MANIFEST)
     except (OSError, ValueError) as error:
-        print(f"BLOCKED: unreadable PreToolUse hook declaration {MANIFEST}: {error}", file=sys.stderr)
-        return 2
+        return _blocked(f"unreadable PreToolUse hook declaration {MANIFEST}: {error}")
     if len(arguments) != 1 or arguments[0] not in providers:
-        print(f"BLOCKED: usage: pre_tool_use.py <{'|'.join(sorted(providers))}>", file=sys.stderr)
-        return 2
+        return _blocked(f"usage: pre_tool_use.py <{'|'.join(sorted(providers))}>")
     try:
         payload = sys.stdin.read()
         hooks = [_rooted(hook) for hook in hook_dispatch.matching_hooks(providers[arguments[0]], tool_name(payload))]
-        outcome = hook_chain.run(hooks, payload, BUDGET_SECONDS)
+        return hook_chain.run(hooks, payload, BUDGET_SECONDS)
     except Exception as error:
-        print(f"BLOCKED: {type(error).__name__}: {error}", file=sys.stderr)
-        return 2
-    return hook_chain.emit(outcome)
+        return _blocked(f"{type(error).__name__}: {error}")
+
+
+def _blocked(reason: str) -> hook_chain.Outcome:
+    return hook_chain.Outcome(2, "", f"BLOCKED: {reason}\n")
+
+
+def _refused(provider: str, outcome: hook_chain.Outcome) -> hook_chain.Outcome:
+    """Re-encode a refusal by exit status as the JSON object a provider that ignores the status reads."""
+    encode = JSON_REFUSALS.get(provider)
+    if encode is None or outcome.status == 0:
+        return outcome
+    reason = outcome.stderr.strip() or "Blocked by hook policy"
+    return hook_chain.Outcome(0, json.dumps(encode(reason), ensure_ascii=True) + "\n", outcome.stderr)
 
 
 def tool_name(payload: str) -> str:

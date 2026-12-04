@@ -14,6 +14,7 @@ ENTRY_POINTS = (
     "agents/dsh/hooks/hook_adapter.py",
     "agents/hermes/hooks/hook_adapter.py",
     "agents/pi/hooks/hook_adapter.py",
+    "agents/hooks/pre_tool_use.py",
     "agents/claude/statusline/statusline.py",
 )
 

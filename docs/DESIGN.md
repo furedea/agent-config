@@ -200,6 +200,10 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
 
 ## Hook Decisions
 
+- A tool call starts one PreToolUse process: `pre_tool_use.py <provider>` runs, in order, the verification step and the
+    guards that `agents/hooks/rules/pre_tool_use.json` declares for the provider (Hermes, Pi, and dsh keep them in
+    their manifests), and answers with the first denial, else the first review. A guard that crashes denies; see
+    [ADR-0037](adr/0037_run_pretooluse_hooks_in_one_process_that_stops_at_the_first_denial.md).
 - Denials are reserved for deny prefixes, forbidden patterns, dangerous Git operations, secret
     policies, and missing verification registration.
 - File tools never write a write-protected path, declared once in `agents/hooks/rules/write_protected_paths.json`:

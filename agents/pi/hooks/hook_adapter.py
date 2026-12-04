@@ -33,6 +33,7 @@ ADAPTER = provider_adapter.Adapter(
         },
         manifest_env="AGENT_HARNESS_PI_MANIFEST",
         manifest_default=".pi/agent/hooks.json",
+        pre_tool_use_event="tool_call",
     )
 )
 

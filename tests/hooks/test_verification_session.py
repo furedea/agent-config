@@ -161,9 +161,13 @@ def test_generated_hooks_register_and_verify_without_a_launcher(
         ("SessionEnd", "session-end"),
     ):
         handlers = [hook for group in events.get(event, []) for hook in group["hooks"]]
-        handler = next(
-            hook for hook in handlers if hook["command"].endswith(f'verification_session.py" {provider} {action}')
+        # PreToolUse starts one dispatcher, which runs the verification step before the guards.
+        suffix = (
+            f'pre_tool_use.py" {provider}'
+            if event == "PreToolUse"
+            else f'verification_session.py" {provider} {action}'
         )
+        handler = next(hook for hook in handlers if hook["command"].endswith(suffix))
         assert handler.get("async", False) is False
         result = subprocess.run(
             handler["command"],
@@ -174,7 +178,7 @@ def test_generated_hooks_register_and_verify_without_a_launcher(
             check=False,
         )
         assert result.returncode == 0, result.stderr
-        output = json.loads(result.stdout)
+        output = json.loads(result.stdout or "{}")
         assert "decision" not in output
         if event == "SessionStart":
             directory = store.session_directory(store.SessionKey(repository, provider, "session"))

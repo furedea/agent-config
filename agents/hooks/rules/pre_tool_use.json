@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "providers": {
+    "claude": [
+      {
+        "hooks": [
+          {
+            "command": "\"$HOME/.claude/hooks/verification_session.py\" claude pre-tool-use"
+          }
+        ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.claude/hooks/guard_command.py\" forbidden"
+          },
+          {
+            "command": "\"$HOME/.claude/hooks/guard_file.py\" commit"
+          },
+          {
+            "command": "\"$HOME/.claude/hooks/guard_git.py\""
+          },
+          {
+            "command": "\"$HOME/.claude/hooks/guard_command.py\" allowed"
+          }
+        ]
+      },
+      {
+        "matcher": "^(Read|Grep)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.claude/hooks/guard_file.py\" read"
+          }
+        ]
+      },
+      {
+        "matcher": "^(Write|Edit|NotebookEdit)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.claude/hooks/guard_file.py\" harness"
+          },
+          {
+            "command": "\"$HOME/.claude/hooks/guard_file.py\" write"
+          },
+          {
+            "command": "\"$HOME/.claude/hooks/guard_suppression.py\""
+          }
+        ]
+      }
+    ],
+    "codex": [
+      {
+        "matcher": ".",
+        "hooks": [
+          {
+            "command": "\"$HOME/.claude/hooks/verification_session.py\" codex pre-tool-use"
+          }
+        ]
+      },
+      {
+        "matcher": "^(Bash|exec_command|functions\\.exec_command)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" paths command"
+          },
+          {
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell forbidden"
+          },
+          {
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell commit"
+          },
+          {
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell git"
+          },
+          {
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell allowed"
+          }
+        ]
+      },
+      {
+        "matcher": "^apply_patch$|^Edit$|^Write$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" paths patch"
+          },
+          {
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" harness"
+          },
+          {
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" content apply-patch"
+          },
+          {
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" content suppression"
+          }
+        ]
+      }
+    ],
+    "devin": [
+      {
+        "hooks": [
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" native pre-tool-use"
+          }
+        ]
+      },
+      {
+        "matcher": "^exec$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" paths command"
+          },
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell forbidden"
+          },
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell commit"
+          },
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell git"
+          },
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell allowed"
+          }
+        ]
+      },
+      {
+        "matcher": "^read$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content read"
+          }
+        ]
+      },
+      {
+        "matcher": "^(write|edit|multi_edit|notebook_edit)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" paths patch"
+          },
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" harness"
+          },
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content write"
+          },
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content suppression"
+          }
+        ]
+      },
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" paths patch"
+          },
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" harness"
+          },
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content apply-patch"
+          },
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content suppression"
+          }
+        ]
+      }
+    ],
+    "antigravity": [
+      {
+        "hooks": [
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" native pre-tool-use"
+          },
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" paths command"
+          },
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell forbidden"
+          },
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell commit"
+          },
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell git"
+          },
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell allowed"
+          },
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" paths patch"
+          },
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" harness"
+          },
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" content write"
+          },
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" content suppression"
+          }
+        ]
+      },
+      {
+        "matcher": "^(read_file|view_file|grep_search)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" content read"
+          }
+        ]
+      }
+    ]
+  }
+}

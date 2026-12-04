@@ -32,6 +32,7 @@ ADAPTER = provider_adapter.Adapter(
         lint_block=provider_adapter.blocking_system_message_output,
         manifest_env="AGENT_HARNESS_DSH_MANIFEST",
         manifest_default=".dsh/hooks.json",
+        pre_tool_use_event="tools/pre-execute",
     )
 )
 

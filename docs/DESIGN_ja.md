@@ -95,6 +95,7 @@ flowchart LR
 
 ## フックの判断
 
+- 1 回のツール呼び出しで起動する PreToolUse のプロセスは 1 つである．`pre_tool_use.py <provider>` が，`agents/hooks/rules/pre_tool_use.json` にそのプロバイダについて宣言された検証ステップとガードを順に実行し（Hermes，Pi，dsh はそれぞれのマニフェストに持つ），最初の拒否，なければ最初の確認を答えとする．クラッシュしたガードは拒否する．[ADR-0037](adr/0037_run_pretooluse_hooks_in_one_process_that_stops_at_the_first_denial.md) を参照．
 - 拒否は，deny プレフィックス，禁止パターン，危険な Git 操作，シークレットのポリシー，検証登録の欠落に限る．
 - ファイルツールは書込み禁止パスに書き込まない．一覧は `agents/hooks/rules/write_protected_paths.json` に一度だけ宣言する：ハーネスのルート（`~/.claude`，`~/.codex` など）と，ホストがエージェント用に発行する gh の設定（`~/.config/agent-harness/gh`）．規則を持つ provider はその設定で拒否し，`guard_file.py harness` はすべての provider で拒否する．sandbox のコマンドはこれらを含まない許可リストにだけ書く．作業ディレクトリと一時ディレクトリは許可リストに関係なく書けるため，gh の設定は Claude の `denyWrite` にも入れ，Codex の `guarded` では読み取り専用にする．GitHub のホストと sandbox の中の `gh` はソースで宣言し，トークンの発行と `GH_CONFIG_DIR` はホストが受け持つ．[ADR-0031](adr/0031_own_the_harness_protection_and_agent_github_policy_in_the_source.md) と [ADR-0032](adr/0032_declare_every_write_protected_path_and_trust_a_protected_gh_configuration.md) を参照．
 - 承認済みのファミリー内にあって，精密なルールに載っていない形式のコマンド，静的な検査で解読できないコマンド，worktree とセッションの一時ディレクトリのどちらの外にもあるツールの対象は，拒否せずプロバイダの権限プロンプトに回す．[ADR-0006](adr/0006_escalate_unrecognized_command_forms_to_the_provider_prompt.md) を参照．

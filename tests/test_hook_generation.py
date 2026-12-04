@@ -22,19 +22,23 @@ def test_generated_claude_lint_hook_uses_the_dispatcher_without_if(agent_harness
 
 
 @pytest.mark.parametrize(
-    "matcher,mode",
-    [("Write|Edit|NotebookEdit", "harness"), ("Write|Edit|NotebookEdit", "write"), ("Read|Grep", "read")],
+    ("generator", "provider"),
+    [
+        (("generate-claude-settings",), "claude"),
+        (("generate-codex-hooks",), "codex"),
+        (("generate-devin-hooks",), "devin"),
+        (("generate-hooks", "--provider", "antigravity"), "antigravity"),
+    ],
 )
-def test_generated_claude_file_guards_cover_every_file_tool(
-    agent_harness: CliRunner, tmp_path: Path, matcher: str, mode: str
+def test_generated_pre_tool_use_starts_one_dispatcher_for_every_tool(
+    agent_harness: CliRunner, tmp_path: Path, generator: tuple[str, ...], provider: str
 ) -> None:
-    path = tmp_path / "settings.json"
-    agent_harness("generate-claude-settings", "--output", str(path))
-    groups = [
-        group for group in json.loads(path.read_text())["hooks"]["PreToolUse"] if group.get("matcher") == matcher
-    ]
-    commands = [hook["command"] for group in groups for hook in group["hooks"]]
-    assert any(command.endswith(f'guard_file.py" {mode}') for command in commands)
+    path = tmp_path / "hooks.json"
+    agent_harness(*generator, "--output", str(path))
+    [group] = json.loads(path.read_text())["hooks"]["PreToolUse"]
+    [hook] = group["hooks"]
+    assert hook["command"] == f'"$HOME/.claude/hooks/pre_tool_use.py" {provider}'
+    assert group.get("matcher") in {None, ".", "*"}
 
 
 def test_generated_codex_lint_hook_matches_native_apply_patch_aliases(
@@ -68,9 +72,7 @@ def test_generated_devin_hooks_use_only_supported_events_and_native_tools(
     assert "PreToolUse" in hooks
     commands = [hook["command"] for groups in hooks.values() for group in groups for hook in group["hooks"]]
     assert any('hook_adapter.py" native session-start' in command for command in commands)
-    assert any('hook_adapter.py" shell forbidden' in command for command in commands)
-    matchers = [group.get("matcher", "") for event in ("PreToolUse", "PostToolUse") for group in hooks.get(event, [])]
-    assert any("exec" in matcher for matcher in matchers)
+    matchers = [group.get("matcher", "") for group in hooks.get("PostToolUse", [])]
     assert not any("Bash" in matcher for matcher in matchers)
 
 
@@ -231,34 +233,6 @@ def test_generated_antigravity_session_events_list_handlers_directly(
     assert all(COMMAND in handler and HOOKS not in handler for handler in handlers)
 
 
-def test_generated_antigravity_pre_tool_use_runs_every_guard_on_every_tool(
-    agent_harness: CliRunner, tmp_path: Path
-) -> None:
-    groups = generated_antigravity_hooks(agent_harness, tmp_path)[PRE_TOOL_USE]
-    commands = [command for group in groups if group[MATCHER] == "*" for command in antigravity_commands(group)]
-    for guard in (
-        "native pre-tool-use",
-        "paths command",
-        "paths patch",
-        "shell forbidden",
-        "shell commit",
-        "shell git",
-        "shell allowed",
-        "harness",
-        "content write",
-        "content suppression",
-    ):
-        assert guard in commands
-
-
-def test_generated_antigravity_content_read_guard_runs_only_for_read_tools(
-    agent_harness: CliRunner, tmp_path: Path
-) -> None:
-    groups = generated_antigravity_hooks(agent_harness, tmp_path)[PRE_TOOL_USE]
-    scoped = [group for group in groups if "content read" in antigravity_commands(group)]
-    assert [group[MATCHER] for group in scoped] == ["^(read_file|view_file|grep_search)$"]
-
-
 def test_generated_antigravity_lint_runs_only_after_edit_tools(agent_harness: CliRunner, tmp_path: Path) -> None:
     groups = generated_antigravity_hooks(agent_harness, tmp_path)[POST_TOOL_USE]
     scoped = [group for group in groups if "lint" in antigravity_commands(group)]
@@ -278,6 +252,7 @@ def test_generated_antigravity_commands_run_the_deployed_adapter_with_arguments_
         for event, entries in hooks.items()
         for entry in entries
         for handler in (entry[HOOKS] if event.endswith("ToolUse") else [entry])
+        if event != PRE_TOOL_USE
     ]
     commands = [handler[COMMAND] for handler in handlers]
     prefix = '"$HOME/.gemini/config/hooks/hook_adapter.py" '

@@ -18,6 +18,8 @@ import hook_chain
 import hook_dispatch
 
 MANIFEST = ROOT / "rules/pre_tool_use.json"
+# The prefix agent-harness rewrites to the harness root in the commands it renders.
+HOME_PREFIX = "$HOME/"
 # The providers give the dispatcher 60 seconds; the hooks get less, so a slow one denies instead of being killed.
 BUDGET_SECONDS = 50.0
 
@@ -68,7 +70,7 @@ def _rooted(hook: object) -> object:
     if not isinstance(hook, dict) or not isinstance(command := hook.get("command"), str):
         return hook
     root = os.environ.get("AGENT_HARNESS_ROOT") or str(Path.home())
-    return hook | {"command": command.replace("$HOME/", root.rstrip("/") + "/")}
+    return hook | {"command": command.replace(HOME_PREFIX, root.rstrip("/") + "/")}
 
 
 def _providers(manifest: Path) -> dict[str, list]:

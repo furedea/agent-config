@@ -8,6 +8,8 @@ import pytest
 
 from tests.runtime import REPO_ROOT, CliRunner, load_script_module
 
+# The shebang of the managed hooks, which the chain runs in its own process.
+MANAGED_SHEBANG = "#!/usr/bin/env -S python3 -IB"
 PROVIDERS = ("codex", "devin", "dsh", "hermes", "pi")
 
 
@@ -214,9 +216,11 @@ def test_dispatching_a_tool_call_runs_python_hooks_in_one_process_and_stops_at_t
 ) -> None:
     seen = tmp_path / "seen"
     recorder = tmp_path / "record.py"
-    recorder.write_text(f"import os\nwith open({str(seen)!r}, 'a') as f:\n    f.write(str(os.getpid()) + ' ')\n")
+    recorder.write_text(
+        f"{MANAGED_SHEBANG}\nimport os\nwith open({str(seen)!r}, 'a') as f:\n    f.write(str(os.getpid()) + ' ')\n"
+    )
     denier = tmp_path / "deny.py"
-    denier.write_text("import sys\nprint('BLOCKED: first denial', file=sys.stderr)\nsys.exit(2)\n")
+    denier.write_text(f"{MANAGED_SHEBANG}\nimport sys\nprint('BLOCKED: first denial', file=sys.stderr)\nsys.exit(2)\n")
     manifest = tmp_path / "hooks.json"
     hooks = [
         {"command": str(recorder)},

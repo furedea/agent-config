@@ -24,8 +24,10 @@ keeps its output contract byte for byte.
     groups and matchers that `agents/hooks.json` used to list; the provider settings start only
     `pre_tool_use.py <provider>`. Hermes, Pi, and dsh already start one `hook_adapter.py dispatch` per event, so their
     manifests keep the groups and only the PreToolUse event runs in process.
-- `lib/hook_chain.py` runs each Python hook with `runpy` as `__main__`, with its own argv and stdin, and puts back the
-    working directory, argv, and import path after it. A non-Python command still runs as a process.
+- `lib/hook_chain.py` runs each hook of this harness (a script starting with its `python3 -IB` shebang) with `runpy`
+    as `__main__`, with its own argv and stdin, and puts back the working directory, argv, and import path after it.
+    Any other command, a custom Python hook included, still runs as a process, so its interpreter and imports stay
+    its own.
 - The answer is the first denial (exit status 2, or a JSON `deny` or `block`), else the first review (JSON `ask` or
     `force_ask`) beside the other hooks' notices, else the merged notices. A hook that raises, exits with another
     status, cannot start, or runs past its timeout denies.

@@ -27,6 +27,9 @@ Decision = Literal["allow", "ask", "deny"]
 DENIALS = frozenset({"block", "deny"})
 REVIEWS = frozenset({"ask", "force_ask"})
 DECISION_KEYS = ("decision", "action")
+# The shebang every hook of this harness starts with; only such a script runs in this process, because another
+# interpreter, its flags, or the script's own directory on the import path may be what a custom hook relies on.
+MANAGED_SHEBANG = "#!/usr/bin/env -S python3 -IB"
 ANSWER_KEYS = frozenset({*DECISION_KEYS, "systemMessage", "hookSpecificOutput"})
 
 
@@ -112,11 +115,11 @@ def combine(outcomes: Iterable[Outcome]) -> Outcome:
 
 
 def run_hook(argv: Sequence[str], payload: str, timeout: float) -> Outcome:
-    """Run one hook command on `payload`; a Python script runs in this process, anything else as a process.
+    """Run one hook command on `payload`; a managed hook script runs in this process, anything else as a process.
 
     A hook still running after `timeout` seconds denies.
     """
-    if argv and argv[0].endswith(".py"):
+    if argv and _is_managed(argv[0]):
         return _in_process(argv, payload, timeout)
     try:
         result = subprocess.run(argv, input=payload, capture_output=True, text=True, timeout=timeout, check=False)
@@ -130,6 +133,14 @@ def emit(outcome: Outcome) -> int:
     sys.stdout.write(outcome.stdout)
     sys.stderr.write(outcome.stderr)
     return outcome.status
+
+
+def _is_managed(script: str) -> bool:
+    try:
+        with Path(script).open(encoding="utf-8", errors="replace") as source:
+            return source.readline().rstrip("\n") == MANAGED_SHEBANG
+    except OSError:
+        return False
 
 
 def _outcomes(hooks: Iterable[object], payload: str, budget: float) -> Iterator[Outcome]:

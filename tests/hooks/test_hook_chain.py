@@ -27,8 +27,9 @@ def outcomes(*items: Outcome, ran: list[Outcome] | None = None) -> Iterator[Outc
 
 
 def script(tmp_path: Path, name: str, source: str) -> Path:
+    """A hook with the managed hooks' shebang, which the chain runs in its own process."""
     path = tmp_path / name
-    path.write_text(textwrap.dedent(source))
+    path.write_text(hook_chain.MANAGED_SHEBANG + "\n" + textwrap.dedent(source))
     return path
 
 
@@ -227,3 +228,17 @@ def test_a_hook_runs_and_answers_when_the_working_directory_was_removed(
     gone.rmdir()
 
     assert hook_chain.run_hook([str(hook)], "{}", 30) == Outcome(0, "", "")
+
+
+def test_a_python_hook_with_its_own_interpreter_runs_as_a_process_beside_its_modules(tmp_path: Path) -> None:
+    (tmp_path / "helper.py").write_text("VERDICT = 'from the helper'\n")
+    hook = tmp_path / "custom.py"
+    hook.write_text(f"#!{sys.executable}\nimport os, helper\nprint(helper.VERDICT, os.getpid())\n")
+    hook.chmod(0o700)
+
+    result = hook_chain.run_hook([str(hook)], "{}", 30)
+
+    assert result.status == 0, result.stderr
+    *message, pid = result.stdout.split()
+    assert message == ["from", "the", "helper"]
+    assert int(pid) != os.getpid()

@@ -83,9 +83,11 @@ def test_usage(run_cli: CliRunner, arguments: tuple[str, ...]) -> None:
     "command,blocked",
     [("git reset --hard", True), ("git status", False)],
 )
-def test_shell_git_guard_reads_the_bash_tool(run_cli: CliRunner, project: Path, command: str, blocked: bool) -> None:
+def test_shell_git_guard_reads_the_bash_tool(
+    run_in_process: CliRunner, project: Path, command: str, blocked: bool
+) -> None:
     payload = {"tool_name": "bash", "tool_input": {"command": command}, "cwd": str(project)}
-    result = run_cli(SCRIPT, "shell", "git", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "shell", "git", payload=payload, cwd=project)
     assert result.returncode == (2 if blocked else 0)
     if blocked:
         assert "BLOCKED" in result.stderr
@@ -93,7 +95,7 @@ def test_shell_git_guard_reads_the_bash_tool(run_cli: CliRunner, project: Path, 
 
 @pytest.mark.parametrize("relative", [False, True])
 def test_commit_guard_checks_the_repository_of_the_bash_workdir(
-    run_cli: CliRunner, project: Path, relative: bool
+    run_in_process: CliRunner, project: Path, relative: bool
 ) -> None:
     other = project / "other"
     other.mkdir()
@@ -102,12 +104,14 @@ def test_commit_guard_checks_the_repository_of_the_bash_workdir(
     subprocess.run(["git", "-C", str(other), "add", ".env"], check=True, capture_output=True)
     values = {"command": "git commit -m x", "workdir": "other" if relative else str(other)}
     payload = {"tool_name": "bash", "tool_input": values, "cwd": str(project)}
-    result = run_cli(SCRIPT, "shell", "commit", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "shell", "commit", payload=payload, cwd=project)
     assert result.returncode == 2
     assert ".env" in result.stderr
 
 
-def test_dispatch_applies_a_relative_workdir_only_once(run_cli: CliRunner, project: Path, manifest: Path) -> None:
+def test_dispatch_applies_a_relative_workdir_only_once(
+    run_in_process: CliRunner, project: Path, manifest: Path
+) -> None:
     (project / "packages").mkdir()
     adapter = REPO_ROOT / SCRIPT
     manifest.write_text(
@@ -115,20 +119,20 @@ def test_dispatch_applies_a_relative_workdir_only_once(run_cli: CliRunner, proje
     )
     values = {"command": "ls", "workdir": "packages"}
     payload = {"hook_event_name": PRE, "tool_name": "bash", "tool_input": values, "cwd": str(project)}
-    result = run_cli(SCRIPT, "dispatch", PRE, payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "dispatch", PRE, payload=payload, cwd=project)
     assert result.returncode == 0
     assert result.stderr == ""
 
 
-def test_commit_guard_uses_the_payload_cwd_without_a_workdir(run_cli: CliRunner, project: Path) -> None:
+def test_commit_guard_uses_the_payload_cwd_without_a_workdir(run_in_process: CliRunner, project: Path) -> None:
     payload = {"tool_name": "bash", "tool_input": {"command": "git commit -m x"}, "cwd": str(project)}
-    result = run_cli(SCRIPT, "shell", "commit", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "shell", "commit", payload=payload, cwd=project)
     assert result.returncode == 0
 
 
-def test_forbidden_command_is_blocked(run_cli: CliRunner, project: Path) -> None:
+def test_forbidden_command_is_blocked(run_in_process: CliRunner, project: Path) -> None:
     payload = {"tool_name": "bash", "tool_input": {"command": "rm -rf /"}, "cwd": str(project)}
-    result = run_cli(SCRIPT, "shell", "forbidden", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "shell", "forbidden", payload=payload, cwd=project)
     assert result.returncode == 2
     assert "BLOCKED" in result.stderr
 
@@ -147,8 +151,10 @@ def test_forbidden_command_is_blocked(run_cli: CliRunner, project: Path) -> None
         ),
     ],
 )
-def test_secret_paths_block_with_dsh_fields(run_cli: CliRunner, mode: str, payload: dict, blocked_path: str) -> None:
-    result = run_cli(SCRIPT, "paths", mode, payload=payload)
+def test_secret_paths_block_with_dsh_fields(
+    run_in_process: CliRunner, mode: str, payload: dict, blocked_path: str
+) -> None:
+    result = run_in_process(SCRIPT, "paths", mode, payload=payload)
     assert result.returncode == 2
     assert blocked_path in result.stderr
 
@@ -157,23 +163,27 @@ RECEIPT_LOG = "~/.local/state/agent-harness/verification/0463f9a1/dsh-c3602be4/l
 
 
 @pytest.mark.parametrize("tool", ["read", "read_image", "grep", "glob"])
-def test_read_tools_can_read_the_verification_logs_but_not_secrets(run_cli: CliRunner, tool: str) -> None:
-    logs = run_cli(SCRIPT, "paths", "read", payload={"tool_name": tool, "tool_input": {"path": RECEIPT_LOG}})
-    secret = run_cli(SCRIPT, "paths", "read", payload={"tool_name": tool, "tool_input": {"path": "~/.ssh/config"}})
+def test_read_tools_can_read_the_verification_logs_but_not_secrets(run_in_process: CliRunner, tool: str) -> None:
+    logs = run_in_process(SCRIPT, "paths", "read", payload={"tool_name": tool, "tool_input": {"path": RECEIPT_LOG}})
+    secret = run_in_process(
+        SCRIPT, "paths", "read", payload={"tool_name": tool, "tool_input": {"path": "~/.ssh/config"}}
+    )
     assert (logs.returncode, secret.returncode) == (0, 2)
 
 
-def test_write_tools_cannot_write_the_verification_receipts(run_cli: CliRunner) -> None:
+def test_write_tools_cannot_write_the_verification_receipts(run_in_process: CliRunner) -> None:
     payload = {"tool_name": "write", "tool_input": {"path": RECEIPT_LOG.replace("logs/a1b2.log", "results.json")}}
-    assert run_cli(SCRIPT, "paths", "patch", payload=payload).returncode == 2
+    assert run_in_process(SCRIPT, "paths", "patch", payload=payload).returncode == 2
 
 
 @pytest.mark.parametrize("command,status", [("view", 0), ("str_replace", 2)])
 def test_the_editor_tool_may_view_but_not_edit_a_verification_record(
-    run_cli: CliRunner, command: str, status: int
+    run_in_process: CliRunner, command: str, status: int
 ) -> None:
     values = {"command": command, "path": RECEIPT_LOG.replace("logs/a1b2.log", "results.json")}
-    result = run_cli(SCRIPT, "paths", "patch", payload={"tool_name": "str_replace_editor", "tool_input": values})
+    result = run_in_process(
+        SCRIPT, "paths", "patch", payload={"tool_name": "str_replace_editor", "tool_input": values}
+    )
     assert result.returncode == status
 
 
@@ -185,9 +195,11 @@ def test_the_editor_tool_may_view_but_not_edit_a_verification_record(
         *("oldText", "newText", "new_text", "text", "edits", "replace_all", "unknown_field"),
     ],
 )
-def test_a_view_command_that_carries_edit_fields_is_still_an_edit(run_cli: CliRunner, tool: str, field: str) -> None:
+def test_a_view_command_that_carries_edit_fields_is_still_an_edit(
+    run_in_process: CliRunner, tool: str, field: str
+) -> None:
     values = {"command": "view", "path": RECEIPT_LOG.replace("logs/a1b2.log", "results.json"), field: "x"}
-    result = run_cli(SCRIPT, "paths", "patch", payload={"tool_name": tool, "tool_input": values})
+    result = run_in_process(SCRIPT, "paths", "patch", payload={"tool_name": tool, "tool_input": values})
     assert result.returncode == 2
 
 
@@ -204,32 +216,36 @@ def patch_input(*lines: str) -> str:
     return "\n".join(["*** Begin Patch", *lines, "*** End Patch"]) + "\n"
 
 
-def test_str_replace_editor_view_is_scanned_like_read(run_cli: CliRunner, project: Path) -> None:
+def test_str_replace_editor_view_is_scanned_like_read(run_in_process: CliRunner, project: Path) -> None:
     (project / "notes.txt").write_text("use fixture-sensitive-marker here\n")
     values = {"command": "view", "path": "notes.txt"}
     payload = {"tool_name": "str_replace_editor", "tool_input": values, "cwd": str(project)}
-    result = run_cli(SCRIPT, "content", "read", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "content", "read", payload=payload, cwd=project)
     assert result.returncode == 0
     assert json.loads(result.stdout)["decision"] == "block"
 
 
-def test_str_replace_editor_view_is_not_held_to_the_harness_write_boundary(run_cli: CliRunner) -> None:
+def test_str_replace_editor_view_is_not_held_to_the_harness_write_boundary(run_in_process: CliRunner) -> None:
     values = {"command": "view", "path": "~/.dsh/hooks/hook_adapter.py"}
-    result = run_cli(SCRIPT, "harness", payload={"tool_name": "str_replace_editor", "tool_input": values})
+    result = run_in_process(SCRIPT, "harness", payload={"tool_name": "str_replace_editor", "tool_input": values})
     assert result.returncode == 0
     assert result.stderr == ""
 
 
 @pytest.mark.parametrize("command", ["create", "str_replace", "insert"])
-def test_str_replace_editor_mutations_stay_inside_the_harness_boundary(run_cli: CliRunner, command: str) -> None:
+def test_str_replace_editor_mutations_stay_inside_the_harness_boundary(
+    run_in_process: CliRunner, command: str
+) -> None:
     values = {"command": command, "path": "~/.dsh/hooks/hook_adapter.py"}
-    result = run_cli(SCRIPT, "harness", payload={"tool_name": "str_replace_editor", "tool_input": values})
+    result = run_in_process(SCRIPT, "harness", payload={"tool_name": "str_replace_editor", "tool_input": values})
     assert result.returncode == 2
     assert "agent harness boundary" in result.stderr
 
 
 @pytest.mark.parametrize("tool", ["write", "edit", "str_replace_editor", "apply_patch"])
-def test_a_failed_edit_is_not_linted(run_cli: CliRunner, tmp_path: Path, executable: StubWriter, tool: str) -> None:
+def test_a_failed_edit_is_not_linted(
+    run_in_process: CliRunner, tmp_path: Path, executable: StubWriter, tool: str
+) -> None:
     executable(
         "ruff",
         """
@@ -244,16 +260,18 @@ def test_a_failed_edit_is_not_linted(run_cli: CliRunner, tmp_path: Path, executa
     (project / "x.py").write_text("x = 1\n")
     values = {"file_path": "x.py", "input": patch_input("*** Update File: x.py", "@@", "-x = 1", "+x = 2")}
     payload = {"tool_name": tool, "tool_input": values, "tool_response": {"isError": True}, "cwd": str(project)}
-    result = run_cli(SCRIPT, "lint", payload=payload)
+    result = run_in_process(SCRIPT, "lint", payload=payload)
     assert result.returncode == 0
     assert result.stdout == ""
 
     payload["tool_response"] = {"isError": False}
-    result = run_cli(SCRIPT, "lint", payload=payload)
+    result = run_in_process(SCRIPT, "lint", payload=payload)
     assert "F821" in json.loads(result.stdout)["systemMessage"]
 
 
-def test_str_replace_editor_view_is_not_linted(run_cli: CliRunner, tmp_path: Path, executable: StubWriter) -> None:
+def test_str_replace_editor_view_is_not_linted(
+    run_in_process: CliRunner, tmp_path: Path, executable: StubWriter
+) -> None:
     executable(
         "ruff",
         """
@@ -268,47 +286,49 @@ def test_str_replace_editor_view_is_not_linted(run_cli: CliRunner, tmp_path: Pat
     (project / "x.py").write_text("x = 1\n")
     values = {"command": "view", "path": str(project / "x.py")}
     payload = {"tool_name": "str_replace_editor", "tool_input": values, "cwd": str(project)}
-    result = run_cli(SCRIPT, "lint", payload=payload)
+    result = run_in_process(SCRIPT, "lint", payload=payload)
     assert result.returncode == 0
     assert result.stdout == ""
 
 
 @pytest.mark.parametrize("command", ["create", "str_replace", "insert"])
-def test_str_replace_editor_mutations_are_not_read_scanned(run_cli: CliRunner, project: Path, command: str) -> None:
+def test_str_replace_editor_mutations_are_not_read_scanned(
+    run_in_process: CliRunner, project: Path, command: str
+) -> None:
     (project / "notes.txt").write_text("use fixture-sensitive-marker here\n")
     values = {"command": command, "path": "notes.txt"}
     payload = {"tool_name": "str_replace_editor", "tool_input": values, "cwd": str(project)}
-    result = run_cli(SCRIPT, "content", "read", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "content", "read", payload=payload, cwd=project)
     assert result.returncode == 0
     assert result.stdout == ""
 
 
 @pytest.mark.parametrize("field", ["input", "patch", "command"])
-def test_apply_patch_secret_paths_are_blocked(run_cli: CliRunner, field: str) -> None:
+def test_apply_patch_secret_paths_are_blocked(run_in_process: CliRunner, field: str) -> None:
     body = patch_input("*** Update File: ~/.ssh/config", "@@", "-a", "+b")
     payload = {"tool_name": "apply_patch", "tool_input": {field: body}}
-    result = run_cli(SCRIPT, "paths", "patch", payload=payload)
+    result = run_in_process(SCRIPT, "paths", "patch", payload=payload)
     assert result.returncode == 2
     assert ".ssh" in result.stderr
 
 
-def test_apply_patch_harness_boundary_protects_the_adapter(run_cli: CliRunner) -> None:
+def test_apply_patch_harness_boundary_protects_the_adapter(run_in_process: CliRunner) -> None:
     body = patch_input("*** Update File: ~/.dsh/hooks/hook_adapter.py", "@@", "-a", "+b")
     payload = {"tool_name": "apply_patch", "tool_input": {"input": body}}
-    result = run_cli(SCRIPT, "harness", payload=payload)
+    result = run_in_process(SCRIPT, "harness", payload=payload)
     assert result.returncode == 2
     assert "agent harness boundary" in result.stderr
 
 
-def test_apply_patch_added_text_is_scanned_for_secret_markers(run_cli: CliRunner, project: Path) -> None:
+def test_apply_patch_added_text_is_scanned_for_secret_markers(run_in_process: CliRunner, project: Path) -> None:
     body = patch_input("*** Add File: notes.txt", "+fixture-sensitive-marker")
     payload = {"tool_name": "apply_patch", "tool_input": {"input": body}, "cwd": str(project)}
-    result = run_cli(SCRIPT, "content", "apply-patch", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "content", "apply-patch", payload=payload, cwd=project)
     assert result.returncode == 0
     assert json.loads(result.stdout)["decision"] == "block"
 
 
-def test_lint_covers_apply_patch_targets(run_cli: CliRunner, tmp_path: Path, executable: StubWriter) -> None:
+def test_lint_covers_apply_patch_targets(run_in_process: CliRunner, tmp_path: Path, executable: StubWriter) -> None:
     executable(
         "ruff",
         """
@@ -323,24 +343,26 @@ def test_lint_covers_apply_patch_targets(run_cli: CliRunner, tmp_path: Path, exe
     (project / "x.py").write_text("x = 1\n")
     body = patch_input("*** Update File: x.py", "@@", "-x = 1", "+x = 2")
     payload = {"tool_name": "apply_patch", "tool_input": {"input": body}, "cwd": str(project)}
-    result = run_cli(SCRIPT, "lint", payload=payload)
+    result = run_in_process(SCRIPT, "lint", payload=payload)
     assert result.returncode == 0
     assert "F821" in json.loads(result.stdout)["systemMessage"]
 
 
 @pytest.mark.parametrize("tool", ["write", "edit", "str_replace_editor"])
-def test_harness_boundary_protects_the_adapter_for_every_edit_tool(run_cli: CliRunner, tool: str) -> None:
+def test_harness_boundary_protects_the_adapter_for_every_edit_tool(run_in_process: CliRunner, tool: str) -> None:
     payload = {"tool_name": tool, "tool_input": {"file_path": "~/.dsh/hooks/hook_adapter.py"}}
-    result = run_cli(SCRIPT, "harness", payload=payload)
+    result = run_in_process(SCRIPT, "harness", payload=payload)
     assert result.returncode == 2
     assert "agent harness boundary" in result.stderr
 
 
 @pytest.mark.parametrize("tool", ["read", "read_image"])
-def test_content_read_guards_secret_markers_in_read_targets(run_cli: CliRunner, project: Path, tool: str) -> None:
+def test_content_read_guards_secret_markers_in_read_targets(
+    run_in_process: CliRunner, project: Path, tool: str
+) -> None:
     (project / "notes.txt").write_text("use fixture-sensitive-marker here\n")
     payload = {"tool_name": tool, "tool_input": {"file_path": "notes.txt"}, "cwd": str(project)}
-    result = run_cli(SCRIPT, "content", "read", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "content", "read", payload=payload, cwd=project)
     assert result.returncode == 0
     decision = json.loads(result.stdout)
     assert decision["decision"] == "block"
@@ -358,16 +380,16 @@ def test_content_read_guards_secret_markers_in_read_targets(run_cli: CliRunner, 
     ],
 )
 def test_content_write_guards_secret_markers_in_every_dsh_edit_field(
-    run_cli: CliRunner, project: Path, values: dict
+    run_in_process: CliRunner, project: Path, values: dict
 ) -> None:
     payload = {"tool_name": "str_replace_editor", "tool_input": values, "cwd": str(project)}
-    result = run_cli(SCRIPT, "content", "write", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "content", "write", payload=payload, cwd=project)
     assert result.returncode == 0
     assert json.loads(result.stdout)["decision"] == "block"
 
 
 def test_lint_returns_diagnostics_as_a_system_message(
-    run_cli: CliRunner, tmp_path: Path, executable: StubWriter
+    run_in_process: CliRunner, tmp_path: Path, executable: StubWriter
 ) -> None:
     executable(
         "ruff",
@@ -386,7 +408,7 @@ def test_lint_returns_diagnostics_as_a_system_message(
         "tool_input": {"file_path": "x.py"},
         "cwd": str(project),
     }
-    result = run_cli(SCRIPT, "lint", payload=payload)
+    result = run_in_process(SCRIPT, "lint", payload=payload)
     assert result.returncode == 0
     assert result.stderr == ""
     row = json.loads(result.stdout)
@@ -395,15 +417,15 @@ def test_lint_returns_diagnostics_as_a_system_message(
     assert str(project / "x.py") in row["systemMessage"]
 
 
-def test_lint_is_silent_without_diagnostics(run_cli: CliRunner, tmp_path: Path) -> None:
+def test_lint_is_silent_without_diagnostics(run_in_process: CliRunner, tmp_path: Path) -> None:
     payload = {"tool_name": "write", "tool_input": {"file_path": "notes.txt"}, "cwd": str(tmp_path)}
-    result = run_cli(SCRIPT, "lint", payload=payload)
+    result = run_in_process(SCRIPT, "lint", payload=payload)
     assert result.returncode == 0
     assert result.stdout == ""
 
 
 def test_dispatch_blocks_through_the_manifest(
-    run_cli: CliRunner, project: Path, manifest: Path, tmp_path: Path
+    run_in_process: CliRunner, project: Path, manifest: Path, tmp_path: Path
 ) -> None:
     blocker = tmp_path / "blocker.py"
     blocker.write_text(
@@ -416,18 +438,18 @@ def test_dispatch_blocks_through_the_manifest(
     )
     payload = {"hook_event_name": PRE, "tool_name": "bash", "tool_input": {"command": "x"}, "cwd": str(project)}
 
-    result = run_cli(SCRIPT, "dispatch", PRE, payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "dispatch", PRE, payload=payload, cwd=project)
     assert result.returncode == 0
     assert json.loads(result.stdout)["reason"] == "manifest blocked bash"
 
     payload["tool_name"] = "read"
-    result = run_cli(SCRIPT, "dispatch", PRE, payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "dispatch", PRE, payload=payload, cwd=project)
     assert result.returncode == 0
     assert result.stdout == ""
 
 
 def test_dispatch_returns_the_lint_system_message_after_a_write(
-    run_cli: CliRunner, tmp_path: Path, manifest: Path, executable: StubWriter
+    run_in_process: CliRunner, tmp_path: Path, manifest: Path, executable: StubWriter
 ) -> None:
     executable(
         "ruff",
@@ -452,16 +474,18 @@ def test_dispatch_returns_the_lint_system_message_after_a_write(
         "tool_response": {},
         "cwd": str(project),
     }
-    result = run_cli(SCRIPT, "dispatch", POST, payload=payload)
+    result = run_in_process(SCRIPT, "dispatch", POST, payload=payload)
     assert result.returncode == 0
     assert "F821" in json.loads(result.stdout)["systemMessage"]
 
 
-def test_dispatch_propagates_exit_two(run_cli: CliRunner, project: Path, manifest: Path, tmp_path: Path) -> None:
+def test_dispatch_propagates_exit_two(
+    run_in_process: CliRunner, project: Path, manifest: Path, tmp_path: Path
+) -> None:
     blocker = tmp_path / "blocker.py"
     blocker.write_text("import sys\nprint('nope', file=sys.stderr)\nsys.exit(2)\n")
     manifest.write_text(json.dumps({"hooks": {PRE: [{"hooks": [{"command": f"{sys.executable} {blocker}"}]}]}}))
 
-    result = run_cli(SCRIPT, "dispatch", PRE, payload={}, cwd=project)
+    result = run_in_process(SCRIPT, "dispatch", PRE, payload={}, cwd=project)
     assert result.returncode == 2
     assert "nope" in result.stderr

@@ -164,12 +164,12 @@ def test_common_fields_are_normalized(adapter: ModuleType) -> None:
 
 
 def test_the_payload_cwd_wins_over_the_hook_process_directory(
-    run_cli: CliRunner, project: Path, isolated_project: Path
+    run_in_process: CliRunner, project: Path, isolated_project: Path
 ) -> None:
     (project / ".env").write_text("SECRET=1\n")
     subprocess.run(["git", "-C", str(project), "add", ".env"], check=True)
     payload = tool_payload(project, "run_command", {"CommandLine": "git commit -m x"})
-    result = run_cli(SCRIPT, "shell", "commit", payload=payload, cwd=isolated_project)
+    result = run_in_process(SCRIPT, "shell", "commit", payload=payload, cwd=isolated_project)
     assert result.returncode == 0
     assert ".env" in result.stderr
 
@@ -209,18 +209,18 @@ def test_pre_tool_use_refusals_never_use_the_cacheable_ask(adapter: ModuleType, 
     assert adapter.output("PreToolUse", result) == {"decision": expected, "reason": "why"}
 
 
-def test_a_forbidden_command_is_denied_on_stdout_and_stderr(run_cli: CliRunner, project: Path) -> None:
+def test_a_forbidden_command_is_denied_on_stdout_and_stderr(run_in_process: CliRunner, project: Path) -> None:
     payload = tool_payload(project, "run_command", {"CommandLine": "rm -rf /"})
-    result = run_cli(SCRIPT, "shell", "forbidden", payload=payload)
+    result = run_in_process(SCRIPT, "shell", "forbidden", payload=payload)
     assert result.returncode == 0
     assert stdout_object(result)["decision"] == "deny"
     assert "BLOCKED" in stdout_object(result)["reason"]
     assert "BLOCKED" in result.stderr
 
 
-def test_a_command_that_needs_review_is_force_asked(run_cli: CliRunner, project: Path) -> None:
+def test_a_command_that_needs_review_is_force_asked(run_in_process: CliRunner, project: Path) -> None:
     payload = tool_payload(project, "run_command", {"CommandLine": "git push origin $'topic'"})
-    result = run_cli(SCRIPT, "shell", "git", payload=payload)
+    result = run_in_process(SCRIPT, "shell", "git", payload=payload)
     assert result.returncode == 0
     output = stdout_object(result)
     assert output["decision"] == "force_ask"
@@ -228,10 +228,10 @@ def test_a_command_that_needs_review_is_force_asked(run_cli: CliRunner, project:
 
 
 def test_a_guard_that_finds_nothing_answers_allow_because_an_empty_object_is_denied(
-    run_cli: CliRunner, project: Path
+    run_in_process: CliRunner, project: Path
 ) -> None:
     payload = tool_payload(project, "run_command", {"CommandLine": "git status"})
-    result = run_cli(SCRIPT, "shell", "git", payload=payload)
+    result = run_in_process(SCRIPT, "shell", "git", payload=payload)
     assert result.returncode == 0
     assert stdout_object(result) == {"decision": "allow"}
 
@@ -244,43 +244,47 @@ def test_a_guard_that_finds_nothing_answers_allow_because_an_empty_object_is_den
         ("edit_file", {"Path": "~/.ssh/config"}),
     ],
 )
-def test_secret_paths_are_denied_for_every_file_tool(run_cli: CliRunner, project: Path, name: str, args: dict) -> None:
-    result = run_cli(SCRIPT, "paths", "patch", payload=tool_payload(project, name, args))
+def test_secret_paths_are_denied_for_every_file_tool(
+    run_in_process: CliRunner, project: Path, name: str, args: dict
+) -> None:
+    result = run_in_process(SCRIPT, "paths", "patch", payload=tool_payload(project, name, args))
     assert result.returncode == 0
     assert stdout_object(result)["decision"] == "deny"
 
 
-def test_secret_paths_in_a_command_are_denied(run_cli: CliRunner, project: Path) -> None:
-    result = run_cli(
+def test_secret_paths_in_a_command_are_denied(run_in_process: CliRunner, project: Path) -> None:
+    result = run_in_process(
         SCRIPT, "paths", "command", payload=tool_payload(project, "run_command", {"CommandLine": "cat .env"})
     )
     assert result.returncode == 0
     assert stdout_object(result)["decision"] == "deny"
 
 
-def test_editing_the_hook_adapter_is_denied_by_the_harness_guard(run_cli: CliRunner, project: Path) -> None:
+def test_editing_the_hook_adapter_is_denied_by_the_harness_guard(run_in_process: CliRunner, project: Path) -> None:
     args = {"TargetFile": "~/.gemini/config/hooks/hook_adapter.py", "ReplacementContent": "x"}
-    result = run_cli(SCRIPT, "harness", payload=tool_payload(project, "replace_file_content", args))
+    result = run_in_process(SCRIPT, "harness", payload=tool_payload(project, "replace_file_content", args))
     assert result.returncode == 0
     assert "agent harness boundary" in stdout_object(result)["reason"]
 
 
-def test_sensitive_content_is_denied_not_blocked(run_cli: CliRunner, project: Path) -> None:
+def test_sensitive_content_is_denied_not_blocked(run_in_process: CliRunner, project: Path) -> None:
     args = {"Path": str(project / "a.txt"), "Content": "fixture-sensitive-marker"}
-    result = run_cli(SCRIPT, "content", "write", payload=tool_payload(project, "write_file", args))
+    result = run_in_process(SCRIPT, "content", "write", payload=tool_payload(project, "write_file", args))
     assert stdout_object(result) == {"decision": "deny", "reason": "BLOCKED: Fixture detected (fixture)"}
 
 
-def test_a_new_suppression_is_force_asked(run_cli: CliRunner, project: Path) -> None:
+def test_a_new_suppression_is_force_asked(run_in_process: CliRunner, project: Path) -> None:
     args = {"Path": "src/app.py", "Content": "x = 1  # noqa: E501\n"}
-    result = run_cli(SCRIPT, "content", "suppression", payload=tool_payload(project, "write_file", args))
+    result = run_in_process(SCRIPT, "content", "suppression", payload=tool_payload(project, "write_file", args))
     assert result.returncode == 0
     assert stdout_object(result)["decision"] == "force_ask"
 
 
-def test_session_start_asks_nothing_and_reports_the_verification_record(run_cli: CliRunner, project: Path) -> None:
+def test_session_start_asks_nothing_and_reports_the_verification_record(
+    run_in_process: CliRunner, project: Path
+) -> None:
     payload = {"conversationId": CONVERSATION, "cwd": str(project), "hookEventName": "SessionStart"}
-    result = run_cli(SCRIPT, "native", "session-start", payload=payload)
+    result = run_in_process(SCRIPT, "native", "session-start", payload=payload)
     assert result.returncode == 0
     [step] = stdout_object(result)["injectSteps"]
     assert "Verification record:" in step["systemMessage"]["systemMessage"]
@@ -290,29 +294,29 @@ def test_session_start_asks_nothing_and_reports_the_verification_record(run_cli:
     "spelling,decision", [(None, "continue"), ("continuationActive", None), ("continuation_active", None)]
 )
 def test_stop_continues_once_then_lets_the_agent_stop(
-    run_cli: CliRunner, project: Path, spelling: str | None, decision: str | None
+    run_in_process: CliRunner, project: Path, spelling: str | None, decision: str | None
 ) -> None:
     """An unresolved verification continues the agent; a continuation already under way must not loop."""
     payload = {"conversationId": CONVERSATION, "cwd": str(project), "hookEventName": "Stop", "executionNum": 1}
     if spelling:
         payload[spelling] = True
-    result = run_cli(SCRIPT, "native", "stop", payload=payload)
+    result = run_in_process(SCRIPT, "native", "stop", payload=payload)
     assert result.returncode == 0
     assert stdout_object(result).get("decision") == decision
 
 
-def test_lint_never_blocks_the_agent_through_post_tool_use(run_cli: CliRunner, project: Path) -> None:
+def test_lint_never_blocks_the_agent_through_post_tool_use(run_in_process: CliRunner, project: Path) -> None:
     source = project / "bad.py"
     source.write_text("import os\n")
     payload = tool_payload(project, "write_file", {"Path": str(source), "Content": "import os\n"}, "PostToolUse")
-    result = run_cli(SCRIPT, "lint", payload=payload)
+    result = run_in_process(SCRIPT, "lint", payload=payload)
     assert result.returncode == 0
     assert stdout_object(result) == {}
 
 
 @pytest.mark.parametrize("raw", ["{", "null", "[]"])
-def test_non_object_payloads_are_denied(run_cli: CliRunner, raw: str) -> None:
-    result = run_cli(SCRIPT, "shell", "git", payload=raw)
+def test_non_object_payloads_are_denied(run_in_process: CliRunner, raw: str) -> None:
+    result = run_in_process(SCRIPT, "shell", "git", payload=raw)
     assert result.returncode == 0
     assert stdout_object(result)["decision"] == "deny"
 
@@ -326,9 +330,9 @@ def test_non_object_payloads_are_denied(run_cli: CliRunner, raw: str) -> None:
     ],
 )
 def test_ambiguous_arguments_are_denied_instead_of_guarding_only_one(
-    run_cli: CliRunner, project: Path, args: dict
+    run_in_process: CliRunner, project: Path, args: dict
 ) -> None:
-    result = run_cli(SCRIPT, "paths", "patch", payload=tool_payload(project, "write_file", args))
+    result = run_in_process(SCRIPT, "paths", "patch", payload=tool_payload(project, "write_file", args))
     assert result.returncode == 0
     assert "ambiguous" in stdout_object(result)["reason"]
 
@@ -343,11 +347,11 @@ def test_replacement_chunks_add_to_the_single_replacement(adapter: ModuleType) -
     [("lint",)],
 )
 def test_a_failing_non_guard_command_answers_an_empty_object_and_keeps_exit_status_2(
-    run_cli: CliRunner, project: Path, arguments: tuple[str, ...]
+    run_in_process: CliRunner, project: Path, arguments: tuple[str, ...]
 ) -> None:
     args = {"Path": "/safe.txt", "TargetFile": "/other.txt"}
     payload = tool_payload(project, "write_file", args, "PostToolUse")
-    result = run_cli(SCRIPT, *arguments, payload=payload)
+    result = run_in_process(SCRIPT, *arguments, payload=payload)
     assert result.returncode == 2
     assert stdout_object(result) == {}
     assert "ambiguous" in result.stderr
@@ -389,16 +393,18 @@ def test_a_malformed_workspace_list_gives_no_cwd(adapter: ModuleType, paths: obj
     assert adapter.read({"workspacePaths": paths})["cwd"] == ""
 
 
-def test_session_start_registers_from_workspace_paths_alone(run_cli: CliRunner, project: Path) -> None:
+def test_session_start_registers_from_workspace_paths_alone(run_in_process: CliRunner, project: Path) -> None:
     payload = {"conversationId": CONVERSATION, "workspacePaths": [str(project)], "hookEventName": "SessionStart"}
-    result = run_cli(SCRIPT, "native", "session-start", payload=payload)
+    result = run_in_process(SCRIPT, "native", "session-start", payload=payload)
     assert result.returncode == 0
     assert "injectSteps" in stdout_object(result)
 
 
 @pytest.mark.parametrize("chunks", ["text", [1], [{"ReplacementContent": 1}], [{}], {"ReplacementContent": "x"}])
-def test_malformed_replacement_chunks_are_denied(run_cli: CliRunner, project: Path, chunks: object) -> None:
+def test_malformed_replacement_chunks_are_denied(run_in_process: CliRunner, project: Path, chunks: object) -> None:
     args = {"TargetFile": "src/a.py", "ReplacementChunks": chunks}
-    result = run_cli(SCRIPT, "content", "write", payload=tool_payload(project, "multi_replace_file_content", args))
+    result = run_in_process(
+        SCRIPT, "content", "write", payload=tool_payload(project, "multi_replace_file_content", args)
+    )
     assert stdout_object(result)["decision"] == "deny"
     assert "malformed" in stdout_object(result)["reason"]

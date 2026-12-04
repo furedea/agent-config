@@ -7,21 +7,31 @@ them, and stops at the first denial, since nothing a later hook says can lift it
 
 import io
 import json
+import math
 import os
 import runpy
+import signal
 import subprocess
 import sys
-from collections.abc import Iterable, Iterator, Sequence
-from contextlib import redirect_stderr, redirect_stdout
-from dataclasses import dataclass
+import threading
+import time
+from collections.abc import Generator, Iterable, Iterator, Sequence
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
 import hook_dispatch
 
 Decision = Literal["allow", "ask", "deny"]
 DENIALS = frozenset({"block", "deny"})
 REVIEWS = frozenset({"ask", "force_ask"})
+DECISION_KEYS = ("decision", "action")
+ANSWER_KEYS = frozenset({*DECISION_KEYS, "systemMessage", "hookSpecificOutput"})
+
+
+class HookTimeoutError(Exception):
+    """A hook ran past the seconds it was given."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,24 +53,41 @@ class Outcome:
             return "deny"
         answer = self.answer
         specific = answer.get("hookSpecificOutput")
-        values = {answer.get("decision"), specific.get("permissionDecision") if isinstance(specific, dict) else None}
+        values = {answer.get(key) for key in DECISION_KEYS}
+        values.add(specific.get("permissionDecision") if isinstance(specific, dict) else None)
         if values & DENIALS:
             return "deny"
         return "ask" if values & REVIEWS else "allow"
 
     @property
     def answer(self) -> dict:
-        """The JSON object the hook printed, or an empty one when it printed none."""
-        try:
-            value = json.loads(self.stdout) if self.stdout.strip() else {}
-        except ValueError:
-            return {}
-        return value if isinstance(value, dict) else {}
+        """The JSON object the hook answered with, or an empty one when it printed none.
+
+        Output that is not one JSON document answers with its first line holding a decision or notice, as the
+        per-process dispatch read it, so diagnostics printed before a decision do not hide it.
+        """
+        whole = _object(self.stdout)
+        if whole is not None or not self.stdout.strip():
+            return whole or {}
+        lines = (_object(line) for line in self.stdout.splitlines())
+        return next((line for line in lines if line is not None and line.keys() & ANSWER_KEYS), {})
+
+    @property
+    def answered(self) -> Self:
+        """This outcome with stdout reduced to its answer when the hook printed more than one JSON document."""
+        if _object(self.stdout) is not None or not self.stdout.strip():
+            return self
+        answer = self.answer
+        return replace(self, stdout=_line(answer) if answer else "")
 
 
-def run(groups: list, tool_name: str, payload: str) -> Outcome:
-    """Run the hooks of every group matching `tool_name`, in order, and answer for all of them."""
-    return combine(_outcomes(hook_dispatch.matching_hooks(groups, tool_name), payload))
+def run(hooks: Iterable[object], payload: str, budget: float = math.inf) -> Outcome:
+    """Run `hooks` (manifest hook entries) in order on `payload` and answer for all of them.
+
+    `budget` bounds the seconds all hooks may take together; a hook still running when it ends denies, so the
+    chain answers before the provider gives up on the whole process.
+    """
+    return combine(_outcomes(hooks, payload, budget))
 
 
 def combine(outcomes: Iterable[Outcome]) -> Outcome:
@@ -73,7 +100,7 @@ def combine(outcomes: Iterable[Outcome]) -> Outcome:
     for outcome in outcomes:
         decision = outcome.decision
         if decision == "deny":
-            return outcome if outcome.status in {0, 2} else _failure(outcome)
+            return outcome.answered if outcome.status in {0, 2} else _failure(outcome)
         if decision == "ask" and review is None:
             review = outcome
         else:
@@ -81,14 +108,16 @@ def combine(outcomes: Iterable[Outcome]) -> Outcome:
     if review is not None:
         answers.insert(0, review.answer)
     merged = _merged(answers)
-    stdout = json.dumps(merged, ensure_ascii=True, separators=(",", ":")) + "\n" if merged else ""
-    return Outcome(0, stdout, review.stderr if review else "")
+    return Outcome(0, _line(merged) if merged else "", review.stderr if review else "")
 
 
 def run_hook(argv: Sequence[str], payload: str, timeout: float) -> Outcome:
-    """Run one hook command on `payload`; a Python script runs in this process, anything else as a process."""
+    """Run one hook command on `payload`; a Python script runs in this process, anything else as a process.
+
+    A hook still running after `timeout` seconds denies.
+    """
     if argv and argv[0].endswith(".py"):
-        return _in_process(argv, payload)
+        return _in_process(argv, payload, timeout)
     try:
         result = subprocess.run(argv, input=payload, capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.SubprocessError) as error:
@@ -103,35 +132,76 @@ def emit(outcome: Outcome) -> int:
     return outcome.status
 
 
-def _outcomes(hooks: Iterable[object], payload: str) -> Iterator[Outcome]:
+def _outcomes(hooks: Iterable[object], payload: str, budget: float) -> Iterator[Outcome]:
+    deadline = time.monotonic() + budget
     for hook in hooks:
-        if (argv := hook_dispatch.argv(hook)) is not None:
-            yield run_hook(argv, payload, hook_dispatch.timeout(hook))
+        if (argv := hook_dispatch.argv(hook)) is None:
+            continue
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            yield Outcome(2, "", f"BLOCKED: PreToolUse hooks timed out after {budget:g} seconds\n")
+            return
+        yield run_hook(argv, payload, min(hook_dispatch.timeout(hook), remaining))
 
 
-def _in_process(argv: Sequence[str], payload: str) -> Outcome:
-    """Run a hook script as `__main__` with its own argv and stdin, then put back what it may have changed."""
+def _in_process(argv: Sequence[str], payload: str, timeout: float) -> Outcome:
+    """Run a hook script as `__main__` with its own argv and stdin, then put back what it may have changed.
+
+    A working directory removed under the process is left as it is, since there is nothing to return to.
+    """
     out, err = io.StringIO(), io.StringIO()
-    saved = (Path.cwd(), sys.argv, list(sys.path), sys.stdin)
+    cwd = _working_directory()
+    saved = (sys.argv, list(sys.path), sys.stdin)
     sys.argv, sys.stdin = list(argv), io.StringIO(payload)
     try:
         with redirect_stdout(out), redirect_stderr(err):
-            status = _exit_status(argv[0])
+            status = _exit_status(argv[0], timeout)
     finally:
-        os.chdir(saved[0])
-        sys.argv, sys.path[:], sys.stdin = saved[1], saved[2], saved[3]
+        sys.argv, sys.path[:], sys.stdin = saved
+        if cwd is not None:
+            os.chdir(cwd)
     return Outcome(status, out.getvalue(), err.getvalue())
 
 
-def _exit_status(script: str) -> int:
+def _working_directory() -> str | None:
     try:
-        runpy.run_path(str(Path(script)), run_name="__main__")
+        return os.getcwd()  # noqa: PTH109 - Path.cwd() would raise the same way, and only the string is kept
+    except OSError:
+        return None
+
+
+def _exit_status(script: str, timeout: float) -> int:
+    try:
+        with _deadline(timeout):
+            runpy.run_path(str(Path(script)), run_name="__main__")
     except SystemExit as exit_:
         return _status(exit_.code)
+    except HookTimeoutError:
+        print(f"BLOCKED: {Path(script).name} timed out after {timeout:g} seconds", file=sys.stderr)
+        return 2
     except Exception as error:
         print(f"BLOCKED: {type(error).__name__}: {error}", file=sys.stderr)
         return 2
     return 0
+
+
+@contextmanager
+def _deadline(seconds: float) -> Generator[None]:
+    """Raise HookTimeoutError in the running hook once `seconds` pass; the alarm needs the main thread."""
+    if not math.isfinite(seconds) or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def expire(_signal: int, _frame: object) -> None:
+        raise HookTimeoutError
+
+    previous = signal.signal(signal.SIGALRM, expire)
+    signal.setitimer(signal.ITIMER_REAL, max(seconds, 0.001))
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
 
 
 def _status(code: object) -> int:
@@ -147,6 +217,18 @@ def _failure(outcome: Outcome) -> Outcome:
     """Turn a hook that failed without deciding into a refusal the provider reads as one."""
     reason = outcome.stderr if outcome.stderr.strip() else f"BLOCKED: hook exited with status {outcome.status}\n"
     return Outcome(2, outcome.stdout, reason)
+
+
+def _object(text: str) -> dict | None:
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _line(answer: dict) -> str:
+    return json.dumps(answer, ensure_ascii=True, separators=(",", ":")) + "\n"
 
 
 def _merged(answers: list[dict]) -> dict:

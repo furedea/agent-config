@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import textwrap
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -177,3 +178,52 @@ def test_a_hook_that_cannot_start_denies(tmp_path: Path) -> None:
 
     assert result.status == 2
     assert result.stderr.startswith("BLOCKED:")
+
+
+@pytest.mark.parametrize(
+    "stdout",
+    [
+        'checking policy\n{"decision": "block", "reason": "policy says no"}\n',
+        '{"action": "block", "message": "policy says no"}\n',
+    ],
+)
+def test_a_decision_line_after_diagnostics_still_denies_and_is_the_answer(stdout: str) -> None:
+    denial = Outcome(0, stdout, "")
+
+    result = hook_chain.combine(outcomes(denial))
+
+    assert result.decision == "deny"
+    assert json.loads(result.stdout) == json.loads(stdout.splitlines()[-1])
+
+
+def test_a_python_hook_past_its_timeout_denies(tmp_path: Path) -> None:
+    hook = script(tmp_path, "hang.py", "import time\ntime.sleep(30)\n")
+
+    started = time.monotonic()
+    result = hook_chain.run_hook([str(hook)], "{}", 0.2)
+
+    assert time.monotonic() - started < 5
+    assert result.status == 2
+    assert "timed out" in result.stderr
+
+
+def test_hooks_that_together_outlast_the_budget_deny(tmp_path: Path) -> None:
+    hook = script(tmp_path, "slow.py", "import time\ntime.sleep(0.3)\n")
+    hooks = [{"command": str(hook), "timeout": 30}] * 3
+
+    result = hook_chain.run(hooks, "{}", budget=0.5)
+
+    assert result.status == 2
+    assert "timed out" in result.stderr
+
+
+def test_a_hook_runs_and_answers_when_the_working_directory_was_removed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hook = script(tmp_path, "quiet.py", "x = 1\n")
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    monkeypatch.chdir(gone)
+    gone.rmdir()
+
+    assert hook_chain.run_hook([str(hook)], "{}", 30) == Outcome(0, "", "")

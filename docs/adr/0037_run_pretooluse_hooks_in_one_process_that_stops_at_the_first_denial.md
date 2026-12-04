@@ -28,7 +28,7 @@ keeps its output contract byte for byte.
     working directory, argv, and import path after it. A non-Python command still runs as a process.
 - The answer is the first denial (exit status 2, or a JSON `deny` or `block`), else the first review (JSON `ask` or
     `force_ask`) beside the other hooks' notices, else the merged notices. A hook that raises, exits with another
-    status, or cannot start denies.
+    status, cannot start, or runs past its timeout denies.
 - Joining only one matcher group was rejected because the verification step has no matcher; it would stay a second
     process, or run twice, since Codex's regex matchers cannot express "every other tool".
 - One Python API was rejected because the entry points differ in how they read input and report answers per provider,
@@ -42,7 +42,8 @@ keeps its output contract byte for byte.
 - Bad, because the hooks after a denial no longer run, so they no longer record their own audit rows for that call.
 - Bad, because Claude Code shows only the first denial's reason where it used to show every blocking hook's, and Codex
     shows one status message instead of one per hook.
-- Bad, because the hooks share one timeout (60 seconds) instead of one each, so a hung hook delays the rest.
+- Bad, because a slow hook delays the ones after it: each keeps its declared timeout, but all of them share a
+    50-second budget inside the provider's 60, and a hook past either limit denies the call.
 
 ## More Information
 

@@ -218,8 +218,8 @@ class Adapter:
         if event != self.profile.pre_tool_use_event:
             return hook_dispatch.run(self._manifest(), event, payload)
         groups = hook_dispatch.groups(self._manifest(), event)
-        tool = str(payload.get("tool_name") or "")
-        return hook_chain.emit(hook_chain.run(groups, tool, json.dumps(payload)))
+        hooks = hook_dispatch.matching_hooks(groups, str(payload.get("tool_name") or ""))
+        return hook_chain.emit(hook_chain.run(hooks, json.dumps(payload)))
 
     def _shell(self, mode: str, payload: dict) -> int:
         values = {"command": _command_text(self.normalized(payload)["tool_input"])}

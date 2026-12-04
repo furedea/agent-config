@@ -1,5 +1,6 @@
 """The single PreToolUse entry point answers exactly as the hook that decides would have answered alone."""
 
+import io
 import json
 import subprocess
 import sys
@@ -7,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from tests.runtime import REPO_ROOT
+from tests.runtime import REPO_ROOT, load_script_module
 
 DISPATCHER = ".claude/hooks/pre_tool_use.py"
 INSTALLED = {
@@ -199,3 +200,16 @@ def test_a_review_is_the_asking_hooks_own_answer(
     expected = run(home, deciding[0], *deciding[1:], payload=payload, cwd=worktree)
     assert "ask" in expected[1]
     assert run(home, DISPATCHER, provider, payload=payload, cwd=worktree) == expected
+
+
+def test_a_failure_outside_the_hooks_denies(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
+    dispatcher = load_script_module("agents/hooks/pre_tool_use.py", "pre_tool_use_failure")
+
+    def broken(*_: object, **__: object) -> None:
+        raise FileNotFoundError("working directory removed")
+
+    monkeypatch.setattr(dispatcher.hook_chain, "run", broken)
+    monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
+
+    assert dispatcher.main(["claude"]) == 2
+    assert capsys.readouterr().err.startswith("BLOCKED: FileNotFoundError: working directory removed")

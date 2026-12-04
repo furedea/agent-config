@@ -5,7 +5,8 @@
       {
         "hooks": [
           {
-            "command": "\"$HOME/.claude/hooks/verification_session.py\" claude pre-tool-use"
+            "command": "\"$HOME/.claude/hooks/verification_session.py\" claude pre-tool-use",
+            "timeout": 30
           }
         ]
       },
@@ -54,7 +55,8 @@
         "matcher": ".",
         "hooks": [
           {
-            "command": "\"$HOME/.claude/hooks/verification_session.py\" codex pre-tool-use"
+            "command": "\"$HOME/.claude/hooks/verification_session.py\" codex pre-tool-use",
+            "timeout": 30
           }
         ]
       },
@@ -62,19 +64,24 @@
         "matcher": "^(Bash|exec_command|functions\\.exec_command)$",
         "hooks": [
           {
-            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" paths command"
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" paths command",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell forbidden"
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell forbidden",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell commit"
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell commit",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell git"
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell git",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell allowed"
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" shell allowed",
+            "timeout": 30
           }
         ]
       },
@@ -82,13 +89,16 @@
         "matcher": "^apply_patch$|^Edit$|^Write$",
         "hooks": [
           {
-            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" paths patch"
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" paths patch",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" harness"
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" harness",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" content apply-patch"
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" content apply-patch",
+            "timeout": 30
           },
           {
             "command": "\"$HOME/.codex/hooks/hook_adapter.py\" content suppression"
@@ -100,7 +110,8 @@
       {
         "hooks": [
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" native pre-tool-use"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" native pre-tool-use",
+            "timeout": 30
           }
         ]
       },
@@ -108,19 +119,24 @@
         "matcher": "^exec$",
         "hooks": [
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" paths command"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" paths command",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell forbidden"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell forbidden",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell commit"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell commit",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell git"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell git",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell allowed"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" shell allowed",
+            "timeout": 30
           }
         ]
       },
@@ -128,7 +144,8 @@
         "matcher": "^read$",
         "hooks": [
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content read"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content read",
+            "timeout": 30
           }
         ]
       },
@@ -136,16 +153,20 @@
         "matcher": "^(write|edit|multi_edit|notebook_edit)$",
         "hooks": [
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" paths patch"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" paths patch",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" harness"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" harness",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content write"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content write",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content suppression"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content suppression",
+            "timeout": 30
           }
         ]
       },
@@ -153,16 +174,20 @@
         "matcher": "^apply_patch$",
         "hooks": [
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" paths patch"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" paths patch",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" harness"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" harness",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content apply-patch"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content apply-patch",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content suppression"
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" content suppression",
+            "timeout": 30
           }
         ]
       }
@@ -171,34 +196,44 @@
       {
         "hooks": [
           {
-            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" native pre-tool-use"
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" native pre-tool-use",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" paths command"
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" paths command",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell forbidden"
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell forbidden",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell commit"
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell commit",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell git"
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell git",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell allowed"
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" shell allowed",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" paths patch"
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" paths patch",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" harness"
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" harness",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" content write"
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" content write",
+            "timeout": 30
           },
           {
-            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" content suppression"
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" content suppression",
+            "timeout": 30
           }
         ]
       },
@@ -206,7 +241,8 @@
         "matcher": "^(read_file|view_file|grep_search)$",
         "hooks": [
           {
-            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" content read"
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" content read",
+            "timeout": 30
           }
         ]
       }

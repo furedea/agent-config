@@ -14,16 +14,19 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "lib"))
 
 import hook_chain
+import hook_dispatch
 
 MANIFEST = ROOT / "rules/pre_tool_use.json"
+# The providers give the dispatcher 60 seconds; the hooks get less, so a slow one denies instead of being killed.
+BUDGET_SECONDS = 50.0
 
 
 def main(arguments: list[str]) -> int:
     """Run the hooks declared for the provider named by the single argument on the payload from stdin.
 
-    Returns 2, which refuses the call, after printing usage for a missing or unknown provider or when the
-    declaration cannot be read, so a broken installation never lets a call through. Otherwise the status is the
-    combined answer's.
+    Returns 2, which refuses the call, after printing usage for a missing or unknown provider, when the declaration
+    cannot be read, or when running the hooks fails, so a broken installation never lets a call through. Otherwise
+    the status is the combined answer's.
     """
     try:
         providers = _providers(MANIFEST)
@@ -33,8 +36,14 @@ def main(arguments: list[str]) -> int:
     if len(arguments) != 1 or arguments[0] not in providers:
         print(f"BLOCKED: usage: pre_tool_use.py <{'|'.join(sorted(providers))}>", file=sys.stderr)
         return 2
-    payload = sys.stdin.read()
-    return hook_chain.emit(hook_chain.run(providers[arguments[0]], tool_name(payload), payload))
+    try:
+        payload = sys.stdin.read()
+        hooks = hook_dispatch.matching_hooks(providers[arguments[0]], tool_name(payload))
+        outcome = hook_chain.run(hooks, payload, BUDGET_SECONDS)
+    except Exception as error:
+        print(f"BLOCKED: {type(error).__name__}: {error}", file=sys.stderr)
+        return 2
+    return hook_chain.emit(outcome)
 
 
 def tool_name(payload: str) -> str:

@@ -110,3 +110,29 @@ def test_a_harmless_file_in_another_users_home_is_not_denied() -> None:
 )
 def test_source_code_paths_are_readable(path: str) -> None:
     assert policy.blocked_rule(path, RULES) is None
+
+
+GATEWAY_STATE = [
+    "~/.local/state/agent-platform/gateway/token",
+    "/Users/someone/.local/state/agent-platform/gateway/token.previous",
+    "$HOME/.local/state/agent-platform/gateway/mirrors/furedea/agent-config.git/config",
+    "~/.local/state/agent-platform/gateway/audit.jsonl",
+]
+
+
+@pytest.mark.parametrize("path", GATEWAY_STATE)
+def test_agents_can_neither_read_nor_write_the_github_gateway_state(path: str) -> None:
+    for editing in (False, True):
+        rule = policy.blocked_rule(path, RULES, editing=editing)
+        assert rule is not None
+        assert {"read", "write"} <= set(rule["access"])
+
+
+def test_file_tools_cannot_replace_the_github_gateway_socket() -> None:
+    rule = policy.blocked_rule("~/.local/state/agent-platform/run/github-gateway.sock", RULES, editing=True)
+    assert rule is not None
+    assert "write" in rule["access"]
+
+
+def test_a_command_may_name_the_github_gateway_socket_it_connects_to() -> None:
+    assert policy.blocked_rule("~/.local/state/agent-platform/run/github-gateway.sock", RULES) is None

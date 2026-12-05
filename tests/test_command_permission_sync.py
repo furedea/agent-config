@@ -280,3 +280,11 @@ def test_go_dependency_changes_require_approval(generated_permissions: dict, pre
 def test_go_install_stays_denied() -> None:
     assert any(rule["decision"] == "deny" and rule["prefix"] == ["go", "install"] for rule in POLICY["rules"])
     assert ("go", "install") not in ALLOW | ASK
+
+
+def test_every_gh_gw_operation_runs_without_approval_because_the_gateway_judges_it(
+    generated_permissions: dict,
+) -> None:
+    assert ("gh-gw",) in ALLOW
+    assert "gh-gw" in bash_prefixes(generated_permissions, "allow")
+    assert [prefix for prefix in ASK if prefix[0] == "gh-gw"] == []

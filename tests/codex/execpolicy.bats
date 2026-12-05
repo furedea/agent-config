@@ -41,3 +41,7 @@ function decision_for() {
 @test "installed rules forbid a deny-listed command" {
   [ "$(decision_for brew install ffmpeg)" = "forbidden" ]
 }
+
+@test "installed rules let gh-gw ask the GitHub Gateway without a prompt" {
+  [ "$(decision_for gh-gw git push --repo furedea/agent-config --branch feat/example)" = "allow" ]
+}

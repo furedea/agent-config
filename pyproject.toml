@@ -50,6 +50,7 @@ known_first_party = [
   "guard_file",
   "guard_git",
   "guard_suppression",
+  "hook_chain",
   "hook_decision",
   "hook_dispatch",
   "hook_input",

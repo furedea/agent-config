@@ -35,6 +35,7 @@ ADAPTER = provider_adapter.Adapter(
         },
         manifest_env="AGENT_HARNESS_HERMES_MANIFEST",
         manifest_default=".hermes/hooks.json",
+        pre_tool_use_event="pre_tool_call",
     )
 )
 

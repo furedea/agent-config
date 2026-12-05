@@ -8,6 +8,8 @@ import pytest
 
 from tests.runtime import REPO_ROOT, CliRunner, load_script_module
 
+# The shebang of the managed hooks, which the chain runs in its own process.
+MANAGED_SHEBANG = "#!/usr/bin/env -S python3 -IB"
 PROVIDERS = ("codex", "devin", "dsh", "hermes", "pi")
 
 
@@ -65,18 +67,18 @@ def test_secret_path_denial_is_audited_for_the_provider(
 
 @pytest.mark.parametrize("provider", ["devin", "pi"])
 @pytest.mark.usefixtures("harness")
-def test_notebook_edits_are_checked_against_the_harness_boundary(run_cli: CliRunner, provider: str) -> None:
+def test_notebook_edits_are_checked_against_the_harness_boundary(run_in_process: CliRunner, provider: str) -> None:
     values = {"notebook_path": f"~/.{provider}/hooks/hook_adapter.py", "new_source": "x = 1"}
-    result = run_cli(script(provider), "harness", payload={"tool_name": "notebook_edit", "tool_input": values})
+    result = run_in_process(script(provider), "harness", payload={"tool_name": "notebook_edit", "tool_input": values})
     assert result.returncode == 2
     assert "agent harness boundary" in result.stderr
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.parametrize("kind", ["tool", "compaction", "denied"])
-def test_adapters_have_no_audit_command(run_cli: CliRunner, state: Path, provider: str, kind: str) -> None:
+def test_adapters_have_no_audit_command(run_in_process: CliRunner, state: Path, provider: str, kind: str) -> None:
     payload = {"hook_event_name": "PostToolUse", "session_id": "adapter-session", "tool_name": "bash"}
-    result = run_cli(script(provider), "audit", kind, payload=payload)
+    result = run_in_process(script(provider), "audit", kind, payload=payload)
     assert result.returncode == 1
     assert "Usage" in result.stderr
     assert audit_rows(state) == []
@@ -110,11 +112,11 @@ def test_an_unknown_home_directory_error_blocks_instead_of_exiting_without_a_dec
 @pytest.mark.parametrize("mode", ["allowed", "forbidden", "git"])
 @pytest.mark.usefixtures("harness")
 def test_escalations_are_denied_for_providers_whose_hooks_cannot_ask(
-    run_cli: CliRunner, provider: str, mode: str
+    run_in_process: CliRunner, provider: str, mode: str
 ) -> None:
     command = "git push origin $'topic'"
     payload = {"session_id": "adapter-session", "tool_input": {"command": command}}
-    result = run_cli(script(provider), "shell", mode, payload=payload)
+    result = run_in_process(script(provider), "shell", mode, payload=payload)
     assert result.returncode == 2
     assert result.stdout == ""
     assert "review" in result.stderr
@@ -124,10 +126,10 @@ def test_escalations_are_denied_for_providers_whose_hooks_cannot_ask(
 @pytest.mark.parametrize("command", ["docker cp a web:/tmp/", "docker compose run web sh", "docker-compose up"])
 @pytest.mark.usefixtures("harness")
 def test_unlisted_docker_forms_are_held_for_review_in_every_provider(
-    run_cli: CliRunner, provider: str, command: str
+    run_in_process: CliRunner, provider: str, command: str
 ) -> None:
     payload = {"session_id": "adapter-session", "tool_input": {"command": command}}
-    result = run_cli(script(provider), "shell", "allowed", payload=payload)
+    result = run_in_process(script(provider), "shell", "allowed", payload=payload)
     assert result.returncode == 2
     assert "review" in result.stderr
 
@@ -138,26 +140,28 @@ def test_unlisted_docker_forms_are_held_for_review_in_every_provider(
 )
 @pytest.mark.usefixtures("harness")
 def test_docker_forms_the_provider_prompts_for_itself_or_allows_reach_it_in_every_provider(
-    run_cli: CliRunner, provider: str, command: str
+    run_in_process: CliRunner, provider: str, command: str
 ) -> None:
     payload = {"session_id": "adapter-session", "tool_input": {"command": command}}
-    assert run_cli(script(provider), "shell", "allowed", payload=payload).returncode == 0
+    assert run_in_process(script(provider), "shell", "allowed", payload=payload).returncode == 0
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.parametrize("raw", ["{", "null", "[]"])
 @pytest.mark.usefixtures("harness")
-def test_non_object_payloads_are_rejected(run_cli: CliRunner, provider: str, raw: str) -> None:
-    result = run_cli(script(provider), "shell", "git", payload=raw)
+def test_non_object_payloads_are_rejected(run_in_process: CliRunner, provider: str, raw: str) -> None:
+    result = run_in_process(script(provider), "shell", "git", payload=raw)
     assert result.returncode == 2
     assert "BLOCKED" in result.stderr
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.usefixtures("harness")
-def test_commit_escalations_are_denied_for_providers_whose_hooks_cannot_ask(run_cli: CliRunner, provider: str) -> None:
+def test_commit_escalations_are_denied_for_providers_whose_hooks_cannot_ask(
+    run_in_process: CliRunner, provider: str
+) -> None:
     payload = {"session_id": "adapter-session", "tool_input": {"command": "git -C elsewhere commit -m $'x'"}}
-    result = run_cli(script(provider), "shell", "commit", payload=payload)
+    result = run_in_process(script(provider), "shell", "commit", payload=payload)
     assert result.returncode == 2
     assert result.stdout == ""
     assert "repository" in result.stderr
@@ -168,10 +172,12 @@ NATIVE_WRITE_TOOLS = {"codex": "Write", "devin": "write", "dsh": "write", "herme
 
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.usefixtures("harness")
-def test_a_new_suppression_is_denied_for_providers_whose_hooks_cannot_ask(run_cli: CliRunner, provider: str) -> None:
+def test_a_new_suppression_is_denied_for_providers_whose_hooks_cannot_ask(
+    run_in_process: CliRunner, provider: str
+) -> None:
     values = {"file_path": "src/app.py", "content": "x = 1  # noqa: E501\n"}
     payload = {"session_id": "adapter-session", "tool_name": NATIVE_WRITE_TOOLS[provider], "tool_input": values}
-    result = run_cli(script(provider), "content", "suppression", payload=payload)
+    result = run_in_process(script(provider), "content", "suppression", payload=payload)
     assert result.returncode == 2
     assert "suppression" in result.stderr
 
@@ -190,11 +196,44 @@ def test_every_pre_edit_content_guard_is_paired_with_the_suppression_guard() -> 
 
 
 @pytest.mark.usefixtures("harness")
-def test_viewing_a_file_with_a_suppression_passes_the_suppression_guard(run_cli: CliRunner, tmp_path: Path) -> None:
+def test_viewing_a_file_with_a_suppression_passes_the_suppression_guard(
+    run_in_process: CliRunner, tmp_path: Path
+) -> None:
     """A view changes nothing; read as an edit that does not apply, it would ask, and dsh would deny the read."""
     target = tmp_path / "app.py"
     target.write_text("x = 1  # noqa: E501\n")
     values = {"command": "view", "path": str(target), "view_range": [1, 1]}
     payload = {"session_id": "adapter-session", "tool_name": "str_replace_editor", "tool_input": values}
-    result = run_cli(script("dsh"), "content", "suppression", payload=payload)
+    result = run_in_process(script("dsh"), "content", "suppression", payload=payload)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "provider,event", [("hermes", "pre_tool_call"), ("pi", "tool_call"), ("dsh", "tools/pre-execute")]
+)
+def test_dispatching_a_tool_call_runs_python_hooks_in_one_process_and_stops_at_the_first_denial(
+    run_cli: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: str, event: str
+) -> None:
+    seen = tmp_path / "seen"
+    recorder = tmp_path / "record.py"
+    recorder.write_text(
+        f"{MANAGED_SHEBANG}\nimport os\nwith open({str(seen)!r}, 'a') as f:\n    f.write(str(os.getpid()) + ' ')\n"
+    )
+    denier = tmp_path / "deny.py"
+    denier.write_text(f"{MANAGED_SHEBANG}\nimport sys\nprint('BLOCKED: first denial', file=sys.stderr)\nsys.exit(2)\n")
+    manifest = tmp_path / "hooks.json"
+    hooks = [
+        {"command": str(recorder)},
+        {"command": str(recorder)},
+        {"command": str(denier)},
+        {"command": str(recorder)},
+    ]
+    manifest.write_text(json.dumps({"hooks": {event: [{"hooks": hooks}]}}))
+    monkeypatch.setenv(f"AGENT_HARNESS_{provider.upper()}_MANIFEST", str(manifest))
+
+    result = run_cli(script(provider), "dispatch", event, payload={"tool_name": "bash", "tool_input": {}})
+
+    assert (result.returncode, result.stderr) == (2, "BLOCKED: first denial\n")
+    processes = seen.read_text().split()
+    assert len(processes) == 2
+    assert len(set(processes)) == 1

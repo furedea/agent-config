@@ -53,8 +53,8 @@ def roots_policy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         ("", False),
     ],
 )
-def test_edits_inside_a_harness_root_are_blocked(run_cli: CliRunner, name: str, blocked: bool) -> None:
-    result = run_cli(SCRIPT, "harness", payload={"tool_name": "MultiEdit", "tool_input": {"file_path": name}})
+def test_edits_inside_a_harness_root_are_blocked(run_in_process: CliRunner, name: str, blocked: bool) -> None:
+    result = run_in_process(SCRIPT, "harness", payload={"tool_name": "MultiEdit", "tool_input": {"file_path": name}})
     assert result.returncode == (2 if blocked else 0)
     if blocked:
         assert "BLOCKED" in result.stderr
@@ -64,29 +64,31 @@ def test_edits_inside_a_harness_root_are_blocked(run_cli: CliRunner, name: str, 
 
 
 @pytest.mark.parametrize("name", ["~/.config/agent-harness/gh/config.yml", "~/.config/agent-harness/gh/hosts.yml"])
-def test_edits_inside_the_agent_gh_config_directory_are_blocked_as_host_owned(run_cli: CliRunner, name: str) -> None:
-    result = run_cli(SCRIPT, "harness", payload={"tool_name": "Write", "tool_input": {"file_path": name}})
+def test_edits_inside_the_agent_gh_config_directory_are_blocked_as_host_owned(
+    run_in_process: CliRunner, name: str
+) -> None:
+    result = run_in_process(SCRIPT, "harness", payload={"tool_name": "Write", "tool_input": {"file_path": name}})
     assert result.returncode == 2
     assert "gh configuration" in result.stderr
     assert "agent harness boundary" not in result.stderr
 
 
 @pytest.mark.parametrize("name", ["~/.config/agent-harness/ghost.yml", "~/.config/agent-harness/other/config.yml"])
-def test_edits_beside_the_agent_gh_config_directory_are_not_blocked(run_cli: CliRunner, name: str) -> None:
-    result = run_cli(SCRIPT, "harness", payload={"tool_name": "Write", "tool_input": {"file_path": name}})
+def test_edits_beside_the_agent_gh_config_directory_are_not_blocked(run_in_process: CliRunner, name: str) -> None:
+    result = run_in_process(SCRIPT, "harness", payload={"tool_name": "Write", "tool_input": {"file_path": name}})
     assert result.returncode == 0
 
 
-def test_an_absolute_path_inside_a_harness_root_is_blocked(run_cli: CliRunner) -> None:
+def test_an_absolute_path_inside_a_harness_root_is_blocked(run_in_process: CliRunner) -> None:
     path = str(Path.home() / ".codex/AGENTS.md")
-    result = run_cli(SCRIPT, "harness", payload={"tool_name": "Write", "tool_input": {"file_path": path}})
+    result = run_in_process(SCRIPT, "harness", payload={"tool_name": "Write", "tool_input": {"file_path": path}})
     assert result.returncode == 2
 
 
-def test_the_hook_does_not_read_a_generated_protection_list(run_cli: CliRunner, tmp_path: Path) -> None:
+def test_the_hook_does_not_read_a_generated_protection_list(run_in_process: CliRunner, tmp_path: Path) -> None:
     generated = tmp_path / "protected_paths.json"
     generated.write_text(json.dumps({"version": 1, "paths": ["src/main.py"]}))
-    result = run_cli(
+    result = run_in_process(
         SCRIPT,
         "harness",
         payload={"tool_input": {"file_path": "src/main.py"}},
@@ -105,10 +107,10 @@ def test_the_hook_does_not_read_a_generated_protection_list(run_cli: CliRunner, 
     ],
 )
 def test_an_invalid_write_protection_declaration_fails_closed(
-    run_cli: CliRunner, roots_policy: Path, paths: list
+    run_in_process: CliRunner, roots_policy: Path, paths: list
 ) -> None:
     roots_policy.write_text(json.dumps({"version": 1, "paths": paths}))
-    result = run_cli(SCRIPT, "harness", payload={"tool_input": {"file_path": "src/main.py"}})
+    result = run_in_process(SCRIPT, "harness", payload={"tool_input": {"file_path": "src/main.py"}})
     assert result.returncode == 2
     assert "invalid write protection policy" in result.stderr
 
@@ -124,38 +126,40 @@ def temporary_root(tmp_path: Path, roots_policy: Path) -> Path:
 
 @pytest.mark.parametrize("name", ["../harness/settings.json", "../project/../harness/hooks/x.py"])
 def test_a_relative_target_is_judged_from_the_tool_directory(
-    run_cli: CliRunner, temporary_root: Path, name: str
+    run_in_process: CliRunner, temporary_root: Path, name: str
 ) -> None:
     payload = {"cwd": str(temporary_root.parent / "project"), "tool_input": {"file_path": name}}
-    result = run_cli(SCRIPT, "harness", payload=payload)
+    result = run_in_process(SCRIPT, "harness", payload=payload)
     assert result.returncode == 2
 
 
-def test_a_symlink_into_a_harness_root_is_blocked(run_cli: CliRunner, temporary_root: Path) -> None:
+def test_a_symlink_into_a_harness_root_is_blocked(run_in_process: CliRunner, temporary_root: Path) -> None:
     link = temporary_root.parent / "project/link"
     link.symlink_to(temporary_root)
-    result = run_cli(SCRIPT, "harness", payload={"tool_input": {"file_path": str(link / "settings.json")}})
+    result = run_in_process(SCRIPT, "harness", payload={"tool_input": {"file_path": str(link / "settings.json")}})
     assert result.returncode == 2
 
 
-def test_a_root_entry_that_links_elsewhere_stays_protected(run_cli: CliRunner, temporary_root: Path) -> None:
+def test_a_root_entry_that_links_elsewhere_stays_protected(run_in_process: CliRunner, temporary_root: Path) -> None:
     store = temporary_root.parent / "store"
     store.mkdir()
     (temporary_root / "rules").symlink_to(store)
-    result = run_cli(SCRIPT, "harness", payload={"tool_input": {"file_path": str(temporary_root / "rules/x.json")}})
+    result = run_in_process(
+        SCRIPT, "harness", payload={"tool_input": {"file_path": str(temporary_root / "rules/x.json")}}
+    )
     assert result.returncode == 2
 
 
 @pytest.mark.usefixtures("temporary_root")
-def test_a_relative_target_outside_every_root_is_allowed(run_cli: CliRunner, tmp_path: Path) -> None:
+def test_a_relative_target_outside_every_root_is_allowed(run_in_process: CliRunner, tmp_path: Path) -> None:
     payload = {"cwd": str(tmp_path / "project"), "tool_input": {"file_path": "src/main.py"}}
-    result = run_cli(SCRIPT, "harness", payload=payload)
+    result = run_in_process(SCRIPT, "harness", payload=payload)
     assert result.returncode == 0
 
 
 @pytest.mark.usefixtures("roots_policy")
-def test_a_roots_override_replaces_the_declared_roots(run_cli: CliRunner) -> None:
-    result = run_cli(SCRIPT, "harness", payload={"tool_input": {"file_path": "~/.codex/config.toml"}})
+def test_a_roots_override_replaces_the_declared_roots(run_in_process: CliRunner) -> None:
+    result = run_in_process(SCRIPT, "harness", payload={"tool_input": {"file_path": "~/.codex/config.toml"}})
     assert result.returncode == 0
 
 
@@ -231,9 +235,9 @@ def stage(project: Path, *names: str) -> None:
         ],
     ],
 )
-def test_staged_filename_policy(run_cli: CliRunner, git_project: Path, name: str, blocked: bool) -> None:
+def test_staged_filename_policy(run_in_process: CliRunner, git_project: Path, name: str, blocked: bool) -> None:
     stage(git_project, name)
-    result = run_cli(SCRIPT, "commit", payload={"tool_input": {"command": 'git commit -m "fixture"'}})
+    result = run_in_process(SCRIPT, "commit", payload={"tool_input": {"command": 'git commit -m "fixture"'}})
     assert result.returncode == (2 if blocked else 0)
     if blocked:
         assert "BLOCKED" in result.stderr
@@ -250,10 +254,10 @@ def test_commit_reports_all_sensitive_files(run_cli: CliRunner, git_project: Pat
 
 
 @pytest.mark.parametrize("command", ["git status", "echo hello", "echo commit", "git commit"])
-def test_no_relevant_staged_commit(run_cli: CliRunner, git_project: Path, command: str) -> None:
+def test_no_relevant_staged_commit(run_in_process: CliRunner, git_project: Path, command: str) -> None:
     if command != "git commit":
         stage(git_project, ".env")
-    result = run_cli(SCRIPT, "commit", payload={"tool_input": {"command": command}})
+    result = run_in_process(SCRIPT, "commit", payload={"tool_input": {"command": command}})
     assert result.returncode == 0
     assert result.stdout == result.stderr == ""
 
@@ -282,10 +286,10 @@ def nested_project(git_project: Path) -> Path:
     ],
 )
 def test_commits_in_another_repository_check_its_staged_files(
-    run_cli: CliRunner, nested_project: Path, command: str
+    run_in_process: CliRunner, nested_project: Path, command: str
 ) -> None:
     stage(nested_project, ".env")
-    result = run_cli(SCRIPT, "commit", payload={"tool_input": {"command": command}})
+    result = run_in_process(SCRIPT, "commit", payload={"tool_input": {"command": command}})
     assert result.returncode == 2
     assert ".env" in result.stderr
 
@@ -296,10 +300,10 @@ def test_commits_in_another_repository_check_its_staged_files(
 )
 @pytest.mark.usefixtures("nested_project")
 def test_commits_that_may_run_in_the_starting_repository_check_it(
-    run_cli: CliRunner, git_project: Path, command: str
+    run_in_process: CliRunner, git_project: Path, command: str
 ) -> None:
     stage(git_project, ".env")
-    result = run_cli(SCRIPT, "commit", payload={"tool_input": {"command": command}})
+    result = run_in_process(SCRIPT, "commit", payload={"tool_input": {"command": command}})
     assert result.returncode == 2
     assert ".env" in result.stderr
 
@@ -309,10 +313,10 @@ def test_commits_that_may_run_in_the_starting_repository_check_it(
     ["git -C nested commit -m $'fixture'", "cd nested && git commit -m $'fixture'"],
 )
 def test_commits_the_parser_cannot_place_are_left_to_the_user(
-    run_cli: CliRunner, nested_project: Path, command: str
+    run_in_process: CliRunner, nested_project: Path, command: str
 ) -> None:
     stage(nested_project, ".env")
-    result = run_cli(SCRIPT, "commit", payload={"tool_input": {"command": command}})
+    result = run_in_process(SCRIPT, "commit", payload={"tool_input": {"command": command}})
     assert result.returncode == 0
     decision = json.loads(result.stdout)["hookSpecificOutput"]
     assert decision["permissionDecision"] == "ask"
@@ -320,29 +324,31 @@ def test_commits_the_parser_cannot_place_are_left_to_the_user(
 
 
 def test_a_commit_reaching_a_repository_from_outside_any_repository_is_checked(
-    run_cli: CliRunner, isolated_project: Path
+    run_in_process: CliRunner, isolated_project: Path
 ) -> None:
     nested = isolated_project / "nested"
     subprocess.run(["git", "init", "--quiet", str(nested)], check=True, capture_output=True)
     stage(nested, "README.md")
-    result = run_cli(SCRIPT, "commit", payload={"tool_input": {"command": "cd nested && git commit"}})
+    result = run_in_process(SCRIPT, "commit", payload={"tool_input": {"command": "cd nested && git commit"}})
     assert result.returncode == 0
     stage(nested, ".env")
-    result = run_cli(SCRIPT, "commit", payload={"tool_input": {"command": "cd nested && git commit"}})
+    result = run_in_process(SCRIPT, "commit", payload={"tool_input": {"command": "cd nested && git commit"}})
     assert result.returncode == 2
 
 
-def test_git_variables_inside_a_script_the_shell_reads_are_blocked(run_cli: CliRunner, git_project: Path) -> None:
+def test_git_variables_inside_a_script_the_shell_reads_are_blocked(
+    run_in_process: CliRunner, git_project: Path
+) -> None:
     (git_project / "script.sh").write_text("GIT_INDEX_FILE=other-index git commit -m fixture\n")
-    result = run_cli(SCRIPT, "commit", payload={"tool_input": {"command": "sh < script.sh"}})
+    result = run_in_process(SCRIPT, "commit", payload={"tool_input": {"command": "sh < script.sh"}})
     assert result.returncode == 2
     assert "repository" in result.stderr
 
 
 @pytest.mark.usefixtures("git_project")
-def test_run_time_configuration_values_do_not_hide_the_repository(run_cli: CliRunner) -> None:
+def test_run_time_configuration_values_do_not_hide_the_repository(run_in_process: CliRunner) -> None:
     command = 'git -c user.name="$NAME" commit -m fixture'
-    result = run_cli(SCRIPT, "commit", payload={"tool_input": {"command": command}})
+    result = run_in_process(SCRIPT, "commit", payload={"tool_input": {"command": command}})
     assert result.returncode == 0
     assert result.stdout == result.stderr == ""
 
@@ -363,19 +369,19 @@ def test_run_time_configuration_values_do_not_hide_the_repository(run_cli: CliRu
     ],
 )
 @pytest.mark.usefixtures("git_project")
-def test_commits_in_a_repository_known_only_at_run_time_are_blocked(run_cli: CliRunner, command: str) -> None:
-    result = run_cli(SCRIPT, "commit", payload={"tool_input": {"command": command}})
+def test_commits_in_a_repository_known_only_at_run_time_are_blocked(run_in_process: CliRunner, command: str) -> None:
+    result = run_in_process(SCRIPT, "commit", payload={"tool_input": {"command": command}})
     assert result.returncode == 2
     assert "repository" in result.stderr
 
 
 @pytest.mark.parametrize("valid", [True, False])
-def test_commit_policy_override(run_cli: CliRunner, git_project: Path, valid: bool) -> None:
+def test_commit_policy_override(run_in_process: CliRunner, git_project: Path, valid: bool) -> None:
     stage(git_project, "custom-sensitive.txt")
     policy = git_project / "commit-policy.json"
     rules = [{"pattern": "(^|/)custom-sensitive[.]txt$", "reason": "custom fixture rule"}] if valid else []
     policy.write_text(json.dumps({"version": 1, "rules": rules}))
-    result = run_cli(
+    result = run_in_process(
         SCRIPT,
         "commit",
         payload={"tool_input": {"command": "git commit"}},
@@ -396,12 +402,12 @@ def test_commit_policy_override(run_cli: CliRunner, git_project: Path, valid: bo
     ],
 )
 def test_malformed_commit_filename_rules_fail_closed(
-    run_cli: CliRunner, git_project: Path, rules: list[object]
+    run_in_process: CliRunner, git_project: Path, rules: list[object]
 ) -> None:
     stage(git_project, "custom-sensitive.txt")
     policy = git_project / "commit-policy.json"
     policy.write_text(json.dumps({"version": 1, "rules": rules}))
-    result = run_cli(
+    result = run_in_process(
         SCRIPT,
         "commit",
         payload={"tool_input": {"command": "git commit"}},
@@ -412,11 +418,11 @@ def test_malformed_commit_filename_rules_fail_closed(
 
 
 def test_commit_is_checked_in_the_payload_directory_not_the_hook_process_directory(
-    run_cli: CliRunner, git_project: Path, tmp_path_factory: pytest.TempPathFactory
+    run_in_process: CliRunner, git_project: Path, tmp_path_factory: pytest.TempPathFactory
 ) -> None:
     stage(git_project, ".env")
     elsewhere = tmp_path_factory.mktemp("elsewhere")
-    result = run_cli(
+    result = run_in_process(
         SCRIPT,
         "commit",
         payload={"cwd": str(git_project), "tool_input": {"command": "git commit -m x"}},

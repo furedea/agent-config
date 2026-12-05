@@ -1,27 +1,20 @@
-"""Run the verification hook's native entry points the way a provider does."""
+"""Run the verification hook's native entry points the way the single PreToolUse dispatcher does, in process."""
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
 from tests.runtime import REPO_ROOT
 
+sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
+import hook_chain
+
 hook = REPO_ROOT / "agents/hooks/verification_session.py"
 
 
 def run(repository: Path, command: str, session: str = "session") -> dict:
-    result = subprocess.run(
-        [sys.executable, "-I", "-B", str(hook), "codex", "pre-tool-use"],
-        input=json.dumps(
-            {"cwd": str(repository), "session_id": session, "tool_name": "Bash", "tool_input": {"command": command}}
-        ),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=10,
-    )
-    return json.loads(result.stdout)
+    payload = {"cwd": str(repository), "session_id": session, "tool_name": "Bash", "tool_input": {"command": command}}
+    return json.loads(hook_chain.run_hook([str(hook), "codex", "pre-tool-use"], json.dumps(payload), 10).stdout)
 
 
 def decision(output: dict) -> str:
@@ -29,19 +22,12 @@ def decision(output: dict) -> str:
 
 
 def after(repository: Path, command: str, response: object, session: str = "session") -> None:
-    subprocess.run(
-        [sys.executable, "-I", "-B", str(hook), "codex", "post-tool-use"],
-        input=json.dumps(
-            {
-                "cwd": str(repository),
-                "session_id": session,
-                "tool_name": "Bash",
-                "tool_input": {"command": command},
-                "tool_response": response,
-            }
-        ),
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=10,
-    )
+    payload = {
+        "cwd": str(repository),
+        "session_id": session,
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+        "tool_response": response,
+    }
+    outcome = hook_chain.run_hook([str(hook), "codex", "post-tool-use"], json.dumps(payload), 10)
+    assert outcome.status == 0, outcome.stderr

@@ -56,21 +56,21 @@ def test_patch_carrier_fields_resolve_the_same_targets(run_cli: CliRunner, field
 
 
 @pytest.mark.usefixtures("harness")
-def test_conflicting_patch_fields_are_rejected(run_cli: CliRunner) -> None:
+def test_conflicting_patch_fields_are_rejected(run_in_process: CliRunner) -> None:
     payload = {
         "tool_input": {
             "patch": "*** Begin Patch\n*** Update File: a.py\n*** End Patch\n",
             "command": "*** Begin Patch\n*** Update File: b.py\n*** End Patch\n",
         }
     }
-    result = run_cli(SCRIPT, "paths", "patch", payload=payload)
+    result = run_in_process(SCRIPT, "paths", "patch", payload=payload)
     assert result.returncode == 2
     assert "conflict" in result.stderr.lower()
 
 
 @pytest.mark.usefixtures("harness")
-def test_shell_commands_are_not_patch_paths(run_cli: CliRunner) -> None:
-    result = run_cli(SCRIPT, "paths", "patch", payload={"tool_input": {"command": "cat .env.local"}})
+def test_shell_commands_are_not_patch_paths(run_in_process: CliRunner) -> None:
+    result = run_in_process(SCRIPT, "paths", "patch", payload={"tool_input": {"command": "cat .env.local"}})
     assert result.returncode == 0
     assert result.stdout == result.stderr == ""
 
@@ -79,8 +79,8 @@ def test_shell_commands_are_not_patch_paths(run_cli: CliRunner) -> None:
     "arguments",
     [("harness", "--help"), ("lint", "--help"), ("paths",), ("content",), ("shell", "/tmp/arbitrary-hook")],
 )
-def test_usage(run_cli: CliRunner, arguments: tuple[str, ...]) -> None:
-    result = run_cli(SCRIPT, *arguments)
+def test_usage(run_in_process: CliRunner, arguments: tuple[str, ...]) -> None:
+    result = run_in_process(SCRIPT, *arguments)
     assert result.returncode == 1
     assert "Usage" in result.stderr
 
@@ -94,8 +94,8 @@ def test_usage(run_cli: CliRunner, arguments: tuple[str, ...]) -> None:
     ],
 )
 @pytest.mark.usefixtures("harness")
-def test_harness_patch_paths(run_cli: CliRunner, paths: tuple[str, ...], blocked: bool) -> None:
-    result = run_cli(SCRIPT, "harness", payload=patch_payload(*paths))
+def test_harness_patch_paths(run_in_process: CliRunner, paths: tuple[str, ...], blocked: bool) -> None:
+    result = run_in_process(SCRIPT, "harness", payload=patch_payload(*paths))
     assert result.returncode == (2 if blocked else 0)
     if blocked:
         assert "BLOCKED" in result.stderr and ".codex/hooks/adapt_shell_command.sh" in result.stderr
@@ -103,10 +103,10 @@ def test_harness_patch_paths(run_cli: CliRunner, paths: tuple[str, ...], blocked
         assert result.stdout == result.stderr == ""
 
 
-def test_harness_defaults_to_home(run_cli: CliRunner, harness: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_harness_defaults_to_home(run_in_process: CliRunner, harness: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(harness))
     monkeypatch.delenv("AGENT_HARNESS_ROOT")
-    result = run_cli(SCRIPT, "harness", payload=patch_payload("~/.codex/hooks/adapt_shell_command.sh"))
+    result = run_in_process(SCRIPT, "harness", payload=patch_payload("~/.codex/hooks/adapt_shell_command.sh"))
     assert result.returncode == 2
     assert "agent harness boundary" in result.stderr
 
@@ -119,10 +119,10 @@ def test_harness_defaults_to_home(run_cli: CliRunner, harness: Path, monkeypatch
     ],
 )
 def test_missing_policy_fails_closed(
-    run_cli: CliRunner, harness: Path, mode: tuple[str, ...], filename: str, payload: dict
+    run_in_process: CliRunner, harness: Path, mode: tuple[str, ...], filename: str, payload: dict
 ) -> None:
     (harness / ".claude/hooks/rules" / filename).unlink()
-    result = run_cli(SCRIPT, *mode, payload=payload)
+    result = run_in_process(SCRIPT, *mode, payload=payload)
     assert result.returncode == 2
     assert "BLOCKED" in result.stderr
 
@@ -145,8 +145,8 @@ def test_missing_policy_fails_closed(
     ],
 )
 @pytest.mark.usefixtures("harness")
-def test_secret_paths(run_cli: CliRunner, mode: str, payload: dict, blocked_path: str) -> None:
-    result = run_cli(SCRIPT, "paths", mode, payload=payload)
+def test_secret_paths(run_in_process: CliRunner, mode: str, payload: dict, blocked_path: str) -> None:
+    result = run_in_process(SCRIPT, "paths", mode, payload=payload)
     assert result.returncode == (2 if blocked_path else 0)
     if blocked_path:
         assert "BLOCKED" in result.stderr and blocked_path in result.stderr
@@ -178,7 +178,7 @@ def test_secret_paths(run_cli: CliRunner, mode: str, payload: dict, blocked_path
 )
 @pytest.mark.usefixtures("harness")
 def test_globs_are_judged_by_the_files_they_expand_to(
-    run_cli: CliRunner, isolated_project: Path, command: str, secret: str, blocked_path: str
+    run_in_process: CliRunner, isolated_project: Path, command: str, secret: str, blocked_path: str
 ) -> None:
     (isolated_project / "config").mkdir()
     for name in ("package.json", "config/app.json", "README.md", ".gitignore"):
@@ -186,7 +186,7 @@ def test_globs_are_judged_by_the_files_they_expand_to(
     if secret:
         (isolated_project / secret).parent.mkdir(parents=True, exist_ok=True)
         (isolated_project / secret).write_text("{}")
-    result = run_cli(SCRIPT, "paths", "command", payload={"tool_input": {"command": command}})
+    result = run_in_process(SCRIPT, "paths", "command", payload={"tool_input": {"command": command}})
     assert result.returncode == (2 if blocked_path else 0)
     if blocked_path:
         assert f"Path: {blocked_path}" in result.stderr
@@ -196,18 +196,18 @@ def test_globs_are_judged_by_the_files_they_expand_to(
 
 @pytest.mark.parametrize("present", [True, False])
 @pytest.mark.usefixtures("harness")
-def test_home_globs_expand_against_the_home_directory(run_cli: CliRunner, present: bool) -> None:
+def test_home_globs_expand_against_the_home_directory(run_in_process: CliRunner, present: bool) -> None:
     ssh = Path.home() / ".ssh"
     ssh.mkdir()
     (ssh / ("id_rsa" if present else "known_hosts")).write_text("fixture")
-    result = run_cli(SCRIPT, "paths", "command", payload={"tool_input": {"command": "cat ~/.ss*/id_rsa"}})
+    result = run_in_process(SCRIPT, "paths", "command", payload={"tool_input": {"command": "cat ~/.ss*/id_rsa"}})
     assert result.returncode == (2 if present else 0)
 
 
 @pytest.mark.usefixtures("harness")
 @pytest.mark.parametrize("command", ["cat ~no-such-user-for-agent-config/.ssh/*", "cat ~/.ssh/id_rsa ~*/x"])
-def test_a_glob_of_an_unknown_home_directory_needs_review(run_cli: CliRunner, command: str) -> None:
-    result = run_cli(SCRIPT, "paths", "command", payload={"tool_input": {"command": command}})
+def test_a_glob_of_an_unknown_home_directory_needs_review(run_in_process: CliRunner, command: str) -> None:
+    result = run_in_process(SCRIPT, "paths", "command", payload={"tool_input": {"command": command}})
     assert result.returncode == 2
     assert "review" in result.stderr.lower()
 
@@ -219,9 +219,9 @@ def fill(directory: Path, count: int) -> None:
 
 
 @pytest.mark.usefixtures("harness")
-def test_a_glob_walking_too_many_entries_needs_review(run_cli: CliRunner, isolated_project: Path) -> None:
+def test_a_glob_walking_too_many_entries_needs_review(run_in_process: CliRunner, isolated_project: Path) -> None:
     fill(isolated_project / "data", 10001)
-    result = run_cli(SCRIPT, "paths", "command", payload={"tool_input": {"command": "cat **/*.json"}})
+    result = run_in_process(SCRIPT, "paths", "command", payload={"tool_input": {"command": "cat **/*.json"}})
     assert result.returncode == 2
     assert "review" in result.stderr.lower()
 
@@ -229,53 +229,55 @@ def test_a_glob_walking_too_many_entries_needs_review(run_cli: CliRunner, isolat
 @pytest.mark.parametrize("directory", ["node_modules/package", "target", "venv"])
 @pytest.mark.usefixtures("harness")
 def test_a_recursive_glob_reads_dependency_directories(
-    run_cli: CliRunner, isolated_project: Path, directory: str
+    run_in_process: CliRunner, isolated_project: Path, directory: str
 ) -> None:
     (isolated_project / directory).mkdir(parents=True)
     (isolated_project / directory / "private.key").write_text("fixture")
-    result = run_cli(SCRIPT, "paths", "command", payload={"tool_input": {"command": "cat **/*.key"}})
+    result = run_in_process(SCRIPT, "paths", "command", payload={"tool_input": {"command": "cat **/*.key"}})
     assert result.returncode == 2
     assert "private.key" in result.stderr
 
 
 @pytest.mark.parametrize("variable", ["$HOME", "${HOME}"])
 @pytest.mark.usefixtures("harness")
-def test_home_variable_globs_expand_against_the_home_directory(run_cli: CliRunner, variable: str) -> None:
+def test_home_variable_globs_expand_against_the_home_directory(run_in_process: CliRunner, variable: str) -> None:
     ssh = Path.home() / ".ssh"
     ssh.mkdir()
     (ssh / "id_rsa").write_text("fixture")
     payload = {"tool_input": {"command": f"cat {variable}/.ssh/id_*"}}
-    result = run_cli(SCRIPT, "paths", "command", payload=payload)
+    result = run_in_process(SCRIPT, "paths", "command", payload=payload)
     assert result.returncode == 2
 
 
 @pytest.mark.usefixtures("harness")
-def test_brace_expansions_beyond_the_limit_need_review(run_cli: CliRunner) -> None:
+def test_brace_expansions_beyond_the_limit_need_review(run_in_process: CliRunner) -> None:
     command = "cat {" + ",".join(f"safe{index}" for index in range(256)) + ",.env}"
-    result = run_cli(SCRIPT, "paths", "command", payload={"tool_input": {"command": command}})
+    result = run_in_process(SCRIPT, "paths", "command", payload={"tool_input": {"command": command}})
     assert result.returncode == 2
     assert "review" in result.stderr.lower()
 
 
 @pytest.mark.parametrize("command", ['cd "$DIR" && cat *.json', "cd - && cat .*", "cat $DIR/*.json"])
 @pytest.mark.usefixtures("harness")
-def test_globs_in_an_unknown_directory_need_review(run_cli: CliRunner, command: str) -> None:
-    result = run_cli(SCRIPT, "paths", "command", payload={"tool_input": {"command": command}})
+def test_globs_in_an_unknown_directory_need_review(run_in_process: CliRunner, command: str) -> None:
+    result = run_in_process(SCRIPT, "paths", "command", payload={"tool_input": {"command": command}})
     assert result.returncode == 2
     assert "review" in result.stderr.lower()
 
 
 @pytest.mark.usefixtures("harness")
-def test_an_unknown_directory_does_not_matter_without_a_glob(run_cli: CliRunner) -> None:
-    result = run_cli(SCRIPT, "paths", "command", payload={"tool_input": {"command": 'cd "$DIR" && cat README.md'}})
+def test_an_unknown_directory_does_not_matter_without_a_glob(run_in_process: CliRunner) -> None:
+    result = run_in_process(
+        SCRIPT, "paths", "command", payload={"tool_input": {"command": 'cd "$DIR" && cat README.md'}}
+    )
     assert result.returncode == 0
 
 
 @pytest.mark.parametrize("field", ["command", "cmd"])
 @pytest.mark.usefixtures("harness")
-def test_heredoc_denial_omits_the_body(run_cli: CliRunner, field: str) -> None:
+def test_heredoc_denial_omits_the_body(run_in_process: CliRunner, field: str) -> None:
     command = "bash <<SH\n" + "echo body_must_not_be_repeated $X\n" * 100 + "SH\n"
-    result = run_cli(SCRIPT, "paths", "command", payload={"tool_input": {field: command}})
+    result = run_in_process(SCRIPT, "paths", "command", payload={"tool_input": {field: command}})
     assert result.returncode == 2
     assert "heredoc" in result.stderr.lower()
     assert "bash <<SH" in result.stderr
@@ -285,9 +287,9 @@ def test_heredoc_denial_omits_the_body(run_cli: CliRunner, field: str) -> None:
 
 
 @pytest.mark.usefixtures("harness")
-def test_long_command_denial_has_a_bounded_preview(run_cli: CliRunner) -> None:
+def test_long_command_denial_has_a_bounded_preview(run_in_process: CliRunner) -> None:
     command = "echo " + "x" * 1000 + " $'uninspectable'"
-    result = run_cli(SCRIPT, "paths", "command", payload={"tool_input": {"cmd": command}})
+    result = run_in_process(SCRIPT, "paths", "command", payload={"tool_input": {"cmd": command}})
     assert result.returncode == 2
     assert "BLOCKED:" in result.stderr
     assert "echo " in result.stderr
@@ -297,8 +299,8 @@ def test_long_command_denial_has_a_bounded_preview(run_cli: CliRunner) -> None:
 
 @pytest.mark.parametrize("field", ["command", "cmd"])
 @pytest.mark.parametrize("command,blocked", [("git reset --hard", True), ("git status", False)])
-def test_shell_payload_fields(run_cli: CliRunner, field: str, command: str, blocked: bool) -> None:
-    result = run_cli(SCRIPT, "shell", "git", payload={"tool_input": {field: command}})
+def test_shell_payload_fields(run_in_process: CliRunner, field: str, command: str, blocked: bool) -> None:
+    result = run_in_process(SCRIPT, "shell", "git", payload={"tool_input": {field: command}})
     assert result.returncode == (2 if blocked else 0)
     if blocked:
         assert "BLOCKED" in result.stderr and command in result.stderr
@@ -308,7 +310,7 @@ def test_shell_payload_fields(run_cli: CliRunner, field: str, command: str, bloc
 
 @pytest.mark.parametrize("fail", [True, False])
 def test_lint_resolves_payload_cwd_and_suppresses_noise(
-    run_cli: CliRunner, tmp_path: Path, executable: StubWriter, fail: bool
+    run_in_process: CliRunner, tmp_path: Path, executable: StubWriter, fail: bool
 ) -> None:
     executable(
         "ruff",
@@ -325,7 +327,7 @@ def test_lint_resolves_payload_cwd_and_suppresses_noise(
     (project / "pyproject.toml").write_text("[tool.ruff]\n[tool.ruff.format]\n")
     (project / "x.py").write_text("x = 1\n")
     payload = patch_payload("x.py") | {"cwd": str(project)}
-    result = run_cli(SCRIPT, "lint", payload=payload, env={"LINT_FIXTURE_FAIL": str(int(fail))})
+    result = run_in_process(SCRIPT, "lint", payload=payload, env={"LINT_FIXTURE_FAIL": str(int(fail))})
     assert result.returncode == 0
     assert result.stderr == ""
     if fail:
@@ -356,9 +358,9 @@ def test_lint_resolves_payload_cwd_and_suppresses_noise(
     ],
 )
 @pytest.mark.usefixtures("harness")
-def test_content_translation(run_cli: CliRunner, mode: str, text: str, blocked: bool) -> None:
+def test_content_translation(run_in_process: CliRunner, mode: str, text: str, blocked: bool) -> None:
     payload = {"prompt": text} if mode == "prompt" else {"tool_input": {"command": text}}
-    result = run_cli(SCRIPT, "content", mode, payload=payload)
+    result = run_in_process(SCRIPT, "content", mode, payload=payload)
     assert result.returncode == 0
     assert result.stderr == ""
     if blocked:
@@ -373,9 +375,9 @@ def test_content_translation(run_cli: CliRunner, mode: str, text: str, blocked: 
 
 
 @pytest.mark.usefixtures("harness")
-def test_a_new_suppression_is_denied_in_codex_since_its_hooks_cannot_ask(run_cli: CliRunner) -> None:
+def test_a_new_suppression_is_denied_in_codex_since_its_hooks_cannot_ask(run_in_process: CliRunner) -> None:
     body = "*** Begin Patch\n*** Update File: src/app.py\n@@\n-x = 1\n+x = 1  # noqa: E501\n*** End Patch\n"
-    result = run_cli(
+    result = run_in_process(
         SCRIPT, "content", "suppression", payload={"tool_name": "apply_patch", "tool_input": {"input": body}}
     )
     assert result.returncode == 2

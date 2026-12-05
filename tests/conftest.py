@@ -13,6 +13,9 @@ import pytest
 
 from tests.runtime import REPO_ROOT, CliRunner, StubWriter
 
+sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
+import hook_chain
+
 
 def pytest_runtest_setup(item: pytest.Item) -> None:
     """Skip tests that need a Nix-built command without it; REQUIRE_<NAME>=1 (CI) makes its absence a failure."""
@@ -97,6 +100,32 @@ def run_cli(isolated_project: Path) -> CliRunner:
             timeout=30,
             check=False,
         )
+
+    return run
+
+
+@pytest.fixture
+def run_in_process(isolated_project: Path, monkeypatch: pytest.MonkeyPatch) -> CliRunner:
+    """Run a hook entry point in the test process, as the single PreToolUse dispatcher runs it.
+
+    It answers like `run_cli` without starting an interpreter, so exhaustive judgement tests stay fast; the
+    process contract itself (shebang, isolated interpreter, inherited environment) stays with `run_cli` tests.
+    """
+
+    def run(
+        script: str,
+        *arguments: str,
+        payload: dict | str = "",
+        env: dict[str, str] | None = None,
+        cwd: Path | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        argv = [str(REPO_ROOT / script), *arguments]
+        with monkeypatch.context() as scope:
+            for name, value in (env or {}).items():
+                scope.setenv(name, value)
+            scope.chdir(cwd or isolated_project)
+            outcome = hook_chain.run_hook(argv, json.dumps(payload) if isinstance(payload, dict) else payload, 30)
+        return subprocess.CompletedProcess(argv, outcome.status, outcome.stdout, outcome.stderr)
 
     return run
 

@@ -18,6 +18,7 @@ import guard_command
 import guard_file
 import guard_git
 import guard_suppression
+import hook_chain
 import hook_decision
 import hook_dispatch
 import hook_input
@@ -88,7 +89,8 @@ class Profile:
     """Provider facts the shared adapter needs; every behavior derived from them is shared.
 
     `events` maps verification events to native event names and enables `native`.
-    `manifest_env` names the manifest override and enables `dispatch`.
+    `manifest_env` names the manifest override and enables `dispatch`; `pre_tool_use_event` names the manifest
+    event whose hooks `dispatch` runs in its own process, stopping at the first denial.
     `reader` turns a provider payload into the shared shape before any guard sees it.
     `denial` makes the provider read exactly one JSON object from stdout: it encodes a refusal reason. A command that
     prints nothing prints `{}`, or `pass_through` when it is a guard that found nothing to refuse. `escalation`
@@ -109,6 +111,7 @@ class Profile:
     pass_through: Mapping[str, str] = field(default_factory=dict)
     manifest_env: str = ""
     manifest_default: str = ""
+    pre_tool_use_event: str = ""
 
 
 class Adapter:
@@ -212,7 +215,11 @@ class Adapter:
         return 0
 
     def _fan_out(self, event: str, payload: dict) -> int:
-        return hook_dispatch.run(self._manifest(), event, payload)
+        if event != self.profile.pre_tool_use_event:
+            return hook_dispatch.run(self._manifest(), event, payload)
+        groups = hook_dispatch.groups(self._manifest(), event)
+        hooks = hook_dispatch.matching_hooks(groups, str(payload.get("tool_name") or ""))
+        return hook_chain.emit(hook_chain.run(hooks, json.dumps(payload)))
 
     def _shell(self, mode: str, payload: dict) -> int:
         values = {"command": _command_text(self.normalized(payload)["tool_input"])}

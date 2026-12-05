@@ -24,7 +24,7 @@ def run(manifest: Path, event: str, payload: dict) -> int:
     blocked = False
     decision = None
     notice = None
-    for hook in _matching_hooks(manifest, event, payload):
+    for hook in matching_hooks(groups(manifest, event), str(payload.get("tool_name") or "")):
         outcome = _run_hook(hook, payload)
         if outcome == 2:
             blocked = True
@@ -39,13 +39,15 @@ def run(manifest: Path, event: str, payload: dict) -> int:
     return 0
 
 
-def _matching_hooks(manifest: Path, event: str, payload: dict) -> Iterator[object]:
-    for group in _groups(manifest, event):
-        if _matches(group.get("matcher"), payload):
+def matching_hooks(groups: list, tool_name: str) -> Iterator[object]:
+    """Yield, in manifest order, the hooks of every group whose matcher finds `tool_name`."""
+    for group in groups:
+        if isinstance(group, dict) and _matches(group.get("matcher"), tool_name):
             yield from group.get("hooks") or []
 
 
-def _groups(manifest: Path, event: str) -> list:
+def groups(manifest: Path, event: str) -> list:
+    """The hook groups a manifest declares for `event`; an unreadable manifest declares none."""
     try:
         data = json.loads(manifest.read_text())
     except OSError, ValueError:
@@ -55,27 +57,27 @@ def _groups(manifest: Path, event: str) -> list:
     return groups if isinstance(groups, list) else []
 
 
-def _matches(matcher: object, payload: dict) -> bool:
+def _matches(matcher: object, tool_name: str) -> bool:
     if not isinstance(matcher, str) or not matcher:
         return True
     try:
-        return re.search(matcher, str(payload.get("tool_name") or "")) is not None
+        return re.search(matcher, tool_name) is not None
     except re.error:
         return False
 
 
 def _run_hook(hook: object, payload: dict) -> int | str | None:
     """Return 2 for a hard block, the decision line, or None to keep dispatching."""
-    argv = _argv(hook)
-    if argv is None:
+    arguments = argv(hook)
+    if arguments is None:
         return None
     try:
         result = subprocess.run(
-            argv,
+            arguments,
             input=json.dumps(payload),
             capture_output=True,
             text=True,
-            timeout=_timeout(hook),
+            timeout=timeout(hook),
             check=False,
         )
     except OSError, subprocess.SubprocessError:
@@ -89,7 +91,8 @@ def _run_hook(hook: object, payload: dict) -> int | str | None:
     return None
 
 
-def _argv(hook: object) -> list[str] | None:
+def argv(hook: object) -> list[str] | None:
+    """The command's words after expanding environment variables, or None when it names no command."""
     command = hook.get("command") if isinstance(hook, dict) else None
     if not isinstance(command, str) or not command.strip():
         return None
@@ -99,7 +102,8 @@ def _argv(hook: object) -> list[str] | None:
         return None
 
 
-def _timeout(hook: object) -> float:
+def timeout(hook: object) -> float:
+    """The seconds the hook may run, or the default when it sets no usable timeout."""
     value = hook.get("timeout") if isinstance(hook, dict) else None
     if not isinstance(value, int | float | str):
         return float(DEFAULT_TIMEOUT)

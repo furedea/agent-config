@@ -77,21 +77,21 @@ def test_usage(run_cli: CliRunner, arguments: tuple[str, ...]) -> None:
     assert "Usage" in result.stderr
 
 
-def test_missing_registration_blocks_tools_with_devin_decision(run_cli: CliRunner, project: Path) -> None:
+def test_missing_registration_blocks_tools_with_devin_decision(run_in_process: CliRunner, project: Path) -> None:
     payload = {
         "hook_event_name": "PreToolUse",
         "session_id": "devin-session",
         "tool_name": "exec",
         "tool_input": {"command": "git status"},
     }
-    result = run_cli(SCRIPT, "native", "pre-tool-use", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "native", "pre-tool-use", payload=payload, cwd=project)
     assert result.returncode == 0
     decision = json.loads(result.stdout)
     assert decision["decision"] == "block"
     assert "Verification" in decision["reason"]
 
 
-def test_registered_session_allows_tools_via_devin_project_dir(run_cli: CliRunner, project: Path) -> None:
+def test_registered_session_allows_tools_via_devin_project_dir(run_in_process: CliRunner, project: Path) -> None:
     store.register(project, "devin", "devin-session")
     payload = {
         "hook_event_name": "PreToolUse",
@@ -99,18 +99,18 @@ def test_registered_session_allows_tools_via_devin_project_dir(run_cli: CliRunne
         "tool_name": "exec",
         "tool_input": {"command": "git status"},
     }
-    result = run_cli(SCRIPT, "native", "pre-tool-use", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "native", "pre-tool-use", payload=payload, cwd=project)
     assert result.returncode == 0
     assert json.loads(result.stdout) == {}
 
 
-def test_session_start_registers_the_devin_session(run_cli: CliRunner, project: Path) -> None:
+def test_session_start_registers_the_devin_session(run_in_process: CliRunner, project: Path) -> None:
     payload = {
         "hook_event_name": "SessionStart",
         "source": "startup",
         "session_id": "devin-session",
     }
-    result = run_cli(SCRIPT, "native", "session-start", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "native", "session-start", payload=payload, cwd=project)
     assert result.returncode == 0
     output = json.loads(result.stdout)
     assert "additionalContext" in output["hookSpecificOutput"]
@@ -118,9 +118,9 @@ def test_session_start_registers_the_devin_session(run_cli: CliRunner, project: 
 
 
 @pytest.mark.parametrize("command,blocked", [("git reset --hard", True), ("git status", False)])
-def test_shell_git_guard(run_cli: CliRunner, project: Path, command: str, blocked: bool) -> None:
+def test_shell_git_guard(run_in_process: CliRunner, project: Path, command: str, blocked: bool) -> None:
     payload = {"tool_name": "exec", "tool_input": {"command": command}}
-    result = run_cli(SCRIPT, "shell", "git", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "shell", "git", payload=payload, cwd=project)
     assert result.returncode == (2 if blocked else 0)
     if blocked:
         assert "BLOCKED" in result.stderr
@@ -134,30 +134,30 @@ def test_shell_git_guard(run_cli: CliRunner, project: Path, command: str, blocke
     ],
 )
 @pytest.mark.usefixtures("harness")
-def test_secret_paths(run_cli: CliRunner, mode: str, payload: dict, blocked_path: str) -> None:
-    result = run_cli(SCRIPT, "paths", mode, payload=payload)
+def test_secret_paths(run_in_process: CliRunner, mode: str, payload: dict, blocked_path: str) -> None:
+    result = run_in_process(SCRIPT, "paths", mode, payload=payload)
     assert result.returncode == (2 if blocked_path else 0)
     if blocked_path:
         assert "BLOCKED" in result.stderr and blocked_path in result.stderr
 
 
 @pytest.mark.usefixtures("harness")
-def test_prompt_content_block_uses_devin_decision(run_cli: CliRunner, project: Path) -> None:
+def test_prompt_content_block_uses_devin_decision(run_in_process: CliRunner, project: Path) -> None:
     payload = {"hook_event_name": "UserPromptSubmit", "prompt": "fixture-sensitive-marker"}
-    result = run_cli(SCRIPT, "content", "prompt", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "content", "prompt", payload=payload, cwd=project)
     assert result.returncode == 0
     assert json.loads(result.stdout)["decision"] == "block"
 
 
 @pytest.mark.usefixtures("harness")
-def test_write_content_block_uses_devin_decision(run_cli: CliRunner, project: Path) -> None:
+def test_write_content_block_uses_devin_decision(run_in_process: CliRunner, project: Path) -> None:
     payload = {
         "hook_event_name": "PreToolUse",
         "session_id": "devin-session",
         "tool_name": "write",
         "tool_input": {"file_path": "notes.txt", "content": "fixture-sensitive-marker"},
     }
-    result = run_cli(SCRIPT, "content", "write", payload=payload, cwd=project)
+    result = run_in_process(SCRIPT, "content", "write", payload=payload, cwd=project)
     assert result.returncode == 0
     decision = json.loads(result.stdout)
     assert decision["decision"] == "block"
@@ -176,8 +176,8 @@ def patch_payload(field: str, *paths: str) -> dict:
 
 @pytest.mark.parametrize("field", ["patch", "input", "command"])
 @pytest.mark.usefixtures("harness")
-def test_patch_carrier_fields_resolve_the_same_targets(run_cli: CliRunner, field: str) -> None:
-    result = run_cli(SCRIPT, "paths", "patch", payload=patch_payload(field, ".env.local"))
+def test_patch_carrier_fields_resolve_the_same_targets(run_in_process: CliRunner, field: str) -> None:
+    result = run_in_process(SCRIPT, "paths", "patch", payload=patch_payload(field, ".env.local"))
     assert result.returncode == 2
     assert ".env.local" in result.stderr
 
@@ -190,15 +190,15 @@ def test_patch_carrier_fields_resolve_the_same_targets(run_cli: CliRunner, field
     ],
 )
 @pytest.mark.usefixtures("harness")
-def test_patch_delete_and_move_targets_are_guarded(run_cli: CliRunner, body: str) -> None:
+def test_patch_delete_and_move_targets_are_guarded(run_in_process: CliRunner, body: str) -> None:
     payload = {"tool_name": "apply_patch", "tool_input": {"patch": body}}
-    result = run_cli(SCRIPT, "paths", "patch", payload=payload)
+    result = run_in_process(SCRIPT, "paths", "patch", payload=payload)
     assert result.returncode == 2
     assert ".ssh" in result.stderr
 
 
 @pytest.mark.usefixtures("harness")
-def test_conflicting_patch_fields_are_rejected(run_cli: CliRunner) -> None:
+def test_conflicting_patch_fields_are_rejected(run_in_process: CliRunner) -> None:
     payload = {
         "tool_name": "apply_patch",
         "tool_input": {
@@ -206,14 +206,14 @@ def test_conflicting_patch_fields_are_rejected(run_cli: CliRunner) -> None:
             "command": "*** Begin Patch\n*** Update File: b.py\n*** End Patch\n",
         },
     }
-    result = run_cli(SCRIPT, "paths", "patch", payload=payload)
+    result = run_in_process(SCRIPT, "paths", "patch", payload=payload)
     assert result.returncode == 2
     assert "conflict" in result.stderr.lower()
 
 
 @pytest.mark.parametrize("field", ["patch", "command"])
 def test_lint_routes_apply_patch_targets_to_shared_diagnostics(
-    run_cli: CliRunner, tmp_path: Path, executable: StubWriter, field: str
+    run_in_process: CliRunner, tmp_path: Path, executable: StubWriter, field: str
 ) -> None:
     executable(
         "ruff",
@@ -228,7 +228,7 @@ def test_lint_routes_apply_patch_targets_to_shared_diagnostics(
     project.mkdir()
     (project / "x.py").write_text("x = 1\n")
     payload = patch_payload(field, "x.py") | {"cwd": str(project)}
-    result = run_cli(SCRIPT, "lint", payload=payload)
+    result = run_in_process(SCRIPT, "lint", payload=payload)
     assert result.returncode == 0
     assert result.stderr == ""
     row = json.loads(result.stdout)
@@ -238,7 +238,7 @@ def test_lint_routes_apply_patch_targets_to_shared_diagnostics(
 
 
 @pytest.mark.usefixtures("harness")
-def test_malformed_tool_input_is_rejected(run_cli: CliRunner) -> None:
-    result = run_cli(SCRIPT, "lint", payload={"tool_name": "write", "tool_input": "oops"})
+def test_malformed_tool_input_is_rejected(run_in_process: CliRunner) -> None:
+    result = run_in_process(SCRIPT, "lint", payload={"tool_name": "write", "tool_input": "oops"})
     assert result.returncode == 2
     assert "BLOCKED" in result.stderr

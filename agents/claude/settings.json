@@ -152,7 +152,8 @@
       "denyRead": [
         "~/.codex/auth.json",
         "~/Library/Group Containers/2BUA8C4S2C.com.1password/**",
-        "~/.ssh"
+        "~/.ssh",
+        "~/.local/state/agent-platform/gateway"
       ],
       "denyWrite": [
         "~/.local/state/agent-harness/verification",
@@ -160,6 +161,8 @@
         "~/.local/state/agent-harness/trusted-owners",
         "~/.local/state/agent-harness/audit",
         "~/.config/agent-harness/gh",
+        "~/.local/state/agent-platform/gateway",
+        "~/.local/state/agent-platform/run",
         "~/**/.git/hooks",
         "~/**/.git/config",
         "~/**/.git/worktrees/*/config.worktree"
@@ -183,7 +186,8 @@
         "vuln.go.dev"
       ],
       "allowUnixSockets": [
-        "/nix/var/nix/daemon-socket/socket"
+        "/nix/var/nix/daemon-socket/socket",
+        "~/.local/state/agent-platform/run/github-gateway.sock"
       ],
       "allowLocalBinding": true
     },

@@ -98,7 +98,27 @@ def test_no_command_escapes_the_sandbox_except_the_excluded_tools() -> None:
 
 def test_nix_reaches_its_daemon_from_inside_the_sandbox() -> None:
     sandbox = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]
-    assert sandbox["network"]["allowUnixSockets"] == ["/nix/var/nix/daemon-socket/socket"]
+    assert "/nix/var/nix/daemon-socket/socket" in sandbox["network"]["allowUnixSockets"]
+
+
+def test_gh_gw_reaches_the_github_gateway_socket_from_inside_the_sandbox() -> None:
+    sandbox = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]
+    assert sandbox["network"]["allowUnixSockets"] == [
+        "/nix/var/nix/daemon-socket/socket",
+        "~/.local/state/agent-platform/run/github-gateway.sock",
+    ]
+
+
+def test_sandboxed_commands_can_neither_read_nor_write_the_github_gateway_state() -> None:
+    filesystem = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]["filesystem"]
+    assert "~/.local/state/agent-platform/gateway" in filesystem["denyRead"]
+    assert "~/.local/state/agent-platform/gateway" in filesystem["denyWrite"]
+
+
+def test_sandboxed_commands_cannot_replace_the_github_gateway_socket() -> None:
+    filesystem = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]["filesystem"]
+    assert "~/.local/state/agent-platform/run" in filesystem["denyWrite"]
+    assert not [path for path in filesystem["allowWrite"] if "agent-platform" in path]
 
 
 def test_nix_resolves_the_flake_registry_from_inside_the_sandbox() -> None:

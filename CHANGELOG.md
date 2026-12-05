@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.9.0](https://github.com/furedea/agent-config/compare/v0.8.0...v0.9.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **delegation:** remove Herdr TUI delegation, guards, and worktree cleanup ([#308](https://github.com/furedea/agent-config/issues/308))
+
+### Features
+
+* **settings:** deny T3 Code tools that write as the user in Claude lanes ([#307](https://github.com/furedea/agent-config/issues/307)) ([1fcff13](https://github.com/furedea/agent-config/commit/1fcff13328468dab28557245c6f2b20854ad5bfe))
+* start T3 lanes on Opus at high effort and deny T3 Code write tools in Antigravity ([#313](https://github.com/furedea/agent-config/issues/313)) ([44f658f](https://github.com/furedea/agent-config/commit/44f658fb7ede0f5a8df39300f0ab4e77e145d1dd))
+
+
+### Performance Improvements
+
+* **ci:** consolidate static analysis jobs into static-checks ([#318](https://github.com/furedea/agent-config/issues/318)) ([6201932](https://github.com/furedea/agent-config/commit/62019325659d85fb858a1beff43c3b794d85461f)), closes [#316](https://github.com/furedea/agent-config/issues/316)
+* **hooks:** reuse shfmt and grep results within one hook process ([#315](https://github.com/furedea/agent-config/issues/315)) ([36cc3e5](https://github.com/furedea/agent-config/commit/36cc3e5aaf370d2c2ef1ccf2c7eeca697d616d3c)), closes [#314](https://github.com/furedea/agent-config/issues/314)
+* **hooks:** run each tool call's PreToolUse hooks in one process ([#319](https://github.com/furedea/agent-config/issues/319)) ([61807f6](https://github.com/furedea/agent-config/commit/61807f667c9cd2f4bfdecb9be3d2a72191d91531))
+
+
+### Miscellaneous Chores
+
+* **delegation:** remove Herdr TUI delegation, guards, and worktree cleanup ([#308](https://github.com/furedea/agent-config/issues/308)) ([403bfc5](https://github.com/furedea/agent-config/commit/403bfc5540c16a748091f3670730d09b762279b3))
+
 ## [0.8.0](https://github.com/furedea/agent-config/compare/v0.7.0...v0.8.0) (2026-12-02)
 
 

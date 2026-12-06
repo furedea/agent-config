@@ -188,6 +188,7 @@ def test_codex_path_entries_with_a_glob_only_deny() -> None:
 
 GATEWAY_STATE = "~/.local/state/agent-platform/gateway"
 GATEWAY_RUN = "~/.local/state/agent-platform/run"
+GATEWAY_SOCKET = f"{GATEWAY_RUN}/github-gateway.sock"
 
 
 def test_codex_commands_can_neither_read_nor_write_the_github_gateway_state() -> None:
@@ -196,6 +197,15 @@ def test_codex_commands_can_neither_read_nor_write_the_github_gateway_state() ->
 
 def test_codex_commands_cannot_replace_the_github_gateway_socket() -> None:
     assert codex_config()["permissions"]["guarded"]["filesystem"][GATEWAY_RUN] == "read"
+
+
+def test_codex_commands_connect_to_the_github_gateway_socket_the_claude_sandbox_allows() -> None:
+    claude_sockets = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]["network"][
+        "allowUnixSockets"
+    ]
+    codex_sockets = codex_config()["permissions"]["guarded"]["network"]["unix_sockets"]
+    assert codex_sockets == {GATEWAY_SOCKET: "allow"}
+    assert GATEWAY_SOCKET in claude_sockets
 
 
 def test_antigravity_tools_can_neither_read_nor_write_the_github_gateway_state() -> None:

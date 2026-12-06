@@ -237,6 +237,16 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     a literal `--repo`, `GH_CONFIG_DIR` lies inside a write-protected path declared for the gh configuration, and
     the provider's sandbox keeps commands out of it (Claude, Codex); see
     [ADR-0032](adr/0032_declare_every_write_protected_path_and_trust_a_protected_gh_configuration.md).
+- `gh-gw` runs without a prompt: it holds no token and sends one typed operation to the GitHub Gateway
+    of [agent-platform](https://github.com/furedea/agent-platform), which checks the owner, branch,
+    secrets, and budget before it acts. It reaches the Gateway's socket,
+    `~/.local/state/agent-platform/run/github-gateway.sock`, which `GITHUB_GATEWAY_SOCKET` names. Every
+    provider's sandbox denies reading and writing `~/.local/state/agent-platform/gateway` (the Gateway's
+    write token, mirrors, and audit log) and writing `~/.local/state/agent-platform/run`, and Claude's
+    `allowUnixSockets` lists the socket; `secret_path_policy.json` refuses tool calls that name the Gateway's
+    state and file-tool edits under `run/`.
+    Until the switchover in [#291](https://github.com/furedea/agent-config/issues/291) removes the agent's
+    write token, `gh` and `git push` keep the rules above as the fallback where `gh-gw` is not installed.
 - `agent-browser` and `agent-desktop` run outside the sandbox, and their listed forms run without
     a prompt. `file:` and `chrome:` URLs, and terminals, System Settings, and credential apps, are
     denied, and forms that reach logged-in sessions or unnamed targets ask; see

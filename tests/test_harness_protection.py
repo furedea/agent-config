@@ -177,10 +177,27 @@ def test_codex_commands_cannot_write_what_claude_sandboxed_commands_cannot() -> 
             for prefix in (PurePosixPath(entry), *PurePosixPath(entry).parents)
             if str(prefix) in table
         ]
-        assert covering[:1] in (["read"], ["none"]), path
+        assert covering[:1] in (["read"], ["none"], ["deny"]), path
 
 
 def test_codex_path_entries_with_a_glob_only_deny() -> None:
     filesystem = codex_config()["permissions"]["guarded"]["filesystem"]
     entries = {**filesystem, **filesystem[":workspace_roots"]}
     assert [path for path, access in entries.items() if "*" in path and access not in {"deny", "none"}] == []
+
+
+GATEWAY_STATE = "~/.local/state/agent-platform/gateway"
+GATEWAY_RUN = "~/.local/state/agent-platform/run"
+
+
+def test_codex_commands_can_neither_read_nor_write_the_github_gateway_state() -> None:
+    assert codex_config()["permissions"]["guarded"]["filesystem"][GATEWAY_STATE] == "deny"
+
+
+def test_codex_commands_cannot_replace_the_github_gateway_socket() -> None:
+    assert codex_config()["permissions"]["guarded"]["filesystem"][GATEWAY_RUN] == "read"
+
+
+def test_antigravity_tools_can_neither_read_nor_write_the_github_gateway_state() -> None:
+    deny = set(antigravity_settings()["permissions"]["deny"])
+    assert {f"read_file({GATEWAY_STATE})", f"write_file({GATEWAY_STATE})", f"write_file({GATEWAY_RUN})"} <= deny

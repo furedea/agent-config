@@ -6,7 +6,7 @@ For implementation tasks:
 2. Select the checkout and branch using [Branches and worktrees](branches.md).
 3. Follow `tsdd` for development and verification, including path selection and assessing whether refactoring is warranted.
 4. Complete the requested change and [Local Verification Before Delivery](#local-verification-before-delivery), fixing problems caused by the change. Report unrelated failures or unavailable verification without claiming success.
-5. If delivery is authorized under [Authorization](../SKILL.md#authorization), commit by intent and perform the requested publication steps:
+5. If delivery is authorized under [Authorization](../SKILL.md#authorization), commit by intent and perform the requested publication steps, through the [GitHub Gateway](#github-gateway) where `gh-gw` is installed:
     - `git fetch origin`
     - optionally `git rebase origin/<base>` before the first push when the feature branch should be refreshed onto the latest base
     - `git push origin <branch>`
@@ -37,6 +37,35 @@ For rebase and force-push:
 - `git rebase --continue` and `git rebase --abort` complete or recover a rebase.
 - Interactive rebase is outside the default workflow.
 - After rebasing a branch this task already pushed, publish it with `git push --force-with-lease --force-if-includes origin <branch>`. The lease refuses to overwrite commits that were pushed elsewhere, and `--force-if-includes` refuses when a background fetch hid them. If the lease is rejected, stop and ask the user.
+
+## GitHub Gateway
+
+Where `gh-gw` is on `PATH`, prefer it for GitHub writes and private-repository reads. It holds no
+token: it sends one typed operation to the GitHub Gateway over the socket that
+`GITHUB_GATEWAY_SOCKET` names, and the Gateway checks the repository owner, branch, secrets, and
+budget before acting, so every `gh-gw` call runs without a prompt. Each call names its repository
+with `--repo <owner>/<name>`; `gh-gw <command> --help` lists the options.
+
+| Step                    | `gh-gw`                                                                                               | Fallback                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Push a branch           | `gh-gw git push --repo <repo> --branch <branch>`                                                      | `git push origin <branch>`    |
+| Fetch from GitHub       | `gh-gw repo fetch --repo <repo> --branch <branch>`                                                    | `git fetch origin`            |
+| Open a PR               | `gh-gw pr create --repo <repo> --base <base> --head <branch> --title "<title>" --body-file - <<'EOF'` | `gh pr create`                |
+| Edit or comment on a PR | `gh-gw pr edit`, `gh-gw pr comment`                                                                   | `gh pr edit`, `gh pr comment` |
+| Read a PR               | `gh-gw pr read --repo <repo> --number <n> --include checks,reviews,review-comments`                   | `gh pr view`, `gh api`        |
+| Issues and comments     | `gh-gw issue create`, `gh-gw issue edit`, `gh-gw issue comment`, `gh-gw comment edit`                 | `gh issue`, `gh api`          |
+| Review threads          | `gh-gw review-thread reply`, `gh-gw review-thread resolve`                                            | `gh api graphql`              |
+| CI runs                 | `gh-gw run list`, `gh-gw run view`, `gh-gw run logs`, `gh-gw run rerun-failed`                        | `gh run`                      |
+
+- `gh-gw git push` leases on the remote-tracking ref, as `--force-with-lease` does, so the same
+    command publishes a rebased branch; pass `--lease <oid>` only to name the expected tip yourself.
+- Exit code 1 is the Gateway's refusal: report its `code` and message, and do not retry the same
+    operation through `gh` or `git push`. Exit code 3 means the Gateway could not be reached; use the
+    fallback and say so in the report. Exit code 2 is a command line to fix.
+- `gh-gw` has no merge and no check watcher: merging stays with the user, and
+    [Wait for CI](#wait-for-ci) keeps `gh pr checks <n> --watch`.
+- Until the switchover in furedea/agent-config#291 removes the agent's write token, the `gh` and
+    `git push` forms elsewhere in this file stay valid where `gh-gw` is not installed.
 
 ## Pull Request Body
 

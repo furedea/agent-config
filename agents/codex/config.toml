@@ -57,6 +57,10 @@ GIT_CONFIG_VALUE_2 = "false"
 # The gh configuration the host mints for agents, as in Claude's denyWrite: the gh guard trusts it
 # only because no agent can write it, even from a workspace or temporary directory inside it.
 "~/.config/agent-harness/gh" = "read"
+# The GitHub Gateway, as in Claude's sandbox: its state holds its write token, so commands neither
+# read nor write it, and they connect to its socket (network access above) but cannot replace it.
+"~/.local/state/agent-platform/gateway" = "deny"
+"~/.local/state/agent-platform/run" = "read"
 
 [permissions.guarded.filesystem.":workspace_roots"]
 "." = "write"

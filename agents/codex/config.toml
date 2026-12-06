@@ -58,7 +58,8 @@ GIT_CONFIG_VALUE_2 = "false"
 # only because no agent can write it, even from a workspace or temporary directory inside it.
 "~/.config/agent-harness/gh" = "read"
 # The GitHub Gateway, as in Claude's sandbox: its state holds its write token, so commands neither
-# read nor write it, and they connect to its socket (network access above) but cannot replace it.
+# read nor write it, and they connect to its socket (granted in permissions.guarded.network.unix_sockets
+# below) but cannot replace it.
 "~/.local/state/agent-platform/gateway" = "deny"
 "~/.local/state/agent-platform/run" = "read"
 
@@ -72,6 +73,10 @@ GIT_CONFIG_VALUE_2 = "false"
 
 [permissions.guarded.network]
 enabled = true
+
+# Seatbelt denies connect() on a Unix socket unless it is listed, as in Claude's allowUnixSockets.
+[permissions.guarded.network.unix_sockets]
+"~/.local/state/agent-platform/run/github-gateway.sock" = "allow"
 
 [notice]
 fast_default_opt_out = true

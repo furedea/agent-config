@@ -13,13 +13,15 @@ from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 git_guard = load_script_module("agents/hooks/guard_git.py", "guard_git")
+# The push module both guards imported, so a patch reaches the code under test.
+github_push = sys.modules["github_push"]
 pytestmark = pytest.mark.usefixtures("isolated_project", "plain_gh_environment", "gateway")
 
 
 @pytest.fixture
 def gateway(monkeypatch: pytest.MonkeyPatch) -> None:
     """gh-gw is installed, as on a host that runs the GitHub Gateway; CI runners have none."""
-    monkeypatch.setattr(sys.modules["github_push"], "gateway_installed", lambda: True)
+    monkeypatch.setattr(github_push, "gateway_installed", lambda: True)
 
 
 RESOLVE = 'mutation{resolveReviewThread(input:{threadId:"PRRT_kwDOVVcfb863Y9LM"}){thread{id}}}'
@@ -304,11 +306,11 @@ def test_a_short_bundle_ending_in_a_push_option_takes_the_next_argument_as_its_v
 def test_without_gh_gw_a_gh_write_asks_instead_of_naming_a_command_that_cannot_run(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(sys.modules["github_push"], "gateway_installed", lambda: False)
+    monkeypatch.setattr(github_push, "gateway_installed", lambda: False)
     assert verdict("gh pr comment 1 -R furedea/agent-config -b ok").decision == "ask"
 
 
 def test_without_gh_gw_a_github_push_keeps_the_usual_rules(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys.modules["github_push"], "gateway_installed", lambda: False)
+    monkeypatch.setattr(github_push, "gateway_installed", lambda: False)
     init_with_origin()
     assert git_verdict("git push origin feat/x").decision == "allow"

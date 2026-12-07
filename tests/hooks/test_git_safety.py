@@ -41,8 +41,8 @@ def test_destructive_operations_are_rejected(arguments: tuple[str, ...]) -> None
     [
         ("git", "status"),
         ("git", "restore", "--staged", "file.py"),
-        ("git", "push", "origin", "topic"),
-        ("git", "push", "--force-with-lease", "--force-if-includes", "origin", "topic"),
+        ("git", "push", "../mirror.git", "topic"),
+        ("git", "push", "--force-with-lease", "--force-if-includes", "../mirror.git", "topic"),
         ("git", "rm", "--cached", "file.py"),
         ("git", "branch", "-d", "topic"),
         ("git", "restore", "--worktree", "--no-worktree", "--staged", "README.md"),
@@ -83,7 +83,7 @@ def test_unique_abbreviations_of_long_options_are_judged_as_the_full_option(argu
     "arguments",
     [
         ("git", "reset", "--m", "HEAD~1"),
-        ("git", "push", "--forc", "origin", "topic"),
+        ("git", "push", "--forc", "../mirror.git", "topic"),
         ("git", "restore", "--stag", "file.py"),
         ("git", "reset", "--so", "HEAD~1"),
         ("git", "rm", "--cached", "--", "--fo"),

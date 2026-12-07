@@ -1,7 +1,8 @@
 """The gh policy table: which operation each gh form performs, its effect, and which grant allows it.
 
 The table keeps the shape a capability grant can reuse: a grant names a target class and the
-operations or effects it allows there, and every operation no grant covers asks.
+operations or effects it allows there. A write no grant covers is denied when the gateway section
+names it, with the gh-gw command that performs it, and asks otherwise.
 """
 
 import json
@@ -134,12 +135,17 @@ class Operation:
 
 @dataclass(frozen=True, slots=True)
 class Catalog:
-    """The whole gh policy table, validated once at load."""
+    """The whole gh policy table, validated once at load.
+
+    `gateway` maps each GitHub write the agent's read-only gh token cannot make to the gh-gw command
+    that asks the GitHub Gateway to make it, or to None when the Gateway has no such operation.
+    """
 
     grants: tuple[Grant, ...]
     commands: dict[str, CommandSpec]
     rest: tuple[RestRoute, ...]
     mutations: dict[str, Operation]
+    gateway: dict[str, str | None]
 
     def grant(self, target: TargetClass, operation: str, effect: Effect) -> Grant | None:
         """The first grant that allows the operation on the target, or None when it must ask."""
@@ -161,6 +167,7 @@ def load(path: Path) -> Catalog:
             {_command_key(key): CommandSpec.from_json(value) for key, value in data["commands"].items()},
             tuple(RestRoute.from_json(item) for item in data["rest"]),
             {_mutation_name(name): _operation(value) for name, value in data["graphql_mutations"].items()},
+            _gateway(data["gateway"]),
         )
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         raise ValueError(f"invalid gh policy: {path}") from error
@@ -176,6 +183,18 @@ def _operation(data: dict) -> Operation:
     if set(data) != {"operation", "effect"} or not _is_name(data["operation"]):
         raise ValueError("invalid GraphQL mutation entry")
     return Operation(data["operation"], Effect(data["effect"]))
+
+
+def _gateway(data: dict) -> dict[str, str | None]:
+    """The gh-gw command for each write the agent's gh token cannot make; the section says why."""
+    if set(data) != {"justification", "operations"} or not data["justification"]:
+        raise ValueError("loading the gh policy gateway section: it must name its operations and say why")
+    operations = data["operations"]
+    if not all(_is_name(name) for name in operations) or not all(
+        command is None or re.fullmatch(r"gh-gw [a-z-]+ [a-z-]+", command) for command in operations.values()
+    ):
+        raise ValueError("loading the gh policy gateway section: each operation maps to a gh-gw command or null")
+    return dict(operations)
 
 
 def _grant(data: dict) -> Grant:

@@ -55,7 +55,6 @@ def codex_policy(agent_harness: CliRunner, tmp_path_factory: pytest.TempPathFact
         ("allow", "git push --force-with-lease --force-if-includes origin feat/example"),
         ("allow", "git rm agents/old.py"),
         ("allow", "git switch -c feat/example"),
-        ("allow", "gh stack submit --auto"),
         ("allow", "gh stack view --short"),
         ("allow", "gh pr close 42"),
         ("allow", "gh-gw git push --repo furedea/agent-config --branch feat/example"),
@@ -138,6 +137,7 @@ def codex_policy(agent_harness: CliRunner, tmp_path_factory: pytest.TempPathFact
         ("forbidden", "go install example.com/tool@latest"),
         ("forbidden", "security find-generic-password -s example -w"),
         ("forbidden", "gh repo delete owner/repo"),
+        ("forbidden", "gh stack submit --auto"),
         ("forbidden", 'bash -lc "git add path/to/file && rm -rf /tmp/example"'),
     ],
 )

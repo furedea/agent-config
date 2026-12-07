@@ -209,7 +209,8 @@ def _gh_verdict(candidate: shell_syntax.Command, line: gh_command_line.CommandLi
     if policy.gh is None:
         return hook_decision.ALLOW
     verdict = gh_policy.verdict(candidate, line, policy.gh)
-    if verdict.decision != "allow" and is_listed(candidate, policy.listing_rules):
+    # A listing rule widens what asks; a denial stands, since GitHub refuses the write whatever the rule says.
+    if verdict.decision == "ask" and is_listed(candidate, policy.listing_rules):
         verdict = gh_policy.listed_verdict(candidate, line, policy.gh)
     return verdict
 

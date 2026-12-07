@@ -45,6 +45,7 @@ known_first_party = [
   "graphql_document",
   "powershell_options",
   "git_safety",
+  "github_push",
   "go_selection",
   "guard_command",
   "guard_file",

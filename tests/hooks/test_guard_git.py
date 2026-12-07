@@ -18,13 +18,13 @@ pytestmark = pytest.mark.usefixtures("isolated_project")
         pytest.param(
             "git push -u origin feature/foo",
             2,
-            ["git push origin <branch>"],
+            ["push without --set-upstream"],
             id="redirects -u to a push that leaves .git/config alone",
         ),
         pytest.param(
             "git push --set-upstream origin feature/bar",
             2,
-            ["git push origin <branch>"],
+            ["push without --set-upstream"],
             id="redirects --set-upstream",
         ),
         pytest.param("git commit -S -m feat", 2, ["unsigned"], id="redirects signed commits to unsigned ones"),

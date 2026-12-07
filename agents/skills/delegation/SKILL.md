@@ -68,8 +68,9 @@ Codex implemented; Codex is used only for the initial implementation.
 Code review is not done locally: every PR is reviewed on GitHub, and the lane follows
 [Review on GitHub](../development-cycle/references/delivery.md#review-on-github) in `development-cycle` for
 waiting, reading findings, fixing, and the re-review limit. In addition, in a repository that has
-those reviews, as furedea/agent-config does, the `furedea-agent` App cannot push `.github/workflows/`
-changes, so the lane commits them, stops with `LANE-BLOCKED` naming the commit, and the user
+those reviews, as furedea/agent-config does, the `furedea-agent` App holds no `workflows`
+permission, so neither `gh-gw git push` nor any other agent command can push `.github/workflows/`
+changes: the lane commits them, stops with `LANE-BLOCKED` naming the commit, and the user
 pushes. The parent then prompts the lane to continue, and the lane resumes. A lane ends its final
 message with `LANE-READY` only when the repository's required checks are green and no finding is
 unhandled; otherwise it ends with `LANE-BLOCKED` and the reason. The lane never sends a message to

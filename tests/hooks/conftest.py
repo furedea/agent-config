@@ -116,6 +116,30 @@ def merged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sandbox_tmp: Path) -
 
 
 @pytest.fixture
+def writable_gh_token(isolated_project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Judge gh against the table as it stood for a gh token that could write (#291 Stage 3).
+
+    The shipped table grants no GitHub write and denies each one with its gh-gw command. This copy grants
+    class B writes on trusted owners and node-addressed thread resolution again and drops the gateway
+    section, so the write judgement the table still drives (targets, sent content, files) stays tested.
+    """
+    table = json.loads((REPO_ROOT / "agents/hooks/rules/gh_policy.json").read_text())
+    table["grants"] += [
+        {"target": "trusted", "effects": ["reversible"], "decision": "allow", "justification": "class B"},
+        {
+            "target": "node",
+            "operations": ["review_thread.resolve", "review_thread.unresolve"],
+            "decision": "allow",
+            "justification": "reversible by node ID",
+        },
+    ]
+    table["gateway"]["operations"] = {}
+    path = isolated_project.parent / (isolated_project.name + "-gh_policy.json")
+    path.write_text(json.dumps(table))
+    monkeypatch.setenv("AGENT_GH_POLICY", str(path))
+
+
+@pytest.fixture
 def plain_gh_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """gh resolves its host and repository from these; the guard tests set them only on purpose."""
     for name in ("GH_REPO", "GH_HOST"):

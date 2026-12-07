@@ -5,6 +5,8 @@ import subprocess
 from itertools import pairwise
 from pathlib import Path
 
+import github_push
+
 PROTECTED_BRANCHES = {"main", "master"}
 DESTRUCTIVE_VERBS = {"clean", "filter-branch", "filter-repo", "replace"}
 FORCE_FLAGS = {"-f", "--force"}
@@ -23,14 +25,11 @@ OPTION_VERBS = frozenset({*DANGEROUS_OPTIONS, "push", "restore"})
 """Verbs whose verdict depends on their arguments, so a run-time argument can hide a destructive form."""
 SUBCOMMAND_VERBS = {"worktree": {"remove"}, "reflog": set()}
 """Verbs judged by a subcommand, mapped to the subcommands whose verdict also depends on their arguments."""
-LONG_OPTIONS = {
+LONG_OPTIONS = {"push": github_push.PUSH_LONG_OPTIONS} | {
     verb: frozenset(names.split())
     for verb, names in {
         "reset": "--auto-advance --hard --intent-to-add --inter-hunk-context --keep --merge --mixed --no-refresh "
         "--patch --pathspec-file-nul --pathspec-from-file --quiet --recurse-submodules --refresh --soft --unified",
-        "push": "--all --atomic --branches --delete --dry-run --exec --follow-tags --force --force-if-includes "
-        "--force-with-lease --ipv4 --ipv6 --mirror --no-verify --porcelain --progress --prune --push-option --quiet "
-        "--receive-pack --recurse-submodules --repo --set-upstream --signed --tags --thin --verbose --verify",
         "checkout": "--auto-advance --conflict --detach --force --guess --ignore-other-worktrees "
         "--ignore-skip-worktree-bits --inter-hunk-context --merge --orphan --ours --overlay --overwrite-ignore "
         "--patch --pathspec-file-nul --pathspec-from-file --progress --quiet --recurse-submodules --theirs --track "
@@ -72,7 +71,7 @@ VALUED_OPTIONS = {
     "checkout": frozenset("-b -B".split()),
     "switch": frozenset("-c -C --create --force-create".split()),
     "restore": frozenset("-s --source".split()),
-    "push": frozenset("-o --push-option --repo --receive-pack --exec".split()),
+    "push": github_push.VALUED_PUSH_OPTIONS,
 }
 """The options of each judged verb that read the next argument as their value, which is never an option."""
 HOOK_SKIPPING_OPTIONS = {
@@ -152,20 +151,7 @@ def push_reason(arguments: tuple[str, ...], globals_: tuple[str, ...]) -> str:
 
 def push_refspecs(arguments: tuple[str, ...]) -> list[str]:
     """Return the refspecs after the remote, skipping options and their values."""
-    positional: list[str] = []
-    index = 0
-    while index < len(arguments):
-        argument = arguments[index]
-        if argument == "--":
-            positional.extend(arguments[index + 1 :])
-            break
-        if argument in {"--repo", "--receive-pack", "--exec"}:
-            index += 2
-            continue
-        if not argument.startswith("-"):
-            positional.append(argument)
-        index += 1
-    return positional[1:]
+    return github_push.positionals(arguments)[1:]
 
 
 def pushes_current_branch(arguments: tuple[str, ...]) -> bool:
@@ -211,7 +197,7 @@ def _git_reason(arguments: tuple[str, ...]) -> str:
         return sandboxed
     options = {argument.split("=", 1)[0] for argument in remaining}
     if verb == "push":
-        return push_reason(remaining, globals_)
+        return push_reason(remaining, globals_) or github_push.gateway_reason(remaining, globals_)
     destructive = verb in DESTRUCTIVE_VERBS
     destructive |= verb == "worktree" and bool(remaining) and remaining[0] in {"move", "repair"}
     destructive |= verb == "worktree" and remaining[:1] == ("remove",) and bool(options & FORCE_FLAGS)
@@ -440,7 +426,7 @@ def sandbox_form_reason(verb: str, arguments: tuple[str, ...]) -> str:
         )
     if verb == "push" and {"-u", "--set-upstream"} & set(arguments):
         return (
-            "the sandbox cannot write .git/config; push with `git push origin <branch>` "
-            "and open the pull request with `gh pr create --head <branch>`"
+            "the sandbox cannot write .git/config; push without --set-upstream, "
+            "to GitHub with `gh-gw git push --repo <owner>/<name> --branch <branch>`"
         )
     return ""

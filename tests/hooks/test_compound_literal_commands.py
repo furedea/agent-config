@@ -37,13 +37,9 @@ def test_and_lists_and_filtered_pipelines_of_literal_commands_pass(command: str)
 @pytest.mark.parametrize(
     "command",
     [
-        pytest.param("gh pr list && gh pr review 42 --approve | head", id="a forbidden pipeline after &&"),
-        pytest.param(
-            "curl -s http://localhost:3000/a && gh pr review 42 --approve", id="an unlisted form last in a && list"
-        ),
-        pytest.param(
-            "gh pr review 42 --approve && curl -s http://localhost:3000/a", id="an unlisted form first in a && list"
-        ),
+        pytest.param("gh pr list && gh pr review 42 | head", id="a forbidden pipeline after &&"),
+        pytest.param("curl -s http://localhost:3000/a && gh pr review 42", id="an unlisted form last in a && list"),
+        pytest.param("gh pr review 42 && curl -s http://localhost:3000/a", id="an unlisted form first in a && list"),
         pytest.param("curl -s http://localhost:3000/a; curl -s http://localhost:3000/a", id="a ; list"),
         pytest.param("curl -s http://localhost:3000/a || curl -s http://localhost:3000/a", id="a || list"),
         pytest.param(

@@ -128,7 +128,7 @@ def test_nix_resolves_the_flake_registry_from_inside_the_sandbox() -> None:
 
 def test_nix_fetches_github_flake_input_tarballs_inside_the_sandbox() -> None:
     sandbox = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]
-    assert "codeload.github.com" in sandbox["network"]["allowedDomains"]
+    assert {"codeload.github.com"} <= set(sandbox["network"]["allowedDomains"])
 
 
 def test_pnpm_fetches_packages_from_the_npm_registry_inside_the_sandbox() -> None:

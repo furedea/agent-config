@@ -81,13 +81,19 @@ def positionals(arguments: tuple[str, ...]) -> list[str]:
         if argument == "--":
             found.extend(arguments[index + 1 :])
             break
-        if argument in VALUED_PUSH_OPTIONS:
+        if argument in VALUED_PUSH_OPTIONS or _ends_in_push_option(argument):
             index += 2
             continue
         if not argument.startswith("-"):
             found.append(argument)
         index += 1
     return found
+
+
+def _ends_in_push_option(argument: str) -> bool:
+    """Whether a short bundle such as `-qo` ends in -o, which then reads the next argument as its value."""
+    bundle = SHORT_FLAGS.fullmatch(argument)
+    return bool(bundle) and bundle["letters"].partition("o")[1:] == ("o", "")
 
 
 def _flags(arguments: tuple[str, ...]) -> set[str]:

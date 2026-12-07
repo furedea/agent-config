@@ -280,3 +280,14 @@ def test_a_url_rewritten_onto_github_is_a_github_push() -> None:
     init_with_origin()
     subprocess.run(["git", "config", "url.https://github.com/furedea/.insteadOf", "gh:"], check=True)
     assert "--repo furedea/dotfiles" in git_verdict("git push gh:dotfiles feat/x").reason
+
+
+@pytest.mark.parametrize("command", ["git push --del origin feat/x", "git push --mir origin", "git push --pru origin"])
+def test_an_abbreviated_long_option_counts_as_the_option_it_spells(command: str) -> None:
+    init_with_origin()
+    assert "user" in git_verdict(command).reason
+
+
+def test_a_short_bundle_ending_in_a_push_option_takes_the_next_argument_as_its_value() -> None:
+    init_with_origin()
+    assert "--branch feat/x" in git_verdict("git push -qo ci.skip origin feat/x").reason

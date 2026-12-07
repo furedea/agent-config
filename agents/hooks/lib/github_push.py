@@ -14,6 +14,8 @@ import trusted_owners
 
 GITHUB_HOSTS = frozenset({"github.com", "ssh.github.com"})
 REPO_OPTION = "--repo"
+REPOSITORY_PLACEHOLDER = "<owner>/<name>"
+BRANCH_PLACEHOLDER = "<branch>"
 # The push options that read the next argument as their value, as `git push -h` lists them.
 VALUED_PUSH_OPTIONS = frozenset({"-o", "--push-option", REPO_OPTION, "--receive-pack", "--exec"})
 # Forms that push something other than one branch to its own name: deletions, tags, and whole sets of refs.
@@ -43,15 +45,15 @@ def gateway_reason(arguments: tuple[str, ...], globals_: tuple[str, ...]) -> str
     flags = {argument.split("=", 1)[0] for argument in arguments if argument.startswith("-")}
     if flags & UNBRANCHED_FLAGS or any(_is_unbranched(refspec, globals_) for refspec in refspecs):
         return UNBRANCHED_PUSH
-    return _gateway_push(urls, refspecs)
+    return _gateway_push_form(urls, refspecs)
 
 
-def _gateway_push(urls: tuple[str, ...], refspecs: list[str]) -> str:
+def _gateway_push_form(urls: tuple[str, ...], refspecs: list[str]) -> str:
     """The gh-gw push form, naming the repository and branch where the push names exactly one of each."""
     repositories = {origin for url in urls if (origin := trusted_owners.parse_origin(url))}
-    repository = "/".join(repositories.pop()) if len(repositories) == 1 else "<owner>/<name>"
+    repository = "/".join(repositories.pop()) if len(repositories) == 1 else REPOSITORY_PLACEHOLDER
     named = len(refspecs) == 1 and NAMED_BRANCH.fullmatch(refspecs[0]) and refspecs[0] != "HEAD"
-    branch = refspecs[0].removeprefix("refs/heads/") if named else "<branch>"
+    branch = refspecs[0].removeprefix("refs/heads/") if named else BRANCH_PLACEHOLDER
     return GATEWAY_PUSH.format(repository=repository, branch=branch)
 
 

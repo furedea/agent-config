@@ -27,8 +27,8 @@ established requirements. Reuse the same Issue for continuation, PR revisions, a
 commits within one task.
 
 Create, edit, and comment on Issues through the [GitHub Gateway](delivery.md#github-gateway)
-(`gh-gw issue create`, `gh-gw issue edit`, `gh-gw issue comment`, `gh-gw comment edit`) where
-`gh-gw` is installed, and through `gh` otherwise.
+(`gh-gw issue create`, `gh-gw issue edit`, `gh-gw issue comment`, `gh-gw comment edit`); the agent's
+`gh` token only reads public repositories.
 
 If a posting result is uncertain, check whether creation succeeded before retrying. Never post
 the conversation verbatim or include secrets.

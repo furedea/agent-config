@@ -1,8 +1,10 @@
 """Judge each gh call by its effect: classify it, find where it acts, and look the pair up in the gh policy table.
 
 A read, or a change to the local checkout only, runs on any repository. A write runs unprompted
-only when a grant covers its operation on the target class; every other write asks, as does any
-call the guard cannot classify. What a granted call sends to GitHub is scanned for secrets first.
+only when a grant covers its operation on the target class. The agent's gh token reads public
+repositories only, so a write the table's gateway section names is denied with the gh-gw command
+that performs it; every other write asks, as does any call the guard cannot classify. What a
+granted call sends to GitHub is scanned for secrets first.
 """
 
 import os
@@ -44,6 +46,7 @@ LINE_READ_REASON = (
     "cannot tell which host gh will reach; run gh as its own Bash call, with --repo given literally, "
     "and no cd or variable assignment on the same line"
 )
+READ_ONLY_TOKEN = "writes to GitHub, but the agent's gh token reads public repositories only"
 IRREVERSIBLE_REASON = "cannot be taken back or promotes work (class D)"
 TARGET_REASONS = {
     TargetClass.UNTRUSTED: "writes to a repository whose owner is not in trusted_owners.json (class C)",
@@ -69,20 +72,20 @@ class GhRules:
 
 
 def verdict(candidate: shell_syntax.Command, line: CommandLine, rules: GhRules) -> Verdict:
-    """Allow a gh call a grant covers and that sends no secret; ask for every other one."""
+    """Allow a gh call a grant covers and that sends no secret, deny a write gh-gw makes instead, and ask otherwise."""
     preview = shell_syntax.command_preview(candidate.raw)
     call = _judged_call(candidate, line, rules)
-    if isinstance(call, Unclassified) and rules.listed:
-        return _listed_unclassified_verdict(candidate, line, rules)
     if isinstance(call, Unclassified):
+        if rules.listed:
+            return _listed_unclassified_verdict(candidate, line, rules)
         return _ask(f"cannot classify this gh call: {call.reason}", preview)
     if isinstance(call, str):
         return _ask(call, preview)
-    if problem := _ungranted(call, line, rules):
-        return _ask(f"'{call.label}' {problem}", preview, call.label)
-    if problem := _secret_problem("\n".join([_sent_text(call, line), line.arguments]), rules):
-        return _ask(problem, preview, call.label)
-    return hook_decision.ALLOW
+    if refusal := _gateway_refusal(call, line, rules):
+        return hook_decision.deny(f"BLOCKED: '{call.label}' {refusal}.\n\nCommand: {preview}", f"gh {call.label}")
+    ungranted = _ungranted(call, line, rules)
+    problem = f"'{call.label}' {ungranted}" if ungranted else _sent_secret_problem(call, line, rules)
+    return _ask(problem, preview, call.label) if problem else hook_decision.ALLOW
 
 
 def _listed_unclassified_verdict(candidate: shell_syntax.Command, line: CommandLine, rules: GhRules) -> Verdict:
@@ -101,6 +104,10 @@ def _listed_unclassified_verdict(candidate: shell_syntax.Command, line: CommandL
 def listed_verdict(candidate: shell_syntax.Command, line: CommandLine, rules: GhRules) -> Verdict:
     """A form a trusted project lists skips only the table's classification and grants; every other check stays."""
     return verdict(candidate, line, replace(rules, listed=True))
+
+
+def _sent_secret_problem(call: GhCall, line: CommandLine, rules: GhRules) -> str:
+    return _secret_problem("\n".join([_sent_text(call, line), line.arguments]), rules)
 
 
 def _secret_problem(text: str, rules: GhRules) -> str:
@@ -139,14 +146,31 @@ def _ask(reason: str, preview: str, operation: str = "") -> Verdict:
     return hook_decision.ask(f"Needs review: {reason}.\n\nCommand: {preview}", f"gh {operation}".strip())
 
 
+def _gateway_refusal(call: GhCall, line: CommandLine, rules: GhRules) -> str:
+    """Why gh cannot make an ungranted write the gateway section names, and what makes it instead; else empty."""
+    gateway = rules.catalog.gateway
+    if not all(operation in gateway for operation in call.operations):
+        return ""
+    if _granted(call, _target(call, line, rules.trusted), rules):
+        return ""
+    commands = [gateway[operation] for operation in call.operations]
+    if None in commands:
+        return f"{READ_ONLY_TOKEN}, and no gh-gw operation performs it; leave it to the user"
+    runs = " and ".join(f"`{command} --repo <owner>/<name>`" for command in dict.fromkeys(commands))
+    return f"{READ_ONLY_TOKEN}. Run {runs} instead, which asks the GitHub Gateway; `--help` lists the options"
+
+
+def _granted(call: GhCall, target: TargetClass, rules: GhRules) -> bool:
+    return rules.listed or all(rules.catalog.grant(target, operation, call.effect) for operation in call.operations)
+
+
 def _ungranted(call: GhCall, line: CommandLine, rules: GhRules) -> str:
     """Why no grant allows the call where it acts, or an empty string when one does."""
     if call.reads_working_repository:
         if problem := _read_host_problem(call, line, rules):
             return problem
     target = _target(call, line, rules.trusted)
-    granted = rules.listed or all(rules.catalog.grant(target, operation, call.effect) for operation in call.operations)
-    if not granted:
+    if not _granted(call, target, rules):
         return IRREVERSIBLE_REASON if call.effect is Effect.IRREVERSIBLE else TARGET_REASONS[target]
     if "repo.clone" in call.operations and gh_environment.clone_may_run_code():
         return "clones with a hook template, hooks path, filter, or credential helper that may run code"

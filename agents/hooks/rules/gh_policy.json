@@ -12,22 +12,43 @@
     },
     {
       "target": "trusted",
-      "effects": [
-        "reversible"
-      ],
-      "decision": "allow",
-      "justification": "A reversible write to a repository whose owner trusted_owners.json lists stays inside the grant (class B)."
-    },
-    {
-      "target": "node",
       "operations": [
-        "review_thread.resolve",
-        "review_thread.unresolve"
+        "run.download"
       ],
       "decision": "allow",
-      "justification": "A review thread named by node ID cannot be traced to its repository before the call; resolving and unresolving are reversible, and GitHub lets only an account with write access to that repository do either, whatever token gh holds."
+      "justification": "Downloading a run's artifacts from a repository whose owner trusted_owners.json lists reads GitHub and writes only a new directory in the checkout."
     }
   ],
+  "gateway": {
+    "justification": "The agent's gh token reads public repositories only, so GitHub refuses every write gh makes. Each write the table names is denied with the gh-gw command that asks the GitHub Gateway to perform it, or, where the Gateway has no such operation (null), left to the user.",
+    "operations": {
+      "issue.create": "gh-gw issue create",
+      "issue.edit": "gh-gw issue edit",
+      "issue.label": "gh-gw issue edit",
+      "issue.comment": "gh-gw issue comment",
+      "issue.comment_edit": "gh-gw comment edit",
+      "issue.close": null,
+      "issue.reopen": null,
+      "issue.develop": null,
+      "label.create": null,
+      "pr.create": "gh-gw pr create",
+      "pr.edit": "gh-gw pr edit",
+      "pr.ready": "gh-gw pr edit",
+      "pr.comment": "gh-gw pr comment",
+      "pr.close": null,
+      "pr.reopen": null,
+      "pr.review": null,
+      "pr.review_comment": null,
+      "pr.review_comment_edit": null,
+      "pr.request_review": null,
+      "pr.merge": null,
+      "review_thread.reply": "gh-gw review-thread reply",
+      "review_thread.resolve": "gh-gw review-thread resolve",
+      "review_thread.unresolve": null,
+      "run.rerun": "gh-gw run rerun-failed",
+      "run.cancel": null
+    }
+  },
   "commands": {
     "issue list": {
       "operation": "issue.list",

@@ -4,7 +4,8 @@ import pytest
 from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
-pytestmark = pytest.mark.usefixtures("isolated_project")
+# These tests judge gh writes as the table drives them, so they run with a gh token that can write.
+pytestmark = pytest.mark.usefixtures("isolated_project", "writable_gh_token")
 
 
 @pytest.mark.parametrize(

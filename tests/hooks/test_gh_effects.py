@@ -8,7 +8,8 @@ import pytest
 from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
-pytestmark = pytest.mark.usefixtures("isolated_project", "plain_gh_environment")
+# These tests judge gh writes as the table drives them, so they run with a gh token that can write.
+pytestmark = pytest.mark.usefixtures("isolated_project", "plain_gh_environment", "writable_gh_token")
 
 REPLIES = "repos/furedea/agent-config/pulls/193/comments"
 RESOLVE = 'resolveReviewThread(input:{threadId:"PRRT_kwDOVVcfb863Y9LM"}){thread{isResolved}}'
@@ -300,7 +301,6 @@ def test_reads_and_local_changes_are_allowed_in_any_form(command: str) -> None:
         pytest.param("gh run rerun 123 --failed", "class D", id="a run rerun, whose jobs act outside"),
         pytest.param("gh run cancel 123", "class D", id="a run cancel, which cannot be resumed"),
         pytest.param("gh stack view", "operation table", id="a stack call, which runs an unverified extension"),
-        pytest.param("gh stack submit --auto", "operation table", id="a stack submit"),
         pytest.param(
             "gh run watch $R --repo furedea/agent-config --exit-status 2>&1", "may split", id="logged run watch"
         ),

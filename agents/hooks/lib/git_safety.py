@@ -5,6 +5,8 @@ import subprocess
 from itertools import pairwise
 from pathlib import Path
 
+import trusted_owners
+
 PROTECTED_BRANCHES = {"main", "master"}
 DESTRUCTIVE_VERBS = {"clean", "filter-branch", "filter-repo", "replace"}
 FORCE_FLAGS = {"-f", "--force"}
@@ -97,6 +99,11 @@ HOOK_CONFIG_PREFIXES = ("alias.", "include.", "includeif.")
 MIN_ABBREVIATION = len("--no-v")
 HOOKS_PATH_KEY = "core.hookspath"
 HOOK_SKIP_SUFFIX = "skips repository hooks; let the hooks run"
+GATEWAY_PUSH = (
+    "the agent's gh token, which git pushes to GitHub with, reads public repositories only; push with "
+    "`gh-gw git push --repo {repository} --branch {branch}`, which asks the GitHub Gateway, and leave a branch "
+    "that changes .github/workflows/ for the user to push"
+)
 
 
 def branch(arguments: tuple[str, ...] = ()) -> str:
@@ -150,8 +157,53 @@ def push_reason(arguments: tuple[str, ...], globals_: tuple[str, ...]) -> str:
     return ""
 
 
+def gateway_push_reason(arguments: tuple[str, ...], globals_: tuple[str, ...]) -> str:
+    """Send a push to GitHub to the GitHub Gateway; a push to any other repository keeps the usual rules.
+
+    A push that names no repository goes to origin, git's default remote, as far as the guard tells.
+    """
+    urls = _push_urls(push_repository(arguments) or "origin", globals_)
+    if not any("github.com" in url.lower() for url in urls):
+        return ""
+    repositories = {origin for url in urls if (origin := trusted_owners.parse_origin(url))}
+    repository = "/".join(repositories.pop()) if len(repositories) == 1 else "<owner>/<name>"
+    refspecs = push_refspecs(arguments)
+    named = len(refspecs) == 1 and not re.search(r"[:+^~]|^HEAD$", refspecs[0])
+    branch_name = refspecs[0].removeprefix("refs/heads/") if named else "<branch>"
+    return GATEWAY_PUSH.format(repository=repository, branch=branch_name)
+
+
+def push_repository(arguments: tuple[str, ...]) -> str:
+    """The repository a push names, by --repo or as its first argument, or an empty string."""
+    for option, value in pairwise(arguments):
+        if option == "--repo":
+            return value
+    if named := next((argument for argument in arguments if argument.startswith("--repo=")), ""):
+        return named.removeprefix("--repo=")
+    positional = _push_positionals(arguments)
+    return positional[0] if positional else ""
+
+
+def _push_urls(repository: str, globals_: tuple[str, ...]) -> tuple[str, ...]:
+    """The URLs a remote pushes to, insteadOf rewrites applied, or the repository itself when it is no remote."""
+    try:
+        output = subprocess.run(
+            ["git", *globals_, "remote", "get-url", "--push", "--all", repository],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except OSError, subprocess.CalledProcessError:
+        return (repository,)
+    return tuple(output.split())
+
+
 def push_refspecs(arguments: tuple[str, ...]) -> list[str]:
     """Return the refspecs after the remote, skipping options and their values."""
+    return _push_positionals(arguments)[1:]
+
+
+def _push_positionals(arguments: tuple[str, ...]) -> list[str]:
     positional: list[str] = []
     index = 0
     while index < len(arguments):
@@ -165,7 +217,7 @@ def push_refspecs(arguments: tuple[str, ...]) -> list[str]:
         if not argument.startswith("-"):
             positional.append(argument)
         index += 1
-    return positional[1:]
+    return positional
 
 
 def pushes_current_branch(arguments: tuple[str, ...]) -> bool:
@@ -211,7 +263,7 @@ def _git_reason(arguments: tuple[str, ...]) -> str:
         return sandboxed
     options = {argument.split("=", 1)[0] for argument in remaining}
     if verb == "push":
-        return push_reason(remaining, globals_)
+        return push_reason(remaining, globals_) or gateway_push_reason(remaining, globals_)
     destructive = verb in DESTRUCTIVE_VERBS
     destructive |= verb == "worktree" and bool(remaining) and remaining[0] in {"move", "repair"}
     destructive |= verb == "worktree" and remaining[:1] == ("remove",) and bool(options & FORCE_FLAGS)
@@ -440,7 +492,7 @@ def sandbox_form_reason(verb: str, arguments: tuple[str, ...]) -> str:
         )
     if verb == "push" and {"-u", "--set-upstream"} & set(arguments):
         return (
-            "the sandbox cannot write .git/config; push with `git push origin <branch>` "
-            "and open the pull request with `gh pr create --head <branch>`"
+            "the sandbox cannot write .git/config; push without --set-upstream, "
+            "to GitHub with `gh-gw git push --repo <owner>/<name> --branch <branch>`"
         )
     return ""

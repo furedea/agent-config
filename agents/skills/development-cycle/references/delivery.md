@@ -6,66 +6,75 @@ For implementation tasks:
 2. Select the checkout and branch using [Branches and worktrees](branches.md).
 3. Follow `tsdd` for development and verification, including path selection and assessing whether refactoring is warranted.
 4. Complete the requested change and [Local Verification Before Delivery](#local-verification-before-delivery), fixing problems caused by the change. Report unrelated failures or unavailable verification without claiming success.
-5. If delivery is authorized under [Authorization](../SKILL.md#authorization), commit by intent and perform the requested publication steps, through the [GitHub Gateway](#github-gateway) where `gh-gw` is installed:
-    - `git fetch origin`
+5. If delivery is authorized under [Authorization](../SKILL.md#authorization), commit by intent and perform the requested publication steps through the [GitHub Gateway](#github-gateway):
+    - `git fetch origin` for a public repository, or `gh-gw repo fetch --repo <owner>/<name> --branch <base>`
     - optionally `git rebase origin/<base>` before the first push when the feature branch should be refreshed onto the latest base
-    - `git push origin <branch>`
-    - `gh pr create --base <base> --head <branch> --title "<title>" --body "$(cat <<'EOF' … EOF)"`, with a [pull request body](#pull-request-body) written inline
-6. Stop before merge; merging is a human decision unless the user explicitly asks for it. When the user asks, `gh pr merge` prompts for approval, and that prompt is the authorization step.
+    - `gh-gw git push --repo <owner>/<name> --branch <branch>`
+    - `gh-gw pr create --repo <owner>/<name> --base <base> --head <branch> --title "<title>" --body-file - <<'EOF' … EOF`, with a [pull request body](#pull-request-body) written inline
+6. Stop before merge: the user merges. The agent's `gh` token cannot write and `gh-gw` has no merge, so no agent command merges a pull request.
 
 For explicit PR requests:
 
 1. If the user asked for a stacked or red-green pull request, follow [Stacked pull requests](stacked_prs.md) instead of steps 2 and 3.
 2. Confirm the target base branch if it is not obvious from the repo default.
-3. Follow [Local Verification Before Delivery](#local-verification-before-delivery), then push the feature branch with `git push origin <branch>`.
-4. Create a normal PR with `gh pr create --base <base> --head <branch> --title "<title>"` and a
-    [pull request body](#pull-request-body) passed inline through a quoted heredoc:
+3. Follow [Local Verification Before Delivery](#local-verification-before-delivery), then push the feature branch with
+    `gh-gw git push --repo <owner>/<name> --branch <branch>`.
+4. Create a normal PR with `gh-gw pr create` and a [pull request body](#pull-request-body) passed
+    inline through a quoted heredoc:
 
     ```bash
-    gh pr create --base main --head <branch> --title "<title>" --body "$(cat <<'EOF'
+    gh-gw pr create --repo <owner>/<name> --base main --head <branch> --title "<title>" --body-file - <<'EOF'
     <body>
     EOF
-    )"
     ```
 
-    Do not write the body to a file; `--body-file -` reading the same heredoc is also fine. The
-    quoted `'EOF'` keeps backticks and `$` literal, so code spans in the body are never run.
+    Do not write the body to a file. The quoted `'EOF'` keeps backticks and `$` literal, so code
+    spans in the body are never run.
 
 For rebase and force-push:
 
 - `git rebase origin/<base>` refreshes a PR branch before its first push. Non-interactive rebases onto other refs, including `--onto`, are allowed when the task needs them; reflog can undo them.
 - `git rebase --continue` and `git rebase --abort` complete or recover a rebase.
 - Interactive rebase is outside the default workflow.
-- After rebasing a branch this task already pushed, publish it with `git push --force-with-lease --force-if-includes origin <branch>`. The lease refuses to overwrite commits that were pushed elsewhere, and `--force-if-includes` refuses when a background fetch hid them. If the lease is rejected, stop and ask the user.
+- After rebasing a branch this task already pushed, publish it with the same `gh-gw git push`. It leases on the
+    remote-tracking ref, as `--force-with-lease` does, so it refuses to overwrite commits that were pushed elsewhere.
+    If the Gateway refuses with `lease_mismatch`, stop and ask the user.
 
 ## GitHub Gateway
 
-Where `gh-gw` is on `PATH`, prefer it for GitHub writes and private-repository reads. It holds no
+`gh-gw` is the only path for GitHub writes and for reading private repositories. It holds no
 token: it sends one typed operation to the GitHub Gateway over the socket that
 `GITHUB_GATEWAY_SOCKET` names, and the Gateway checks the repository owner, branch, secrets, and
 budget before acting, so every `gh-gw` call runs without a prompt. Each call names its repository
-with `--repo <owner>/<name>`; `gh-gw <command> --help` lists the options.
+with `--repo <owner>/<name>`; `gh-gw <command> --help` lists the options. The agent's `gh` token
+reads public repositories only: `gh` and `git fetch` still read them, while the command guard
+denies every `gh` write and every `git push` to GitHub and names the `gh-gw` command instead.
 
-| Step                    | `gh-gw`                                                                                               | Fallback                      |
-| ----------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Push a branch           | `gh-gw git push --repo <repo> --branch <branch>`                                                      | `git push origin <branch>`    |
-| Fetch from GitHub       | `gh-gw repo fetch --repo <repo> --branch <branch>`                                                    | `git fetch origin`            |
-| Open a PR               | `gh-gw pr create --repo <repo> --base <base> --head <branch> --title "<title>" --body-file - <<'EOF'` | `gh pr create`                |
-| Edit or comment on a PR | `gh-gw pr edit`, `gh-gw pr comment`                                                                   | `gh pr edit`, `gh pr comment` |
-| Read a PR               | `gh-gw pr read --repo <repo> --number <n> --include checks,reviews,review-comments`                   | `gh pr view`, `gh api`        |
-| Issues and comments     | `gh-gw issue create`, `gh-gw issue edit`, `gh-gw issue comment`, `gh-gw comment edit`                 | `gh issue`, `gh api`          |
-| Review threads          | `gh-gw review-thread reply`, `gh-gw review-thread resolve`                                            | `gh api graphql`              |
-| CI runs                 | `gh-gw run list`, `gh-gw run view`, `gh-gw run logs`, `gh-gw run rerun-failed`                        | `gh run`                      |
+| Step                    | `gh-gw`                                                                                               | `gh` (public repositories, reads only) |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Push a branch           | `gh-gw git push --repo <repo> --branch <branch>`                                                      | none                                   |
+| Fetch from GitHub       | `gh-gw repo fetch --repo <repo> --branch <branch>`                                                    | `git fetch origin`                     |
+| Open a PR               | `gh-gw pr create --repo <repo> --base <base> --head <branch> --title "<title>" --body-file - <<'EOF'` | none                                   |
+| Edit or comment on a PR | `gh-gw pr edit` (`--ready`, `--draft`), `gh-gw pr comment`                                            | none                                   |
+| Read a PR               | `gh-gw pr read --repo <repo> --number <n> --include checks,reviews,review-comments`                   | `gh pr view`, `gh pr checks`, `gh api` |
+| Issues and comments     | `gh-gw issue create`, `gh-gw issue edit`, `gh-gw issue comment`, `gh-gw comment edit`                 | `gh issue view`, `gh api`              |
+| Review threads          | `gh-gw review-thread reply`, `gh-gw review-thread resolve`                                            | `gh api`                               |
+| CI runs                 | `gh-gw run list`, `gh-gw run view`, `gh-gw run logs`, `gh-gw run rerun-failed`                        | `gh run view`, `gh run list`           |
 
 - `gh-gw git push` leases on the remote-tracking ref, as `--force-with-lease` does, so the same
     command publishes a rebased branch; pass `--lease <oid>` only to name the expected tip yourself.
+- `gh-gw run rerun-failed` re-runs the failed jobs of a run on a branch the App pushed; the Gateway
+    alone holds the `actions:write` permission it needs.
 - Exit code 1 is the Gateway's refusal: report its `code` and message, and do not retry the same
-    operation through `gh` or `git push`. Exit code 3 means the Gateway could not be reached; use the
-    fallback and say so in the report. Exit code 2 is a command line to fix.
+    operation another way. Exit code 3 means the Gateway could not be reached: stop and report it,
+    since no other path can write. Exit code 2 is a command line to fix.
+- The `furedea-agent` App holds no `workflows` permission, so GitHub refuses a push of a branch
+    that changes `.github/workflows/`. Commit such a change and leave the push to the user; a lane
+    stops as [delegation](../../delegation/SKILL.md) describes.
 - `gh-gw` has no merge and no check watcher: merging stays with the user, and
-    [Wait for CI](#wait-for-ci) keeps `gh pr checks <n> --watch`.
-- Until the switchover in furedea/agent-config#291 removes the agent's write token, the `gh` and
-    `git push` forms elsewhere in this file stay valid where `gh-gw` is not installed.
+    [Wait for CI](#wait-for-ci) watches checks with `gh pr checks <n> --watch` where `gh` can read.
+- Operations `gh-gw` does not offer, such as closing a pull request, approving it, or creating a
+    label, are left to the user.
 
 ## Pull Request Body
 
@@ -122,10 +131,16 @@ repository is not a failure.
     - Code-caused (test, lint, format, type check, Nix build or check): fix it, run the same check
         locally, push, and return to step 1.
     - External (AI review usage limit, GitHub or runner outage, network): do not change the work.
-        If a retry can help, run `gh run rerun <run-id> --failed` once and return to step 1; if the
+        If a retry can help, run `gh-gw run rerun-failed --repo <repo> --run-id <run-id>` once and return to step 1; if the
         check fails again or a retry cannot help, stop and report the check name and reason.
     - Undetermined: do not guess a fix; stop and report the check name and reason.
 6. Stop and report when the same check still fails after three fix attempts.
+
+`gh` reads public repositories only. In a private repository, run
+`gh-gw pr read --repo <repo> --number <n> --include checks` where these steps run `gh pr checks` or
+`gh pr view`, and `gh-gw run logs --repo <repo> --run-id <run-id>` where they run `gh run view`. With no
+watcher there, run it again after a separate `sleep 60` call until the checks finish, within the
+bound of step 2 per check.
 
 A lane ends such a report with `LANE-BLOCKED: <reason>`; other sessions report to the user.
 
@@ -142,15 +157,17 @@ mechanism is in the
 2. Read the findings: Claude's inline comments and summary comment, and Codex's inline comments and
     Codex Review Summary (`codex-review-state`), with
     `gh api repos/<owner>/<repo>/pulls/<n>/comments --paginate` (the path comes right after
-    `gh api`, or the command asks for confirmation) and `gh pr view <n> --comments`.
+    `gh api`, or the command asks for confirmation) and `gh pr view <n> --comments`, or in a private
+    repository with `gh-gw pr read --repo <repo> --number <n> --include reviews,review-comments`.
 3. Fix every finding of any severity within the task's scope, then push; the push re-runs both
     reviews. Do not defer a finding to the user. When the brief or Issue plan states a scope and
     threat model, a P2 or P3 finding outside it is not fixed: answer it as in step 4, citing that scope.
     Never answer a P0 or P1 finding as out of scope: fix it, or when a fix is impossible report it
     as open with `LANE-BLOCKED`. Correctness defects within the scope are still fixed.
 4. Do not change the work for a finding that repeats on the same grounds, is a matter of taste, or
-    is refuted with evidence. Answer it in its thread, resolve the thread (`codex-review` fails
-    while one is open), and record it in the PR body with the reason. Do not resolve a repeated
+    is refuted with evidence. Answer it in its thread with `gh-gw review-thread reply`, resolve the
+    thread with `gh-gw review-thread resolve` (`codex-review` fails while one is open), and record it
+    in the PR body with the reason. Do not resolve a repeated
     P0 or P1 finding; it goes to step 5.
 5. Stop and report the open findings instead of looping when a P0 or P1 finding repeats, when an
     area keeps failing, or after the third re-review that still raises new findings.

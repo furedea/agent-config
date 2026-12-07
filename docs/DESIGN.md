@@ -60,6 +60,7 @@ everywhere under its working directory.
 
 - The parent cannot write another repository's `.git`; lanes fetch, commit, and push there.
 - No session writes any repository's `.git/hooks` or `.git/config`, so lanes push without `-u`.
+- Every GitHub write goes through `gh-gw`; the agent's `gh` token reads public repositories only.
 - Run each `t3 thread` command and each Codex plugin call as one command: no `cd`, pipe, redirect, or `$`.
 - Codex cannot reach the network or the Nix daemon; the lane updates dependencies and computes Nix hashes.
 - The agent's GitHub App cannot push workflow files; the user pushes them.
@@ -205,7 +206,8 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     their manifests), and answers with the first denial, else the first review. A guard that crashes denies; see
     [ADR-0037](adr/0037_run_pretooluse_hooks_in_one_process_that_stops_at_the_first_denial.md).
 - Denials are reserved for deny prefixes, forbidden patterns, dangerous Git operations, secret
-    policies, and missing verification registration.
+    policies, missing verification registration, and GitHub writes the agent's read-only `gh` token cannot
+    make, which name the `gh-gw` form instead.
 - File tools never write a write-protected path, declared once in `agents/hooks/rules/write_protected_paths.json`:
     the harness roots (`~/.claude`, `~/.codex`, and the others) and the gh configuration the host mints for agents
     (`~/.config/agent-harness/gh`). Each provider's settings deny them natively where it has rules,
@@ -229,24 +231,30 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
 - A `gh` call an allow prefix approves is judged by its effect, not its spelling: the guard turns
     it into the repository, operation, and effect it has, and looks that up in the target x
     operation grants of `agents/hooks/rules/gh_policy.json`. Reads and local checkouts run on any
-    repository, reversible writes run on repositories whose owner `trusted_owners.json` lists,
-    allowlisted review-thread mutations run by node ID, and every other write, every call the guard
-    cannot classify, and every body that matches `secret_content_patterns.json` asks.
+    repository, and downloads of run artifacts on repositories whose owner `trusted_owners.json`
+    lists. The agent's `gh` token reads public repositories only, so every write the table's
+    `gateway` section names is denied with the `gh-gw` command that performs it, or left to the user
+    where the GitHub Gateway has no such operation; every other write, every call the guard cannot
+    classify, and every body that matches `secret_content_patterns.json` asks. A `git push` to a
+    github.com remote is denied the same way with its `gh-gw git push` form; see
+    [ADR-0038](adr/0038_deny_github_writes_through_gh_and_name_the_gh_gw_form.md).
 - A read beside another command that may write a file or run a program asks, because that command could
     rewrite gh's configuration or the remotes after the hook read them, unless the read names its repository with
     a literal `--repo`, `GH_CONFIG_DIR` lies inside a write-protected path declared for the gh configuration, and
     the provider's sandbox keeps commands out of it (Claude, Codex); see
     [ADR-0032](adr/0032_declare_every_write_protected_path_and_trust_a_protected_gh_configuration.md).
-- `gh-gw` runs without a prompt: it holds no token and sends one typed operation to the GitHub Gateway
+- `gh-gw` is the only path for GitHub writes and private-repository reads, and runs without a prompt:
+    it holds no token and sends one typed operation to the GitHub Gateway
     of [agent-platform](https://github.com/furedea/agent-platform), which checks the owner, branch,
     secrets, and budget before it acts. It reaches the Gateway's socket,
     `~/.local/state/agent-platform/run/github-gateway.sock`, which `GITHUB_GATEWAY_SOCKET` names. Every
     provider's sandbox denies reading and writing `~/.local/state/agent-platform/gateway` (the Gateway's
     write token, mirrors, and audit log) and writing `~/.local/state/agent-platform/run`, and both Claude's
     `allowUnixSockets` and Codex's `unix_sockets` list the socket; `secret_path_policy.json` refuses tool calls that name the Gateway's
-    state and file-tool edits under `run/`.
-    Until the switchover in [#291](https://github.com/furedea/agent-config/issues/291) removes the agent's
-    write token, `gh` and `git push` keep the rules above as the fallback where `gh-gw` is not installed.
+    state and file-tool edits under `run/`. The Gateway alone holds the write token, with the
+    `actions:write` permission `gh-gw run rerun-failed` needs; the `furedea-agent` App holds no
+    `workflows` permission, so the user pushes changes to `.github/workflows/`
+    ([#291](https://github.com/furedea/agent-config/issues/291)).
 - `agent-browser` and `agent-desktop` run outside the sandbox, and their listed forms run without
     a prompt. `file:` and `chrome:` URLs, and terminals, System Settings, and credential apps, are
     denied, and forms that reach logged-in sessions or unnamed targets ask; see

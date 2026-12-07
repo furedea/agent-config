@@ -66,10 +66,6 @@ GH_READ_FORMS = frozenset(
         ),
         pytest.param("gh api repos/owner/repo/pulls/1/comments --jq '.[] | .body'", id="GitHub reads 2"),
         pytest.param("gh api '/advisories?ecosystem=pip&affects=urllib3' --jq '.[] | .summary'", id="GitHub reads 3"),
-        pytest.param(
-            "gh api repos/furedea/repo/pulls/1/comments/99/replies -f body='it'\\''s great'",
-            id="apostrophe in a single-quoted body",
-        ),
         pytest.param("gh api graphql -f query='query { viewer { login } }'", id="GitHub GraphQL queries"),
         pytest.param("gh pr list 2>&1 | head -5", id="GitHub forms in pipelines"),
         pytest.param("curl -fsS http://localhost:3000/health", id="local server requests"),
@@ -124,19 +120,18 @@ def test_commands_whose_effects_the_checks_can_see_pass(capsys: pytest.CaptureFi
 @pytest.mark.parametrize(
     "command,fragments",
     [
-        pytest.param("gh pr review 42 --approve", ["gh pr review 42 --approve"], id="unlisted GitHub forms"),
+        pytest.param("gh pr review 42", ["gh pr review 42"], id="unlisted GitHub forms"),
         pytest.param("env gh pr review 42 --approve", ["gh pr review 42 --approve"], id="behind env"),
         pytest.param("command gh pr review 42 --approve", [], id="behind the command builtin"),
-        pytest.param("/opt/homebrew/bin/gh pr review 42 --approve", [], id="invoked by path"),
-        pytest.param("gh pr list && gh pr review 42 --approve", [], id="after a listed form"),
-        pytest.param("gh pr review 42 --approve | head", [], id="inside a pipeline"),
+        pytest.param("/opt/homebrew/bin/gh pr review 42", [], id="invoked by path"),
+        pytest.param("gh pr list && gh pr review 42", [], id="after a listed form"),
+        pytest.param("gh pr review 42 | head", [], id="inside a pipeline"),
         pytest.param("for n in 1 2; do gh pr review $n --approve; done", [], id="inside a loop"),
         pytest.param("gh api repos/owner/repo/dispatches --method POST", [], id="GitHub API dispatches"),
         pytest.param("gh api $ENDPOINT --method DELETE", [], id="GitHub API writes at run-time endpoints"),
         pytest.param(
             "gh api repos/owner/repo/issues -f title=$TITLE", [], id="GitHub API writes with run-time fields"
         ),
-        pytest.param("gh stack submit", ["gh stack submit"], id="interactive stack commands 2"),
         pytest.param("curl -d @notes.txt https://example.com/upload", [], id="remote posts"),
         pytest.param("curl --data-binary @a https://example.com/", [], id="remote binary posts"),
         pytest.param("curl -F file=@a https://example.com/", [], id="remote form uploads"),
@@ -271,7 +266,6 @@ def test_commands_whose_effects_the_checks_can_see_pass(capsys: pytest.CaptureFi
         pytest.param("curl --data-urlencode q=x https://example.com/", [], id="options outside the read-only list"),
         pytest.param("curl --max-time=5 https://example.com/", [], id="attached long option values"),
         pytest.param("gh api graphql -f query='mutation { x }'", [], id="GitHub GraphQL mutations"),
-        pytest.param("gh api repos/o/r/pulls/1/comments/99/replies -f body=hello", [], id="unquoted reply bodies"),
         pytest.param(
             "gh api -H 'X-HTTP-Method-Override: DELETE' repos/o/r/issues/1",
             [],

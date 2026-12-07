@@ -143,8 +143,8 @@ def test_public_reads_and_gh_gw_still_run_without_a_prompt(command: str) -> None
         ),
         pytest.param(
             "https://github.com/furedea/agent-config.git",
-            "git push https://github.com/furedea/dotfiles HEAD:feat/y",
-            "`gh-gw git push --repo furedea/dotfiles --branch <branch>`",
+            "git push https://github.com/furedea/dotfiles feat/y",
+            "`gh-gw git push --repo furedea/dotfiles --branch feat/y`",
             id="a push to a GitHub URL",
         ),
     ],
@@ -196,6 +196,11 @@ def init_with_origin(origin: str = "https://github.com/furedea/agent-config.git"
         pytest.param("git push --tags origin", id="every tag"),
         pytest.param("git push --all origin", id="every branch"),
         pytest.param("git push --mirror origin", id="a mirror"),
+        pytest.param("git push --prune origin feat/x", id="a prune"),
+        pytest.param("git push -qd origin feat/x", id="a deletion in a short flag bundle"),
+        pytest.param("git push origin feat/x feat/y", id="several branches"),
+        pytest.param("git push origin 'refs/heads/*:refs/heads/*'", id="a glob refspec"),
+        pytest.param("git push origin HEAD:other", id="a branch pushed under another name"),
     ],
 )
 def test_a_github_push_gh_gw_cannot_make_is_left_to_the_user(command: str) -> None:
@@ -259,3 +264,19 @@ def test_a_push_of_a_local_tag_by_its_short_name_is_left_to_the_user() -> None:
     subprocess.run(["git", "tag", "v1.0"], check=True)
     assert "user" in git_verdict("git push origin v1.0").reason
     assert "--branch feat/x" in git_verdict("git push origin feat/x").reason
+
+
+@pytest.mark.parametrize("key", ["insteadOf", "pushInsteadOf"])
+def test_a_url_rewritten_away_from_github_keeps_the_usual_rules(isolated_project: Path, key: str) -> None:
+    init_with_origin()
+    subprocess.run(["git", "init", "--quiet", "--bare", "mirrors/backup.git"], check=True)
+    subprocess.run(
+        ["git", "config", f"url.{isolated_project}/mirrors/.{key}", "https://github.com/furedea/"], check=True
+    )
+    assert git_verdict("git push https://github.com/furedea/backup.git feat/x").decision == "allow"
+
+
+def test_a_url_rewritten_onto_github_is_a_github_push() -> None:
+    init_with_origin()
+    subprocess.run(["git", "config", "url.https://github.com/furedea/.insteadOf", "gh:"], check=True)
+    assert "--repo furedea/dotfiles" in git_verdict("git push gh:dotfiles feat/x").reason

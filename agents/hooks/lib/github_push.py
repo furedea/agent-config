@@ -19,10 +19,14 @@ BRANCH_PLACEHOLDER = "<branch>"
 # The push options that read the next argument as their value, as `git push -h` lists them.
 VALUED_PUSH_OPTIONS = frozenset({"-o", "--push-option", REPO_OPTION, "--receive-pack", "--exec"})
 # Forms that push something other than one branch to its own name: deletions, tags, and whole sets of refs.
-UNBRANCHED_FLAGS = frozenset({"-d", "--delete", "--tags", "--follow-tags", "--all", "--branches", "--mirror"})
-# A deletion (`:name`), or a destination under refs/ outside refs/heads/, such as a tag.
-UNBRANCHED_REFSPEC = re.compile(r"^\+?:|(?:^|:)refs/(?!heads/)")
-NAMED_BRANCH = re.compile(r"[^:+^~]+")
+UNBRANCHED_FLAGS = frozenset(
+    {"-d", "--delete", "--prune", "--tags", "--follow-tags", "--all", "--branches", "--mirror"}
+)
+# A refspec gh-gw can push: the current branch, or one branch named alone, outside any other refs/ namespace.
+BRANCH_REFSPEC = re.compile(r"HEAD|(?!refs/(?!heads/))[^:+^~*?\[\\]+")
+# A bundle of short flags; its letters stop at -o, which takes the rest as its value.
+SHORT_FLAGS = re.compile(r"-(?P<letters>[A-Za-z]+)")
+REWRITE_KEYS = (".pushinsteadof", ".insteadof")
 # scp-like syntax: [user@]host:path, where no slash comes before the first colon.
 SCP_LIKE = re.compile(r"(?:[^@/]+@)?(?P<host>[^:/]+):")
 TOKEN_REASON = "the agent's gh token, which git pushes to GitHub with, reads public repositories only"
@@ -31,7 +35,7 @@ GATEWAY_PUSH = (
     "GitHub Gateway, and leave a branch that changes .github/workflows/ for the user to push"
 )
 UNBRANCHED_PUSH = (
-    f"{TOKEN_REASON}, and gh-gw pushes one branch to its own name only, so leave a deletion, tag, "
+    f"{TOKEN_REASON}, and gh-gw pushes one branch to its own name only, so leave a deletion, tag, rename, "
     "or multi-ref push to the user"
 )
 
@@ -42,8 +46,7 @@ def gateway_reason(arguments: tuple[str, ...], globals_: tuple[str, ...]) -> str
     if not any(_on_github(url) for url in urls):
         return ""
     refspecs = positionals(arguments)[1:]
-    flags = {argument.split("=", 1)[0] for argument in arguments if argument.startswith("-")}
-    if flags & UNBRANCHED_FLAGS or any(_is_unbranched(refspec, globals_) for refspec in refspecs):
+    if _flags(arguments) & UNBRANCHED_FLAGS or not _pushes_one_branch(refspecs, globals_):
         return UNBRANCHED_PUSH
     return _gateway_push_form(urls, refspecs)
 
@@ -52,7 +55,7 @@ def _gateway_push_form(urls: tuple[str, ...], refspecs: list[str]) -> str:
     """The gh-gw push form, naming the repository and branch where the push names exactly one of each."""
     repositories = {origin for url in urls if (origin := trusted_owners.parse_origin(url))}
     repository = "/".join(repositories.pop()) if len(repositories) == 1 else REPOSITORY_PLACEHOLDER
-    named = len(refspecs) == 1 and NAMED_BRANCH.fullmatch(refspecs[0]) and refspecs[0] != "HEAD"
+    named = refspecs and refspecs[0] != "HEAD"
     branch = refspecs[0].removeprefix("refs/heads/") if named else BRANCH_PLACEHOLDER
     return GATEWAY_PUSH.format(repository=repository, branch=branch)
 
@@ -86,10 +89,22 @@ def positionals(arguments: tuple[str, ...]) -> list[str]:
     return found
 
 
-def _is_unbranched(refspec: str, globals_: tuple[str, ...]) -> bool:
-    """Whether a refspec pushes something other than a branch to its own name, such as a local tag."""
+def _flags(arguments: tuple[str, ...]) -> set[str]:
+    """Every option a push gives, long ones by name and each letter of a short bundle as its own flag."""
+    flags = {argument.split("=", 1)[0] for argument in arguments if argument.startswith("--")}
+    for argument in arguments:
+        if bundle := SHORT_FLAGS.fullmatch(argument.split("=", 1)[0]):
+            flags |= {f"-{letter}" for letter in bundle["letters"].partition("o")[0]}
+    return flags
+
+
+def _pushes_one_branch(refspecs: list[str], globals_: tuple[str, ...]) -> bool:
+    """Whether the push sends the current branch or one named branch to its own name, as gh-gw does."""
+    if not refspecs:
+        return True
+    refspec = refspecs[0]
     tag = _git(globals_, "rev-parse", "--verify", "--quiet", f"refs/tags/{refspec}")
-    return bool(UNBRANCHED_REFSPEC.search(refspec) or tag)
+    return len(refspecs) == 1 and bool(BRANCH_REFSPEC.fullmatch(refspec)) and not tag
 
 
 def _default_remote(globals_: tuple[str, ...]) -> str:
@@ -102,7 +117,23 @@ def _default_remote(globals_: tuple[str, ...]) -> str:
 def _urls(repository: str, globals_: tuple[str, ...]) -> tuple[str, ...]:
     """The URLs a remote pushes to, insteadOf rewrites applied, or the repository itself when it is no remote."""
     output = _git(globals_, "remote", "get-url", "--push", "--all", repository)
-    return tuple(output.split()) if output else (repository,)
+    return tuple(output.split()) if output else (_rewritten(repository, globals_),)
+
+
+def _rewritten(url: str, globals_: tuple[str, ...]) -> str:
+    """A URL after git's rewrites for a push: the longest pushInsteadOf prefix, else the longest insteadOf one."""
+    output = _git(globals_, "config", "--get-regexp", r"^url\..*\.(push)?insteadof$")
+    settings = [line.partition(" ") for line in output.splitlines()]
+    for suffix in REWRITE_KEYS:
+        matches = [
+            (prefix, key[len("url.") : -len(suffix)])
+            for key, _, prefix in settings
+            if key.lower().endswith(suffix) and url.startswith(prefix)
+        ]
+        if matches:
+            prefix, base = max(matches, key=lambda match: len(match[0]))
+            return base + url[len(prefix) :]
+    return url
 
 
 def _on_github(url: str) -> bool:

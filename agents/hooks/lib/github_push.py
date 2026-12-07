@@ -58,10 +58,12 @@ def gateway_reason(arguments: tuple[str, ...], globals_: tuple[str, ...]) -> str
     """Why a push to GitHub cannot run, with the gh-gw form that makes it; empty for a push elsewhere or no gh-gw."""
     if not gateway_installed():
         return ""
-    urls = _urls(_named_repository(arguments) or _default_remote(globals_), globals_)
+    repository = _named_repository(arguments) or _default_remote(globals_)
+    urls = _urls(repository, globals_)
     if not any(_on_github(url) for url in urls):
         return ""
-    refspecs = positionals(arguments)[1:]
+    # A push that names no refspec sends what remote.<name>.push configures, when it configures anything.
+    refspecs = positionals(arguments)[1:] or _git(globals_, "config", "--get-all", f"remote.{repository}.push").split()
     if _flags(arguments) & UNBRANCHED_FLAGS or not _pushes_one_branch(refspecs, globals_):
         return UNBRANCHED_PUSH
     return _gateway_push_form(urls, refspecs)

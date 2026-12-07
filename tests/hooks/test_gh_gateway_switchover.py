@@ -347,3 +347,10 @@ def test_a_merge_is_left_to_the_providers_approval_prompt() -> None:
     assert verdict("gh pr merge 1 --squash").decision == "allow"
     assert guard.decide("forbidden", {"tool_input": {"command": "gh pr merge 1 --squash"}}).decision == "allow"
     assert verdict("echo 1 | xargs gh pr merge --squash").decision == "ask"
+
+
+def test_a_push_refspec_configured_for_the_remote_counts_as_the_push_refspecs() -> None:
+    init_with_origin()
+    subprocess.run(["git", "config", "remote.origin.push", "refs/heads/feat/x:refs/heads/other"], check=True)
+    assert "gh-gw git push --repo" not in git_verdict("git push origin").reason
+    assert "gh-gw git push --repo" not in git_verdict("git push").reason

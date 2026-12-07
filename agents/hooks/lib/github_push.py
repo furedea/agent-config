@@ -135,7 +135,8 @@ def _default_remote(globals_: tuple[str, ...]) -> str:
     That is the branch's pushRemote, remote.pushDefault, the upstream's remote, the only remote, then origin.
     """
     branch = _git(globals_, "symbolic-ref", "--quiet", "--short", "HEAD")
-    keys = (f"branch.{branch}.pushRemote", "remote.pushDefault", f"branch.{branch}.remote") if branch else ()
+    keys = (f"branch.{branch}.pushRemote", "remote.pushDefault", f"branch.{branch}.remote")
+    keys = keys if branch else ("remote.pushDefault",)
     configured = next((remote for key in keys if (remote := _git(globals_, "config", "--get", key))), "")
     remotes = _git(globals_, "remote").split()
     return configured or (remotes[0] if len(remotes) == 1 else "origin")

@@ -330,3 +330,13 @@ def test_an_implicit_push_with_one_remote_that_is_not_origin_goes_to_that_remote
     subprocess.run(["git", "init", "--quiet", "--initial-branch=feat/x"], check=True)
     subprocess.run(["git", "remote", "add", "upstream", "https://github.com/furedea/agent-config.git"], check=True)
     assert "--repo furedea/agent-config" in git_verdict("git push").reason
+
+
+def test_a_detached_head_still_reads_the_default_push_remote(isolated_project: Path) -> None:
+    init_with_origin()
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", *identity, "commit", "--quiet", "--allow-empty", "-m", "x"], check=True)
+    subprocess.run(["git", "switch", "--quiet", "--detach"], check=True)
+    subprocess.run(["git", "remote", "add", "mirror", str(isolated_project / "mirror.git")], check=True)
+    subprocess.run(["git", "config", "remote.pushDefault", "mirror"], check=True)
+    assert git_verdict("git push --all").decision == "allow"

@@ -1,0 +1,113 @@
+"""Find where a git push goes, and send a push to GitHub to the GitHub Gateway.
+
+The agent's gh token, which git pushes to GitHub with, reads public repositories only, so a push
+to github.com fails there. The guard denies it and names the `gh-gw git push` form, or leaves the
+push to the user where gh-gw, which pushes one branch to its own name, cannot make it.
+"""
+
+import re
+import subprocess
+from itertools import pairwise
+from urllib.parse import urlsplit
+
+import trusted_owners
+
+GITHUB_HOSTS = frozenset({"github.com", "ssh.github.com"})
+VALUED_PUSH_OPTIONS = frozenset({"--repo", "--receive-pack", "--exec"})
+# Forms that push something other than one branch to its own name: deletions, tags, and whole sets of refs.
+UNBRANCHED_FLAGS = frozenset({"-d", "--delete", "--tags", "--follow-tags", "--all", "--branches", "--mirror"})
+# A deletion (`:name`), or a destination under refs/ outside refs/heads/, such as a tag.
+UNBRANCHED_REFSPEC = re.compile(r"^\+?:|(?:^|:)refs/(?!heads/)")
+NAMED_BRANCH = re.compile(r"[^:+^~]+")
+# scp-like syntax: [user@]host:path, where no slash comes before the first colon.
+SCP_LIKE = re.compile(r"(?:[^@/]+@)?(?P<host>[^:/]+):")
+TOKEN_REASON = "the agent's gh token, which git pushes to GitHub with, reads public repositories only"
+GATEWAY_PUSH = (
+    f"{TOKEN_REASON}; push with `gh-gw git push --repo {{repository}} --branch {{branch}}`, which asks the "
+    "GitHub Gateway, and leave a branch that changes .github/workflows/ for the user to push"
+)
+UNBRANCHED_PUSH = (
+    f"{TOKEN_REASON}, and gh-gw pushes one branch to its own name only, so leave a deletion, tag, "
+    "or multi-ref push to the user"
+)
+
+
+def gateway_reason(arguments: tuple[str, ...], globals_: tuple[str, ...]) -> str:
+    """Why a push to GitHub cannot run, with the gh-gw form that makes it; empty for a push elsewhere."""
+    urls = _urls(push_repository(arguments) or _default_remote(globals_), globals_)
+    if not any(_on_github(url) for url in urls):
+        return ""
+    refspecs = positionals(arguments)[1:]
+    flags = {argument.split("=", 1)[0] for argument in arguments if argument.startswith("-")}
+    if flags & UNBRANCHED_FLAGS or any(_is_unbranched(refspec, globals_) for refspec in refspecs):
+        return UNBRANCHED_PUSH
+    repositories = {origin for url in urls if (origin := trusted_owners.parse_origin(url))}
+    repository = "/".join(repositories.pop()) if len(repositories) == 1 else "<owner>/<name>"
+    named = len(refspecs) == 1 and NAMED_BRANCH.fullmatch(refspecs[0]) and refspecs[0] != "HEAD"
+    branch = refspecs[0].removeprefix("refs/heads/") if named else "<branch>"
+    return GATEWAY_PUSH.format(repository=repository, branch=branch)
+
+
+def push_repository(arguments: tuple[str, ...]) -> str:
+    """The repository a push names, as its first argument or else by --repo, or an empty string."""
+    if names := positionals(arguments):
+        return names[0]
+    for option, value in pairwise(arguments):
+        if option == "--repo":
+            return value
+    named = next((argument for argument in arguments if argument.startswith("--repo=")), "")
+    return named.removeprefix("--repo=")
+
+
+def positionals(arguments: tuple[str, ...]) -> list[str]:
+    """The repository and refspecs of a push, skipping options and their values."""
+    found: list[str] = []
+    index = 0
+    while index < len(arguments):
+        argument = arguments[index]
+        if argument == "--":
+            found.extend(arguments[index + 1 :])
+            break
+        if argument in VALUED_PUSH_OPTIONS:
+            index += 2
+            continue
+        if not argument.startswith("-"):
+            found.append(argument)
+        index += 1
+    return found
+
+
+def _is_unbranched(refspec: str, globals_: tuple[str, ...]) -> bool:
+    """Whether a refspec pushes something other than a branch to its own name, such as a local tag."""
+    tag = _git(globals_, "rev-parse", "--verify", "--quiet", f"refs/tags/{refspec}")
+    return bool(UNBRANCHED_REFSPEC.search(refspec) or tag)
+
+
+def _default_remote(globals_: tuple[str, ...]) -> str:
+    """The remote a push that names none goes to, in git's order: pushRemote, pushDefault, the upstream, origin."""
+    branch = _git(globals_, "symbolic-ref", "--quiet", "--short", "HEAD")
+    keys = (f"branch.{branch}.pushRemote", "remote.pushDefault", f"branch.{branch}.remote") if branch else ()
+    return next((remote for key in keys if (remote := _git(globals_, "config", "--get", key))), "origin")
+
+
+def _urls(repository: str, globals_: tuple[str, ...]) -> tuple[str, ...]:
+    """The URLs a remote pushes to, insteadOf rewrites applied, or the repository itself when it is no remote."""
+    output = _git(globals_, "remote", "get-url", "--push", "--all", repository)
+    return tuple(output.split()) if output else (repository,)
+
+
+def _on_github(url: str) -> bool:
+    """Whether a URL connects to GitHub; a local path never does, whatever directory names it holds."""
+    if "://" in url:
+        return (urlsplit(url).hostname or "").lower() in GITHUB_HOSTS
+    match = SCP_LIKE.match(url)
+    return bool(match) and match["host"].lower() in GITHUB_HOSTS
+
+
+def _git(globals_: tuple[str, ...], *arguments: str) -> str:
+    try:
+        return subprocess.run(
+            ["git", *globals_, *arguments], capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except OSError, subprocess.CalledProcessError:
+        return ""

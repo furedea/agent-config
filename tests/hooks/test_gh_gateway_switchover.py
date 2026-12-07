@@ -172,3 +172,84 @@ def test_a_stack_push_is_denied_with_the_gh_gw_forms(command: str) -> None:
     result = guard.decide("forbidden", {"tool_input": {"command": command}})
     assert result.decision == "deny"
     assert "gh-gw git push" in result.reason
+
+
+def init_with_origin(origin: str = "https://github.com/furedea/agent-config.git") -> None:
+    subprocess.run(["git", "init", "--quiet", "--initial-branch=feat/x"], check=True)
+    subprocess.run(["git", "remote", "add", "origin", origin], check=True)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git push --delete origin feat/x", id="a branch deletion"),
+        pytest.param("git push -d origin feat/x", id="a short branch deletion"),
+        pytest.param("git push origin refs/tags/v1.0", id="a tag by its full name"),
+        pytest.param("git push origin :feat/x", id="a deletion by an empty source"),
+        pytest.param("git push origin HEAD:refs/tags/v1.0", id="a tag destination"),
+        pytest.param("git push --tags origin", id="every tag"),
+        pytest.param("git push --all origin", id="every branch"),
+        pytest.param("git push --mirror origin", id="a mirror"),
+    ],
+)
+def test_a_github_push_gh_gw_cannot_make_is_left_to_the_user(command: str) -> None:
+    init_with_origin()
+    result = git_verdict(command)
+    assert result.decision == "deny"
+    assert "gh-gw git push --repo" not in result.reason
+    assert "user" in result.reason
+
+
+def test_a_github_push_named_by_repo_option_names_that_repository() -> None:
+    init_with_origin()
+    result = git_verdict("git push --repo=https://github.com/furedea/dotfiles")
+    assert "`gh-gw git push --repo furedea/dotfiles --branch <branch>`" in result.reason
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "github.com/mirror.git",
+        "./github.com/mirror.git",
+        "https://github.com.example.org/furedea/agent-config.git",
+        "git@gitlab.com:github.com/agent-config.git",
+    ],
+)
+def test_a_push_whose_url_only_contains_github_com_keeps_the_usual_rules(isolated_project: Path, url: str) -> None:
+    init_with_origin()
+    (isolated_project / "github.com").mkdir()
+    subprocess.run(["git", "init", "--quiet", "--bare", "github.com/mirror.git"], check=True)
+    assert git_verdict(f"git push {url} feat/x").decision == "allow"
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        ("branch.feat/x.remote", "mirror"),
+        ("branch.feat/x.pushRemote", "mirror"),
+        ("remote.pushDefault", "mirror"),
+    ],
+)
+def test_an_implicit_push_goes_where_git_sends_it(isolated_project: Path, setting: tuple[str, str]) -> None:
+    init_with_origin()
+    subprocess.run(["git", "init", "--quiet", "--bare", "mirror.git"], check=True)
+    subprocess.run(["git", "remote", "add", "mirror", str(isolated_project / "mirror.git")], check=True)
+    subprocess.run(["git", "config", *setting], check=True)
+    assert git_verdict("git push").decision == "allow"
+
+
+def test_a_push_remote_overrides_a_github_remote_but_not_the_other_way(isolated_project: Path) -> None:
+    init_with_origin()
+    subprocess.run(["git", "remote", "add", "mirror", str(isolated_project / "mirror.git")], check=True)
+    subprocess.run(["git", "config", "branch.feat/x.remote", "mirror"], check=True)
+    subprocess.run(["git", "config", "branch.feat/x.pushRemote", "origin"], check=True)
+    assert git_verdict("git push").decision == "deny"
+
+
+def test_a_push_of_a_local_tag_by_its_short_name_is_left_to_the_user() -> None:
+    init_with_origin()
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", *identity, "commit", "--quiet", "--allow-empty", "-m", "x"], check=True)
+    subprocess.run(["git", "tag", "v1.0"], check=True)
+    assert "user" in git_verdict("git push origin v1.0").reason
+    assert "--branch feat/x" in git_verdict("git push origin feat/x").reason

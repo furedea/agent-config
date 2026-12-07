@@ -316,6 +316,12 @@
   "agents/hooks/lib/git_safety.py": [
     "tests/hooks/test_guard_git.py",
     "tests/hooks/test_command_cli.py",
+    "tests/hooks/test_git_safety.py",
+    "tests/hooks/test_gh_gateway_switchover.py"
+  ],
+  "agents/hooks/lib/github_push.py": [
+    "tests/hooks/test_gh_gateway_switchover.py",
+    "tests/hooks/test_guard_git.py",
     "tests/hooks/test_git_safety.py"
   ],
   "agents/hooks/guard_git.py": [

@@ -29,8 +29,10 @@ reaches the model and can name the form that works.
     has none (closing, approving, labels, merging). A write the section names and no grant covers is denied; a write
     the table cannot classify still asks. A project listing rule cannot turn the denial back into an allow.
 - The dangerous-Git guard denies a push whose destination, a remote's push URL or the URL itself, is on github.com,
-    with `gh-gw git push --repo <owner>/<name> --branch <branch>`; a push that names no repository is judged as going to
-    `origin`. A push to any other repository keeps the force-push and protected-branch rules.
+    with `gh-gw git push --repo <owner>/<name> --branch <branch>`. The destination's host decides, so a local path that
+    contains `github.com` is no GitHub push, and a push that names no repository goes where git sends it (`pushRemote`,
+    `remote.pushDefault`, the upstream's remote, then `origin`). A deletion, a tag, or a multi-ref push, which `gh-gw`
+    cannot make, is left to the user. A push to any other repository keeps the force-push and protected-branch rules.
 - `gh stack submit`, `push`, and `sync` push with the same token, so their prefixes are denied.
 - Reads stay as they were: `gh` and `git fetch` read public repositories, and `gh-gw` reads private ones.
 

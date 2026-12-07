@@ -188,12 +188,12 @@ def _operation(data: dict) -> Operation:
 def _gateway(data: dict) -> dict[str, str | None]:
     """The gh-gw command for each write the agent's gh token cannot make; the section says why."""
     if set(data) != {"justification", "operations"} or not data["justification"]:
-        raise ValueError("the gateway section names its operations and says why")
+        raise ValueError("loading the gh policy gateway section: it must name its operations and say why")
     operations = data["operations"]
     if not all(_is_name(name) for name in operations) or not all(
         command is None or re.fullmatch(r"gh-gw [a-z-]+ [a-z-]+", command) for command in operations.values()
     ):
-        raise ValueError("invalid gateway operation")
+        raise ValueError("loading the gh policy gateway section: each operation maps to a gh-gw command or null")
     return dict(operations)
 
 

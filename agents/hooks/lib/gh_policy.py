@@ -2,8 +2,8 @@
 
 A read, or a change to the local checkout only, runs on any repository. A write runs unprompted
 only when a grant covers its operation on the target class. The agent's gh token reads public
-repositories only, so a write the table's gateway section names is denied with the gh-gw command
-that performs it; every other write asks, as does any call the guard cannot classify. What a
+repositories only, so where gh-gw is installed a write the table's gateway section names is denied
+with the gh-gw command that performs it; every other write asks, as does any call the guard cannot classify. What a
 granted call sends to GitHub is scanned for secrets first.
 """
 
@@ -16,6 +16,7 @@ import gh_environment
 import gh_invocation
 import gh_options
 import gh_repository
+import github_push
 import hook_decision
 import secret_content
 import shell_syntax
@@ -149,7 +150,7 @@ def _ask(reason: str, preview: str, operation: str = "") -> Verdict:
 def _gateway_refusal(call: GhCall, line: CommandLine, rules: GhRules) -> str:
     """Why gh cannot make an ungranted write the gateway section names, and what makes it instead; else empty."""
     gateway = rules.catalog.gateway
-    if not all(operation in gateway for operation in call.operations):
+    if not github_push.gateway_installed() or not all(operation in gateway for operation in call.operations):
         return ""
     if _granted(call, _target(call, line, rules.trusted), rules):
         return ""

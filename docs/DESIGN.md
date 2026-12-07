@@ -236,7 +236,8 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     `gateway` section names is denied with the `gh-gw` command that performs it, or left to the user
     where the GitHub Gateway has no such operation; every other write, every call the guard cannot
     classify, and every body that matches `secret_content_patterns.json` asks. A `git push` to a
-    github.com remote is denied the same way with its `gh-gw git push` form; see
+    github.com remote is denied the same way with its `gh-gw git push` form. Both denials apply only
+    where `gh-gw` is on `PATH`; elsewhere a write asks and a push keeps the Git rules; see
     [ADR-0038](adr/0038_deny_github_writes_through_gh_and_name_the_gh_gw_form.md).
 - A read beside another command that may write a file or run a program asks, because that command could
     rewrite gh's configuration or the remotes after the hook read them, unless the read names its repository with

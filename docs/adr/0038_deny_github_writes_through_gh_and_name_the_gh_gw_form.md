@@ -34,6 +34,9 @@ reaches the model and can name the form that works.
     `remote.pushDefault`, the upstream's remote, then `origin`). Any push other than the current branch or one branch to its own name (a deletion, a
     tag, a rename, a prune, or several refs), which `gh-gw` cannot make, is left to the user. A push to any other repository keeps the force-push and protected-branch rules.
 - `gh stack submit`, `push`, and `sync` push with the same token, so their prefixes are denied.
+- Both denials apply only where `gh-gw` is on `PATH`. A host without the Gateway, such as a server that
+    `scripts/bootstrap_server.sh` sets up with a writable App token, keeps working: a `gh` write there asks as an
+    ungranted call, and a push keeps the force-push and protected-branch rules.
 - Reads stay as they were: `gh` and `git fetch` read public repositories, and `gh-gw` reads private ones.
 
 ### Consequences

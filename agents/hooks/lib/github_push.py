@@ -6,12 +6,14 @@ push to the user where gh-gw, which pushes one branch to its own name, cannot ma
 """
 
 import re
+import shutil
 import subprocess
 from itertools import pairwise
 from urllib.parse import urlsplit
 
 import trusted_owners
 
+GATEWAY_PROGRAM = "gh-gw"
 GITHUB_HOSTS = frozenset({"github.com", "ssh.github.com"})
 REPO_OPTION = "--repo"
 REPOSITORY_PLACEHOLDER = "<owner>/<name>"
@@ -45,8 +47,15 @@ UNBRANCHED_PUSH = (
 )
 
 
+def gateway_installed() -> bool:
+    """Whether gh-gw is on PATH; a host without the GitHub Gateway, such as a bootstrapped server, keeps gh writes."""
+    return shutil.which(GATEWAY_PROGRAM) is not None
+
+
 def gateway_reason(arguments: tuple[str, ...], globals_: tuple[str, ...]) -> str:
-    """Why a push to GitHub cannot run, with the gh-gw form that makes it; empty for a push elsewhere."""
+    """Why a push to GitHub cannot run, with the gh-gw form that makes it; empty for a push elsewhere or no gh-gw."""
+    if not gateway_installed():
+        return ""
     urls = _urls(_named_repository(arguments) or _default_remote(globals_), globals_)
     if not any(_on_github(url) for url in urls):
         return ""

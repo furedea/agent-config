@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.9.0](https://github.com/furedea/agent-config/compare/v0.8.0...v0.9.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **delegation:** remove Herdr TUI delegation, guards, and worktree cleanup ([#308](https://github.com/furedea/agent-config/issues/308))
+
+### Features
+
+* **hooks:** deny gh writes and GitHub pushes with the gh-gw form they need ([#324](https://github.com/furedea/agent-config/issues/324)) ([894b497](https://github.com/furedea/agent-config/commit/894b497854f83987867f84bba01edde5e9b8d89c))
+* let agents reach the GitHub Gateway through gh-gw and keep them out of its state ([#320](https://github.com/furedea/agent-config/issues/320)) ([a568fe5](https://github.com/furedea/agent-config/commit/a568fe5c880d6aefabe29bafb46652a103b652a8))
+* **settings:** deny T3 Code tools that write as the user in Claude lanes ([#307](https://github.com/furedea/agent-config/issues/307)) ([1fcff13](https://github.com/furedea/agent-config/commit/1fcff13328468dab28557245c6f2b20854ad5bfe))
+* start T3 lanes on Opus at high effort and deny T3 Code write tools in Antigravity ([#313](https://github.com/furedea/agent-config/issues/313)) ([44f658f](https://github.com/furedea/agent-config/commit/44f658fb7ede0f5a8df39300f0ab4e77e145d1dd))
+
+
+### Bug Fixes
+
+* **codex:** allow the GitHub Gateway Unix socket in the guarded profile ([#321](https://github.com/furedea/agent-config/issues/321)) ([d66679a](https://github.com/furedea/agent-config/commit/d66679a1ce102d355ddaf68e196b70329dc09da5))
+
+
+### Performance Improvements
+
+* **ci:** consolidate static analysis jobs into static-checks ([#318](https://github.com/furedea/agent-config/issues/318)) ([6201932](https://github.com/furedea/agent-config/commit/62019325659d85fb858a1beff43c3b794d85461f)), closes [#316](https://github.com/furedea/agent-config/issues/316)
+* **hooks:** reuse shfmt and grep results within one hook process ([#315](https://github.com/furedea/agent-config/issues/315)) ([36cc3e5](https://github.com/furedea/agent-config/commit/36cc3e5aaf370d2c2ef1ccf2c7eeca697d616d3c)), closes [#314](https://github.com/furedea/agent-config/issues/314)
+* **hooks:** run each tool call's PreToolUse hooks in one process ([#319](https://github.com/furedea/agent-config/issues/319)) ([61807f6](https://github.com/furedea/agent-config/commit/61807f667c9cd2f4bfdecb9be3d2a72191d91531))
+
+
+### Miscellaneous Chores
+
+* **delegation:** remove Herdr TUI delegation, guards, and worktree cleanup ([#308](https://github.com/furedea/agent-config/issues/308)) ([403bfc5](https://github.com/furedea/agent-config/commit/403bfc5540c16a748091f3670730d09b762279b3))
+
 ## [0.8.0](https://github.com/furedea/agent-config/compare/v0.7.0...v0.8.0) (2026-12-02)
 
 

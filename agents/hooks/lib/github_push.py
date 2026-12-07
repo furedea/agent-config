@@ -27,6 +27,7 @@ BRANCH_REFSPEC = re.compile(r"HEAD|(?!refs/(?!heads/))[^:+^~*?\[\\]+")
 # A bundle of short flags; its letters stop at -o, which takes the rest as its value.
 SHORT_FLAGS = re.compile(r"-(?P<letters>[A-Za-z]+)")
 REWRITE_KEYS = (".pushinsteadof", ".insteadof")
+REWRITE_SETTINGS = r"^url\..*\.(push)?insteadof$"
 # scp-like syntax: [user@]host:path, where no slash comes before the first colon.
 SCP_LIKE = re.compile(r"(?:[^@/]+@)?(?P<host>[^:/]+):")
 TOKEN_REASON = "the agent's gh token, which git pushes to GitHub with, reads public repositories only"
@@ -90,7 +91,7 @@ def positionals(arguments: tuple[str, ...]) -> list[str]:
 
 
 def _flags(arguments: tuple[str, ...]) -> set[str]:
-    """Every option a push gives, long ones by name and each letter of a short bundle as its own flag."""
+    """The options a push gives; a short bundle such as `-qd` counts as each of its letters, so it hides no `-d`."""
     flags = {argument.split("=", 1)[0] for argument in arguments if argument.startswith("--")}
     for argument in arguments:
         if bundle := SHORT_FLAGS.fullmatch(argument.split("=", 1)[0]):
@@ -122,7 +123,7 @@ def _urls(repository: str, globals_: tuple[str, ...]) -> tuple[str, ...]:
 
 def _rewritten(url: str, globals_: tuple[str, ...]) -> str:
     """A URL after git's rewrites for a push: the longest pushInsteadOf prefix, else the longest insteadOf one."""
-    output = _git(globals_, "config", "--get-regexp", r"^url\..*\.(push)?insteadof$")
+    output = _git(globals_, "config", "--get-regexp", REWRITE_SETTINGS)
     settings = [line.partition(" ") for line in output.splitlines()]
     for suffix in REWRITE_KEYS:
         matches = [

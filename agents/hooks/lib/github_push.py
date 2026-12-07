@@ -128,10 +128,15 @@ def _pushes_one_branch(refspecs: list[str], globals_: tuple[str, ...]) -> bool:
 
 
 def _default_remote(globals_: tuple[str, ...]) -> str:
-    """The remote a push that names none goes to, in git's order: pushRemote, pushDefault, the upstream, origin."""
+    """The remote a push that names none goes to, in git's order.
+
+    That is the branch's pushRemote, remote.pushDefault, the upstream's remote, the only remote, then origin.
+    """
     branch = _git(globals_, "symbolic-ref", "--quiet", "--short", "HEAD")
     keys = (f"branch.{branch}.pushRemote", "remote.pushDefault", f"branch.{branch}.remote") if branch else ()
-    return next((remote for key in keys if (remote := _git(globals_, "config", "--get", key))), "origin")
+    configured = next((remote for key in keys if (remote := _git(globals_, "config", "--get", key))), "")
+    remotes = _git(globals_, "remote").split()
+    return configured or (remotes[0] if len(remotes) == 1 else "origin")
 
 
 def _urls(repository: str, globals_: tuple[str, ...]) -> tuple[str, ...]:

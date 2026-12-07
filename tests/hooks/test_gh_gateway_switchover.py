@@ -314,3 +314,9 @@ def test_without_gh_gw_a_github_push_keeps_the_usual_rules(monkeypatch: pytest.M
     monkeypatch.setattr(github_push, "gateway_installed", lambda: False)
     init_with_origin()
     assert git_verdict("git push origin feat/x").decision == "allow"
+
+
+def test_an_implicit_push_with_one_remote_that_is_not_origin_goes_to_that_remote() -> None:
+    subprocess.run(["git", "init", "--quiet", "--initial-branch=feat/x"], check=True)
+    subprocess.run(["git", "remote", "add", "upstream", "https://github.com/furedea/agent-config.git"], check=True)
+    assert "--repo furedea/agent-config" in git_verdict("git push").reason

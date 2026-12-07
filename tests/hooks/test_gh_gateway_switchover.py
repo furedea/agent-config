@@ -131,6 +131,12 @@ def test_public_reads_and_gh_gw_still_run_without_a_prompt(command: str) -> None
         ),
         pytest.param(
             "https://github.com/furedea/agent-config.git",
+            "git push -o ci.skip --push-option x origin feat/x",
+            "`gh-gw git push --repo furedea/agent-config --branch feat/x`",
+            id="a push with push options before the remote",
+        ),
+        pytest.param(
+            "https://github.com/furedea/agent-config.git",
             "git push",
             "`gh-gw git push --repo furedea/agent-config --branch <branch>`",
             id="an implicit push",

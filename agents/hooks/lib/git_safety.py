@@ -74,7 +74,7 @@ VALUED_OPTIONS = {
     "checkout": frozenset("-b -B".split()),
     "switch": frozenset("-c -C --create --force-create".split()),
     "restore": frozenset("-s --source".split()),
-    "push": frozenset("-o --push-option --repo --receive-pack --exec".split()),
+    "push": github_push.VALUED_PUSH_OPTIONS,
 }
 """The options of each judged verb that read the next argument as their value, which is never an option."""
 HOOK_SKIPPING_OPTIONS = {

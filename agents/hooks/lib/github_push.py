@@ -14,7 +14,8 @@ import trusted_owners
 
 GITHUB_HOSTS = frozenset({"github.com", "ssh.github.com"})
 REPO_OPTION = "--repo"
-VALUED_PUSH_OPTIONS = frozenset({REPO_OPTION, "--receive-pack", "--exec"})
+# The push options that read the next argument as their value, as `git push -h` lists them.
+VALUED_PUSH_OPTIONS = frozenset({"-o", "--push-option", REPO_OPTION, "--receive-pack", "--exec"})
 # Forms that push something other than one branch to its own name: deletions, tags, and whole sets of refs.
 UNBRANCHED_FLAGS = frozenset({"-d", "--delete", "--tags", "--follow-tags", "--all", "--branches", "--mirror"})
 # A deletion (`:name`), or a destination under refs/ outside refs/heads/, such as a tag.

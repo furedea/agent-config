@@ -13,7 +13,8 @@ from urllib.parse import urlsplit
 import trusted_owners
 
 GITHUB_HOSTS = frozenset({"github.com", "ssh.github.com"})
-VALUED_PUSH_OPTIONS = frozenset({"--repo", "--receive-pack", "--exec"})
+REPO_OPTION = "--repo"
+VALUED_PUSH_OPTIONS = frozenset({REPO_OPTION, "--receive-pack", "--exec"})
 # Forms that push something other than one branch to its own name: deletions, tags, and whole sets of refs.
 UNBRANCHED_FLAGS = frozenset({"-d", "--delete", "--tags", "--follow-tags", "--all", "--branches", "--mirror"})
 # A deletion (`:name`), or a destination under refs/ outside refs/heads/, such as a tag.
@@ -34,13 +35,18 @@ UNBRANCHED_PUSH = (
 
 def gateway_reason(arguments: tuple[str, ...], globals_: tuple[str, ...]) -> str:
     """Why a push to GitHub cannot run, with the gh-gw form that makes it; empty for a push elsewhere."""
-    urls = _urls(push_repository(arguments) or _default_remote(globals_), globals_)
+    urls = _urls(_named_repository(arguments) or _default_remote(globals_), globals_)
     if not any(_on_github(url) for url in urls):
         return ""
     refspecs = positionals(arguments)[1:]
     flags = {argument.split("=", 1)[0] for argument in arguments if argument.startswith("-")}
     if flags & UNBRANCHED_FLAGS or any(_is_unbranched(refspec, globals_) for refspec in refspecs):
         return UNBRANCHED_PUSH
+    return _gateway_push(urls, refspecs)
+
+
+def _gateway_push(urls: tuple[str, ...], refspecs: list[str]) -> str:
+    """The gh-gw push form, naming the repository and branch where the push names exactly one of each."""
     repositories = {origin for url in urls if (origin := trusted_owners.parse_origin(url))}
     repository = "/".join(repositories.pop()) if len(repositories) == 1 else "<owner>/<name>"
     named = len(refspecs) == 1 and NAMED_BRANCH.fullmatch(refspecs[0]) and refspecs[0] != "HEAD"
@@ -48,15 +54,15 @@ def gateway_reason(arguments: tuple[str, ...], globals_: tuple[str, ...]) -> str
     return GATEWAY_PUSH.format(repository=repository, branch=branch)
 
 
-def push_repository(arguments: tuple[str, ...]) -> str:
+def _named_repository(arguments: tuple[str, ...]) -> str:
     """The repository a push names, as its first argument or else by --repo, or an empty string."""
     if names := positionals(arguments):
         return names[0]
     for option, value in pairwise(arguments):
-        if option == "--repo":
+        if option == REPO_OPTION:
             return value
-    named = next((argument for argument in arguments if argument.startswith("--repo=")), "")
-    return named.removeprefix("--repo=")
+    named = next((argument for argument in arguments if argument.startswith(f"{REPO_OPTION}=")), "")
+    return named.removeprefix(f"{REPO_OPTION}=")
 
 
 def positionals(arguments: tuple[str, ...]) -> list[str]:

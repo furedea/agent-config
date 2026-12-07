@@ -26,6 +26,10 @@ UNBRANCHED_FLAGS = frozenset(
 BRANCH_REFSPEC = re.compile(r"HEAD|(?!refs/(?!heads/))[^:+^~*?\[\\]+")
 # A bundle of short flags; its letters stop at -o, which takes the rest as its value.
 SHORT_FLAGS = re.compile(r"-(?P<letters>[A-Za-z]+)")
+END_OF_OPTIONS = "--"
+# The short push option that reads a value: in a bundle, the letters after it are that value.
+PUSH_OPTION_LETTER = "o"
+REWRITE_SECTION = "url."
 REWRITE_KEYS = (".pushinsteadof", ".insteadof")
 REWRITE_SETTINGS = r"^url\..*\.(push)?insteadof$"
 # scp-like syntax: [user@]host:path, where no slash comes before the first colon.
@@ -78,7 +82,7 @@ def positionals(arguments: tuple[str, ...]) -> list[str]:
     index = 0
     while index < len(arguments):
         argument = arguments[index]
-        if argument == "--":
+        if argument == END_OF_OPTIONS:
             found.extend(arguments[index + 1 :])
             break
         if argument in VALUED_PUSH_OPTIONS or _ends_in_push_option(argument):
@@ -93,7 +97,7 @@ def positionals(arguments: tuple[str, ...]) -> list[str]:
 def _ends_in_push_option(argument: str) -> bool:
     """Whether a short bundle such as `-qo` ends in -o, which then reads the next argument as its value."""
     bundle = SHORT_FLAGS.fullmatch(argument)
-    return bool(bundle) and bundle["letters"].partition("o")[1:] == ("o", "")
+    return bool(bundle) and bundle["letters"].partition(PUSH_OPTION_LETTER)[1:] == (PUSH_OPTION_LETTER, "")
 
 
 def _flags(arguments: tuple[str, ...]) -> set[str]:
@@ -101,7 +105,7 @@ def _flags(arguments: tuple[str, ...]) -> set[str]:
     flags = {argument.split("=", 1)[0] for argument in arguments if argument.startswith("--")}
     for argument in arguments:
         if bundle := SHORT_FLAGS.fullmatch(argument.split("=", 1)[0]):
-            flags |= {f"-{letter}" for letter in bundle["letters"].partition("o")[0]}
+            flags |= {f"-{letter}" for letter in bundle["letters"].partition(PUSH_OPTION_LETTER)[0]}
     return flags
 
 
@@ -133,7 +137,7 @@ def _rewritten(url: str, globals_: tuple[str, ...]) -> str:
     settings = [line.partition(" ") for line in output.splitlines()]
     for suffix in REWRITE_KEYS:
         matches = [
-            (prefix, key[len("url.") : -len(suffix)])
+            (prefix, key[len(REWRITE_SECTION) : -len(suffix)])
             for key, _, prefix in settings
             if key.lower().endswith(suffix) and url.startswith(prefix)
         ]

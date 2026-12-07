@@ -20,7 +20,11 @@ pytestmark = pytest.mark.usefixtures("isolated_project", "plain_gh_environment",
 
 @pytest.fixture
 def gateway(monkeypatch: pytest.MonkeyPatch) -> None:
-    """gh-gw is installed, as on a host that runs the GitHub Gateway; CI runners have none."""
+    """Pin the PATH lookup for gh-gw to present, as on a host that runs the GitHub Gateway.
+
+    The real lookup depends on the host: developer machines have gh-gw and CI runners do not, so the denial
+    tests would pass on one and fail on the other. The tests without gh-gw pin it to absent the same way.
+    """
     monkeypatch.setattr(github_push, "gateway_installed", lambda: True)
 
 

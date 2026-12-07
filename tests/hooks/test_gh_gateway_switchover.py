@@ -340,3 +340,10 @@ def test_a_detached_head_still_reads_the_default_push_remote(isolated_project: P
     subprocess.run(["git", "remote", "add", "mirror", str(isolated_project / "mirror.git")], check=True)
     subprocess.run(["git", "config", "remote.pushDefault", "mirror"], check=True)
     assert git_verdict("git push --all").decision == "allow"
+
+
+@pytest.mark.usefixtures("furedea_checkout")
+def test_a_merge_is_left_to_the_providers_approval_prompt() -> None:
+    assert verdict("gh pr merge 1 --squash").decision == "allow"
+    assert guard.decide("forbidden", {"tool_input": {"command": "gh pr merge 1 --squash"}}).decision == "allow"
+    assert verdict("echo 1 | xargs gh pr merge --squash").decision == "ask"

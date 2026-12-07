@@ -27,7 +27,7 @@ Lane rules for every transport:
     read it; the brief follows [delegation](../../delegation/SKILL.md) and is self-contained: the
     Issue body and the approved plan text, not only their numbers or links, the lane scope, delivery
     authority (commit, push, and open a PR; never merge), and the reply format.
-- Learn that the lane finished by waiting in the background right after starting it. The parent
+- Learn that the lane finished by waiting right after starting it. The parent
     does not relay or answer approval prompts; the wait and the lane's foreground CI wait follow
     [delegation](../../delegation/SKILL.md).
 - The lane runs the whole loop: asks Codex to implement when requested, verifies, commits, pushes,

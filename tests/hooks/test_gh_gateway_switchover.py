@@ -4,6 +4,7 @@ GitHub would refuse each write anyway; the denial names the GitHub Gateway comma
 that no Gateway operation does and the user acts instead. Reads, and gh-gw itself, keep running unprompted.
 """
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,19 +14,35 @@ from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 git_guard = load_script_module("agents/hooks/guard_git.py", "guard_git")
-# The push module both guards imported, so a patch reaches the code under test.
-github_push = sys.modules["github_push"]
-pytestmark = pytest.mark.usefixtures("isolated_project", "plain_gh_environment", "gateway")
+pytestmark = pytest.mark.usefixtures("isolated_project", "plain_gh_environment", "installed_gateway")
+FIND_PROGRAM = shutil.which
+GATEWAY = "gh-gw"
+INSTALLED_GATEWAY = "/run/current-system/sw/bin/gh-gw"
+# The start of the gh-gw push form a denial names; a push gh-gw cannot make is left to the user without it.
+GATEWAY_PUSH_HINT = "gh-gw git push --repo"
+
+
+def pin_gateway(monkeypatch: pytest.MonkeyPatch, *, installed: bool) -> None:
+    """Make the PATH lookup find gh-gw or not, and leave every other lookup to the real PATH.
+
+    Patching the lookup rather than `gateway_installed` keeps the hook's own check under test.
+    """
+    found = INSTALLED_GATEWAY if installed else None
+    monkeypatch.setattr(
+        shutil,
+        "which",
+        lambda name, *args, **kwargs: found if name == GATEWAY else FIND_PROGRAM(name, *args, **kwargs),
+    )
 
 
 @pytest.fixture
-def gateway(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Pin the PATH lookup for gh-gw to present, as on a host that runs the GitHub Gateway.
+def installed_gateway(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin gh-gw to installed, as on a host that runs the GitHub Gateway.
 
     The real lookup depends on the host: developer machines have gh-gw and CI runners do not, so the denial
     tests would pass on one and fail on the other. The tests without gh-gw pin it to absent the same way.
     """
-    monkeypatch.setattr(github_push, "gateway_installed", lambda: True)
+    pin_gateway(monkeypatch, installed=True)
 
 
 RESOLVE = 'mutation{resolveReviewThread(input:{threadId:"PRRT_kwDOVVcfb863Y9LM"}){thread{id}}}'
@@ -226,7 +243,7 @@ def test_a_github_push_gh_gw_cannot_make_is_left_to_the_user(command: str) -> No
     init_with_origin()
     result = git_verdict(command)
     assert result.decision == "deny"
-    assert "gh-gw git push --repo" not in result.reason
+    assert GATEWAY_PUSH_HINT not in result.reason
     assert "user" in result.reason
 
 
@@ -301,10 +318,18 @@ def test_a_url_rewritten_onto_github_is_a_github_push() -> None:
     assert "--repo furedea/dotfiles" in git_verdict("git push gh:dotfiles feat/x").reason
 
 
-@pytest.mark.parametrize("command", ["git push --del origin feat/x", "git push --mir origin", "git push --pru origin"])
+@pytest.mark.parametrize(
+    "command",
+    ["git push --del origin feat/x", "git push --mir origin", "git push --pru origin", "git push --tag origin"],
+)
 def test_an_abbreviated_long_option_counts_as_the_option_it_spells(command: str) -> None:
     init_with_origin()
-    assert "user" in git_verdict(command).reason
+    reason = git_verdict(command).reason
+    assert GATEWAY_PUSH_HINT not in reason
+    assert "user" in reason
+    # The push module also reads the abbreviation itself, whoever calls it.
+    direct = sys.modules["github_push"].gateway_reason(tuple(command.split()[2:]), ())
+    assert GATEWAY_PUSH_HINT not in direct
 
 
 def test_a_short_bundle_ending_in_a_push_option_takes_the_next_argument_as_its_value() -> None:
@@ -316,12 +341,12 @@ def test_a_short_bundle_ending_in_a_push_option_takes_the_next_argument_as_its_v
 def test_without_gh_gw_a_gh_write_asks_instead_of_naming_a_command_that_cannot_run(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(github_push, "gateway_installed", lambda: False)
+    pin_gateway(monkeypatch, installed=False)
     assert verdict("gh pr comment 1 -R furedea/agent-config -b ok").decision == "ask"
 
 
 def test_without_gh_gw_a_github_push_keeps_the_usual_rules(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(github_push, "gateway_installed", lambda: False)
+    pin_gateway(monkeypatch, installed=False)
     init_with_origin()
     assert git_verdict("git push origin feat/x").decision == "allow"
 
@@ -352,5 +377,5 @@ def test_a_merge_is_left_to_the_providers_approval_prompt() -> None:
 def test_a_push_refspec_configured_for_the_remote_counts_as_the_push_refspecs() -> None:
     init_with_origin()
     subprocess.run(["git", "config", "remote.origin.push", "refs/heads/feat/x:refs/heads/other"], check=True)
-    assert "gh-gw git push --repo" not in git_verdict("git push origin").reason
-    assert "gh-gw git push --repo" not in git_verdict("git push").reason
+    assert GATEWAY_PUSH_HINT not in git_verdict("git push origin").reason
+    assert GATEWAY_PUSH_HINT not in git_verdict("git push").reason

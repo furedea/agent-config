@@ -18,6 +18,12 @@ GITHUB_HOSTS = frozenset({"github.com", "ssh.github.com"})
 REPO_OPTION = "--repo"
 REPOSITORY_PLACEHOLDER = "<owner>/<name>"
 BRANCH_PLACEHOLDER = "<branch>"
+# The long options of git push, as `git push -h` lists them, so an abbreviation reads as git reads it.
+PUSH_LONG_OPTIONS = frozenset(
+    "--all --atomic --branches --delete --dry-run --exec --follow-tags --force --force-if-includes "
+    "--force-with-lease --ipv4 --ipv6 --mirror --no-verify --porcelain --progress --prune --push-option --quiet "
+    "--receive-pack --recurse-submodules --repo --set-upstream --signed --tags --thin --verbose --verify".split()
+)
 # The push options that read the next argument as their value, as `git push -h` lists them.
 VALUED_PUSH_OPTIONS = frozenset(
     {"-o", "--push-option", REPO_OPTION, "--receive-pack", "--exec", "--recurse-submodules"}
@@ -114,12 +120,21 @@ def _ends_in_push_option(argument: str) -> bool:
 
 
 def _flags(arguments: tuple[str, ...]) -> set[str]:
-    """The options a push gives; a short bundle such as `-qd` counts as each of its letters, so it hides no `-d`."""
-    flags = {argument.split("=", 1)[0] for argument in arguments if argument.startswith("--")}
+    """The options a push gives, each long one under its full name.
+
+    A short bundle such as `-qd` counts as each of its letters, so it hides no `-d`.
+    """
+    flags = {_spelled_out(argument.split("=", 1)[0]) for argument in arguments if argument.startswith("--")}
     for argument in arguments:
         if bundle := SHORT_FLAGS.fullmatch(argument.split("=", 1)[0]):
             flags |= {f"-{letter}" for letter in bundle["letters"].partition(PUSH_OPTION_LETTER)[0]}
     return flags
+
+
+def _spelled_out(option: str) -> str:
+    """A long option under its full name when it abbreviates exactly one push option, as git reads it."""
+    matches = [name for name in PUSH_LONG_OPTIONS if name.startswith(option)]
+    return matches[0] if option not in PUSH_LONG_OPTIONS and len(matches) == 1 else option
 
 
 def _pushes_one_branch(refspecs: list[str], globals_: tuple[str, ...]) -> bool:

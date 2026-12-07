@@ -25,14 +25,11 @@ OPTION_VERBS = frozenset({*DANGEROUS_OPTIONS, "push", "restore"})
 """Verbs whose verdict depends on their arguments, so a run-time argument can hide a destructive form."""
 SUBCOMMAND_VERBS = {"worktree": {"remove"}, "reflog": set()}
 """Verbs judged by a subcommand, mapped to the subcommands whose verdict also depends on their arguments."""
-LONG_OPTIONS = {
+LONG_OPTIONS = {"push": github_push.PUSH_LONG_OPTIONS} | {
     verb: frozenset(names.split())
     for verb, names in {
         "reset": "--auto-advance --hard --intent-to-add --inter-hunk-context --keep --merge --mixed --no-refresh "
         "--patch --pathspec-file-nul --pathspec-from-file --quiet --recurse-submodules --refresh --soft --unified",
-        "push": "--all --atomic --branches --delete --dry-run --exec --follow-tags --force --force-if-includes "
-        "--force-with-lease --ipv4 --ipv6 --mirror --no-verify --porcelain --progress --prune --push-option --quiet "
-        "--receive-pack --recurse-submodules --repo --set-upstream --signed --tags --thin --verbose --verify",
         "checkout": "--auto-advance --conflict --detach --force --guess --ignore-other-worktrees "
         "--ignore-skip-worktree-bits --inter-hunk-context --merge --orphan --ours --overlay --overwrite-ignore "
         "--patch --pathspec-file-nul --pathspec-from-file --progress --quiet --recurse-submodules --theirs --track "

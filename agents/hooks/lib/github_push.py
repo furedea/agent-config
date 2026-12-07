@@ -19,7 +19,9 @@ REPO_OPTION = "--repo"
 REPOSITORY_PLACEHOLDER = "<owner>/<name>"
 BRANCH_PLACEHOLDER = "<branch>"
 # The push options that read the next argument as their value, as `git push -h` lists them.
-VALUED_PUSH_OPTIONS = frozenset({"-o", "--push-option", REPO_OPTION, "--receive-pack", "--exec"})
+VALUED_PUSH_OPTIONS = frozenset(
+    {"-o", "--push-option", REPO_OPTION, "--receive-pack", "--exec", "--recurse-submodules"}
+)
 # Forms that push something other than one branch to its own name: deletions, tags, and whole sets of refs.
 UNBRANCHED_FLAGS = frozenset(
     {"-d", "--delete", "--prune", "--tags", "--follow-tags", "--all", "--branches", "--mirror"}

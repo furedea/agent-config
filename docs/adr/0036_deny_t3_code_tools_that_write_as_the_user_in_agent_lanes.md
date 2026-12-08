@@ -24,6 +24,10 @@ T3 Code", because the guarantee has to sit in settings and code, not in a senten
     `preview_type`, `preview_press`, `preview_select`, `preview_drag`, `preview_upload`, `preview_evaluate`,
     `preview_dialog`), because the preview browser may hold the user's login and could reach GitHub as the user around
     the denied tools. Reads, watching, linking, notification, and the viewing preview tools stay allowed.
+- The MCP server tools `t3_mcp_server_update` and `t3_mcp_servers_read` are denied with the changes to T3 itself and
+    secrets. MCP servers run outside every provider's sandbox, so a lane that can add or change one can run any program
+    outside its sandbox. The read hides only stored secrets and returns other `env`, `args`, `url`, and `headers` values
+    as written, which may hold tokens.
 - Claude's `permissions.deny` lists the denied tools as `mcp__t3-code__<tool>`; a test keeps the two equal.
 - `agents/antigravity/settings.json` is the single source of Antigravity's permissions. Its `permissions.deny` lists
     the same tools as `mcp(t3-code/<tool>)`, the `mcp(<server>/<tool>)` rule form of Antigravity CLI 1.5.21, in the

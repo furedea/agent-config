@@ -260,7 +260,8 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     every unix-socket `connect` and has no permission kind that grants one, and an MCP front end
     started outside the sandbox would run `git push` and `repo fetch` in repositories the sandbox
     cannot read. Its `gh` keeps public reads with the read-only token, through the sandbox proxy that
-    passes only the `read_url` hosts (`api.github.com` and the Actions log host); the `agy` wrapper in
+    passes only the `read_url` hosts (`api.github.com` and the Actions log host), which Antigravity's
+    own `read_url_content` tool can also fetch without a prompt; the `agy` wrapper in
     dotfiles supplies its `GH_CONFIG_DIR`. See the
     [#291 record](https://github.com/furedea/agent-config/issues/291#issuecomment-7512724812).
 - `agent-browser` and `agent-desktop` run outside the sandbox, and their listed forms run without

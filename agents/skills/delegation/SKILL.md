@@ -42,7 +42,7 @@ this skill names only the operations.
 | --------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Start     | Create the recipient session, in a new task worktree on the lane's branch for an implementation, and send its first message |
 | Prompt    | Send a literal message to a session this session started                                                                    |
-| Wait      | Block in the background until the recipient's turn ends, its run fails, or it waits for the user's answer                   |
+| Wait      | Block until the recipient's turn ends or its run fails, noticing when it waits for the user's answer                        |
 | Read      | Retrieve the recipient's state and latest reply                                                                             |
 | Close     | End the recipient session and the terminal layout created only for it, where the transport has them                         |
 | Clean up  | Remove merged lane worktrees and branches                                                                                   |
@@ -159,7 +159,7 @@ linked worktree of another repository fetches and rebases there itself, since th
 session cannot write that repository's `.git`. Retain the recipient identity and input revision
 in the originating session.
 
-Right after Start, Wait in the background for the end of the recipient's turn. Treat the end of
+Right after Start, Wait for the end of the recipient's turn. Treat the end of
 its turn as its final report; the recipient therefore waits for CI in the foreground and does not
 end its turn before CI finishes
 ([Wait for CI](../development-cycle/references/delivery.md#wait-for-ci)). Do not relay or answer
@@ -169,10 +169,10 @@ describes.
 
 When the Wait returns at the end of the turn, Read the reply. For an implementation, check for
 `LANE-READY`, check the PR state, and report to the user. Treat `LANE-BLOCKED` and its reason
-as incomplete work. When the Wait returns for another reason, such as a timeout, a failed run,
-or a pending answer, follow the reference to tell them apart: keep waiting while the recipient
-still works or waits for the user, and report a failed or stopped run to the user instead of
-restarting it.
+as incomplete work. When the Wait returns for another reason, such as a failed run, a pending
+answer, or a held queue, follow the reference to tell them apart: keep waiting while the
+recipient still works or waits for the user, and report a failed or stopped run or a held queue
+to the user instead of restarting it.
 Successful submission or a settled session state does not prove that the assigned task is
 complete; read the response and compare it with the requested outcome.
 

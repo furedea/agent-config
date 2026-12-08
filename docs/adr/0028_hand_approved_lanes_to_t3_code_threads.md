@@ -26,8 +26,9 @@ human already watches on the desktop and phone, where they also answer a lane's 
 lane keeps the hooks, guard and sandbox of a terminal session and the workflow stays in this repository's skills.
 
 - A lane is started with `t3 thread start` and an explicit provider, in a worktree T3 creates for the lane's branch;
-    the parent polls `t3 thread show` as `references/t3.md` describes and reads the reply. A lane that needs an
-    answer goes to the human in T3; the parent never answers it.
+    the parent waits for the run with T3's `t3_thread_wait` MCP tool, which returns as soon as the run ends instead
+    of at the next poll and starts or steers nothing, and reads the reply with `t3 thread show`, as
+    `references/t3.md` describes. A lane that needs an answer goes to the human in T3; the parent never answers it.
 - Only `t3 thread *` runs outside the sandbox, because the T3 CLI writes T3's state under the home directory. Other
     `t3` subcommands stay sandboxed and ask.
 - The command guard admits only the Claude and Codex provider instances, by name, and refuses an omitted provider, and it

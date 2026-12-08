@@ -169,10 +169,10 @@ describes.
 
 When the Wait returns at the end of the turn, Read the reply. For an implementation, check for
 `LANE-READY`, check the PR state, and report to the user. Treat `LANE-BLOCKED` and its reason
-as incomplete work. When the Wait returns for another reason, such as a timeout, a failed run,
-or a pending answer, follow the reference to tell them apart: keep waiting while the recipient
-still works or waits for the user, and report a failed or stopped run to the user instead of
-restarting it.
+as incomplete work. When the Wait returns for another reason, such as a failed run, a pending
+answer, or a held queue, follow the reference to tell them apart: keep waiting while the
+recipient still works or waits for the user, and report a failed or stopped run or a held queue
+to the user instead of restarting it.
 Successful submission or a settled session state does not prove that the assigned task is
 complete; read the response and compare it with the requested outcome.
 

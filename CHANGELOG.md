@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/furedea/agent-config/compare/v0.9.0...v0.10.0) (2026-12-08)
+
+
+### Features
+
+* **claude:** allow codeload.github.com in the sandbox ([#325](https://github.com/furedea/agent-config/issues/325)) ([02654bc](https://github.com/furedea/agent-config/commit/02654bc00761aaa93b1a916759c6dfd77d28db9b))
+
 ## [0.9.0](https://github.com/furedea/agent-config/compare/v0.8.0...v0.9.0) (2026-12-07)
 
 

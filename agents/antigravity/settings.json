@@ -4,7 +4,9 @@
   "permissions": {
     "allow": [
       "read_file(/nix)",
-      "read_file(/run)"
+      "read_file(/run)",
+      "read_url(api.github.com)",
+      "read_url(results-receiver.actions.githubusercontent.com)"
     ],
     "deny": [
       "read_file(~/.ssh)",

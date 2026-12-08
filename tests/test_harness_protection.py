@@ -139,6 +139,14 @@ def test_gh_runs_inside_the_claude_sandbox_and_reaches_github() -> None:
     assert sandbox["enableWeakerNetworkIsolation"] is True
 
 
+def test_antigravity_gh_reaches_only_the_github_api_and_actions_log_hosts() -> None:
+    allow = antigravity_settings()["permissions"]["allow"]
+    assert [entry for entry in allow if entry.startswith("read_url(")] == [
+        "read_url(api.github.com)",
+        "read_url(results-receiver.actions.githubusercontent.com)",
+    ]
+
+
 def test_the_host_supplies_the_agent_gh_config_directory() -> None:
     assert "GH_CONFIG_DIR" not in claude_settings()["env"]
     assert "GH_CONFIG_DIR" not in codex_config()["shell_environment_policy"]["set"]

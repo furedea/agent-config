@@ -17,6 +17,10 @@
       # python315 build is not in the binary cache and pulls a source build of its test dependencies.
       vulture.command = lib.mkForce (lib.getExe pkgs.python314Packages.vulture);
 
+      # dprint reads a dprint.json it is given as the config of its own directory, and this personal default
+      # names its plugins by URL, which a Nix build cannot download.
+      dprint.excludes = [ "agents/hooks/defaults/dprint.json" ];
+
       # These files were over the limit before treefmt checked every file; splitting them is separate work.
       file-length.excludes = [
         "scripts/bootstrap_server.sh"

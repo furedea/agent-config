@@ -28,23 +28,33 @@ def configured(root: Path) -> str:
 
 
 def _addopts(root: Path) -> list[str]:
-    """The addopts of the first configuration pytest would choose; a pytest.ini is chosen even without a section."""
+    """The addopts of the first configuration pytest would choose, in pytest's own order.
+
+    A pytest.toml or pytest.ini is chosen even without a pytest section; the other files only with one.
+    """
+    for name in ("pytest.toml", ".pytest.toml"):
+        if (root / name).is_file():
+            return _toml_addopts(root / name, ("pytest",)) or []
     for name in ("pytest.ini", ".pytest.ini"):
         if (root / name).is_file():
             return _ini_addopts(root / name, "pytest") or []
-    for found in (_toml_addopts(root / "pyproject.toml"), _ini_addopts(root / "tox.ini", "pytest")):
+    for found in (
+        _toml_addopts(root / "pyproject.toml", ("tool", "pytest")),
+        _ini_addopts(root / "tox.ini", "pytest"),
+    ):
         if found is not None:
             return found
     return _ini_addopts(root / "setup.cfg", "tool:pytest") or []
 
 
-def _toml_addopts(path: Path) -> list[str] | None:
-    """The addopts of a pyproject.toml with a pytest table, or None when it has none."""
+def _toml_addopts(path: Path, keys: tuple[str, ...]) -> list[str] | None:
+    """The addopts of a TOML file with a pytest table at keys, or None when it has none."""
     try:
-        tool = tomllib.loads(path.read_text()).get("tool", {})
+        table: object = tomllib.loads(path.read_text())
     except OSError, tomllib.TOMLDecodeError:
         return None
-    table = tool.get("pytest") if isinstance(tool, dict) else None
+    for key in keys:
+        table = table.get(key) if isinstance(table, dict) else None
     if not isinstance(table, dict):
         return None
     options = table.get("ini_options", table)

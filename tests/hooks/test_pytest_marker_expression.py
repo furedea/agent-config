@@ -16,6 +16,8 @@ options = load_script_module("agents/hooks/lib/pytest_marker_expression.py", "py
         ),
         pytest.param("pyproject.toml", '[tool.pytest.ini_options]\naddopts = ["-m", "not slow"]\n', id="ini list"),
         pytest.param("pyproject.toml", '[tool.pytest]\naddopts = ["-mnot slow"]\n', id="native table"),
+        pytest.param("pytest.toml", '[pytest]\naddopts = ["-m", "not slow"]\n', id="pytest.toml"),
+        pytest.param(".pytest.toml", '[pytest]\naddopts = ["-m", "not slow"]\n', id="hidden pytest.toml"),
         pytest.param("pytest.ini", "[pytest]\naddopts = -m 'not slow'\n", id="pytest.ini"),
         pytest.param("tox.ini", "[pytest]\naddopts = -m 'not slow'\n", id="tox.ini"),
         pytest.param("setup.cfg", "[tool:pytest]\naddopts = -m 'not slow'\n", id="setup.cfg"),
@@ -33,8 +35,9 @@ def test_the_last_marker_option_wins_as_in_pytest(tmp_path: Path) -> None:
     assert options.configured(tmp_path) == "not slow"
 
 
-def test_the_first_configuration_file_pytest_would_read_decides(tmp_path: Path) -> None:
-    (tmp_path / "pytest.ini").write_text("[pytest]\n")
+@pytest.mark.parametrize("chosen", ["pytest.toml", "pytest.ini"])
+def test_the_first_configuration_file_pytest_would_read_decides(tmp_path: Path, chosen: str) -> None:
+    (tmp_path / chosen).write_text("")
     (tmp_path / "pyproject.toml").write_text('[tool.pytest.ini_options]\naddopts = "-m slow"\n')
     assert options.configured(tmp_path) == ""
 

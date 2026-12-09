@@ -46,6 +46,7 @@ def source_in(directory: Path) -> Path:
     return path
 
 
+@pytest.mark.stateful
 def test_shared_rules_run_in_a_checkout_of_a_trusted_owner(
     tmp_path: Path, checkout_of: Callable[..., Path], shared_config: Path, scanned: Path
 ) -> None:
@@ -53,6 +54,7 @@ def test_shared_rules_run_in_a_checkout_of_a_trusted_owner(
     assert configs(scanned) == [str(shared_config)]
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("shared_config")
 def test_shared_rules_do_not_run_in_a_checkout_of_another_owner(
     tmp_path: Path, checkout_of: Callable[..., Path], scanned: Path
@@ -61,6 +63,7 @@ def test_shared_rules_do_not_run_in_a_checkout_of_another_owner(
     assert configs(scanned) == []
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("checkout_of", "shared_config")
 def test_shared_rules_do_not_run_outside_a_repository(tmp_path: Path, scanned: Path) -> None:
     directory = tmp_path / "loose"
@@ -69,6 +72,7 @@ def test_shared_rules_do_not_run_outside_a_repository(tmp_path: Path, scanned: P
     assert configs(scanned) == []
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("shared_config")
 def test_a_projects_own_rules_run_in_a_checkout_of_another_owner(
     tmp_path: Path, checkout_of: Callable[..., Path], scanned: Path
@@ -79,6 +83,7 @@ def test_a_projects_own_rules_run_in_a_checkout_of_another_owner(
     assert configs(scanned) == [str(directory / "sgconfig.yml")]
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("shared_config")
 def test_an_unreadable_trusted_owners_file_keeps_the_shared_rules_off(
     tmp_path: Path, checkout_of: Callable[..., Path], scanned: Path, monkeypatch: pytest.MonkeyPatch
@@ -91,6 +96,7 @@ def test_an_unreadable_trusted_owners_file_keeps_the_shared_rules_off(
     assert configs(scanned) == []
 
 
+@pytest.mark.stateful
 def test_shared_rules_ask_only_the_owner_not_whether_the_repository_is_a_fork(
     tmp_path: Path,
     checkout_of: Callable[..., Path],

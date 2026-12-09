@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from tests.runtime import REPO_ROOT, CliRunner
 
-pytestmark = pytest.mark.usefixtures("harness")
+pytestmark = [pytest.mark.usefixtures("harness"), pytest.mark.stateful]
 
 SCRIPT = "agents/pi/hooks/hook_adapter.py"
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))

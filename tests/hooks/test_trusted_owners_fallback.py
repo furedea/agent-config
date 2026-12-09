@@ -135,6 +135,7 @@ def trusted_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **overrides:
     monkeypatch.setenv("AGENT_TRUSTED_OWNERS", str(path))
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_failed_fork_lookup_loses_the_project_rules(origin: SetOrigin, gh: AnswerGh) -> None:
     origin("https://github.com/furedea/agent-config.git")
@@ -142,6 +143,7 @@ def test_a_failed_fork_lookup_loses_the_project_rules(origin: SetOrigin, gh: Ans
     assert is_ignored()
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_failed_fork_lookup_is_asked_again_next_time(origin: SetOrigin, gh: AnswerGh) -> None:
     origin("https://github.com/furedea/agent-config.git")
@@ -152,6 +154,7 @@ def test_a_failed_fork_lookup_is_asked_again_next_time(origin: SetOrigin, gh: An
     assert len(calls.read_text().splitlines()) == 2
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_without_gh_a_public_repository_is_asked_unauthenticated(origin: SetOrigin, api: PublicApi) -> None:
     origin("https://github.com/furedea/agent-config.git")
@@ -164,6 +167,7 @@ def test_without_gh_a_public_repository_is_asked_unauthenticated(origin: SetOrig
     assert timeout is not None and 0 < timeout <= 10
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_without_gh_a_public_fork_loses_the_project_rules(origin: SetOrigin, api: PublicApi) -> None:
     origin("https://github.com/furedea/agent-config.git")
@@ -171,6 +175,7 @@ def test_without_gh_a_public_fork_loses_the_project_rules(origin: SetOrigin, api
     assert is_ignored()
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_the_public_answer_is_remembered_like_gh_answers(origin: SetOrigin, api: PublicApi) -> None:
     origin("https://github.com/furedea/agent-config.git")
@@ -181,6 +186,7 @@ def test_the_public_answer_is_remembered_like_gh_answers(origin: SetOrigin, api:
     assert len(api.requests) == 1
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_gh_is_asked_first_and_the_api_is_left_alone(origin: SetOrigin, gh: AnswerGh, api: PublicApi) -> None:
     origin("https://github.com/furedea/agent-config.git")
@@ -189,6 +195,7 @@ def test_gh_is_asked_first_and_the_api_is_left_alone(origin: SetOrigin, gh: Answ
     assert api.requests == []
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_declared_repository_is_answered_without_asking_gh_or_the_network(
     origin: SetOrigin, gh: AnswerGh, api: PublicApi, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -201,6 +208,7 @@ def test_a_declared_repository_is_answered_without_asking_gh_or_the_network(
     assert api.requests == []
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "failure",
     [
@@ -224,6 +232,7 @@ def test_a_failed_public_lookup_of_any_kind_is_no_answer_and_never_raises(
     assert is_ignored()
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_slow_public_answer_is_cut_off_by_one_deadline_for_the_whole_exchange(
     origin: SetOrigin, api: PublicApi, monkeypatch: pytest.MonkeyPatch
@@ -235,6 +244,7 @@ def test_a_slow_public_answer_is_cut_off_by_one_deadline_for_the_whole_exchange(
     assert is_ignored()
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_public_answer_over_the_size_limit_is_no_answer(origin: SetOrigin, api: PublicApi) -> None:
     origin("git@github.com:furedea/private-tool.git")
@@ -248,6 +258,7 @@ def test_the_public_lookup_never_follows_a_redirect() -> None:
     assert any(isinstance(handler, urllib.request.HTTPErrorProcessor) for handler in handlers)
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_fork_notice_does_not_ask_to_add_an_owner_that_is_already_trusted(origin: SetOrigin, api: PublicApi) -> None:
     origin("https://github.com/furedea/agent-config.git")
@@ -258,6 +269,7 @@ def test_a_fork_notice_does_not_ask_to_add_an_owner_that_is_already_trusted(orig
     assert "trusted_owners.json" in text
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("body", ["", "not json", "[]", "{}", '{"fork": "false"}', '{"fork": null}', '{"fork": 0}'])
 @pytest.mark.usefixtures("project")
 def test_an_unusable_public_answer_is_not_trusted_unless_declared(
@@ -274,6 +286,7 @@ def test_an_unusable_public_answer_is_not_trusted_unless_declared(
     assert not is_ignored()
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_the_shipped_declaration_covers_swe_conform_on_a_host_without_gh_or_a_public_answer(
     origin: SetOrigin, api: PublicApi
@@ -283,6 +296,7 @@ def test_the_shipped_declaration_covers_swe_conform_on_a_host_without_gh_or_a_pu
     assert not is_ignored()
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_repository_that_is_not_declared_stays_ignored_and_the_notice_names_each_failed_source(
     origin: SetOrigin, api: PublicApi
@@ -298,6 +312,7 @@ def test_a_repository_that_is_not_declared_stays_ignored_and_the_notice_names_ea
     assert "agent-config" in text
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_the_declaration_matches_case_insensitively_and_by_exact_name(
     origin: SetOrigin, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -307,6 +322,7 @@ def test_the_declaration_matches_case_insensitively_and_by_exact_name(
     assert not is_ignored()
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_declared_name_does_not_cover_a_different_repository(
     origin: SetOrigin, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -316,6 +332,7 @@ def test_a_declared_name_does_not_cover_a_different_repository(
     assert is_ignored()
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_declared_repository_of_an_untrusted_owner_stays_untrusted(
     origin: SetOrigin,
@@ -329,6 +346,7 @@ def test_a_declared_repository_of_an_untrusted_owner_stays_untrusted(
     assert api.requests == []
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_declaration_is_not_needed_when_forks_are_not_excluded(
     origin: SetOrigin, api: PublicApi, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -339,6 +357,7 @@ def test_a_declaration_is_not_needed_when_forks_are_not_excluded(
     assert api.requests == []
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_declaration_is_not_written_to_the_cache(
     origin: SetOrigin, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -350,6 +369,7 @@ def test_a_declaration_is_not_written_to_the_cache(
     assert is_ignored()
 
 
+@pytest.mark.stateful
 def test_a_project_cannot_widen_the_declaration(project: Path, origin: SetOrigin) -> None:
     origin("git@github.com:furedea/private-tool.git")
     (project / ".agents/hooks/rules/trusted_owners.json").write_text(

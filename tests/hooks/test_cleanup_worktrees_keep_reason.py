@@ -7,6 +7,8 @@ import cleanup_worktrees
 import pytest
 from tests.hooks.cleanup_worktrees_runtime import cleanup, git, task_worktree
 
+pytestmark = pytest.mark.stateful
+
 
 def merged_lane(primary: Path, merged: dict[str, str], branch: str = "feat/done") -> Path:
     path = task_worktree(primary, branch)

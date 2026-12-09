@@ -113,6 +113,7 @@ def hooks() -> Hooks:
     return Hooks()
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("isolated_project")
 def test_every_skill_command_gets_the_verdict_its_expectation_names(hooks: Hooks) -> None:
     mismatches = [

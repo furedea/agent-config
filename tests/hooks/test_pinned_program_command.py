@@ -42,6 +42,7 @@ def installed_path(program: Path) -> None:
 pytestmark = pytest.mark.usefixtures("isolated_project", "global_pin")
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -56,6 +57,7 @@ def test_a_listed_form_by_the_pinned_absolute_path_runs_without_a_prompt(command
     assert verdict(command) == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -77,6 +79,7 @@ def test_the_bare_name_other_paths_and_unlisted_forms_ask(command: str) -> None:
     assert verdict(command) == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -100,6 +103,7 @@ def test_an_assignment_or_wrapper_before_the_program_asks(command: str) -> None:
     assert verdict(command) == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -127,6 +131,7 @@ def test_another_statement_a_pipe_a_redirect_or_a_shell_asks(command: str) -> No
     assert verdict(command) == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -150,31 +155,37 @@ def test_an_expansion_in_any_word_asks(command: str) -> None:
     assert verdict(command) == "ask"
 
 
+@pytest.mark.stateful
 def test_single_quoted_text_is_literal() -> None:
     assert verdict("@fleetctl run --target web-1 --note 'costs $5 and $(id) and *'") == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("quoted", ["'--extra'", '"--extra"', "\\--extra"])
 def test_a_quoted_option_that_could_hide_from_the_listing_asks(quoted: str) -> None:
     assert verdict(f"@fleetctl status {quoted}") == "ask"
 
 
+@pytest.mark.stateful
 def test_a_missing_file_asks(program: Path) -> None:
     program.unlink()
     assert verdict("@fleetctl ping") == "ask"
 
 
+@pytest.mark.stateful
 def test_a_file_that_is_not_executable_asks(program: Path) -> None:
     program.chmod(0o644)
     assert verdict("@fleetctl ping") == "ask"
 
 
+@pytest.mark.stateful
 def test_a_directory_in_place_of_the_file_asks(program: Path) -> None:
     program.unlink()
     program.mkdir()
     assert verdict("@fleetctl ping") == "ask"
 
 
+@pytest.mark.stateful
 def test_a_shadow_earlier_on_path_cannot_change_what_the_absolute_path_runs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -187,17 +198,20 @@ def test_a_shadow_earlier_on_path_cannot_change_what_the_absolute_path_runs(
     assert verdict("@fleetctl ping") == "allow"
 
 
+@pytest.mark.stateful
 def test_a_program_without_a_pinned_rule_is_left_to_the_other_rules() -> None:
     assert verdict("fleetctl-other ping") == "allow"
     assert verdict("git status") == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("program")
 def test_the_pin_does_not_run_for_the_forbidden_guard() -> None:
     assert verdict("@fleetctl ping", "forbidden") == "allow"
     assert verdict("@fleetctl ping && git add .", "forbidden") == "deny"
 
 
+@pytest.mark.stateful
 def test_removing_the_pin_changes_the_verdict(program: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Fails if program_path enforcement is dropped: the same rule without the pin lets the bare name through."""
     unpinned = {key: value for key, value in pinned_rule(str(program)).items() if key != "program_path"}
@@ -239,6 +253,7 @@ def test_an_invalid_program_path_is_rejected(tmp_path: Path, change: dict) -> No
         policy.load_rules(path)
 
 
+@pytest.mark.stateful
 def test_a_valid_program_path_is_accepted(tmp_path: Path) -> None:
     path = write_rules(tmp_path / "rules.json", [pinned_rule("/usr/local/bin/fleetctl")])
     assert policy.pinned_programs(policy.load_rules(path)) == {"fleetctl": "/usr/local/bin/fleetctl"}
@@ -250,11 +265,13 @@ def test_a_program_path_without_a_program_list_is_rejected(tmp_path: Path) -> No
         policy.load_rules(write_rules(tmp_path / "rules.json", [rule]))
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("word", ["=fleetctl", '"=fleetctl"', "'=fleetctl'"])
 def test_a_zsh_equals_expansion_of_the_program_name_asks(word: str) -> None:
     assert verdict(f"{word} ping") == "ask"
 
 
+@pytest.mark.stateful
 def test_the_equals_expansion_of_a_pinned_program_whose_file_is_missing_still_asks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -265,6 +282,7 @@ def test_the_equals_expansion_of_a_pinned_program_whose_file_is_missing_still_as
     assert verdict("true") == "ask"
 
 
+@pytest.mark.stateful
 def test_an_equals_word_anywhere_in_the_line_asks() -> None:
     assert verdict("@fleetctl status --target =web") == "ask"
     assert verdict("@fleetctl run --target web-1 --note 'a =b'") == "allow"
@@ -288,6 +306,7 @@ def pinned_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return git
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "arguments",
     [

@@ -9,6 +9,8 @@ import pytest
 
 from tests.runtime import CliRunner
 
+pytestmark = pytest.mark.stateful
+
 ADAPTER_FILE = "hook_adapter.py"
 ANTIGRAVITY = ".gemini/config/hooks"
 BLOCKING_ADAPTERS = (".codex/hooks", ".devin/hooks", ".hermes/hooks", ".pi/hooks")

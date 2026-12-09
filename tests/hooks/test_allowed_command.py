@@ -5,7 +5,7 @@ from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 literal_words = load_script_module("agents/hooks/lib/literal_words.py", "literal_words")
-pytestmark = pytest.mark.usefixtures("isolated_project")
+pytestmark = [pytest.mark.usefixtures("isolated_project"), pytest.mark.stateful]
 # Line shapes that ask for a curl form but not for a GitHub read, which runs in any shape.
 GH_READ_FORMS = frozenset(
     {

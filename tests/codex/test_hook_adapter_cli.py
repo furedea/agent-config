@@ -46,6 +46,7 @@ def patch_payload(*paths: str) -> dict:
     }
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("field", ["patch", "input", "command"])
 @pytest.mark.usefixtures("harness")
 def test_patch_carrier_fields_resolve_the_same_targets(run_cli: CliRunner, field: str) -> None:
@@ -127,6 +128,7 @@ def test_missing_policy_fails_closed(
     assert "BLOCKED" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "mode,payload,blocked_path",
     [
@@ -154,6 +156,7 @@ def test_secret_paths(run_in_process: CliRunner, mode: str, payload: dict, block
         assert result.stdout == result.stderr == ""
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command,secret,blocked_path",
     [
@@ -194,6 +197,7 @@ def test_globs_are_judged_by_the_files_they_expand_to(
         assert result.stdout == result.stderr == ""
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("present", [True, False])
 @pytest.mark.usefixtures("harness")
 def test_home_globs_expand_against_the_home_directory(run_in_process: CliRunner, present: bool) -> None:
@@ -204,6 +208,7 @@ def test_home_globs_expand_against_the_home_directory(run_in_process: CliRunner,
     assert result.returncode == (2 if present else 0)
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("harness")
 @pytest.mark.parametrize("command", ["cat ~no-such-user-for-agent-config/.ssh/*", "cat ~/.ssh/id_rsa ~*/x"])
 def test_a_glob_of_an_unknown_home_directory_needs_review(run_in_process: CliRunner, command: str) -> None:
@@ -218,6 +223,7 @@ def fill(directory: Path, count: int) -> None:
         (directory / f"file{index}.txt").touch()
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("harness")
 def test_a_glob_walking_too_many_entries_needs_review(run_in_process: CliRunner, isolated_project: Path) -> None:
     fill(isolated_project / "data", 10001)
@@ -226,6 +232,7 @@ def test_a_glob_walking_too_many_entries_needs_review(run_in_process: CliRunner,
     assert "review" in result.stderr.lower()
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("directory", ["node_modules/package", "target", "venv"])
 @pytest.mark.usefixtures("harness")
 def test_a_recursive_glob_reads_dependency_directories(
@@ -238,6 +245,7 @@ def test_a_recursive_glob_reads_dependency_directories(
     assert "private.key" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("variable", ["$HOME", "${HOME}"])
 @pytest.mark.usefixtures("harness")
 def test_home_variable_globs_expand_against_the_home_directory(run_in_process: CliRunner, variable: str) -> None:
@@ -249,6 +257,7 @@ def test_home_variable_globs_expand_against_the_home_directory(run_in_process: C
     assert result.returncode == 2
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("harness")
 def test_brace_expansions_beyond_the_limit_need_review(run_in_process: CliRunner) -> None:
     command = "cat {" + ",".join(f"safe{index}" for index in range(256)) + ",.env}"
@@ -257,6 +266,7 @@ def test_brace_expansions_beyond_the_limit_need_review(run_in_process: CliRunner
     assert "review" in result.stderr.lower()
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("command", ['cd "$DIR" && cat *.json', "cd - && cat .*", "cat $DIR/*.json"])
 @pytest.mark.usefixtures("harness")
 def test_globs_in_an_unknown_directory_need_review(run_in_process: CliRunner, command: str) -> None:
@@ -265,6 +275,7 @@ def test_globs_in_an_unknown_directory_need_review(run_in_process: CliRunner, co
     assert "review" in result.stderr.lower()
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("harness")
 def test_an_unknown_directory_does_not_matter_without_a_glob(run_in_process: CliRunner) -> None:
     result = run_in_process(
@@ -273,6 +284,7 @@ def test_an_unknown_directory_does_not_matter_without_a_glob(run_in_process: Cli
     assert result.returncode == 0
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("field", ["command", "cmd"])
 @pytest.mark.usefixtures("harness")
 def test_heredoc_denial_omits_the_body(run_in_process: CliRunner, field: str) -> None:
@@ -286,6 +298,7 @@ def test_heredoc_denial_omits_the_body(run_in_process: CliRunner, field: str) ->
     assert len(result.stderr) < 500
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("harness")
 def test_long_command_denial_has_a_bounded_preview(run_in_process: CliRunner) -> None:
     command = "echo " + "x" * 1000 + " $'uninspectable'"
@@ -297,6 +310,7 @@ def test_long_command_denial_has_a_bounded_preview(run_in_process: CliRunner) ->
     assert len(result.stderr) < 500
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("field", ["command", "cmd"])
 @pytest.mark.parametrize("command,blocked", [("git reset --hard", True), ("git status", False)])
 def test_shell_payload_fields(run_in_process: CliRunner, field: str, command: str, blocked: bool) -> None:
@@ -308,6 +322,7 @@ def test_shell_payload_fields(run_in_process: CliRunner, field: str, command: st
         assert result.stdout == result.stderr == ""
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("fail", [True, False])
 def test_lint_resolves_payload_cwd_and_suppresses_noise(
     run_in_process: CliRunner, tmp_path: Path, executable: StubWriter, fail: bool
@@ -340,6 +355,7 @@ def test_lint_resolves_payload_cwd_and_suppresses_noise(
     assert "environment noise" not in result.stdout
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "mode,text,blocked",
     [
@@ -374,6 +390,7 @@ def test_content_translation(run_in_process: CliRunner, mode: str, text: str, bl
         assert result.stdout == ""
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("harness")
 def test_a_new_suppression_is_denied_in_codex_since_its_hooks_cannot_ask(run_in_process: CliRunner) -> None:
     body = "*** Begin Patch\n*** Update File: src/app.py\n@@\n-x = 1\n+x = 1  # noqa: E501\n*** End Patch\n"

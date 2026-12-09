@@ -10,6 +10,8 @@ import pytest
 
 from tests.runtime import REPO_ROOT
 
+pytestmark = pytest.mark.stateful
+
 SG_CONFIG = REPO_ROOT / "agents/hooks/lint/sgconfig.yml"
 UNSAFE_WORKFLOW = """\
 on:

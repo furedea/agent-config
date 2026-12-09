@@ -163,6 +163,7 @@ def test_a_roots_override_replaces_the_declared_roots(run_in_process: CliRunner)
     assert result.returncode == 0
 
 
+@pytest.mark.stateful
 def test_harness_denial_records_metadata(run_cli: CliRunner, isolated_project: Path) -> None:
     result = run_cli(
         SCRIPT,
@@ -193,6 +194,7 @@ def stage(project: Path, *names: str) -> None:
     subprocess.run(["git", "add", "--", *names], cwd=project, check=True, capture_output=True)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "name,blocked",
     [
@@ -246,6 +248,7 @@ def test_staged_filename_policy(run_in_process: CliRunner, git_project: Path, na
         assert result.stdout == result.stderr == ""
 
 
+@pytest.mark.stateful
 def test_commit_reports_all_sensitive_files(run_cli: CliRunner, git_project: Path) -> None:
     stage(git_project, ".env", "secrets")
     result = run_cli(SCRIPT, "commit", payload={"tool_input": {"command": "git commit"}})
@@ -253,6 +256,7 @@ def test_commit_reports_all_sensitive_files(run_cli: CliRunner, git_project: Pat
     assert ".env" in result.stderr and "secrets" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("command", ["git status", "echo hello", "echo commit", "git commit"])
 def test_no_relevant_staged_commit(run_in_process: CliRunner, git_project: Path, command: str) -> None:
     if command != "git commit":
@@ -271,6 +275,7 @@ def nested_project(git_project: Path) -> Path:
     return nested
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -294,6 +299,7 @@ def test_commits_in_another_repository_check_its_staged_files(
     assert ".env" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     ["(cd nested) && git commit", "cd nested || git commit", "(cd nested; git status); cd . && git commit"],
@@ -308,6 +314,7 @@ def test_commits_that_may_run_in_the_starting_repository_check_it(
     assert ".env" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     ["git -C nested commit -m $'fixture'", "cd nested && git commit -m $'fixture'"],
@@ -323,6 +330,7 @@ def test_commits_the_parser_cannot_place_are_left_to_the_user(
     assert "repository" in decision["permissionDecisionReason"]
 
 
+@pytest.mark.stateful
 def test_a_commit_reaching_a_repository_from_outside_any_repository_is_checked(
     run_in_process: CliRunner, isolated_project: Path
 ) -> None:
@@ -336,6 +344,7 @@ def test_a_commit_reaching_a_repository_from_outside_any_repository_is_checked(
     assert result.returncode == 2
 
 
+@pytest.mark.stateful
 def test_git_variables_inside_a_script_the_shell_reads_are_blocked(
     run_in_process: CliRunner, git_project: Path
 ) -> None:
@@ -345,6 +354,7 @@ def test_git_variables_inside_a_script_the_shell_reads_are_blocked(
     assert "repository" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("git_project")
 def test_run_time_configuration_values_do_not_hide_the_repository(run_in_process: CliRunner) -> None:
     command = 'git -c user.name="$NAME" commit -m fixture'
@@ -353,6 +363,7 @@ def test_run_time_configuration_values_do_not_hide_the_repository(run_in_process
     assert result.stdout == result.stderr == ""
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -375,6 +386,7 @@ def test_commits_in_a_repository_known_only_at_run_time_are_blocked(run_in_proce
     assert "repository" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("valid", [True, False])
 def test_commit_policy_override(run_in_process: CliRunner, git_project: Path, valid: bool) -> None:
     stage(git_project, "custom-sensitive.txt")
@@ -391,6 +403,7 @@ def test_commit_policy_override(run_in_process: CliRunner, git_project: Path, va
     assert ("custom fixture rule" if valid else "invalid secret commit policy") in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "rules",
     [
@@ -417,6 +430,7 @@ def test_malformed_commit_filename_rules_fail_closed(
     assert "invalid secret commit policy" in result.stderr
 
 
+@pytest.mark.stateful
 def test_commit_is_checked_in_the_payload_directory_not_the_hook_process_directory(
     run_in_process: CliRunner, git_project: Path, tmp_path_factory: pytest.TempPathFactory
 ) -> None:

@@ -24,6 +24,7 @@ def grep_calls(spy: MockType) -> int:
     return sum(1 for call in spy.call_args_list if Path(str(call.args[0][0])).name == "grep")
 
 
+@pytest.mark.stateful
 def test_asking_the_same_question_again_reuses_greps_answer(mocker: MockerFixture) -> None:
     spy = mocker.spy(subprocess, "run")
     assert policy.any_regex_matches(("^git status$",), "git status")
@@ -31,6 +32,7 @@ def test_asking_the_same_question_again_reuses_greps_answer(mocker: MockerFixtur
     assert grep_calls(spy) == 1
 
 
+@pytest.mark.stateful
 def test_the_grep_a_changed_path_names_answers_instead_of_the_earlier_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -44,6 +46,7 @@ def test_the_grep_a_changed_path_names_answers_instead_of_the_earlier_one(
     assert not policy.any_regex_matches(("^git status$",), "git status")
 
 
+@pytest.mark.stateful
 def test_loading_validates_every_pattern_with_one_grep(mocker: MockerFixture) -> None:
     spy = mocker.spy(subprocess, "run")
     rules = policy.load_rules(ALLOWED_RULES)
@@ -51,6 +54,7 @@ def test_loading_validates_every_pattern_with_one_grep(mocker: MockerFixture) ->
     assert grep_calls(spy) == 1
 
 
+@pytest.mark.stateful
 def test_loading_still_rejects_an_invalid_pattern_among_valid_ones(tmp_path: Path) -> None:
     path = tmp_path / "rules.json"
     rules = [
@@ -62,6 +66,7 @@ def test_loading_still_rejects_an_invalid_pattern_among_valid_ones(tmp_path: Pat
         policy.load_rules(path)
 
 
+@pytest.mark.stateful
 def test_unmatched_commands_are_judged_with_one_grep(mocker: MockerFixture) -> None:
     rules = policy.load_rules(ALLOWED_RULES)
     spy = mocker.spy(subprocess, "run")
@@ -69,6 +74,7 @@ def test_unmatched_commands_are_judged_with_one_grep(mocker: MockerFixture) -> N
     assert grep_calls(spy) == 1
 
 
+@pytest.mark.stateful
 def test_matched_commands_spawn_at_most_one_grep_per_rule(mocker: MockerFixture) -> None:
     rules = policy.load_rules(ALLOWED_RULES)
     spy = mocker.spy(subprocess, "run")
@@ -76,6 +82,7 @@ def test_matched_commands_spawn_at_most_one_grep_per_rule(mocker: MockerFixture)
     assert grep_calls(spy) <= 1 + len(rules)
 
 
+@pytest.mark.stateful
 def test_reason_reports_the_first_matching_rule_in_order() -> None:
     rules = [
         {"patterns": ["^git status$"], "justification": "first"},
@@ -86,6 +93,7 @@ def test_reason_reports_the_first_matching_rule_in_order() -> None:
     assert policy.regex_reason("git push", rules) == ""
 
 
+@pytest.mark.stateful
 def test_trailing_stderr_redirections_stay_ignored() -> None:
     rules = [{"patterns": ["^git status$"], "justification": "status"}]
     assert policy.regex_reason("git status 2>&1", rules) == "status"
@@ -96,6 +104,7 @@ def test_empty_pattern_lists_never_match() -> None:
     assert policy.any_regex_matches((), "anything") is False
 
 
+@pytest.mark.stateful
 def test_only_programs_that_reach_past_the_sandbox_are_governed() -> None:
     rules = policy.load_rules(ALLOWED_RULES)
     assert policy.governed_programs(rules) == {
@@ -117,16 +126,19 @@ def test_an_invalid_program_list_is_rejected(tmp_path: Path) -> None:
         policy.load_rules(path)
 
 
+@pytest.mark.stateful
 def test_rules_judge_the_whole_segment_rather_than_any_single_line() -> None:
     rules = [{"patterns": ["^git status$"], "justification": "status"}]
     assert policy.regex_reason('git commit -m "subject\ngit status\n"', rules) == ""
 
 
+@pytest.mark.stateful
 def test_anchored_rules_match_multi_line_quoted_arguments() -> None:
     rules = [{"patterns": ['^git commit -m "[^"]*"$'], "justification": "commit"}]
     assert policy.regex_reason('git commit -m "subject\n\nCo-Authored-By: X <x@y>"', rules) == "commit"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("grep_directory", ["", "/usr/bin"], ids=["PATH grep", "macOS grep first"])
 def test_a_multi_line_command_is_judged_as_one_line_by_any_grep(
     monkeypatch: pytest.MonkeyPatch, grep_directory: str

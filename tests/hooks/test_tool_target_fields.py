@@ -22,12 +22,14 @@ def notebook_edit(path: str, source: str = "x = 1") -> dict:
     return {"tool_name": "NotebookEdit", "tool_input": {"notebook_path": path, "new_source": source}}
 
 
+@pytest.mark.stateful
 def test_notebook_edit_on_a_harness_file_is_blocked(run_cli: CliRunner) -> None:
     result = run_cli(SCRIPT, "harness", payload=notebook_edit("~/.claude/settings.json"))
     assert result.returncode == 2
     assert "agent harness boundary" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("source,blocked", [(MARKER, True), ("x = 1", False)])
 def test_notebook_edit_source_is_scanned(run_cli: CliRunner, source: str, blocked: bool) -> None:
     result = run_cli(SCRIPT, "write", payload=notebook_edit("analysis.ipynb", source))
@@ -38,6 +40,7 @@ def test_notebook_edit_source_is_scanned(run_cli: CliRunner, source: str, blocke
         assert result.stdout == ""
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("target,blocked", [("secret.txt", True), (".", False)])
 def test_grep_scans_a_single_file_target_only(
     run_cli: CliRunner, isolated_project: Path, target: str, blocked: bool

@@ -133,6 +133,7 @@ def near_witnesses(draw: st.DrawFn, pattern: str, ignore_case: bool) -> str:
     return line
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("pattern", REAL_PATTERNS)
 @pytest.mark.parametrize("ignore_case", [False, True])
 @settings(
@@ -159,6 +160,7 @@ def test_an_uncased_non_ascii_character_is_fine_when_ignoring_case(pattern: str)
     assert matches(pattern, pattern.strip("^$"), ignore_case=True)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("pattern", REAL_PATTERNS)
 def test_a_witness_of_every_forbidden_pattern_is_matched_by_grep(pattern: str) -> None:
     line = witness(pattern)
@@ -166,6 +168,7 @@ def test_a_witness_of_every_forbidden_pattern_is_matched_by_grep(pattern: str) -
     assert command_policy.regex_matches(pattern, line), line
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("pattern", REAL_PATTERNS)
 @pytest.mark.parametrize("ignore_case", [False, True])
 @settings(

@@ -26,6 +26,7 @@ def test_entry_point_is_an_executable_script(name: str) -> None:
     assert path.read_text().startswith("#!/usr/bin/env -S python3"), name
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("name", ENTRY_POINTS)
 def test_entry_point_is_executable_in_the_git_index(name: str) -> None:
     # Nix builds the rendered harness from the Git tree, so the index mode is what ships.

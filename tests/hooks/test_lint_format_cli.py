@@ -81,6 +81,7 @@ def test_real_linter_residuals_reach_post_tool_context(
     assert diagnostic in additional_context(result.stdout)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("kind", ["gha", "js", "json_toml", "lua", "md", "nix", "py", "rs", "sh", "tex", "txt"])
 def test_missing_file_events_are_quiet(run_cli: CliRunner, kind: str) -> None:
     result = run_cli("agents/hooks/lint_format.py", kind, payload={"tool_input": {}})
@@ -88,6 +89,7 @@ def test_missing_file_events_are_quiet(run_cli: CliRunner, kind: str) -> None:
     assert result.stdout == result.stderr == ""
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("arguments,payload,diagnostic", [(["--help"], "", "Usage:"), (["py"], "{", "")])
 def test_invalid_lint_format_invocations_fail(
     run_cli: CliRunner, arguments: list[str], payload: str, diagnostic: str
@@ -97,6 +99,7 @@ def test_invalid_lint_format_invocations_fail(
     assert diagnostic in result.stdout + result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "kind,suffix,tool,phase",
     [
@@ -168,6 +171,7 @@ def test_process_failures_survive_later_successful_steps(
     assert "Error: formatter unavailable at runtime" in context
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "kind,tool,message", [("py", "ruff", "formatter crashed"), ("rs", "rustfmt", "cannot parse source")]
 )
@@ -195,6 +199,7 @@ def test_language_formatter_failure_is_not_hidden(
     assert message in context
 
 
+@pytest.mark.stateful
 def test_multiple_diagnostics_are_one_valid_post_tool_output(
     run_cli: CliRunner, executable: StubWriter, tmp_path: Path
 ) -> None:
@@ -217,6 +222,7 @@ def test_multiple_diagnostics_are_one_valid_post_tool_output(
     assert "F821 second" in row["hookSpecificOutput"]["additionalContext"]
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("status", [0, 1])
 def test_dprint_check_result_controls_notification(
     run_cli: CliRunner, executable: StubWriter, tmp_path: Path, status: int
@@ -243,6 +249,7 @@ def test_dprint_check_result_controls_notification(
         assert result.stdout == ""
 
 
+@pytest.mark.stateful
 def test_chktex_warning_is_visible_even_with_zero_exit(
     run_cli: CliRunner, executable: StubWriter, tmp_path: Path
 ) -> None:

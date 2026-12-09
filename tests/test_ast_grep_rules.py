@@ -66,6 +66,7 @@ def test_every_case_file_belongs_to_a_rule() -> None:
     assert sorted(path.name for path in CASE_DIRECTORY.glob("*.yml") if path.name not in rule_names) == []
 
 
+@pytest.mark.stateful
 def test_ast_grep_accepts_every_valid_case_and_reports_every_invalid_case() -> None:
     executable = shutil.which("ast-grep")
     if executable is None:
@@ -134,6 +135,7 @@ def test_every_file_scoped_rule_has_flagged_and_clean_paths() -> None:
     assert sorted(CLEAN_PATHS) == FILE_SCOPED_RULE_IDS
 
 
+@pytest.mark.stateful
 def test_file_scoped_rules_flag_exactly_the_vaguely_named_paths(tmp_path: Path) -> None:
     executable = require_ast_grep()
     for rule_id in FILE_SCOPED_RULE_IDS:
@@ -156,6 +158,7 @@ def test_file_scoped_rules_flag_exactly_the_vaguely_named_paths(tmp_path: Path) 
     assert flagged == {rule_id: set(FLAGGED_PATHS[rule_id]) for rule_id in FILE_SCOPED_RULE_IDS}, result.stderr
 
 
+@pytest.mark.stateful
 def test_directories_above_the_repository_do_not_change_what_the_hook_flags(
     tmp_path: Path, checkout_of: Callable[[Path], Path]
 ) -> None:
@@ -175,6 +178,7 @@ def test_directories_above_the_repository_do_not_change_what_the_hook_flags(
     ]
 
 
+@pytest.mark.stateful
 def test_a_file_name_that_looks_like_an_option_is_scanned_as_a_path(
     tmp_path: Path, checkout_of: Callable[[Path], Path]
 ) -> None:

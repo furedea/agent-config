@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from tests.runtime import REPO_ROOT, CliRunner
 
-pytestmark = pytest.mark.usefixtures("harness")
+pytestmark = [pytest.mark.usefixtures("harness"), pytest.mark.stateful]
 
 SCRIPT = "agents/hermes/hooks/hook_adapter.py"
 VERIFY = REPO_ROOT / "agents/hooks/verification_session.py"

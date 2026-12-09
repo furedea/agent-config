@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 from tests.runtime import StubWriter, load_script_module
 
+pytestmark = pytest.mark.stateful
+
 lint_format = load_script_module("agents/hooks/lint_format.py", "lint_format_for_static_rules")
 hook_adapter = load_script_module("agents/codex/hooks/hook_adapter.py", "codex_hook_adapter_for_static_rules")
 dsh_adapter = load_script_module("agents/dsh/hooks/hook_adapter.py", "dsh_hook_adapter_for_static_rules")

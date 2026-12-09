@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 from tests.runtime import load_script_module
 
+pytestmark = pytest.mark.stateful
+
 paths = load_script_module("agents/hooks/lib/shell_paths.py", "shell_paths_home_test")
 
 

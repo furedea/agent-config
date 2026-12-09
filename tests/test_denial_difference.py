@@ -68,6 +68,7 @@ def test_a_scoped_rule_ignores_case_in_its_patterns() -> None:
 FORBIDDEN = json.loads((REPO_ROOT / "agents/hooks/rules/forbidden_commands.json").read_text())["rules"]
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("index", range(len(FORBIDDEN)))
 def test_dropping_any_real_rule_is_found(index: int) -> None:
     difference = find_denial_difference([FORBIDDEN[index]], [])

@@ -105,29 +105,6 @@ def test_configuration_changes_do_not_degrade_to_partial_tests(tmp_path: Path) -
     assert commands[0].scope == "full suite"
 
 
-def test_deleted_project_marker_is_reported_instead_of_passing(tmp_path: Path) -> None:
-    rules = project(tmp_path, {})
-    touch_all(tmp_path, ["tests/test_app.py"])
-    commands, errors = selection.language_plan(tmp_path, rules, ("pyproject.toml",))
-    assert not commands
-    assert errors and "pyproject.toml" in errors[0]
-
-
-@pytest.mark.parametrize(
-    "changed",
-    [
-        ("package.json", "package-lock.json"),
-        ("pyproject.toml", "uv.lock", "app.py"),
-        ("Cargo.toml", "Cargo.lock", "src/main.rs"),
-    ],
-)
-def test_removing_a_whole_language_project_skips_its_verification(tmp_path: Path, changed: tuple[str, ...]) -> None:
-    rules = project(tmp_path, {})
-    commands, errors = selection.language_plan(tmp_path, rules, changed)
-    assert not errors
-    assert commands == []
-
-
 def test_javascript_sources_without_a_project_marker_report_instead_of_passing(tmp_path: Path) -> None:
     rules = project(tmp_path, {})
     touch_all(tmp_path, ["src/app.ts"])

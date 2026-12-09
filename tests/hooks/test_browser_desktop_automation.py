@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 from tests.runtime import load_script_module
 
+pytestmark = pytest.mark.stateful
+
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 
 

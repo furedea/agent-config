@@ -10,6 +10,8 @@ from tests.runtime import REPO_ROOT, CliRunner
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
 import session_store
 
+pytestmark = pytest.mark.stateful
+
 SCRIPT = "agents/hooks/verification_session.py"
 
 

@@ -10,6 +10,8 @@ from tests.runtime import REPO_ROOT
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
 import session_store
 
+pytestmark = pytest.mark.stateful
+
 
 @pytest.fixture
 def state(git_project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

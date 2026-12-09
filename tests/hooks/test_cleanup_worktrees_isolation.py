@@ -11,6 +11,8 @@ import pytest_mock
 from tests.hooks.cleanup_worktrees_runtime import branches, cleanup, git, task_worktree
 from tests.runtime import real_git
 
+pytestmark = pytest.mark.stateful
+
 
 @pytest.mark.parametrize("planted", ["commondir", "both"])
 @pytest.mark.usefixtures("merged")

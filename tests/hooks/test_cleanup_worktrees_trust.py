@@ -65,6 +65,7 @@ def record_commands(tmp_path: Path, forbidden: Path) -> Path:
     return marker
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("entry", ["sweep", "caller"])
 @pytest.mark.parametrize(
     "location",
@@ -117,6 +118,7 @@ def test_lane_metadata_cannot_authorize_a_sandbox_writable_primary(
     assert not (tmp_path / "commands").exists()
 
 
+@pytest.mark.stateful
 def test_lane_metadata_can_identify_another_trusted_primary(
     primary: Path, merged: dict[str, str], tmp_path: Path
 ) -> None:
@@ -132,6 +134,7 @@ def test_lane_metadata_can_identify_another_trusted_primary(
     assert branches(other) == {"main"}
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("link", ["repo/lane", "repo"])
 def test_a_symlink_in_a_lane_root_never_selects_a_repository(
     primary: Path, merged: dict[str, str], tmp_path: Path, link: str
@@ -159,6 +162,7 @@ def test_a_symlink_in_a_lane_root_never_selects_a_repository(
     assert done.exists()
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("settings", ["unreadable", "invalid", "invalid-shape"])
 def test_unknown_writable_paths_skip_lane_primaries_but_clean_the_callers_repository(
     primary: Path, merged: dict[str, str], tmp_path: Path, settings: str
@@ -188,6 +192,7 @@ def test_unknown_writable_paths_skip_lane_primaries_but_clean_the_callers_reposi
     assert branches(primary) == {"main"}
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("entry", ["file", "symlink"])
 @pytest.mark.usefixtures("merged")
 def test_a_primary_without_a_real_git_directory_is_never_used(primary: Path, tmp_path: Path, entry: str) -> None:
@@ -206,6 +211,7 @@ def test_a_primary_without_a_real_git_directory_is_never_used(primary: Path, tmp
     assert lane.exists()
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("field", ["gitdir", "lane-git", "commondir"])
 def test_primary_worktree_records_must_point_both_ways_before_any_lane_command(
     primary: Path, merged: dict[str, str], tmp_path: Path, field: str
@@ -223,6 +229,7 @@ def test_primary_worktree_records_must_point_both_ways_before_any_lane_command(
     assert "feat/done" in branches(primary)
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("merged")
 def test_git_removal_is_isolated(primary: Path, tmp_path: Path) -> None:
     lane = task_worktree(primary, "feat/done")
@@ -276,6 +283,7 @@ def test_production_writable_paths_include_all_untrusted_locations(
     assert expected | {path.resolve() for path in expected} <= writable
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("entry", ["sweep", "caller"])
 @pytest.mark.parametrize("location", ["writable/fake", "home/.t3/worktrees/fake/primary-0123456789abcdef"])
 def test_fixture_policy_still_rejects_a_planted_writable_primary(

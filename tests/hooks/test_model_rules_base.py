@@ -9,6 +9,8 @@ from tests.hooks.model_rules_fakes import Tools
 from tests.hooks.model_rules_support import commit_file, edit, install_fakes, register_session, stop
 from tests.runtime import StubWriter
 
+pytestmark = pytest.mark.stateful
+
 
 @pytest.fixture(autouse=True)
 def tools(executable: StubWriter, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Tools:

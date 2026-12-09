@@ -12,6 +12,7 @@ def decide(tool: str, values: dict) -> str:
     return guard.decide({"tool_name": tool, "tool_input": values}).decision
 
 
+@pytest.mark.stateful
 def test_a_patch_that_moves_a_file_into_code_and_adds_a_suppression_asks() -> None:
     patch = (
         "*** Begin Patch\n*** Update File: docs/notes.md\n*** Move to: src/notes.py\n@@\n-x = 1\n"
@@ -20,6 +21,7 @@ def test_a_patch_that_moves_a_file_into_code_and_adds_a_suppression_asks() -> No
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_moving_a_file_whose_existing_markers_take_effect_at_the_destination_asks(tmp_path: Path) -> None:
     source = tmp_path / "notes.md"
     source.write_text("# ast-grep-ignore\nx = 1\n")
@@ -27,6 +29,7 @@ def test_moving_a_file_whose_existing_markers_take_effect_at_the_destination_ask
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_moving_a_code_file_with_its_existing_markers_passes(tmp_path: Path) -> None:
     source = tmp_path / "old.py"
     source.write_text("x = 1  # noqa: E501\n")
@@ -34,6 +37,7 @@ def test_moving_a_code_file_with_its_existing_markers_passes(tmp_path: Path) -> 
     assert decide("apply_patch", {"input": patch}) == "allow"
 
 
+@pytest.mark.stateful
 def test_a_patch_hunk_beside_a_top_marker_asks(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text("# ast-grep-ignore: rule_a\nbad()\n")
@@ -41,6 +45,7 @@ def test_a_patch_hunk_beside_a_top_marker_asks(tmp_path: Path) -> None:
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_patch_to_a_file_without_an_ast_grep_marker_passes(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text("x = 1\nbad()  # noqa: E501\n")
@@ -48,6 +53,7 @@ def test_a_patch_to_a_file_without_an_ast_grep_marker_passes(tmp_path: Path) -> 
     assert decide("apply_patch", {"input": patch}) == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "hunk", ["@@\n+\n bad()", "@@ bad()\n+\n bad()"], ids=["context on the second line", "anchor on the second line"]
 )
@@ -58,6 +64,7 @@ def test_a_patch_hunk_anchored_below_a_top_marker_asks(tmp_path: Path, hunk: str
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_patch_that_removes_the_lines_above_a_marker_asks(tmp_path: Path) -> None:
     """Deleting the first line can move a marker followed by a blank line to the top, where it covers the file."""
     target = tmp_path / "app.py"
@@ -66,6 +73,7 @@ def test_a_patch_that_removes_the_lines_above_a_marker_asks(tmp_path: Path) -> N
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_moving_a_file_between_extensions_where_its_markers_already_apply_passes(tmp_path: Path) -> None:
     source = tmp_path / "tool.py"
     source.write_text("x = 1  # noqa: E501\n")
@@ -73,6 +81,7 @@ def test_moving_a_file_between_extensions_where_its_markers_already_apply_passes
     assert decide("apply_patch", {"input": patch}) == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "source_name,text",
     [
@@ -88,6 +97,7 @@ def test_moving_an_ast_grep_marker_between_code_extensions_passes(tmp_path: Path
     assert decide("apply_patch", {"input": patch}) == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "source_name,text,destination_name",
     [
@@ -105,6 +115,7 @@ def test_a_move_that_turns_an_inert_marker_into_a_comment_asks(
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_moving_a_marker_out_of_a_heredoc_into_python_asks(tmp_path: Path) -> None:
     source = tmp_path / "run.sh"
     source.write_text("cat <<EOF\n# ast-grep-ignore: rule\nEOF\n")
@@ -112,6 +123,7 @@ def test_moving_a_marker_out_of_a_heredoc_into_python_asks(tmp_path: Path) -> No
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_patch_that_turns_a_context_line_into_a_comment_asks(tmp_path: Path) -> None:
     target = tmp_path / "app.ts"
     target.write_text("const text = `\n// @ts-ignore\n`;\nfoo(1);\n")
@@ -120,6 +132,7 @@ def test_a_patch_that_turns_a_context_line_into_a_comment_asks(tmp_path: Path) -
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_patch_far_from_the_markers_of_a_file_passes(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text("# ast-grep-ignore: rule_a\nbad()\n\n\nx = 1  # noqa: E501\ny = 1\n")
@@ -135,6 +148,7 @@ def test_a_patch_that_does_not_match_a_file_with_a_suppression_exactly_asks(tmp_
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_an_add_file_patch_over_an_existing_file_is_judged_as_its_new_text(tmp_path: Path) -> None:
     """Adding a file replaces it, so its old text does not cancel a marker the new text adds."""
     target = tmp_path / "app.py"
@@ -155,6 +169,7 @@ def test_a_patch_the_guard_cannot_place_exactly_in_a_file_with_a_suppression_ask
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_an_empty_line_in_a_hunk_is_an_empty_context_line(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text("z = 1  # noqa: E501\n\ny = 1\n")
@@ -162,6 +177,7 @@ def test_an_empty_line_in_a_hunk_is_an_empty_context_line(tmp_path: Path) -> Non
     assert decide("apply_patch", {"input": patch}) == "allow"
 
 
+@pytest.mark.stateful
 def test_moving_a_file_where_a_nolint_becomes_a_comment_asks(tmp_path: Path) -> None:
     source = tmp_path / "tool.py"
     source.write_text("f() // nolint\n")
@@ -179,6 +195,7 @@ def test_a_patch_that_names_one_file_twice_asks(tmp_path: Path) -> None:
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_marker_that_is_a_comment_only_in_the_middle_of_the_moved_file_asks(tmp_path: Path) -> None:
     """A carried marker counts by itself, not by how its line parses when cut out of the file."""
     source = tmp_path / "tool.py"
@@ -204,6 +221,7 @@ def test_a_patch_that_reaches_one_file_twice_asks(tmp_path: Path, second: str) -
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_moving_a_multi_line_suppression_comment_into_code_asks(tmp_path: Path) -> None:
     source = tmp_path / "notes.md"
     source.write_text("/*\neslint-disable no-console\n*/\nconsole.log(1)\n")
@@ -211,6 +229,7 @@ def test_moving_a_multi_line_suppression_comment_into_code_asks(tmp_path: Path) 
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_moving_a_rust_attribute_out_of_a_python_comment_into_rust_asks(tmp_path: Path) -> None:
     source = tmp_path / "tool.py"
     source.write_text("#[allow(dead_code)]\nfn_f = 1\n")
@@ -218,6 +237,7 @@ def test_moving_a_rust_attribute_out_of_a_python_comment_into_rust_asks(tmp_path
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_patch_header_with_surrounding_spaces_is_still_read(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text("x = 1\n")
@@ -225,6 +245,7 @@ def test_a_patch_header_with_surrounding_spaces_is_still_read(tmp_path: Path) ->
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_move_that_drops_a_markers_line_on_the_way_passes(tmp_path: Path) -> None:
     source = tmp_path / "notes.md"
     source.write_text("x = 1  # noqa\n")
@@ -235,6 +256,7 @@ def test_a_move_that_drops_a_markers_line_on_the_way_passes(tmp_path: Path) -> N
     assert decide("apply_patch", {"input": patch}) == "allow"
 
 
+@pytest.mark.stateful
 def test_an_inexact_hunk_that_adds_the_word_inside_a_quote_asks(tmp_path: Path) -> None:
     """Out of context the line reads as a string, but a loosely matched hunk may land inside a block comment."""
     target = tmp_path / "app.ts"
@@ -243,6 +265,7 @@ def test_an_inexact_hunk_that_adds_the_word_inside_a_quote_asks(tmp_path: Path) 
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_context_line_that_starts_with_stars_does_not_end_the_section(tmp_path: Path) -> None:
     """The applier ends a section only at a line that itself starts with `***`; a context line starts with a space."""
     target = tmp_path / "app.py"
@@ -254,6 +277,7 @@ def test_a_context_line_that_starts_with_stars_does_not_end_the_section(tmp_path
     assert decide("apply_patch", {"input": patch}) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_hunk_that_cannot_be_placed_counts_a_marker_its_lines_read_as_a_string(tmp_path: Path) -> None:
     """Parsed alone the lines are one string; placed, their first quotes close one, so the marker is a comment."""
     target = tmp_path / "app.py"

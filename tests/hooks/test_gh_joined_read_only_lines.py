@@ -18,7 +18,7 @@ from tests.runtime import load_script_module
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 gh_command_line = sys.modules["gh_command_line"]
 shell_syntax = sys.modules["shell_syntax"]
-pytestmark = pytest.mark.usefixtures("plain_gh_environment", "writable_path_entry")
+pytestmark = [pytest.mark.usefixtures("plain_gh_environment", "writable_path_entry"), pytest.mark.stateful]
 TRUSTED = "https://github.com/furedea/agent-config.git"
 
 

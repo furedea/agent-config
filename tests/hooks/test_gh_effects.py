@@ -9,7 +9,10 @@ from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 # These tests judge gh writes as the table drives them, so they run with a gh token that can write.
-pytestmark = pytest.mark.usefixtures("isolated_project", "plain_gh_environment", "writable_gh_token")
+pytestmark = [
+    pytest.mark.usefixtures("isolated_project", "plain_gh_environment", "writable_gh_token"),
+    pytest.mark.stateful,
+]
 
 REPLIES = "repos/furedea/agent-config/pulls/193/comments"
 RESOLVE = 'resolveReviewThread(input:{threadId:"PRRT_kwDOVVcfb863Y9LM"}){thread{isResolved}}'

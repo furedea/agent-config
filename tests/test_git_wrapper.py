@@ -9,6 +9,8 @@ import pytest
 
 from tests.runtime import real_git
 
+pytestmark = pytest.mark.stateful
+
 
 @pytest.mark.parametrize("shim_first", [True, False])
 def test_git_wrapper_bypasses_path_lookup_in_platform_shims(

@@ -21,6 +21,7 @@ def test_a_prefix_that_no_forbidden_line_starts_with_has_no_overlap() -> None:
     assert find_overlaps([("git", "status")], [GIT_ADD, NO_VERIFY]) == ()
 
 
+@pytest.mark.stateful
 def test_a_prefix_wider_than_a_forbidden_form_overlaps_it_with_a_witness() -> None:
     (overlap,) = find_overlaps([("git", "add")], [GIT_ADD])
     assert overlap.prefix == ("git", "add")
@@ -56,6 +57,7 @@ def test_an_exception_that_covers_the_whole_pattern_removes_the_overlap() -> Non
     assert find_overlaps([("git", "add")], [covered]) == ()
 
 
+@pytest.mark.stateful
 def test_an_exception_leaves_the_lines_it_does_not_cover() -> None:
     (overlap,) = find_overlaps([("git", "add")], [{**GIT_ADD, "exceptions": ["^git add \\.$"]}])
     assert overlap.witness != "git add ."
@@ -67,6 +69,7 @@ def test_a_rule_scoped_to_programs_applies_only_to_a_prefix_of_that_program() ->
     assert keys(find_overlaps([("cargo", "mutants")], [MUTANTS])) == {(("cargo", "mutants"), MUTANTS["patterns"][0])}
 
 
+@pytest.mark.stateful
 def test_a_scoped_rule_ignores_case_as_the_guard_does() -> None:
     scoped = {"programs": ["cargo"], "patterns": ["^cargo MUTANTS"], "justification": "test"}
     (overlap,) = find_overlaps([("cargo", "mutants")], [scoped])

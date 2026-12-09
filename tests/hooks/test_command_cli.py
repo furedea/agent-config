@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 from tests.runtime import CliRunner
 
+pytestmark = pytest.mark.stateful
+
 
 @pytest.mark.parametrize(
     "kind,pattern,command,status,reason",

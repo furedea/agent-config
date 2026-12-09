@@ -118,6 +118,7 @@ DECIDING_HOOKS = [
 ]
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(("provider", "call", "tool", "values", "deciding"), DECIDING_HOOKS)
 def test_a_denial_is_the_deciding_hooks_own_answer(
     home: Path, worktree: Path, provider: str, call: Call, tool: str, values: dict, deciding: tuple[str, ...]
@@ -130,6 +131,7 @@ def test_a_denial_is_the_deciding_hooks_own_answer(
     assert run(home, DISPATCHER, provider, payload=payload, cwd=worktree) == expected
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     ("provider", "call", "tool", "values"),
     [
@@ -150,6 +152,7 @@ def test_a_call_no_hook_objects_to_is_allowed(
     assert "deny" not in stdout and "ask" not in stdout
 
 
+@pytest.mark.stateful
 def test_antigravity_allows_with_its_allow_decision(home: Path, worktree: Path) -> None:
     register(home, "antigravity", worktree)
     payload = antigravity_call(worktree, "run_command", {"CommandLine": "ls"})
@@ -157,6 +160,7 @@ def test_antigravity_allows_with_its_allow_decision(home: Path, worktree: Path) 
     assert run(home, DISPATCHER, "antigravity", payload=payload, cwd=worktree) == (0, '{"decision":"allow"}\n', "")
 
 
+@pytest.mark.stateful
 def test_an_unregistered_session_is_denied_by_verification_before_any_guard_runs(home: Path, worktree: Path) -> None:
     payload = claude_call(worktree, "Bash", {"command": FORBIDDEN})
 
@@ -167,12 +171,14 @@ def test_an_unregistered_session_is_denied_by_verification_before_any_guard_runs
     assert run(home, DISPATCHER, "claude", payload=payload, cwd=worktree) == expected
 
 
+@pytest.mark.stateful
 def test_a_payload_that_is_not_json_is_denied(home: Path, worktree: Path) -> None:
     status, stdout, _ = run(home, DISPATCHER, "claude", payload="not json", cwd=worktree)
 
     assert status == 2 or json.loads(stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("arguments", [(), ("unknown",), ("claude", "extra")])
 def test_an_unknown_provider_is_refused(home: Path, worktree: Path, arguments: tuple[str, ...]) -> None:
     status, _, stderr = run(home, DISPATCHER, *arguments, payload="{}", cwd=worktree)
@@ -181,6 +187,7 @@ def test_an_unknown_provider_is_refused(home: Path, worktree: Path, arguments: t
     assert stderr.startswith("BLOCKED:")
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     ("provider", "call", "tool", "values", "deciding"),
     [
@@ -218,6 +225,7 @@ def test_a_failure_outside_the_hooks_denies(monkeypatch: pytest.MonkeyPatch, cap
     assert capsys.readouterr().err.startswith("BLOCKED: FileNotFoundError: working directory removed")
 
 
+@pytest.mark.stateful
 def test_declared_hooks_run_from_the_harness_root_when_one_is_set(
     home: Path, worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

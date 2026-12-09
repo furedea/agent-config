@@ -21,6 +21,7 @@ def test_pattern_has_nonempty_expression_and_message(name: str) -> None:
     assert all(isinstance(rule.get(field), str) and rule[field] for field in ("pattern", "message"))
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("name", sorted(PATTERNS))
 def test_pattern_compiles_with_pcre2(name: str) -> None:
     ripgrep = shutil.which("rg")

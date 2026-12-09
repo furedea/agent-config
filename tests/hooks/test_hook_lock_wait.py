@@ -13,6 +13,8 @@ import session_store as store
 import t3_ownership
 from tests.hooks.hook_runtime import hook
 
+pytestmark = pytest.mark.stateful
+
 
 def start_hook(
     event: str, payload: dict, waiting: Path, *, wait_seconds: float | None = None

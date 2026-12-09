@@ -46,11 +46,13 @@ def calls() -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
 
+@pytest.mark.stateful
 def test_read_only_stop_does_not_test_preexisting_branch_changes(record: session_store.SessionRecord) -> None:
     assert "no changes" in gate.gate(record)["systemMessage"]
     assert calls() == []
 
 
+@pytest.mark.stateful
 def test_first_stop_after_edit_tests_registered_worktree_and_reuses_success(
     record: session_store.SessionRecord,
     tmp_path: Path,
@@ -65,6 +67,7 @@ def test_first_stop_after_edit_tests_registered_worktree_and_reuses_success(
     assert calls()[0]["argv"][-1] == "tests/test_source.py"
 
 
+@pytest.mark.stateful
 def test_unchanged_failure_remains_unresolved_without_rerun_or_stop_loop(
     record: session_store.SessionRecord,
     monkeypatch: pytest.MonkeyPatch,
@@ -81,6 +84,7 @@ def test_unchanged_failure_remains_unresolved_without_rerun_or_stop_loop(
     assert next(iter(record.results()["checks"].values()))["status"] == "failed"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("source", ["startup", "resume", "compact"])
 def test_session_start_reuses_failed_evidence_without_resetting_baseline(
     record: session_store.SessionRecord, monkeypatch: pytest.MonkeyPatch, source: str
@@ -109,6 +113,7 @@ def test_session_start_reuses_failed_evidence_without_resetting_baseline(
     assert len(calls()) == 1
 
 
+@pytest.mark.stateful
 def test_edit_after_failure_is_rechecked_and_recovery_replaces_failure(
     record: session_store.SessionRecord,
     monkeypatch: pytest.MonkeyPatch,
@@ -123,6 +128,7 @@ def test_edit_after_failure_is_rechecked_and_recovery_replaces_failure(
     assert {value["status"] for value in record.results()["checks"].values()} == {"passed"}
 
 
+@pytest.mark.stateful
 def test_forced_retry_can_resolve_unchanged_external_failure(
     record: session_store.SessionRecord,
     monkeypatch: pytest.MonkeyPatch,
@@ -135,6 +141,7 @@ def test_forced_retry_can_resolve_unchanged_external_failure(
     assert len(calls()) == 2
 
 
+@pytest.mark.stateful
 def test_changes_during_tests_cannot_be_saved_as_current_success(
     record: session_store.SessionRecord,
     monkeypatch: pytest.MonkeyPatch,
@@ -147,12 +154,14 @@ def test_changes_during_tests_cannot_be_saved_as_current_success(
     assert not record.results()["checks"]
 
 
+@pytest.mark.stateful
 def test_expired_resume_runs_tests_even_without_a_new_edit(record: session_store.SessionRecord) -> None:
     record.save_results({"checks": {}, "revalidate_all": True})
     assert "passed" in gate.gate(record)["systemMessage"]
     assert len(calls()) == 1
 
 
+@pytest.mark.stateful
 def test_timeout_remains_unresolved_without_repeating_the_same_wait(
     record: session_store.SessionRecord,
     tmp_path: Path,
@@ -166,6 +175,7 @@ def test_timeout_remains_unresolved_without_repeating_the_same_wait(
     assert "unresolved" in gate.gate(record)["systemMessage"]
 
 
+@pytest.mark.stateful
 def test_skipped_only_tests_are_not_success(record: session_store.SessionRecord, tmp_path: Path) -> None:
     binary = tmp_path / "bin/uv"
     binary.write_text(f"#!{sys.executable}\nprint('1 skipped in 0.01s')\n")
@@ -173,6 +183,7 @@ def test_skipped_only_tests_are_not_success(record: session_store.SessionRecord,
     assert gate.gate(record)["decision"] == "block"
 
 
+@pytest.mark.stateful
 def test_relevant_configuration_changes_invalidate_receipts(record: session_store.SessionRecord) -> None:
     (record.root / "source.py").write_text("task edit")
     gate.gate(record)
@@ -181,6 +192,7 @@ def test_relevant_configuration_changes_invalidate_receipts(record: session_stor
     assert len(calls()) == 2
 
 
+@pytest.mark.stateful
 def test_log_budget_is_enforced_before_a_long_session_ends(
     record: session_store.SessionRecord,
     monkeypatch: pytest.MonkeyPatch,
@@ -193,6 +205,7 @@ def test_log_budget_is_enforced_before_a_long_session_ends(
     assert "unresolved" in gate.gate(record)["systemMessage"]
 
 
+@pytest.mark.stateful
 def test_verbose_runner_output_does_not_inflate_reused_notifications(
     record: session_store.SessionRecord,
     tmp_path: Path,
@@ -206,6 +219,7 @@ def test_verbose_runner_output_does_not_inflate_reused_notifications(
         assert len(json.dumps(notification)) < 4096
 
 
+@pytest.mark.stateful
 def test_invalid_test_configuration_blocks_once_then_only_notifies(record: session_store.SessionRecord) -> None:
     mapping = record.root / ".agents/hooks/rules/related_test_extensions.json"
     mapping.parent.mkdir(parents=True)
@@ -219,6 +233,7 @@ def test_invalid_test_configuration_blocks_once_then_only_notifies(record: sessi
     assert calls() == []
 
 
+@pytest.mark.stateful
 def test_missing_tool_is_reported_as_unavailable_without_blocking_stop(
     record: session_store.SessionRecord, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -235,6 +250,7 @@ def test_missing_tool_is_reported_as_unavailable_without_blocking_stop(
     assert gate.unresolved(record)
 
 
+@pytest.mark.stateful
 def test_a_failure_next_to_a_missing_tool_still_blocks(
     record: session_store.SessionRecord, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -244,6 +260,7 @@ def test_a_failure_next_to_a_missing_tool_still_blocks(
     assert gate.gate(record)["decision"] == "block"
 
 
+@pytest.mark.stateful
 def test_dev_shell_entry_failure_blocks_then_is_rerun_and_passes_once_nix_succeeds(
     record: session_store.SessionRecord, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -272,6 +289,7 @@ def test_dev_shell_entry_failure_blocks_then_is_rerun_and_passes_once_nix_succee
     assert gate.gate(record)["systemMessage"].startswith("Verification passed")
 
 
+@pytest.mark.stateful
 def test_missing_tool_receipt_is_retried_on_the_next_pass_not_reused(
     record: session_store.SessionRecord, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -304,6 +322,7 @@ def test_status_reports_a_missing_tool_as_unavailable_unless_a_check_failed(
     assert gate._current_status(rows) == expected
 
 
+@pytest.mark.stateful
 def test_status_command_reports_unavailable_for_a_saved_missing_tool_receipt(
     record: session_store.SessionRecord, monkeypatch: pytest.MonkeyPatch
 ) -> None:

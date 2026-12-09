@@ -12,12 +12,14 @@ def decide(tool: str, values: dict) -> str:
     return guard.decide({"tool_name": tool, "tool_input": values}).decision
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("text", ["//nolint", "//nolint:errcheck // closing a read-only file", "// nolint:all"])
 def test_a_new_go_nolint_asks(text: str) -> None:
     values = {"file_path": "pkg/store/user.go", "old_string": "f()", "new_string": f"f() {text}"}
     assert decide("Edit", values) == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "before,old,new",
     [
@@ -38,12 +40,14 @@ def test_an_edit_that_turns_a_line_marker_into_a_file_marker_asks(
     assert decide("Edit", {"file_path": str(target), "old_string": old, "new_string": new}) == "ask"
 
 
+@pytest.mark.stateful
 def test_an_edit_below_an_unchanged_file_marker_passes(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text("# ast-grep-ignore: rule_a\n\nx = 1\n")
     assert decide("Edit", {"file_path": str(target), "old_string": "x = 1", "new_string": "x = 2"}) == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "values",
     [
@@ -56,6 +60,7 @@ def test_editor_tool_fields_are_inspected(values: dict) -> None:
     assert decide("Edit", values) == "ask"
 
 
+@pytest.mark.stateful
 def test_an_editor_insert_of_a_blank_line_after_a_top_marker_asks(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text("# ast-grep-ignore: rule_a\nbad()\n")
@@ -63,6 +68,7 @@ def test_an_editor_insert_of_a_blank_line_after_a_top_marker_asks(tmp_path: Path
     assert decide("Edit", values) == "ask"
 
 
+@pytest.mark.stateful
 def test_lines_are_split_as_the_scanner_splits_them(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text("x = 1\u2028# ast-grep-ignore: rule_a\nbad()\n")
@@ -85,6 +91,7 @@ def test_an_edit_that_does_not_apply_to_a_file_without_a_marker_passes(tmp_path:
     assert decide("Edit", values) == "allow"
 
 
+@pytest.mark.stateful
 def test_turning_a_marker_inside_a_string_into_a_comment_asks(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text("value = 'ast-grep-ignore'\nbad()\n")
@@ -92,6 +99,7 @@ def test_turning_a_marker_inside_a_string_into_a_comment_asks(tmp_path: Path) ->
     assert decide("Edit", values) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_string_that_holds_a_whole_marker_turned_into_a_comment_asks(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text('s = "# ast-grep-ignore"\nbad()\n')
@@ -99,12 +107,14 @@ def test_a_string_that_holds_a_whole_marker_turned_into_a_comment_asks(tmp_path:
     assert decide("Edit", values) == "ask"
 
 
+@pytest.mark.stateful
 def test_editing_code_with_an_escaped_quote_beside_an_unchanged_marker_passes(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text('x = "a\\"b"  # ast-grep-ignore: rule_a\n')
     assert decide("Edit", {"file_path": str(target), "old_string": "x =", "new_string": "y ="}) == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "name,before,edits",
     [
@@ -132,18 +142,21 @@ def test_an_edit_that_puts_a_marker_line_into_a_comment_across_lines_asks(
     assert decide("MultiEdit", {"file_path": str(target), "edits": edits}) == "ask"
 
 
+@pytest.mark.stateful
 def test_editing_code_beside_an_unchanged_marker_in_a_block_comment_passes(tmp_path: Path) -> None:
     target = tmp_path / "app.ts"
     target.write_text("/*\n  ast-grep-ignore: rule\n*/\nfoo()\n")
     assert decide("Edit", {"file_path": str(target), "old_string": "foo()", "new_string": "bar()"}) == "allow"
 
 
+@pytest.mark.stateful
 def test_an_edit_that_ends_a_heredoc_before_a_marker_line_asks(tmp_path: Path) -> None:
     target = tmp_path / "run.sh"
     target.write_text("cat <<EOF\n# ast-grep-ignore: rule\nEOF\nbad\n")
     assert decide("Edit", {"file_path": str(target), "old_string": "cat <<EOF\n", "new_string": ""}) == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "name,before,edits",
     [
@@ -177,6 +190,7 @@ def test_without_the_scanner_any_change_to_a_file_with_a_marker_asks(
     assert decide("Edit", {"file_path": str(target), "old_string": "x = 1", "new_string": "y = 2"}) == "ask"
 
 
+@pytest.mark.stateful
 def test_turning_a_go_string_into_a_nolint_comment_asks(tmp_path: Path) -> None:
     target = tmp_path / "user.go"
     target.write_text('package a\n\nfunc f() {\n\ts := "//nolint"\n\t_ = s\n}\n')
@@ -187,12 +201,14 @@ def test_turning_a_go_string_into_a_nolint_comment_asks(tmp_path: Path) -> None:
     assert decide("MultiEdit", {"file_path": str(target), "edits": edits}) == "ask"
 
 
+@pytest.mark.stateful
 def test_editing_code_beside_an_unchanged_nolint_comment_passes(tmp_path: Path) -> None:
     target = tmp_path / "user.go"
     target.write_text("package a\n\nfunc f() {\n\tg() //nolint:errcheck // closing a read-only file\n}\n")
     assert decide("Edit", {"file_path": str(target), "old_string": "\tg()", "new_string": "\th()"}) == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "name,before,after",
     [
@@ -235,6 +251,7 @@ def test_without_the_scanner_an_edit_away_from_an_unchanged_suppression_passes(
     assert decide("Edit", {"file_path": str(target), "old_string": "x = 1", "new_string": "x = 2"}) == "allow"
 
 
+@pytest.mark.stateful
 def test_turning_a_rust_attribute_inside_a_raw_string_into_code_asks(tmp_path: Path) -> None:
     target = tmp_path / "lib.rs"
     target.write_text('const S: &str = r#"\n#[allow(dead_code)]\n"#;\nfn f() {}\n')
@@ -245,6 +262,7 @@ def test_turning_a_rust_attribute_inside_a_raw_string_into_code_asks(tmp_path: P
     assert decide("MultiEdit", {"file_path": str(target), "edits": edits}) == "ask"
 
 
+@pytest.mark.stateful
 def test_editing_code_beside_an_unchanged_rust_attribute_passes(tmp_path: Path) -> None:
     target = tmp_path / "lib.rs"
     target.write_text("#[allow(dead_code)]\nfn f() {}\n")
@@ -262,6 +280,7 @@ def test_without_the_scanner_removing_string_delimiters_around_a_marker_asks(
     assert decide("MultiEdit", {"file_path": str(target), "edits": edits}) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_new_rust_attribute_inside_a_macro_body_asks(tmp_path: Path) -> None:
     target = tmp_path / "lib.rs"
     target.write_text("macro_rules! m {\n    () => {\n        fn f() {}\n    };\n}\n")
@@ -273,11 +292,13 @@ def test_a_new_rust_attribute_inside_a_macro_body_asks(tmp_path: Path) -> None:
     assert decide("Edit", values) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_suppression_in_a_file_with_an_upper_case_suffix_asks() -> None:
     values = {"file_path": "src/App.PY", "old_string": "x = 1", "new_string": "x = 1  # noqa"}
     assert decide("Edit", values) == "ask"
 
 
+@pytest.mark.stateful
 def test_an_ast_grep_marker_glued_to_a_word_asks() -> None:
     values = {"file_path": "src/app.py", "old_string": "x = 1", "new_string": "x = 1  # xast-grep-ignore"}
     assert decide("Edit", values) == "ask"
@@ -292,6 +313,7 @@ def test_without_the_scanner_a_changed_html_comment_end_near_a_marker_asks(
     assert decide("Edit", {"file_path": str(target), "old_string": "a\n", "new_string": "--!> x\n"}) == "ask"
 
 
+@pytest.mark.stateful
 def test_a_first_line_string_that_holds_the_word_is_no_file_suppression(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text("x = 1\n")
@@ -299,6 +321,7 @@ def test_a_first_line_string_that_holds_the_word_is_no_file_suppression(tmp_path
     assert decide("Write", {"file_path": str(target), "content": content}) == "allow"
 
 
+@pytest.mark.stateful
 def test_a_relative_path_is_read_in_the_payloads_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Read elsewhere, the file looks empty and the edit's fragments hold no marker, so nothing would ask."""
     work, elsewhere = tmp_path / "work", tmp_path / "elsewhere"

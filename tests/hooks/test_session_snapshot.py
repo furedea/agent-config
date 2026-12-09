@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 from tests.runtime import load_script_module
 
+pytestmark = pytest.mark.stateful
+
 snapshot = load_script_module("agents/hooks/lib/session_snapshot.py", "session_snapshot")
 
 

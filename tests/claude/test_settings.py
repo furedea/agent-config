@@ -81,6 +81,15 @@ def test_sandboxed_commands_cannot_write_the_state_only_hooks_write() -> None:
     } <= set(filesystem["denyWrite"])
 
 
+def test_agent_git_hooks_keep_prek_state_in_a_sandbox_writable_home_apart_from_the_user_cache() -> None:
+    settings = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())
+    home = settings["env"]["PREK_HOME"]
+    filesystem = settings["sandbox"]["filesystem"]
+    assert any(home.startswith(f"{entry}/") for entry in filesystem["allowWrite"])
+    assert not any(home == entry or home.startswith(f"{entry}/") for entry in filesystem["denyWrite"])
+    assert not home.startswith("~/.cache/")
+
+
 def test_agent_commits_and_tags_are_left_unsigned() -> None:
     environment = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["env"]
     count = int(environment["GIT_CONFIG_COUNT"])

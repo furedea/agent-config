@@ -22,6 +22,9 @@ GIT_CONFIG_KEY_1 = "commit.gpgsign"
 GIT_CONFIG_VALUE_1 = "false"
 GIT_CONFIG_KEY_2 = "tag.gpgsign"
 GIT_CONFIG_VALUE_2 = "false"
+# prek writes its log and cache under PREK_HOME (it expands the `~`); the agent's own home keeps git hooks working
+# in the sandbox without letting agents write the ~/.cache/prek that the user's commits run hooks from.
+PREK_HOME = "~/.local/state/agent-harness/prek"
 
 # Codex treats this profile as the whole filesystem policy: everything is readable, and commands
 # write only the workspace, temporary directories, and the caches Claude's sandbox lets them

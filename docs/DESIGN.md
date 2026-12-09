@@ -81,7 +81,9 @@ see [ADR-0003](adr/0003_register_verification_in_native_hooks.md).
 - **Hook-owned state.** The receipts, the session baseline, the trusted-owner cache, the audit log, and the
     model-rule verdict cache decide what Stop reruns and what is trusted, so only the hooks, which run outside
     the sandbox, write `verification/`, `model-rules/`, `trusted-owners/`, and `audit/` under
-    `agent-harness/`. The Claude sandbox keeps `~/.local/state/agent-harness` writable (the editor log lives there),
+    `agent-harness/`. The Claude sandbox keeps `~/.local/state/agent-harness` writable (the editor log lives there, and `prek/`,
+    the `PREK_HOME` that agent sessions set so that git hooks run inside the sandbox without letting agents
+    write the `~/.cache/prek` the user's own commits use),
     and `agents/claude/settings.json` lists those four directories in `denyWrite`, which agent-harness keeps when it
     renders the settings ([agent-harness#213](https://github.com/furedea/agent-harness/issues/213)).
     `secret_path_policy.json` also refuses file-tool edits that name the directories, but lets commands and read
@@ -155,7 +157,9 @@ few cases is not a calibration, so the prose of a model-judged rule stays in `AG
     `--base <commit>` it judges the commits since that commit (`base...HEAD`), and without it the uncommitted changes
     and the files git does not track yet (limited here to the files the session changed since registration, so
     files that were already dirty and untouched are not sent; the rule fixtures under
-    `agents/hooks/lint/model-rules/**/fixtures/**` hold violations on purpose and are never sent). The hook runs both: the first with the commit `HEAD` named at session start
+    `agents/hooks/lint/model-rules/**/fixtures/**` and every directory below one that holds a `.fixtures` marker,
+    such as the formatter fixtures of `furedea/treefmt-config`, hold violations on purpose and are never sent; the
+    Stop test selection drops them too, since they belong to no language project). The hook runs both: the first with the commit `HEAD` named at session start
     (recorded in `baseline.json`; an older record has none and only the second runs), the second always. At most 2000
     subjects are judged per Stop, whole files at a time; the rest is reported as skipped. The cap comes from
     measurement: the largest merged PR, #201, plans 988 subjects in 60 requests, and one uncached run of it took 3.41

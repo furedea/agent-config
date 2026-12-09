@@ -12,7 +12,8 @@
     "GIT_CONFIG_KEY_1": "commit.gpgsign",
     "GIT_CONFIG_VALUE_1": "false",
     "GIT_CONFIG_KEY_2": "tag.gpgsign",
-    "GIT_CONFIG_VALUE_2": "false"
+    "GIT_CONFIG_VALUE_2": "false",
+    "PREK_HOME": "~/.local/state/agent-harness/prek"
   },
   "permissions": {
     "defaultMode": "auto",

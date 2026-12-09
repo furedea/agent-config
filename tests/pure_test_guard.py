@@ -61,6 +61,8 @@ PATH_EVENTS: dict[str, tuple[tuple[int, int | None], ...]] = {
     "os.truncate": ((0, None),),
     "shutil.rmtree": ((0, 1),),
 }
+# Events that add, remove, or move a directory entry without following a link in the last component.
+ENTRY_EVENTS = frozenset({"os.mkdir", "os.remove", "os.rmdir", "os.rename", "os.symlink", "os.link", "shutil.rmtree"})
 WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 # The test tools' own caches, written as a side effect of importing a module or of Hypothesis saving an example.
 TOOL_CACHES = frozenset({"__pycache__", ".hypothesis", ".pytest_cache"})
@@ -80,7 +82,8 @@ class PureContract:
             return f"started a process ({event}{program(event, arguments)})"
         if event in NETWORK_EVENTS:
             return f"used the network ({event})"
-        outside = [path for path in written_paths(event, arguments) if not self._writable(path)]
+        locations = (written_location(event, path) for path in written_paths(event, arguments))
+        outside = [location for location in locations if not self._writable(location)]
         return f"wrote outside a temporary directory ({outside[0]})" if outside else None
 
     def overrun(self, cpu_seconds: float) -> str | None:
@@ -95,11 +98,10 @@ class PureContract:
             return []
         return sorted(self.stateful_fixtures.intersection(getattr(item, "fixturenames", ())))
 
-    def _writable(self, path: str) -> bool:
-        resolved = Path(path).resolve()
-        if str(resolved) == os.devnull or not TOOL_CACHES.isdisjoint(resolved.parts):
+    def _writable(self, location: Path) -> bool:
+        if str(location) == os.devnull or not TOOL_CACHES.isdisjoint(location.parts):
             return True
-        return any(resolved.is_relative_to(root.resolve()) for root in self.writable_roots)
+        return any(location.is_relative_to(root.resolve()) for root in self.writable_roots)
 
 
 def written_paths(event: str, arguments: tuple[object, ...]) -> list[str]:
@@ -111,6 +113,14 @@ def written_paths(event: str, arguments: tuple[object, ...]) -> list[str]:
     if event not in PATH_EVENTS:
         return []
     return [path for index, descriptor in PATH_EVENTS[event] if (path := _written(arguments, index, descriptor))]
+
+
+def written_location(event: str, path: str) -> Path:
+    """Where a write lands: the file a link points to for content, the directory entry itself for an entry event."""
+    if event not in ENTRY_EVENTS:
+        return Path(path).resolve()
+    entry = Path(os.path.abspath(path))  # noqa: PTH100 - normalizes `..` without following the last link
+    return entry.parent.resolve() / entry.name
 
 
 def _written(arguments: tuple[object, ...], index: int, descriptor: int | None) -> str | None:

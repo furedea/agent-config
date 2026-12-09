@@ -95,6 +95,18 @@ def test_a_write_relative_to_a_directory_descriptor_is_judged_by_that_directory(
         os.close(inside)
 
 
+def test_an_operation_on_a_link_itself_is_judged_where_the_link_is(tmp_path: Path) -> None:
+    scratch, outside = tmp_path / "scratch", tmp_path / "outside"
+    scratch.mkdir()
+    outside.mkdir()
+    (outside / "into").symlink_to(scratch / "file")
+    (scratch / "out").symlink_to(outside / "file")
+    contract = PureContract(budget_seconds=1.0, writable_roots=(scratch,), stateful_fixtures=frozenset())
+    assert contract.breach("os.remove", (str(outside / "into"), -1)) is not None
+    assert contract.breach("os.rename", (str(scratch / "out"), str(scratch / "moved"), -1, -1)) is None
+    assert contract.breach("open", (str(scratch / "out"), "w", os.O_WRONLY)) is not None
+
+
 def test_a_body_over_the_budget_breaks_the_contract() -> None:
     assert CONTRACT.overrun(1.5) is not None
     assert CONTRACT.overrun(0.5) is None

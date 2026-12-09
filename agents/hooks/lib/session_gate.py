@@ -9,9 +9,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import audit_log
 import check_selection
 import model_rules_gate
 from check_execution import Status, execute
+from feedback_budget import Timing
 from session_snapshot import Snapshot, capture
 from session_store import SessionRecord, StateError, prune
 
@@ -122,6 +124,8 @@ def _verify(record: SessionRecord, *, force: bool) -> dict[str, str]:
         lines.append(receipt["summary"])
         if log := receipt.get("log"):
             lines.append(f"Details: {log}" if Path(log).is_file() else "Details: unavailable (expired)")
+    if executed:
+        _record_duration(record, state, time.monotonic() - started)
     if capture(record.root).digest != current.digest or verification_inputs(current) != inputs:
         state["checks"] = {}
         record.save_results(state)
@@ -230,6 +234,11 @@ def _current_status(rows: list[dict]) -> str:
     if any(row["status"] == Status.MISSING_TOOL for row in rows):
         return "unavailable"
     return "passed" if any(row["status"] == Status.PASSED for row in rows) else "skipped"
+
+
+def _record_duration(record: SessionRecord, state: dict, seconds: float) -> None:
+    payload = {"session_id": state.get("session_id"), "cwd": str(record.root)}
+    audit_log.timed(Timing.stop(seconds), payload, record.provider)
 
 
 def _save_skip(record: SessionRecord, state: dict, reason: str) -> dict[str, str]:

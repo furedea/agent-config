@@ -1,7 +1,8 @@
 #!/usr/bin/env -S python3 -IB
-"""Record guard refusals and approval denials without retaining prompts, commands, or file bodies.
+"""Record guard refusals, approval denials, and hook durations without retaining prompts, commands, or file bodies.
 
 Session content and tool activity belong to atuin threads; compaction details to Claude Code's transcript (ADR-0029).
+Hook durations are measured against the budgets of ADR-0040.
 """
 
 import hashlib
@@ -17,6 +18,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve()
 sys.path.insert(0, str(SCRIPT.parent / "lib"))
 
+from feedback_budget import Timing
 from session_store import file_lock, private_directory, worktree_id
 
 RETENTION_SECONDS = 7 * 24 * 60 * 60
@@ -306,6 +308,25 @@ def _refusal(event: str, status: str, refusal: Refusal) -> None:
             :MAX_TARGETS
         ]
     append_record(entry, cwd=_cwd(context))
+
+
+def timed(timing: Timing, payload: dict, provider: str | None = None) -> None:
+    """Record how long a hook made the agent wait and whether that was over its budget; never block on failure."""
+    try:
+        entry = record(payload, provider)
+        cwd = _cwd(payload)
+    except OSError, RuntimeError, TypeError, ValueError:
+        return
+    if entry is None:
+        return
+    entry.update(
+        event="Timed",
+        status="over_budget" if timing.over_budget else "within_budget",
+        layer=str(timing.layer),
+        seconds=round(timing.seconds, 3),
+        budget_seconds=timing.budget_seconds,
+    )
+    append_record(entry, cwd=cwd)
 
 
 def main(arguments: list[str]) -> int:

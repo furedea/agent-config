@@ -59,9 +59,12 @@ def _toml_addopts(path: Path, keys: tuple[str, ...]) -> list[str] | None:
         return None
     options = table.get("ini_options", table)
     value = options.get("addopts", []) if isinstance(options, dict) else []
-    if isinstance(value, str):
+    if not isinstance(value, str):
+        return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+    try:
         return shlex.split(value)
-    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+    except ValueError:
+        return []  # pytest would refuse this addopts; no expression to keep
 
 
 def _ini_addopts(path: Path, section: str) -> list[str] | None:

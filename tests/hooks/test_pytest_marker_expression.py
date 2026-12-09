@@ -48,6 +48,7 @@ def test_the_first_configuration_file_pytest_would_read_decides(tmp_path: Path, 
         pytest.param("", id="no configuration"),
         pytest.param('[tool.pytest.ini_options]\naddopts = "-q"\n', id="no marker option"),
         pytest.param("[tool.pytest.ini_options\n", id="malformed"),
+        pytest.param('[tool.pytest.ini_options]\naddopts = "-m \'not slow"\n', id="an unbalanced quote"),
     ],
 )
 def test_a_project_without_a_marker_expression_has_none(tmp_path: Path, text: str) -> None:

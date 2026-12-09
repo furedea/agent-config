@@ -57,7 +57,9 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 
 A run passes when every criterion of its task kind holds. Accuracy is the fraction of runs that
 pass. The report adds the mean, sample standard deviation, and range of turns, input tokens
-(including cached input), output tokens, wall time, and the estimated list-price cost.
+(including cached input), output tokens, wall time, and the estimated list-price cost, and counts
+the runs that loaded a skill through the `Skill` tool; each record lists those skills. Loading the
+skill is not a criterion: an agent may follow TSDD from the global instructions alone.
 
 ## Tasks
 

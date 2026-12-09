@@ -56,6 +56,12 @@ class Transcript:
         """Whether the run ended on its own rather than at the turn limit, an error, or a kill."""
         return self.outcome == SUCCESS
 
+    @property
+    def invoked_skills(self) -> tuple[str, ...]:
+        """The skills the run loaded through the Skill tool, in first-call order."""
+        names = (str(call.tool_input.get("skill", "")) for call in self.calls if call.name == "Skill")
+        return tuple(dict.fromkeys(names))
+
     @classmethod
     def from_lines(cls, lines: Iterable[str]) -> Self:
         """Parse stream-json lines, skipping any line that is not a JSON object."""

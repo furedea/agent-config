@@ -134,6 +134,7 @@ def test_a_red_first_run_is_graded_and_its_usage_recorded(finished: FinishedRun)
         True,
     )
     assert record["passed"] is True
+    assert record["invoked_skills"] == []
     assert record["usage"] == {"turns": 5, "input_tokens": 6, "output_tokens": 4, "duration_ms": 6, "cost_usd": 0.7}
 
 

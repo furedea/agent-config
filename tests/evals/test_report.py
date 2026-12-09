@@ -64,10 +64,20 @@ def test_the_command_prints_a_table_per_split_from_a_results_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     results = tmp_path / "results.jsonl"
-    results.write_text("".join(json.dumps(item) + "\n" for item in [record("t01", passed=True, turns=10)]))
+    cheap = record("t01", passed=True, turns=10)
+    cheap["usage"]["cost_usd"] = 0.123
+    results.write_text(json.dumps(cheap) + "\n")
 
     assert report.main([str(results)]) == 0
 
     printed = capsys.readouterr().out
     assert "val" in printed
     assert "1/1" in printed
+    assert "0.123" in printed
+
+
+def test_the_runs_that_loaded_a_skill_are_counted() -> None:
+    loaded = record("t01", passed=True, turns=10) | {"invoked_skills": ["tsdd"]}
+    skipped = record("t02", passed=True, turns=10) | {"invoked_skills": []}
+
+    assert report.summarize([loaded, skipped, record("t03", passed=True, turns=1)])["val"].skill_loaded == 1

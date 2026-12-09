@@ -42,10 +42,11 @@ class Spread:
 
 @dataclass(frozen=True, slots=True)
 class SplitSummary:
-    """The runs of one split: how many passed, the spread of each metric, and how often each criterion failed."""
+    """One split's runs: passes, runs that loaded a skill, each metric's spread, and each criterion's failures."""
 
     runs: int
     passed: int
+    skill_loaded: int
     metrics: Mapping[str, Spread]
     failures: Mapping[str, int]
 
@@ -62,7 +63,13 @@ class SplitSummary:
             name: Spread.of([usage[field] * scale for usage in usages]) for name, (field, scale) in METRICS.items()
         }
         failures = Counter(criterion for item in records for criterion, holds in item["criteria"].items() if not holds)
-        return cls(len(records), sum(item["passed"] for item in records), metrics, dict(failures))
+        return cls(
+            runs=len(records),
+            passed=sum(item["passed"] for item in records),
+            skill_loaded=sum(bool(item.get("invoked_skills")) for item in records),
+            metrics=metrics,
+            failures=dict(failures),
+        )
 
 
 def summarize(records: Iterable[Mapping[str, Any]]) -> dict[str, SplitSummary]:
@@ -92,6 +99,8 @@ def _split_section(split: str, summary: SplitSummary) -> str:
     rows = [
         f"## {split}: {summary.passed}/{summary.runs} passed (accuracy {summary.accuracy:.3f})",
         "",
+        f"Runs that loaded a skill: {summary.skill_loaded}/{summary.runs}",
+        "",
         "| metric | n | mean | sd | min | max |",
         "| --- | ---: | ---: | ---: | ---: | ---: |",
         *(_metric_row(name, spread) for name, spread in summary.metrics.items()),
@@ -102,10 +111,12 @@ def _split_section(split: str, summary: SplitSummary) -> str:
 
 
 def _metric_row(name: str, spread: Spread) -> str:
+    # A run costs cents, so cost keeps three decimals; the other metrics are large enough for one.
+    decimals = 3 if name == "cost_usd" else 1
     cells = [
         name,
         str(spread.count),
-        *(f"{value:.1f}" for value in (spread.mean, spread.stdev, spread.low, spread.high)),
+        *(f"{value:.{decimals}f}" for value in (spread.mean, spread.stdev, spread.low, spread.high)),
     ]
     return "| " + " | ".join(cells) + " |"
 

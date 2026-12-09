@@ -102,3 +102,16 @@ def test_lines_that_are_not_json_objects_are_skipped() -> None:
     parsed = transcript.Transcript.from_lines(["", "not json", "[1, 2]", *lines(result_event())])
 
     assert parsed.is_complete is True
+
+
+def test_the_skills_a_run_invoked_are_listed_in_call_order_without_repeats() -> None:
+    parsed = transcript.Transcript.from_lines(
+        lines(
+            assistant_tool_use("a", "Skill", {"skill": "tsdd"}),
+            assistant_tool_use("b", "Bash", {"command": "ls"}),
+            assistant_tool_use("c", "Skill", {"skill": "python-style"}),
+            assistant_tool_use("d", "Skill", {"skill": "tsdd"}),
+        )
+    )
+
+    assert parsed.invoked_skills == ("tsdd", "python-style")

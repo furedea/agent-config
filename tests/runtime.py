@@ -7,6 +7,8 @@ from importlib import util
 from pathlib import Path
 from types import ModuleType
 
+from tests.mutation_names import is_mutmut_run, path_name
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CliRunner = Callable[..., subprocess.CompletedProcess[str]]
 StubWriter = Callable[[str, str], Path]
@@ -22,8 +24,14 @@ def real_git() -> str:
 
 
 def load_script_module(relative_path: str, module_name: str) -> ModuleType:
-    """Load a trusted repository module for direct behavior tests."""
-    spec = util.spec_from_file_location(module_name, REPO_ROOT / relative_path)
+    """Load a trusted repository module for direct behavior tests, registered as `module_name`.
+
+    Under mutmut the module runs under its path name, as `tests.mutation_names` explains, but is still registered
+    only as `module_name`: a test that loads its own instance must not replace the one the hooks import.
+    """
+    path = REPO_ROOT / relative_path
+    name = path_name(path, REPO_ROOT) if is_mutmut_run() else module_name
+    spec = util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise ImportError(f"Cannot load module from {relative_path}")
     module = util.module_from_spec(spec)

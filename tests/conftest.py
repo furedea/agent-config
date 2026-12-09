@@ -12,8 +12,11 @@ from pathlib import Path
 import pytest
 
 from tests.host_marker import reject_misplaced_host_tests
+from tests.mutation_names import PathNamedFinder, is_mutmut_run
 from tests.runtime import REPO_ROOT, CliRunner, StubWriter
 
+if is_mutmut_run():
+    sys.meta_path.insert(0, PathNamedFinder(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
 import hook_chain
 

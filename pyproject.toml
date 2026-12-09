@@ -15,6 +15,25 @@ markers = [
   "needs_jev_lint: runs jev-lint; skipped without it, a failure when REQUIRE_JEV_LINT=1",
 ]
 
+[tool.mutmut]
+source_paths = ["agents/", "scripts/"]
+# Model-rule eval fixtures are planted code the model reads, not modules; see tool.ruff.extend-exclude.
+do_not_mutate = ["agents/hooks/lint/model-rules/*"]
+also_copy = [".agents/", "flake.lock", "flake.nix", "lefthook.yml", "nix/", "package-lock.json", "package.json"]
+# Trampoline hits are recorded in the test process, so the tests run without xdist workers. Deselected: tests that
+# list files through Git, which ignores the copy under mutants/, and a wall-clock bound that every instrumented call
+# slows past.
+pytest_add_cli_args = [
+  "-n",
+  "0",
+  "--deselect",
+  "tests/test_entry_points.py::test_entry_point_is_executable_in_the_git_index",
+  "--deselect",
+  "tests/test_related_test_extensions.py::test_every_extension_source_matches_a_repository_file",
+  "--deselect",
+  "tests/hooks/test_guard_suppression_budget.py::test_a_file_with_many_markers_is_judged_well_within_the_hook_timeout",
+]
+
 [tool.deptry]
 ignore_notebooks = true
 # Model-rule eval fixtures import the made-up packages of the code they plant; see tool.ruff.extend-exclude.
@@ -119,6 +138,7 @@ typecheck = [
 ]
 test = [
   "hypothesis==6.170.24",
+  "mutmut==3.9.0",
   "pytest==9.0.3",
   "pytest-cov==7.1.0",
   "pytest-mock==3.15.1",

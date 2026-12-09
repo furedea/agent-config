@@ -12,17 +12,37 @@ verification level. The conventions below govern Python test tooling and structu
   naming the condition for removing the marker; `strict=True` fails the run when the test
   unexpectedly passes. Remove the marker in the change that fixes the defect.
 
+## Property-Based Testing
+
+Use Hypothesis when `tsdd` calls for a property; `hypothesis` belongs in the template's test
+dependency group.
+
+- Write a property with `@given` and strategies from `hypothesis.strategies`; shape the strategy
+  to the input domain rather than discarding most generated inputs with `assume`
+- Pin a counterexample that found a defect with `@example(...)` on the same test
+- Keep the `.hypothesis/` example database out of version control
+
 ## Mutation Testing
 
-Use `mutmut` (3.x) when `tsdd` calls for mutation testing; add it to the test dependency group
-only when needed.
+The template has `mutmut` (3.x) in its test dependency group and a `[tool.mutmut]` table in
+`pyproject.toml`. In a project created before that, add both with `uv add --group test mutmut`,
+then run it.
 
-- Configure `[tool.mutmut]` in `pyproject.toml` with `source_paths = ["src/"]`
-- Scope a run to the changed module with a mutant name pattern:
-  `uv run --frozen mutmut run "my_package.my_module*"`
+- Configure `source_paths = ["src/"]`, and list in `also_copy` any other file the tests read:
+  mutmut runs the tests inside a copy of the project under `mutants/`
+- mutmut switches a mutant on only in a module imported under the name of its path from the
+  project root (without a leading `src.`). Tests that load the code under another name, through a
+  `sys.path` entry or `importlib.util.spec_from_file_location`, never run a mutant, and mutmut
+  stops with a message that no recorded key matches
+- mutmut has no Git diff mode: a run re-tests only the functions whose source changed since the
+  previous run in the same `mutants/` directory. Scope a run to the changed module with a mutant
+  name pattern: `uv run --frozen mutmut run "my_package.my_module*"`
 - List survivors with `mutmut results`, inspect one with `mutmut show <mutant>`, or use
   `mutmut browse` to review and retest them
 - Mutants and results live in `mutants/`; keep it out of version control
+- The Claude Code sandbox on macOS denies `os.sysconf("SC_SEM_NSEMS_MAX")`, so `mutmut run` stops
+  there with `PermissionError`; the run needs a shell outside that sandbox, such as CI or the
+  user's terminal
 
 ## Test Structure
 

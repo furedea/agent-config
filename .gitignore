@@ -34,6 +34,8 @@ agents/hooks/lint/model-rules/*/*/last.json
 *.py,cover
 .pytest_cache/
 .hypothesis/
+# mutmut runs the tests in a mutated copy of the source.
+mutants/
 htmlcov/
 coverage.xml
 .cache

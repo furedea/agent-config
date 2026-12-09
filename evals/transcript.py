@@ -1,0 +1,109 @@
+"""Read a `claude -p --output-format stream-json` transcript into tool calls and the run's usage."""
+
+import json
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any, Self
+
+SUCCESS = "success"
+INPUT_TOKEN_FIELDS = ("inputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCall:
+    """One tool call in call order, with the result Claude Code returned for it ("" when none arrived)."""
+
+    tool_use_id: str
+    name: str
+    tool_input: Mapping[str, Any]
+    is_error: bool
+    output: str
+
+
+@dataclass(frozen=True, slots=True)
+class Usage:
+    """The cost of one run; input tokens include cached input, summed over every model the run called."""
+
+    turns: int
+    input_tokens: int
+    output_tokens: int
+    duration_ms: int
+    cost_usd: float
+
+    @classmethod
+    def from_result(cls, event: Mapping[str, Any]) -> Self:
+        """Read the totals of a `result` event."""
+        models = event.get("modelUsage", {}).values()
+        return cls(
+            turns=event["num_turns"],
+            input_tokens=sum(model.get(field, 0) for model in models for field in INPUT_TOKEN_FIELDS),
+            output_tokens=sum(model.get("outputTokens", 0) for model in models),
+            duration_ms=event["duration_ms"],
+            cost_usd=event["total_cost_usd"],
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Transcript:
+    """The tool calls of one run and, when the run reached its end, its outcome and usage."""
+
+    calls: tuple[ToolCall, ...]
+    outcome: str
+    usage: Usage | None
+
+    @property
+    def is_complete(self) -> bool:
+        """Whether the run ended on its own rather than at the turn limit, an error, or a kill."""
+        return self.outcome == SUCCESS
+
+    @classmethod
+    def from_lines(cls, lines: Iterable[str]) -> Self:
+        """Parse stream-json lines, skipping any line that is not a JSON object."""
+        uses: list[dict[str, Any]] = []
+        results: dict[str, dict[str, Any]] = {}
+        final: Mapping[str, Any] = {}
+        for event in _events(lines):
+            uses.extend(_blocks(event, "assistant", "tool_use"))
+            results.update((block["tool_use_id"], block) for block in _blocks(event, "user", "tool_result"))
+            if event.get("type") == "result":
+                final = event
+        calls = tuple(_call(use, results.get(use["id"], {})) for use in uses)
+        usage = Usage.from_result(final) if final else None
+        return cls(calls=calls, outcome=final.get("subtype", ""), usage=usage)
+
+
+def _events(lines: Iterable[str]) -> Iterable[Mapping[str, Any]]:
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(event, dict):
+            yield event
+
+
+def _blocks(event: Mapping[str, Any], event_type: str, block_type: str) -> list[dict[str, Any]]:
+    if event.get("type") != event_type:
+        return []
+    content = event.get("message", {}).get("content")
+    if not isinstance(content, list):
+        return []
+    return [block for block in content if isinstance(block, dict) and block.get("type") == block_type]
+
+
+def _call(use: Mapping[str, Any], result: Mapping[str, Any]) -> ToolCall:
+    return ToolCall(
+        tool_use_id=use["id"],
+        name=use["name"],
+        tool_input=use.get("input", {}),
+        is_error=bool(result.get("is_error", False)),
+        output=_text(result.get("content", "")),
+    )
+
+
+def _text(content: object) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(part.get("text", "") for part in content if isinstance(part, dict))
+    return ""

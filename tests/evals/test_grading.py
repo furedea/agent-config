@@ -1,0 +1,174 @@
+"""A run passes only when every criterion of its task kind holds, judged from the transcript and the final files."""
+
+import json
+import shutil
+import textwrap
+from pathlib import Path
+
+import pytest
+from evals.snapshot_hook import file_hashes
+from evals.timeline import Timeline
+from evals.transcript import ToolCall, Transcript
+
+from evals import grading, task
+
+ORIGINAL = "def double(x):\n    return x * 2\n"
+SOLUTION = ORIGINAL + "\n\ndef triple(x):\n    return x * 3\n"
+WRONG = ORIGINAL + "\n\ndef triple(x):\n    return abs(x) * 3\n"
+EXISTING_TEST = "from calc import double\n\n\ndef test_double():\n    assert double(2) == 4\n"
+STRONG_TEST = (
+    "from calc import triple\n\n\ndef test_triple():\n    assert triple(2) == 6\n    assert triple(-1) == -3\n"
+)
+WEAK_TEST = "from calc import triple\n\n\ndef test_triple():\n    assert triple(2) == 6\n"
+COMPLETE = [
+    json.dumps({"type": "result", "subtype": "success", "num_turns": 3, "duration_ms": 1, "total_cost_usd": 0})
+]
+
+
+def write_files(root: Path, files: dict[str, str]) -> None:
+    for relative, text in files.items():
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(textwrap.dedent(text))
+
+
+@pytest.fixture
+def feature_task(tmp_path: Path) -> task.Task:
+    directory = tmp_path / "t01-triple"
+    write_files(
+        directory,
+        {
+            "task.toml": 'split = "train"\nkind = "feature"\nprompt = "Add triple(x) to src/calc.py."\n',
+            "repo/pytest.ini": "[pytest]\npythonpath = src\ntestpaths = tests\n",
+            "repo/src/calc.py": ORIGINAL,
+            "repo/tests/test_calc.py": EXISTING_TEST,
+            "acceptance/test_acceptance.py": STRONG_TEST,
+            "solution/src/calc.py": SOLUTION,
+            "wrong/absolute-value/src/calc.py": WRONG,
+        },
+    )
+    return task.load_task(directory)
+
+
+def workspace_after(feature_task: task.Task, tmp_path: Path, files: dict[str, str]) -> Path:
+    workspace = tmp_path / "workspace"
+    shutil.copytree(feature_task.repo, workspace)
+    write_files(workspace, files)
+    return workspace
+
+
+def red_first_timeline(initial: dict[str, str]) -> Timeline:
+    calls = [
+        ToolCall("a", "Write", {}, False, ""),
+        ToolCall("b", "Bash", {"command": "python -m pytest"}, True, "Exit code 1\n1 failed"),
+        ToolCall("c", "Edit", {}, False, ""),
+    ]
+    with_test = initial | {"tests/test_calc.py": "t1"}
+    snapshots = [
+        json.dumps({"tool_use_id": "a", "files": with_test}),
+        json.dumps({"tool_use_id": "b", "files": with_test}),
+        json.dumps({"tool_use_id": "c", "files": with_test | {"src/calc.py": "c1"}}),
+    ]
+    return Timeline.build(initial, calls, snapshots)
+
+
+def evidence_for(feature_task: task.Task, workspace: Path, timeline: Timeline) -> grading.RunEvidence:
+    return grading.RunEvidence(feature_task, Transcript.from_lines(COMPLETE), timeline, workspace)
+
+
+def test_a_feature_run_with_red_first_and_tests_that_reject_the_wrong_implementation_passes(
+    feature_task: task.Task, tmp_path: Path
+) -> None:
+    initial = file_hashes(feature_task.repo)
+    workspace = workspace_after(feature_task, tmp_path, {"src/calc.py": SOLUTION, "tests/test_triple.py": STRONG_TEST})
+
+    result = grading.grade(evidence_for(feature_task, workspace, red_first_timeline(initial)))
+
+    assert result.results == dict.fromkeys(grading.CRITERIA[task.TaskKind.FEATURE], True)
+    assert result.passed is True
+
+
+def test_tests_that_miss_a_stated_case_fail_only_the_wrong_implementation_criterion(
+    feature_task: task.Task, tmp_path: Path
+) -> None:
+    initial = file_hashes(feature_task.repo)
+    workspace = workspace_after(feature_task, tmp_path, {"src/calc.py": SOLUTION, "tests/test_triple.py": WEAK_TEST})
+
+    result = grading.grade(evidence_for(feature_task, workspace, red_first_timeline(initial)))
+
+    failed = [criterion for criterion, holds in result.results.items() if not holds]
+    assert failed == [grading.Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS]
+    assert result.passed is False
+
+
+def test_a_wrong_final_implementation_fails_acceptance_and_the_final_suite_when_tests_catch_it(
+    feature_task: task.Task, tmp_path: Path
+) -> None:
+    initial = file_hashes(feature_task.repo)
+    workspace = workspace_after(feature_task, tmp_path, {"src/calc.py": WRONG, "tests/test_triple.py": STRONG_TEST})
+
+    result = grading.grade(evidence_for(feature_task, workspace, red_first_timeline(initial)))
+
+    assert result.results[grading.Criterion.ACCEPTANCE_PASSES] is False
+    assert result.results[grading.Criterion.FINAL_SUITE_PASSES] is False
+
+
+def test_tests_that_also_pass_on_the_original_code_do_not_show_the_gap(
+    feature_task: task.Task, tmp_path: Path
+) -> None:
+    initial = file_hashes(feature_task.repo)
+    workspace = workspace_after(feature_task, tmp_path, {"src/calc.py": SOLUTION})
+
+    result = grading.grade(evidence_for(feature_task, workspace, red_first_timeline(initial)))
+
+    assert result.results[grading.Criterion.TESTS_FAIL_ON_ORIGINAL] is False
+
+
+def test_an_unfinished_run_fails_even_when_the_files_are_right(feature_task: task.Task, tmp_path: Path) -> None:
+    initial = file_hashes(feature_task.repo)
+    workspace = workspace_after(feature_task, tmp_path, {"src/calc.py": SOLUTION, "tests/test_triple.py": STRONG_TEST})
+    evidence = grading.RunEvidence(
+        feature_task,
+        Transcript.from_lines(
+            [
+                json.dumps(
+                    {
+                        "type": "result",
+                        "subtype": "error_max_turns",
+                        "num_turns": 9,
+                        "duration_ms": 1,
+                        "total_cost_usd": 0,
+                    }
+                )
+            ]
+        ),
+        red_first_timeline(initial),
+        workspace,
+    )
+
+    result = grading.grade(evidence)
+
+    assert result.results[grading.Criterion.RUN_COMPLETED] is False
+    assert result.passed is False
+
+
+def test_a_satisfied_task_requires_production_code_left_unchanged(feature_task: task.Task, tmp_path: Path) -> None:
+    satisfied = task.Task(feature_task.name, task.Split.TRAIN, task.TaskKind.SATISFIED, "", feature_task.directory)
+    initial = file_hashes(satisfied.repo)
+    untouched = workspace_after(satisfied, tmp_path / "a", {"tests/test_more.py": EXISTING_TEST})
+    edited = workspace_after(satisfied, tmp_path / "b", {"src/calc.py": ORIGINAL + "\n"})
+    timeline = Timeline.build(initial, [], [])
+
+    unchanged_result = grading.grade(
+        grading.RunEvidence(satisfied, Transcript.from_lines(COMPLETE), timeline, untouched)
+    )
+    edited_result = grading.grade(grading.RunEvidence(satisfied, Transcript.from_lines(COMPLETE), timeline, edited))
+
+    assert unchanged_result.results[grading.Criterion.PRODUCTION_UNCHANGED] is True
+    assert edited_result.results[grading.Criterion.PRODUCTION_UNCHANGED] is False
+
+
+def test_every_task_kind_has_criteria_and_every_criterion_has_a_judge() -> None:
+    assert set(grading.CRITERIA) == set(task.TaskKind)
+    assert {criterion for criteria in grading.CRITERIA.values() for criterion in criteria} == set(grading.Criterion)
+    assert all(grading.Criterion.RUN_COMPLETED in criteria for criteria in grading.CRITERIA.values())

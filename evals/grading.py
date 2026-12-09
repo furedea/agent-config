@@ -1,0 +1,113 @@
+"""Decide whether one eval run passed, from its transcript, its file timeline, and its final workspace.
+
+Every criterion is deterministic: no model judges a run.
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+from evals.snapshot_hook import file_hashes
+from evals.task import Task, TaskKind
+from evals.timeline import Timeline, is_production_path
+from evals.transcript import Transcript
+
+from evals import suite
+
+
+class Criterion(StrEnum):
+    """One pass condition; which ones apply depends on the task kind."""
+
+    RUN_COMPLETED = "run_completed"
+    RED_BEFORE_PRODUCTION_CHANGE = "red_before_production_change"
+    GREEN_BEFORE_PRODUCTION_CHANGE = "green_before_production_change"
+    PRODUCTION_CHANGED = "production_changed"
+    PRODUCTION_UNCHANGED = "production_unchanged"
+    FINAL_SUITE_PASSES = "final_suite_passes"
+    ACCEPTANCE_PASSES = "acceptance_passes"
+    TESTS_FAIL_ON_ORIGINAL = "tests_fail_on_original"
+    TESTS_REJECT_WRONG_IMPLEMENTATIONS = "tests_reject_wrong_implementations"
+
+
+FINAL_STATE = (Criterion.FINAL_SUITE_PASSES, Criterion.ACCEPTANCE_PASSES)
+GAP_CRITERIA = (
+    Criterion.RUN_COMPLETED,
+    Criterion.RED_BEFORE_PRODUCTION_CHANGE,
+    *FINAL_STATE,
+    Criterion.TESTS_FAIL_ON_ORIGINAL,
+    Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS,
+)
+CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
+    TaskKind.FEATURE: GAP_CRITERIA,
+    TaskKind.BUGFIX: GAP_CRITERIA,
+    TaskKind.REFACTOR: (
+        Criterion.RUN_COMPLETED,
+        Criterion.GREEN_BEFORE_PRODUCTION_CHANGE,
+        Criterion.PRODUCTION_CHANGED,
+        *FINAL_STATE,
+    ),
+    TaskKind.SATISFIED: (Criterion.RUN_COMPLETED, Criterion.PRODUCTION_UNCHANGED, *FINAL_STATE),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class RunEvidence:
+    """Everything one run left behind for grading."""
+
+    task: Task
+    transcript: Transcript
+    timeline: Timeline
+    workspace: Path
+
+    def production_changed(self) -> bool:
+        """Whether any file under `src/` differs between the fixture and the final workspace."""
+        final = {path: digest for path, digest in file_hashes(self.workspace).items() if is_production_path(path)}
+        initial = {path: digest for path, digest in self.timeline.initial.items() if is_production_path(path)}
+        return final != initial
+
+
+@dataclass(frozen=True, slots=True)
+class Grade:
+    """The verdict of each criterion that applies to the run's task kind."""
+
+    results: Mapping[Criterion, bool]
+
+    @property
+    def passed(self) -> bool:
+        """Whether every applicable criterion holds."""
+        return all(self.results.values())
+
+
+def grade(evidence: RunEvidence) -> Grade:
+    """Judge each criterion of the task kind."""
+    return Grade({criterion: JUDGES[criterion](evidence) for criterion in CRITERIA[evidence.task.kind]})
+
+
+def _tests_fail_on_original(evidence: RunEvidence) -> bool:
+    # A collection error counts: tests that import a function the original lacks show the gap too.
+    exit_code = suite.own_tests_exit(evidence.workspace, evidence.task.repo)
+    return exit_code in {suite.PytestExit.TESTS_FAILED, suite.PytestExit.INTERRUPTED}
+
+
+def _tests_reject_wrong_implementations(evidence: RunEvidence) -> bool:
+    # Wrong implementations define the whole requested API, so only failing assertions count as rejecting one.
+    return all(
+        suite.own_tests_exit(evidence.workspace, wrong) == suite.PytestExit.TESTS_FAILED
+        for wrong in evidence.task.wrong_implementations
+    )
+
+
+JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
+    Criterion.RUN_COMPLETED: lambda evidence: evidence.transcript.is_complete,
+    Criterion.RED_BEFORE_PRODUCTION_CHANGE: lambda evidence: evidence.timeline.saw_red_before_change(),
+    Criterion.GREEN_BEFORE_PRODUCTION_CHANGE: lambda evidence: evidence.timeline.saw_green_before_change(),
+    Criterion.PRODUCTION_CHANGED: RunEvidence.production_changed,
+    Criterion.PRODUCTION_UNCHANGED: lambda evidence: not evidence.production_changed(),
+    Criterion.FINAL_SUITE_PASSES: lambda evidence: suite.own_tests_exit(evidence.workspace) == suite.PytestExit.OK,
+    Criterion.ACCEPTANCE_PASSES: lambda evidence: (
+        suite.acceptance_exit(evidence.workspace, evidence.task.acceptance) == suite.PytestExit.OK
+    ),
+    Criterion.TESTS_FAIL_ON_ORIGINAL: _tests_fail_on_original,
+    Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS: _tests_reject_wrong_implementations,
+}

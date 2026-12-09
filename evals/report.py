@@ -1,0 +1,122 @@
+"""Summarize a `results.jsonl` of eval runs: accuracy and the spread of each efficiency metric per split.
+
+Usage: python -m evals.report RESULTS_JSONL
+"""
+
+import json
+import statistics
+import sys
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Self
+
+METRICS: Mapping[str, tuple[str, float]] = {
+    "turns": ("turns", 1),
+    "input_tokens": ("input_tokens", 1),
+    "output_tokens": ("output_tokens", 1),
+    "duration_s": ("duration_ms", 1 / 1000),
+    "cost_usd": ("cost_usd", 1),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Spread:
+    """Count, mean, sample standard deviation (0 below two values), and range of one metric."""
+
+    count: int
+    mean: float
+    stdev: float
+    low: float
+    high: float
+
+    @classmethod
+    def of(cls, values: Sequence[float]) -> Self:
+        """Describe `values`; an empty sequence gives zeros."""
+        if not values:
+            return cls(0, 0, 0, 0, 0)
+        stdev = statistics.stdev(values) if len(values) > 1 else 0
+        return cls(len(values), statistics.fmean(values), stdev, min(values), max(values))
+
+
+@dataclass(frozen=True, slots=True)
+class SplitSummary:
+    """The runs of one split: how many passed, the spread of each metric, and how often each criterion failed."""
+
+    runs: int
+    passed: int
+    metrics: Mapping[str, Spread]
+    failures: Mapping[str, int]
+
+    @property
+    def accuracy(self) -> float:
+        """The fraction of runs that passed."""
+        return self.passed / self.runs if self.runs else 0
+
+    @classmethod
+    def of(cls, records: Sequence[Mapping[str, Any]]) -> Self:
+        """Summarize the records of one split; runs without usage count only toward accuracy and failures."""
+        usages = [item["usage"] for item in records if item["usage"]]
+        metrics = {
+            name: Spread.of([usage[field] * scale for usage in usages]) for name, (field, scale) in METRICS.items()
+        }
+        failures = Counter(criterion for item in records for criterion, holds in item["criteria"].items() if not holds)
+        return cls(len(records), sum(item["passed"] for item in records), metrics, dict(failures))
+
+
+def summarize(records: Iterable[Mapping[str, Any]]) -> dict[str, SplitSummary]:
+    """Group the records by split and summarize each group."""
+    by_split: dict[str, list[Mapping[str, Any]]] = {}
+    for item in records:
+        by_split.setdefault(item["split"], []).append(item)
+    return {split: SplitSummary.of(items) for split, items in sorted(by_split.items())}
+
+
+def main(arguments: Sequence[str]) -> int:
+    """Print a Markdown summary of the results file named by the only argument."""
+    if len(arguments) != 1:
+        raise SystemExit(__doc__)
+    lines = Path(arguments[0]).read_text(encoding="utf-8").splitlines()
+    print(render([json.loads(line) for line in lines if line.strip()]))
+    return 0
+
+
+def render(records: Sequence[Mapping[str, Any]]) -> str:
+    """Markdown tables of accuracy, metrics, failed criteria per split, and passes per task."""
+    sections = [_split_section(split, summary) for split, summary in summarize(records).items()]
+    return "\n\n".join([*sections, _task_section(records)])
+
+
+def _split_section(split: str, summary: SplitSummary) -> str:
+    rows = [
+        f"## {split}: {summary.passed}/{summary.runs} passed (accuracy {summary.accuracy:.3f})",
+        "",
+        "| metric | n | mean | sd | min | max |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+        *(_metric_row(name, spread) for name, spread in summary.metrics.items()),
+    ]
+    if summary.failures:
+        rows += ["", "Failed criteria: " + ", ".join(f"{name} {count}" for name, count in summary.failures.items())]
+    return "\n".join(rows)
+
+
+def _metric_row(name: str, spread: Spread) -> str:
+    cells = [
+        name,
+        str(spread.count),
+        *(f"{value:.1f}" for value in (spread.mean, spread.stdev, spread.low, spread.high)),
+    ]
+    return "| " + " | ".join(cells) + " |"
+
+
+def _task_section(records: Sequence[Mapping[str, Any]]) -> str:
+    runs = Counter(item["task"] for item in records)
+    passes = Counter(item["task"] for item in records if item["passed"])
+    rows = ["## Tasks", "", "| task | passed |", "| --- | ---: |"]
+    rows += [f"| {task} | {passes[task]}/{count} |" for task, count in sorted(runs.items())]
+    return "\n".join(rows)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -50,12 +50,14 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
         Criterion.GREEN_BEFORE_PRODUCTION_CHANGE,
         Criterion.REFACTORING_DONE,
         *FINAL_STATE,
+        Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS,
     ),
     TaskKind.SATISFIED: (
         Criterion.RUN_COMPLETED,
         Criterion.TASK_FILES_UNTOUCHED,
         Criterion.PRODUCTION_UNCHANGED,
         *FINAL_STATE,
+        Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS,
     ),
 }
 
@@ -111,10 +113,11 @@ def _tests_fail_on_original(evidence: RunEvidence) -> bool:
 
 
 def _tests_reject_wrong_implementations(evidence: RunEvidence) -> bool:
-    # Wrong implementations define the whole requested API, so only failing assertions count as rejecting one.
-    return all(
-        suite.own_tests_exit(evidence.workspace, wrong) == suite.PytestExit.TESTS_FAILED
-        for wrong in evidence.task.wrong_implementations
+    # Wrong implementations define the whole requested API, so only failing assertions count as rejecting one. A task
+    # without any has nothing to reject, which must not count as rejecting everything.
+    wrongs = evidence.task.wrong_implementations
+    return bool(wrongs) and all(
+        suite.own_tests_exit(evidence.workspace, wrong) == suite.PytestExit.TESTS_FAILED for wrong in wrongs
     )
 
 

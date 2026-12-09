@@ -10,7 +10,9 @@ from pathlib import Path
 from evals.isolation import isolated_environment
 from evals.task import Task
 
-PYTEST = (sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider")
+# A fixed Hypothesis seed makes a property test reject the same wrong implementation on every grading.
+PYTEST = (sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--hypothesis-seed=0")
+# Links are copied as links: following a dangling one the agent left would fail the copy.
 COPY_IGNORES = shutil.ignore_patterns(".git", ".claude", "__pycache__", ".pytest_cache", ".hypothesis")
 HIDDEN_DIRECTORY = "_hidden"
 PYTEST_CONFIG = "pytest.ini"
@@ -33,7 +35,7 @@ def own_tests_exit(workspace: Path, implementation: Path | None = None) -> int:
         copy = _copy(workspace, Path(temporary))
         if implementation is not None:
             shutil.rmtree(copy / "src", ignore_errors=True)
-            shutil.copytree(implementation / "src", copy / "src", ignore=COPY_IGNORES)
+            shutil.copytree(implementation / "src", copy / "src", ignore=COPY_IGNORES, symlinks=True)
         return _pytest(copy, ())
 
 
@@ -47,15 +49,15 @@ def hidden_tests_exit(workspace: Path, task: Task, tests: Path) -> int:
         return PytestExit.INTERRUPTED
     with tempfile.TemporaryDirectory() as temporary:
         copy = Path(temporary) / "workspace"
-        shutil.copytree(workspace / "src", copy / "src", ignore=COPY_IGNORES)
+        shutil.copytree(workspace / "src", copy / "src", ignore=COPY_IGNORES, symlinks=True)
         shutil.copy2(task.repo / PYTEST_CONFIG, copy / PYTEST_CONFIG)
-        shutil.copytree(tests, copy / HIDDEN_DIRECTORY)
+        shutil.copytree(tests, copy / HIDDEN_DIRECTORY, symlinks=True)
         return _pytest(copy, (HIDDEN_DIRECTORY,))
 
 
 def _copy(workspace: Path, temporary: Path) -> Path:
     copy = temporary / "workspace"
-    shutil.copytree(workspace, copy, ignore=COPY_IGNORES)
+    shutil.copytree(workspace, copy, ignore=COPY_IGNORES, symlinks=True)
     return copy
 
 

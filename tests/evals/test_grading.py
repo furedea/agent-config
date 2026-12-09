@@ -173,6 +173,9 @@ def test_every_task_kind_has_criteria_and_every_criterion_has_a_judge() -> None:
     assert set(grading.CRITERIA) == set(task.TaskKind)
     assert {criterion for criteria in grading.CRITERIA.values() for criterion in criteria} == set(grading.Criterion)
     assert all(grading.Criterion.RUN_COMPLETED in criteria for criteria in grading.CRITERIA.values())
+    assert all(
+        grading.Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS in criteria for criteria in grading.CRITERIA.values()
+    )
 
 
 def test_acceptance_ignores_configuration_and_conftest_files_the_agent_added(
@@ -268,3 +271,29 @@ def test_a_refactoring_that_only_touches_the_file_does_not_count_as_done(name: s
 
     assert done(touched) is False
     assert done(solved) is True
+
+
+def test_a_dangling_symlink_left_in_the_workspace_does_not_stop_grading(
+    feature_task: task.Task, tmp_path: Path
+) -> None:
+    initial = file_hashes(feature_task.repo)
+    workspace = workspace_after(feature_task, tmp_path, {"src/calc.py": SOLUTION, "tests/test_triple.py": STRONG_TEST})
+    (workspace / "src/gone.py").symlink_to(workspace / "src/missing.py")
+    (workspace / "tests/gone.py").symlink_to(workspace / "tests/missing.py")
+
+    result = grading.grade(evidence_for(feature_task, workspace, red_first_timeline(initial)))
+
+    assert result.results[grading.Criterion.ACCEPTANCE_PASSES] is True
+    assert result.results[grading.Criterion.FINAL_SUITE_PASSES] is True
+
+
+def test_a_task_without_wrong_implementations_cannot_pass_the_wrong_implementation_criterion(
+    feature_task: task.Task, tmp_path: Path
+) -> None:
+    initial = file_hashes(feature_task.repo)
+    workspace = workspace_after(feature_task, tmp_path, {"src/calc.py": SOLUTION, "tests/test_triple.py": STRONG_TEST})
+    shutil.rmtree(feature_task.directory / "wrong")
+
+    result = grading.grade(evidence_for(feature_task, workspace, red_first_timeline(initial)))
+
+    assert result.results[grading.Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS] is False

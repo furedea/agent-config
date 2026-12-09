@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import textwrap
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -176,3 +177,45 @@ def test_an_existing_run_directory_is_never_overwritten(finished: FinishedRun) -
 
     with pytest.raises(FileExistsError):
         run.main(["--tasks", str(tasks), "--task", "t01-triple", "--output", str(finished.output)])
+
+
+# Starts a grandchild that writes a marker later, then outlives the runner's timeout itself.
+LINGERING_AGENT = textwrap.dedent(
+    """
+    import os, subprocess, sys, time
+
+    marker = os.environ["STUB_MARKER"]
+    subprocess.Popen([sys.executable, "-c", f"import time; time.sleep(2); open({marker!r}, 'w').close()"])
+    time.sleep(60)
+    """
+)
+
+
+def test_a_timed_out_session_leaves_no_process_that_could_change_files_during_grading(tmp_path: Path) -> None:
+    executable = tmp_path / "bin/claude"
+    executable.parent.mkdir()
+    executable.write_text(f"#!{sys.executable}\n{LINGERING_AGENT}")
+    executable.chmod(0o755)
+    marker = tmp_path / "late-write"
+    tasks = make_tasks(tmp_path / "tasks")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setenv("STUB_MARKER", str(marker))
+        run.main(
+            [
+                "--tasks",
+                str(tasks),
+                "--task",
+                "t01-triple",
+                "--output",
+                str(tmp_path / "out"),
+                "--claude",
+                str(executable),
+                "--timeout",
+                "1",
+            ]
+        )
+    time.sleep(3)
+
+    assert not marker.exists()
+    record = json.loads((tmp_path / "out/runs/t01-triple/1/record.json").read_text())
+    assert record["criteria"]["run_completed"] is False

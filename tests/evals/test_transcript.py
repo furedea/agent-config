@@ -115,3 +115,15 @@ def test_the_skills_a_run_invoked_are_listed_in_call_order_without_repeats() -> 
     )
 
     assert parsed.invoked_skills == ("tsdd", "python-style")
+
+
+def test_a_success_result_flagged_as_an_error_is_not_complete() -> None:
+    parsed = transcript.Transcript.from_lines(lines(result_event(is_error=True)))
+
+    assert parsed.is_complete is False
+
+
+def test_a_result_without_usage_fields_counts_them_as_zero() -> None:
+    parsed = transcript.Transcript.from_lines([json.dumps({"type": "result", "subtype": "error_during_execution"})])
+
+    assert parsed.usage == transcript.Usage(turns=0, input_tokens=0, output_tokens=0, duration_ms=0, cost_usd=0)

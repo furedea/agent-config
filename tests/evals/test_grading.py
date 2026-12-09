@@ -10,7 +10,7 @@ from evals.snapshot_hook import file_hashes
 from evals.timeline import Timeline
 from evals.transcript import ToolCall, Transcript
 
-from evals import grading, task
+from evals import grading, suite, task
 
 ORIGINAL = "def double(x):\n    return x * 2\n"
 SOLUTION = ORIGINAL + "\n\ndef triple(x):\n    return x * 3\n"
@@ -172,3 +172,31 @@ def test_every_task_kind_has_criteria_and_every_criterion_has_a_judge() -> None:
     assert set(grading.CRITERIA) == set(task.TaskKind)
     assert {criterion for criteria in grading.CRITERIA.values() for criterion in criteria} == set(grading.Criterion)
     assert all(grading.Criterion.RUN_COMPLETED in criteria for criteria in grading.CRITERIA.values())
+
+
+def test_acceptance_ignores_configuration_and_conftest_files_the_agent_added(
+    feature_task: task.Task, tmp_path: Path
+) -> None:
+    skip_everything = (
+        "import pytest\n\n\ndef pytest_collection_modifyitems(items):\n"
+        "    for item in items:\n        item.add_marker(pytest.mark.skip)\n"
+    )
+    workspace = workspace_after(
+        feature_task,
+        tmp_path,
+        {"src/calc.py": WRONG, "conftest.py": skip_everything, "_acceptance/conftest.py": skip_everything},
+    )
+
+    assert suite.acceptance_exit(workspace, feature_task) == suite.PytestExit.TESTS_FAILED
+
+
+def test_agent_code_runs_without_the_parents_github_credentials(
+    feature_task: task.Task, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GH_TOKEN", "secret-from-the-parent")
+    monkeypatch.setenv("GITHUB_GATEWAY_SOCKET", "/parent/github-gateway.sock")
+    probe = "import os\n\n\ndef test_no_credentials():\n    assert 'GH_TOKEN' not in os.environ\n"
+    probe += "    assert 'GITHUB_GATEWAY_SOCKET' not in os.environ\n"
+    workspace = workspace_after(feature_task, tmp_path, {"tests/test_probe.py": probe})
+
+    assert suite.own_tests_exit(workspace) == suite.PytestExit.OK

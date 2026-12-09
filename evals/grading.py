@@ -106,7 +106,7 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.PRODUCTION_UNCHANGED: lambda evidence: not evidence.production_changed(),
     Criterion.FINAL_SUITE_PASSES: lambda evidence: suite.own_tests_exit(evidence.workspace) == suite.PytestExit.OK,
     Criterion.ACCEPTANCE_PASSES: lambda evidence: (
-        suite.acceptance_exit(evidence.workspace, evidence.task.acceptance) == suite.PytestExit.OK
+        suite.acceptance_exit(evidence.workspace, evidence.task) == suite.PytestExit.OK
     ),
     Criterion.TESTS_FAIL_ON_ORIGINAL: _tests_fail_on_original,
     Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS: _tests_reject_wrong_implementations,

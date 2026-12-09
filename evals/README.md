@@ -55,6 +55,12 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 | `tests_fail_on_original`             | feature, bugfix | the agent's tests fail (or fail to import) with the original `src/`                         |
 | `tests_reject_wrong_implementations` | feature, bugfix | the agent's tests fail with each `wrong/<name>/src/`, by an assertion rather than an import |
 
+The hook records the workspace after each tool call, so the order of commands inside one call is not
+observable: a `Bash` call that both runs pytest and changes `src/` counts as coming after the
+change. The acceptance tests run on the final `src/` alone, under the fixture's `pytest.ini`, so a
+configuration or conftest file the agent added cannot skip them. Every pytest run of agent code gets
+the same environment as the child session, without GitHub credentials.
+
 A run passes when every criterion of its task kind holds. Accuracy is the fraction of runs that
 pass. The report adds the mean, sample standard deviation, and range of turns, input tokens
 (including cached input), output tokens, wall time, and the estimated list-price cost, and counts

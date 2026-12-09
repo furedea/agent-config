@@ -159,7 +159,7 @@ depcheck = [
 
 [tool.ruff]
 target-version = "py315"
-src = ["agents", "evals", "scripts", "tests"]
+src = ["agents", "scripts", "tests"]
 line-length = 119
 # Eval fixtures of the model rules plant the defects a rule must find and the code it must leave alone; they are
 # read by the model, never imported, so linting them would only report the planted code. The skill eval tasks are

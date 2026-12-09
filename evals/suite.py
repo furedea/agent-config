@@ -7,9 +7,13 @@ import tempfile
 from enum import IntEnum
 from pathlib import Path
 
+from evals.isolation import isolated_environment
+from evals.task import Task
+
 PYTEST = (sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider")
 COPY_IGNORES = shutil.ignore_patterns(".git", ".claude", "__pycache__", ".pytest_cache", ".hypothesis")
 ACCEPTANCE_DIRECTORY = "_acceptance"
+PYTEST_CONFIG = "pytest.ini"
 TIMEOUT_SECONDS = 300
 
 
@@ -31,11 +35,17 @@ def own_tests_exit(workspace: Path, implementation: Path | None = None) -> int:
         return _pytest(copy, ())
 
 
-def acceptance_exit(workspace: Path, acceptance: Path) -> int:
-    """Run the hidden acceptance tests against the workspace's code, beside but apart from its own tests."""
+def acceptance_exit(workspace: Path, task: Task) -> int:
+    """Run the hidden acceptance tests against the workspace's `src/` under the fixture's pytest configuration.
+
+    Only the code is taken from the workspace, so no configuration or conftest file the agent wrote can skip or
+    deselect the acceptance tests.
+    """
     with tempfile.TemporaryDirectory() as temporary:
-        copy = _copy(workspace, Path(temporary))
-        shutil.copytree(acceptance, copy / ACCEPTANCE_DIRECTORY)
+        copy = Path(temporary) / "workspace"
+        shutil.copytree(workspace / "src", copy / "src", ignore=COPY_IGNORES)
+        shutil.copy2(task.repo / PYTEST_CONFIG, copy / PYTEST_CONFIG)
+        shutil.copytree(task.acceptance, copy / ACCEPTANCE_DIRECTORY)
         return _pytest(copy, (ACCEPTANCE_DIRECTORY,))
 
 
@@ -53,6 +63,7 @@ def _pytest(directory: Path, arguments: tuple[str, ...]) -> int:
             capture_output=True,
             check=False,
             timeout=TIMEOUT_SECONDS,
+            env=isolated_environment(),
         )
     except subprocess.TimeoutExpired:
         return PytestExit.INTERRUPTED

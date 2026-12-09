@@ -9,10 +9,12 @@ file snapshots, workspace, and record under `<output>/runs/<task>/<attempt>/`.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -20,12 +22,12 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Self
 
+from evals.grading import RunEvidence, grade
+from evals.isolation import isolated_environment
 from evals.snapshot_hook import file_hashes
 from evals.task import Split, Task, load_tasks
 from evals.timeline import Timeline
 from evals.transcript import Transcript
-
-from evals import grading
 
 EVALS_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = EVALS_ROOT.parent
@@ -40,15 +42,6 @@ DEFAULT_MAX_TURNS = 60
 DEFAULT_TIMEOUT_SECONDS = 1200
 CHILD_TOOLS = "Bash,Read,Write,Edit,Glob,Grep,Skill"
 TEST_COMMAND_NOTE = "Run the tests with `python -m pytest`."
-# Credentials and the gateway socket through which the parent reaches GitHub; the child must reach neither.
-REMOVED_VARIABLES = (
-    "CLAUDECODE",
-    "GH_TOKEN",
-    "GITHUB_TOKEN",
-    "GH_ENTERPRISE_TOKEN",
-    "GITHUB_ENTERPRISE_TOKEN",
-    "GITHUB_GATEWAY_SOCKET",
-)
 GIT_IDENTITY = "[user]\n\tname = eval\n\temail = eval@localhost\n[commit]\n\tgpgsign = false\n"
 RESULTS_FILE = "results.jsonl"
 
@@ -148,7 +141,7 @@ def execute(task: Task, directory: RunDirectory, settings: ChildSettings) -> Run
     _run_child(task, directory, settings)
     transcript = Transcript.from_lines(_lines(directory.transcript))
     timeline = Timeline.build(initial, transcript.calls, _lines(directory.snapshots))
-    verdict = grading.grade(grading.RunEvidence(task, transcript, timeline, directory.workspace))
+    verdict = grade(RunEvidence(task, transcript, timeline, directory.workspace))
     record = RunRecord(
         task=task.name,
         split=task.split,
@@ -199,7 +192,7 @@ def child_command(task: Task, settings: ChildSettings) -> list[str]:
 
 def child_environment(directory: RunDirectory) -> dict[str, str]:
     """The parent's environment without GitHub tokens, with this interpreter (which has pytest) first on PATH."""
-    environment = {name: value for name, value in os.environ.items() if name not in REMOVED_VARIABLES}
+    environment = isolated_environment()
     return environment | {
         "PATH": os.pathsep.join([str(Path(sys.executable).parent), environment.get("PATH", "")]),
         "EVAL_WORKSPACE": str(directory.workspace),
@@ -223,23 +216,32 @@ def _prepare_workspace(task: Task, directory: RunDirectory, skill: Path | None) 
 
 
 def _run_child(task: Task, directory: RunDirectory, settings: ChildSettings) -> None:
+    # The session leads its own process group, so commands it left running are stopped before grading reads files.
     with (
         directory.transcript.open("w", encoding="utf-8") as transcript,
         (directory.root / "stderr.txt").open("w") as err,
+        subprocess.Popen(
+            child_command(task, settings),
+            cwd=directory.workspace,
+            env=child_environment(directory),
+            stdin=subprocess.DEVNULL,
+            stdout=transcript,
+            stderr=err,
+            start_new_session=True,
+        ) as session,
     ):
         try:
-            subprocess.run(
-                child_command(task, settings),
-                cwd=directory.workspace,
-                env=child_environment(directory),
-                stdin=subprocess.DEVNULL,
-                stdout=transcript,
-                stderr=err,
-                check=False,
-                timeout=settings.timeout_seconds,
-            )
+            session.wait(timeout=settings.timeout_seconds)
         except subprocess.TimeoutExpired:
             err.write(f"\nkilled after {settings.timeout_seconds} s\n")
+        finally:
+            _stop_group(session)
+
+
+def _stop_group(session: subprocess.Popen[bytes]) -> None:
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(session.pid, signal.SIGKILL)
+    session.wait()
 
 
 def _selected_tasks(options: argparse.Namespace) -> list[Task]:

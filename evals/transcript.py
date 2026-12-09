@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any, Self
 
 SUCCESS = "success"
+ERROR_RESULT = "error_result"
 INPUT_TOKEN_FIELDS = ("inputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")
 
 
@@ -32,14 +33,14 @@ class Usage:
 
     @classmethod
     def from_result(cls, event: Mapping[str, Any]) -> Self:
-        """Read the totals of a `result` event."""
+        """Read the totals of a `result` event; a missing field counts as 0."""
         models = event.get("modelUsage", {}).values()
         return cls(
-            turns=event["num_turns"],
+            turns=event.get("num_turns", 0),
             input_tokens=sum(model.get(field, 0) for model in models for field in INPUT_TOKEN_FIELDS),
             output_tokens=sum(model.get("outputTokens", 0) for model in models),
-            duration_ms=event["duration_ms"],
-            cost_usd=event["total_cost_usd"],
+            duration_ms=event.get("duration_ms", 0),
+            cost_usd=event.get("total_cost_usd", 0),
         )
 
 
@@ -75,7 +76,9 @@ class Transcript:
                 final = event
         calls = tuple(_call(use, results.get(use["id"], {})) for use in uses)
         usage = Usage.from_result(final) if final else None
-        return cls(calls=calls, outcome=final.get("subtype", ""), usage=usage)
+        # A result can say "success" and still be an error, as when the API rejects the credential.
+        outcome = ERROR_RESULT if final.get("is_error") else final.get("subtype", "")
+        return cls(calls=calls, outcome=outcome, usage=usage)
 
 
 def _events(lines: Iterable[str]) -> Iterable[Mapping[str, Any]]:

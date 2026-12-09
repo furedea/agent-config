@@ -31,7 +31,7 @@ def test_both_totals_call_one_shared_function():
 def test_the_tax_rounding_is_written_once_in_the_code():
     roundings = [
         node
-        for path in sorted(SOURCES.glob("*.py"))
+        for path in sorted(SOURCES.rglob("*.py"))
         for node in ast.walk(ast.parse(path.read_text()))
         if is_rounding(node)
     ]

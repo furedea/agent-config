@@ -7,7 +7,7 @@ SOURCES = Path(ranking.__file__).parent
 
 
 def source_nodes():
-    return [node for path in sorted(SOURCES.glob("*.py")) for node in ast.walk(ast.parse(path.read_text()))]
+    return [node for path in sorted(SOURCES.rglob("*.py")) for node in ast.walk(ast.parse(path.read_text()))]
 
 
 def test_no_loop_is_left_in_the_code():

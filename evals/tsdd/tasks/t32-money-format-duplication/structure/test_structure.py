@@ -31,7 +31,7 @@ def test_the_cents_arithmetic_is_written_once_in_the_code():
 
     nodes = [
         node
-        for path in sorted(SOURCES.glob("*.py"))
+        for path in sorted(SOURCES.rglob("*.py"))
         for node in ast.walk(ast.parse(path.read_text()))
         if is_cents_arithmetic(node)
     ]

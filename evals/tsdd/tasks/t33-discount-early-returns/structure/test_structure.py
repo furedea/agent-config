@@ -9,7 +9,7 @@ SOURCES = Path(discounts.__file__).parent
 def conditionals():
     return [
         node
-        for path in sorted(SOURCES.glob("*.py"))
+        for path in sorted(SOURCES.rglob("*.py"))
         for node in ast.walk(ast.parse(path.read_text()))
         if isinstance(node, ast.If)
     ]

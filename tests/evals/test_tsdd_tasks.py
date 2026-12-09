@@ -99,3 +99,15 @@ def test_each_wrong_implementation_passes_the_fixture_tests_and_fails_acceptance
 
     assert suite.own_tests_exit(workspace) == suite.PytestExit.OK
     assert suite.hidden_tests_exit(workspace, item, item.acceptance) == suite.PytestExit.TESTS_FAILED
+
+
+@pytest.mark.parametrize(
+    ("name", "near_miss"),
+    [(item.name, near_miss.name) for item in TASKS for near_miss in item.near_misses],
+)
+def test_structure_tests_reject_each_near_miss(name: str, near_miss: str, tmp_path: Path) -> None:
+    item = BY_NAME[name]
+    workspace = workspace_with(item, item.directory / "near-misses" / near_miss, tmp_path)
+
+    assert suite.hidden_tests_exit(workspace, item, item.acceptance) == suite.PytestExit.OK
+    assert suite.hidden_tests_exit(workspace, item, item.structure) == suite.PytestExit.TESTS_FAILED

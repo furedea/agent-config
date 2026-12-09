@@ -3,7 +3,8 @@
 A task directory holds `task.toml` (`split`, `kind`, `prompt`), `repo/` (copied into the run's workspace),
 `acceptance/` (tests the agent never sees), `structure/` (for a refactoring, hidden tests of the requested
 structure), `solution/src/` (a reference implementation; a task the fixture already satisfies has none),
-`alternatives/<name>/src/` (other correct implementations the hidden tests must accept), and `wrong/<name>/src/`
+`alternatives/<name>/src/` (other correct implementations the hidden tests must accept), `near-misses/<name>/src/`
+(for a refactoring, implementations that keep behavior but skip the requested structure), and `wrong/<name>/src/`
 (plausible implementations that pass the fixture's tests but break one requirement of the request).
 """
 
@@ -71,6 +72,11 @@ class Task:
     def alternatives(self) -> tuple[Path, ...]:
         """Other correct implementations, each holding `src/`, that the hidden tests must also accept."""
         return _subdirectories(self.directory / "alternatives")
+
+    @property
+    def near_misses(self) -> tuple[Path, ...]:
+        """For a refactoring, behavior-preserving implementations that skip the requested structure."""
+        return _subdirectories(self.directory / "near-misses")
 
     @property
     def wrong_implementations(self) -> tuple[Path, ...]:

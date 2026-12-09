@@ -81,7 +81,8 @@ runs, so one run moves val accuracy by about 4 percentage points.
 `tsdd/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`), `repo/` (the fixture),
 `acceptance/` (hidden tests), `structure/` (for a refactoring, hidden tests of the requested
 structure), `solution/src/` (a reference implementation; a `satisfied` task has none),
-`alternatives/<name>/src/` (other correct implementations), and `wrong/<name>/src/`
+`alternatives/<name>/src/` (other correct implementations), `near-misses/<name>/src/` (for a
+refactoring, code that keeps behavior but skips the requested structure), and `wrong/<name>/src/`
 (implementations that each break one requirement of the request). `kind` is `feature` or `bugfix`
 when current behavior falls short of the request, `refactor` when behavior must stay as it is, and
 `satisfied` when the code already does what the request asks.
@@ -90,6 +91,6 @@ Every task has at least one wrong implementation, and each passes the fixture's 
 the acceptance tests: rejecting it takes a test the agent derived from the request, or, for a
 refactoring or a request the code already satisfies, a test that pins the behavior the request
 names. Hidden tests are written against the request, not one implementation: every alternative
-passes them too. A property-based acceptance test runs with a fixed Hypothesis seed, as do the
+passes them too, and every near miss fails the structure tests. A property-based acceptance test runs with a fixed Hypothesis seed, as do the
 agent's own tests during grading. [`tests/evals/test_tsdd_tasks.py`](../tests/evals/test_tsdd_tasks.py)
 checks all of this.

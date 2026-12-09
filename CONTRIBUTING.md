@@ -16,6 +16,12 @@ nix develop --command uv run pytest
 nix develop --command bats tests/bootstrap_server.bats
 ```
 
+A test without the `stateful` marker is pure: it fails when it starts a process, uses the network,
+writes outside a temporary directory, or spends more than 0.5 s of CPU time
+([`tests/pure_test_guard.py`](tests/pure_test_guard.py)). Mark such a test `@pytest.mark.stateful`, or
+extract the logic it checks into a function a pure test can call. Stop runs every pure test on a
+broad change but only the stateful tests of the selected files; CI runs all of them.
+
 Work flows through Issues, task worktrees, and reviewed pull requests; see
 [`docs/DESIGN.md`](docs/DESIGN.md). Commit messages follow Conventional Commits. Record a decision
 that is not obvious from the code as an ADR under [`docs/adr/`](docs/adr/).

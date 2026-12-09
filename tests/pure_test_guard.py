@@ -63,6 +63,8 @@ PATH_EVENTS: dict[str, tuple[tuple[int, int | None], ...]] = {
 }
 # Events that add, remove, or move a directory entry without following a link in the last component.
 ENTRY_EVENTS = frozenset({"os.mkdir", "os.remove", "os.rmdir", "os.rename", "os.symlink", "os.link", "shutil.rmtree"})
+# Raised by every file open; its flags tell whether the file is opened for writing.
+OPEN_EVENT = "open"
 WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 # The test tools' own caches, written as a side effect of importing a module or of Hypothesis saving an example.
 TOOL_CACHES = frozenset({"__pycache__", ".hypothesis", ".pytest_cache"})
@@ -106,7 +108,7 @@ class PureContract:
 
 def written_paths(event: str, arguments: tuple[object, ...]) -> list[str]:
     """Return the file system paths an audited event writes, joining a descriptor-relative name to its directory."""
-    if event == "open":
+    if event == OPEN_EVENT:
         target, _mode, flags = arguments
         indexes = (0,) if isinstance(flags, int) and flags & WRITE_FLAGS else ()
         return [os.fsdecode(target)] if indexes and isinstance(target, str | bytes | os.PathLike) else []
@@ -228,7 +230,7 @@ class _AuditObserver:
             self._local.observing = False
 
 
-WATCHED_EVENTS = PROCESS_EVENTS | NETWORK_EVENTS | PATH_EVENTS.keys() | {"open"}
+WATCHED_EVENTS = PROCESS_EVENTS | NETWORK_EVENTS | PATH_EVENTS.keys() | {OPEN_EVENT}
 _OBSERVER = _AuditObserver()
 
 
@@ -260,7 +262,6 @@ class PureTestGuard:
 
     @pytest.hookimpl(wrapper=True)
     def pytest_runtest_teardown(self, item: pytest.Item) -> Generator[None, object, object]:
-        """Guard fixture teardown."""
         return (yield from self._guarded(item))
 
     def _guarded(self, item: pytest.Item) -> Generator[None, object, object]:

@@ -12,6 +12,7 @@ from pathlib import Path
 from check_evidence import first_error, summarize
 from check_selection import Invocation
 from dev_shell import EntryFailure, Launch, MissingTool, ProcessEnd, plan_launch
+from pytest_marker_expression import MARKER_OPTION
 
 OUTPUT_LIMIT_BYTES = 1024 * 1024
 PYTEST_NO_TESTS_COLLECTED = 5
@@ -107,7 +108,9 @@ def deselected_all(invocation: Invocation, end: ProcessEnd) -> bool:
     which a project's own `-q` in `addopts` leaves out.
     """
     return (
-        invocation.label == "pytest" and "-m" in invocation.arguments and end.returncode == PYTEST_NO_TESTS_COLLECTED
+        invocation.label == "pytest"
+        and MARKER_OPTION in invocation.arguments
+        and end.returncode == PYTEST_NO_TESTS_COLLECTED
     )
 
 

@@ -13,7 +13,7 @@ from fixture_tree import planted_paths
 from go_selection import GO_FULL_SUITE, go_files, go_package_exists, go_test_arguments
 from javascript_runner import javascript_runner, package_manager, runner_arguments
 from model_rule_fixtures import is_model_rule_fixture
-from pytest_marker_expression import combined
+from pytest_marker_expression import MARKER_OPTION, combined
 from rust_targets import rust_test_target
 from source_listing import remaining_sources
 
@@ -348,10 +348,10 @@ def python_plan(selection: Selection) -> list[Invocation]:
     if targets and not selection.full:
         return [Invocation("pytest", f"{len(targets)} files", (*PYTEST, *targets))]
     root = selection.scope.root
-    pure = Invocation("pytest", PURE_SUITE_SCOPE, (*PYTEST, "-m", combined(root, "not stateful")))
+    pure = Invocation("pytest", PURE_SUITE_SCOPE, (*PYTEST, MARKER_OPTION, combined(root, "not stateful")))
     if not targets:
         return [pure]
-    stateful = (*PYTEST, "-m", combined(root, "stateful"), *targets)
+    stateful = (*PYTEST, MARKER_OPTION, combined(root, "stateful"), *targets)
     return [pure, Invocation("pytest", f"stateful tests of {len(targets)} files", stateful)]
 
 

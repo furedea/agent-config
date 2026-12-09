@@ -8,6 +8,9 @@ import shlex
 import tomllib
 from pathlib import Path
 
+MARKER_OPTION = "-m"
+ADDOPTS = "addopts"
+
 
 def combined(root: Path, selector: str) -> str:
     """The project's marker expression and the selector, both required; the selector alone when there is none."""
@@ -20,10 +23,10 @@ def configured(root: Path) -> str:
     arguments = _addopts(root)
     expression = ""
     for index, argument in enumerate(arguments):
-        if argument == "-m" and index + 1 < len(arguments):
+        if argument == MARKER_OPTION and index + 1 < len(arguments):
             expression = arguments[index + 1]
-        elif argument.startswith("-m") and len(argument) > 2:
-            expression = argument[2:].strip()
+        elif argument.startswith(MARKER_OPTION) and len(argument) > len(MARKER_OPTION):
+            expression = argument[len(MARKER_OPTION) :].strip()
     return expression
 
 
@@ -58,7 +61,7 @@ def _toml_addopts(path: Path, keys: tuple[str, ...]) -> list[str] | None:
     if not isinstance(table, dict):
         return None
     options = table.get("ini_options", table)
-    value = options.get("addopts", []) if isinstance(options, dict) else []
+    value = options.get(ADDOPTS, []) if isinstance(options, dict) else []
     if not isinstance(value, str):
         return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
     try:
@@ -74,6 +77,6 @@ def _ini_addopts(path: Path, section: str) -> list[str] | None:
         parser.read_string(path.read_text())
         if not parser.has_section(section):
             return None
-        return shlex.split(parser.get(section, "addopts", fallback=""))
+        return shlex.split(parser.get(section, ADDOPTS, fallback=""))
     except OSError, configparser.Error, ValueError:
         return None

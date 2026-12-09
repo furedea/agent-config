@@ -1,10 +1,12 @@
 """Shared process, disposable-project, and agent-harness fixtures for repository tests."""
 
 import json
+import math
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
 from collections.abc import Callable
 from pathlib import Path
@@ -13,6 +15,7 @@ import pytest
 
 from tests.host_marker import reject_misplaced_host_tests
 from tests.mutation_names import PathNamedFinder, is_mutmut_run
+from tests.pure_test_guard import PureContract, PureTestGuard, imply_stateful
 from tests.runtime import REPO_ROOT, CliRunner, StubWriter
 
 if is_mutmut_run():
@@ -20,13 +23,30 @@ if is_mutmut_run():
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
 import hook_chain
 
+# CPU time of a pure test's body; mutmut's instrumentation slows every call past any budget the suite keeps.
+PURE_TEST_BUDGET_SECONDS = math.inf if is_mutmut_run() else 0.5
+# Fixtures that start a process for the test that uses them; a test using one must be marked stateful.
+STATEFUL_FIXTURES = frozenset({"agent_harness", "checkout_of", "git_project", "run_cli"})
+# Markers that already declare a process or this machine's state; their tests are stateful without saying so again.
+STATEFUL_MARKERS = ("integration", "host", "needs_jev_lint")
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Hold every test without the `stateful` marker to the pure contract."""
+    roots = (Path(tempfile.gettempdir()), *([Path(config.option.basetemp)] if config.option.basetemp else []))
+    contract = PureContract(PURE_TEST_BUDGET_SECONDS, roots, STATEFUL_FIXTURES)
+    config.pluginmanager.register(PureTestGuard(contract), "pure_test_guard")
+
 
 def pytest_runtest_setup(item: pytest.Item) -> None:
     """Skip tests that need a Nix-built command without it; REQUIRE_<NAME>=1 (CI) makes its absence a failure."""
     require_command(item, "needs_jev_lint", "jev-lint", "REQUIRE_JEV_LINT")
 
 
+@pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Mark tests stateful before `-m` deselects by marker, and keep host tests in tests/host."""
+    imply_stateful(items, STATEFUL_MARKERS)
     reject_misplaced_host_tests(items, REPO_ROOT / "tests/host")
 
 

@@ -3,6 +3,7 @@
 
 import json
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -10,6 +11,8 @@ SCRIPT = Path(__file__).resolve()
 sys.path.insert(0, str(SCRIPT.parent))
 sys.path.insert(0, str(SCRIPT.parent / "lib"))
 
+import audit_log
+from feedback_budget import Timing
 from lib import formatter_policy, hook_input, lint_engine, process_runner, static_rule_scan
 
 EXTENSIONS = hook_input.EXTENSIONS
@@ -54,15 +57,36 @@ def block(message: str) -> dict[str, object]:
     return {"decision": "block", "reason": message}
 
 
+def timed_diagnostics(payload: dict, kind: str | None = None) -> Report:
+    """Compute the diagnostics and record how long that made the agent wait.
+
+    The time covers the hook's own work, not the interpreter's start-up. An edit with no supported file is not
+    recorded: nothing ran.
+    """
+    started = time.monotonic()
+    targets = _targets(payload, kind)
+    report = _target_diagnostics(targets)
+    if targets:
+        audit_log.timed(Timing.post_tool_use(time.monotonic() - started, files=len(targets)), payload)
+    return report
+
+
 def diagnostics(payload: dict, kind: str | None = None) -> Report:
     """Normalize a provider payload, run the shared lint engine, then report ast-grep rule findings.
 
     Linter diagnostics are advice. The rules scan the files after formatting, so their line numbers match what
     the agent now sees.
     """
+    return _target_diagnostics(_targets(payload, kind))
+
+
+def _targets(payload: dict, kind: str | None) -> tuple[lint_engine.LintTarget, ...]:
     if not isinstance(payload, dict):
         raise TypeError("cannot compute diagnostics: hook payload must be an object")
-    targets = lint_engine.supported_targets(target_paths(payload), EXTENSIONS, kind)
+    return lint_engine.supported_targets(target_paths(payload), EXTENSIONS, kind)
+
+
+def _target_diagnostics(targets: tuple[lint_engine.LintTarget, ...]) -> Report:
     lint = Report(advice=lint_engine.diagnostics(targets, check_file))
     return lint + static_rule_scan.diagnostics(target.path for target in targets)
 
@@ -120,7 +144,7 @@ def main(arguments: list[str]) -> int:
         if kind is not None and (missing := missing_file(payload)) is not None:
             print(f"File not found: {missing}", file=sys.stderr)
             return 1
-        emit(diagnostics(payload, kind))
+        emit(timed_diagnostics(payload, kind))
     except (ValueError, TypeError, OSError, RuntimeError) as error:
         print(error, file=sys.stderr)
         return 1

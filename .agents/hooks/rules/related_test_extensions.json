@@ -110,7 +110,8 @@
     "tests/devin/test_hook_adapter.py",
     "tests/hermes/test_hermes_hook_adapter.py",
     "tests/pi/test_pi_hook_adapter.py",
-    "tests/hooks/test_hook_lock_wait.py"
+    "tests/hooks/test_hook_lock_wait.py",
+    "tests/hooks/test_feedback_budget.py"
   ],
   "agents/hooks/verification_session.py": [
     "tests/hooks/test_verification_status.py",
@@ -165,7 +166,8 @@
     "tests/test_python_runtime.py",
     "tests/devin/test_hook_adapter.py",
     "tests/hermes/test_hermes_hook_adapter.py",
-    "tests/pi/test_pi_hook_adapter.py"
+    "tests/pi/test_pi_hook_adapter.py",
+    "tests/hooks/test_feedback_budget.py"
   ],
   "agents/hooks/lib/formatter_policy.py": [
     "tests/hooks/test_lint_format.py",
@@ -251,7 +253,8 @@
     "tests/codex/test_hook_adapter_cli.py",
     "tests/hermes/test_hermes_hook_adapter.py",
     "tests/pi/test_pi_hook_adapter.py",
-    "tests/hooks/test_tool_target_fields.py"
+    "tests/hooks/test_tool_target_fields.py",
+    "tests/hooks/test_feedback_budget.py"
   ],
   "agents/claude/statusline/statusline.py": [
     "tests/claude/test_statusline.py",
@@ -419,7 +422,8 @@
     "tests/devin/test_hook_adapter.py",
     "tests/hermes/test_hermes_hook_adapter.py",
     "tests/pi/test_pi_hook_adapter.py",
-    "tests/test_python_runtime.py"
+    "tests/test_python_runtime.py",
+    "tests/hooks/test_feedback_budget.py"
   ],
   "agents/hooks/lib/shell_inspection.py": [
     "tests/hooks/test_allowed_command.py",

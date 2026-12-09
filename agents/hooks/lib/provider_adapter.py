@@ -236,7 +236,7 @@ class Adapter:
         """Report shared quality diagnostics using the PostToolUse JSON contract."""
         context = self.normalized(payload)
         if not views_only(context) and not failed(context):
-            lint_format.emit(lint_format.diagnostics(context), self.profile.lint_output, self.profile.lint_block)
+            lint_format.emit(lint_format.timed_diagnostics(context), self.profile.lint_output, self.profile.lint_block)
         return 0
 
     def _harness(self, payload: dict) -> int:

@@ -92,6 +92,12 @@ see [ADR-0003](adr/0003_register_verification_in_native_hooks.md).
     100 MiB in total.
 - Each check may run for 300 seconds. `RUN_RELATED_TESTS_TIMEOUT_SECONDS` overrides that budget
     when it is set explicitly.
+- **Durations.** The PostToolUse lint hook and each Stop pass that runs a check append one row to the audit log,
+    `${XDG_STATE_HOME:-~/.local/state}/agent-harness/audit/<worktree>/<provider>/<session>-<YYYYMMDD>[.<n>].jsonl`,
+    against the budgets of [ADR-0040](adr/0040_budget_each_feedback_layer_and_report_runs_over_budget.md). A reader
+    selects rows with `"event": "Timed"` and reads `layer` (`post_tool_use` or `stop`), `seconds`, `budget_seconds`,
+    `status` (`within_budget` or `over_budget`), `provider`, and `ts` (UTC); it ignores other events and unknown
+    fields. Rows expire with the audit log after seven days. A run over budget is reported only, never refused.
 - A check's tool is looked up on the agent's `PATH` first. When it is absent and the project's
     `flake.nix` declares a dev shell, the check runs as `nix develop --no-write-lock-file --command ...` (it never writes `flake.lock`) under the same
     timeout and logs. A tool that neither `PATH` nor a dev shell provides is reported as

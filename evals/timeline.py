@@ -40,9 +40,13 @@ class Step:
         output = self.call.output
         if NO_TESTS.search(output):
             return PytestOutcome.UNKNOWN
-        if FAILURE_SUMMARY.search(output) or (self.call.is_error and PASS_SUMMARY.search(output) is None):
+        # Only pytest's own summary shows that tests ran: a usage error, a wrong path, or a missing command fails
+        # without one.
+        if FAILURE_SUMMARY.search(output):
             return PytestOutcome.FAILED
-        return PytestOutcome.PASSED if PASS_SUMMARY.search(output) else PytestOutcome.UNKNOWN
+        if PASS_SUMMARY.search(output) and not self.call.is_error:
+            return PytestOutcome.PASSED
+        return PytestOutcome.UNKNOWN
 
 
 @dataclass(frozen=True, slots=True)

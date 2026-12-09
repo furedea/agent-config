@@ -138,3 +138,20 @@ def test_adding_a_new_production_module_counts_as_a_production_change() -> None:
     )
 
     assert steps.saw_red_before_change() is False
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        "Exit code 4\nERROR: not found: tests/test_money.py::test_typo\n(no match in any of [<Module test_money.py>])",
+        "Exit code 127\nzsh: command not found: pytest",
+        "Exit code 2\ncd: no such file or directory: test",
+    ],
+)
+def test_a_pytest_command_that_ran_no_test_is_not_red(output: str) -> None:
+    steps = build(
+        [call("a"), call("b", "python -m pytest tests/test_money.py::test_typo", output, is_error=True), call("c")],
+        [snapshot("a", TEST_CHANGED), snapshot("b", TEST_CHANGED), snapshot("c", PRODUCTION_CHANGED)],
+    )
+
+    assert steps.saw_red_before_change() is False

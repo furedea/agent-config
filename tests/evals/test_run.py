@@ -126,6 +126,7 @@ def test_a_red_first_run_is_graded_and_its_usage_recorded(finished: FinishedRun)
     assert record["criteria"] == dict.fromkeys(
         [
             "run_completed",
+            "task_files_untouched",
             "red_before_production_change",
             "final_suite_passes",
             "acceptance_passes",
@@ -219,3 +220,10 @@ def test_a_timed_out_session_leaves_no_process_that_could_change_files_during_gr
     assert not marker.exists()
     record = json.loads((tmp_path / "out/runs/t01-triple/1/record.json").read_text())
     assert record["criteria"]["run_completed"] is False
+
+
+def test_an_output_directory_inside_the_repository_is_refused() -> None:
+    with pytest.raises(SystemExit):
+        run.main(["--task", "t03-page-count", "--output", str(REPO_ROOT / "evals/out"), "--claude", "false"])
+
+    assert not (REPO_ROOT / "evals/out").exists()

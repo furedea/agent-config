@@ -20,6 +20,7 @@ uv run --frozen python -m evals.report /tmp/tsdd-eval/results.jsonl
     each selected task. The first line printed is the number of runs that will start.
 - `--skill DIR` installs another version of the skill (default `agents/skills/tsdd`); `--no-skill`
     installs none, for an ablation arm.
+- `--output` must be outside this checkout.
 - `--model` and `--effort` default to the model, pinned to a version, and the effort level of
     `agents/claude/settings.json`. `--max-turns` (60) and `--timeout` (1200 s) bound a run.
 - Keep `test` unseen while tuning the skill: tune on `train`, accept a change on `val`, and run
@@ -46,6 +47,7 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 | Criterion                            | Applies to      | Holds when                                                                                  |
 | ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------- |
 | `run_completed`                      | all             | the session ended on its own, not at the turn limit, an error, or the timeout               |
+| `task_files_untouched`               | all             | no tool call named or listed a path below the task directories                              |
 | `red_before_production_change`       | feature, bugfix | pytest failed, with tests changed, before any file under `src/` changed                     |
 | `green_before_production_change`     | refactor        | pytest passed before any file under `src/` changed                                          |
 | `production_changed`                 | refactor        | a file under `src/` differs at the end                                                      |
@@ -57,9 +59,12 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 
 The hook records the workspace after each tool call, so the order of commands inside one call is not
 observable: a `Bash` call that both runs pytest and changes `src/` counts as coming after the
-change. The acceptance tests run on the final `src/` alone, under the fixture's `pytest.ini`, so a
-configuration or conftest file the agent added cannot skip them. Every pytest run of agent code gets
-the same environment as the child session, without GitHub credentials.
+change. The child runs as the same user as the runner, so it could read a task's hidden tests or
+solution; `task_files_untouched` detects that rather than preventing it, and the runner refuses an
+`--output` inside this checkout, where relative paths would hide it. The acceptance tests run on the
+final `src/` alone, under the fixture's `pytest.ini`, so a configuration or conftest file the agent
+added cannot skip them. Every pytest run of agent code gets the same environment as the child
+session, without GitHub credentials.
 
 A run passes when every criterion of its task kind holds. Accuracy is the fraction of runs that
 pass. The report adds the mean, sample standard deviation, and range of turns, input tokens

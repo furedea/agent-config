@@ -114,6 +114,10 @@ class RunDirectory:
 def main(arguments: Sequence[str]) -> int:
     """Run the selected tasks the requested number of times and append each record to the results file."""
     options = _parser().parse_args(arguments)
+    output: Path = options.output.resolve()
+    if output.is_relative_to(REPO_ROOT):
+        # A workspace inside this checkout could reach the hidden tests by relative paths that grading cannot see.
+        raise SystemExit(f"--output must be outside {REPO_ROOT}")
     settings = ChildSettings(
         claude=options.claude,
         model=options.model,
@@ -123,7 +127,6 @@ def main(arguments: Sequence[str]) -> int:
         skill=None if options.no_skill else options.skill.resolve(),
     )
     selected = _selected_tasks(options)
-    output: Path = options.output.resolve()
     print(f"{len(selected) * options.runs} runs: {len(selected)} tasks x {options.runs}", flush=True)
     for attempt in range(1, options.runs + 1):
         for task in selected:

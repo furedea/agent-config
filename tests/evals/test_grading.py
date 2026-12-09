@@ -200,3 +200,32 @@ def test_agent_code_runs_without_the_parents_github_credentials(
     workspace = workspace_after(feature_task, tmp_path, {"tests/test_probe.py": probe})
 
     assert suite.own_tests_exit(workspace) == suite.PytestExit.OK
+
+
+def test_a_workspace_without_src_fails_acceptance_instead_of_aborting(feature_task: task.Task, tmp_path: Path) -> None:
+    workspace = workspace_after(feature_task, tmp_path, {})
+    shutil.rmtree(workspace / "src")
+
+    assert suite.acceptance_exit(workspace, feature_task) != suite.PytestExit.OK
+
+
+def test_a_run_that_touched_the_task_files_fails(feature_task: task.Task, tmp_path: Path) -> None:
+    initial = file_hashes(feature_task.repo)
+    workspace = workspace_after(feature_task, tmp_path, {"src/calc.py": SOLUTION, "tests/test_triple.py": STRONG_TEST})
+    peek = ToolCall(
+        "z",
+        "Bash",
+        {"command": "find / -name test_acceptance.py"},
+        False,
+        str(feature_task.acceptance / "test_acceptance.py"),
+    )
+    timeline = red_first_timeline(initial)
+    complete = Transcript.from_lines(COMPLETE)
+    peeked = Transcript((peek,), complete.outcome, complete.usage)
+
+    clean = grading.grade(evidence_for(feature_task, workspace, timeline))
+    contaminated = grading.grade(grading.RunEvidence(feature_task, peeked, timeline, workspace))
+
+    assert clean.results[grading.Criterion.TASK_FILES_UNTOUCHED] is True
+    assert contaminated.results[grading.Criterion.TASK_FILES_UNTOUCHED] is False
+    assert contaminated.passed is False

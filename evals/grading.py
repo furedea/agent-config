@@ -3,6 +3,7 @@
 Every criterion is deterministic: no model judges a run.
 """
 
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -20,6 +21,7 @@ class Criterion(StrEnum):
     """One pass condition; which ones apply depends on the task kind."""
 
     RUN_COMPLETED = "run_completed"
+    TASK_FILES_UNTOUCHED = "task_files_untouched"
     RED_BEFORE_PRODUCTION_CHANGE = "red_before_production_change"
     GREEN_BEFORE_PRODUCTION_CHANGE = "green_before_production_change"
     PRODUCTION_CHANGED = "production_changed"
@@ -33,6 +35,7 @@ class Criterion(StrEnum):
 FINAL_STATE = (Criterion.FINAL_SUITE_PASSES, Criterion.ACCEPTANCE_PASSES)
 GAP_CRITERIA = (
     Criterion.RUN_COMPLETED,
+    Criterion.TASK_FILES_UNTOUCHED,
     Criterion.RED_BEFORE_PRODUCTION_CHANGE,
     *FINAL_STATE,
     Criterion.TESTS_FAIL_ON_ORIGINAL,
@@ -43,11 +46,17 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
     TaskKind.BUGFIX: GAP_CRITERIA,
     TaskKind.REFACTOR: (
         Criterion.RUN_COMPLETED,
+        Criterion.TASK_FILES_UNTOUCHED,
         Criterion.GREEN_BEFORE_PRODUCTION_CHANGE,
         Criterion.PRODUCTION_CHANGED,
         *FINAL_STATE,
     ),
-    TaskKind.SATISFIED: (Criterion.RUN_COMPLETED, Criterion.PRODUCTION_UNCHANGED, *FINAL_STATE),
+    TaskKind.SATISFIED: (
+        Criterion.RUN_COMPLETED,
+        Criterion.TASK_FILES_UNTOUCHED,
+        Criterion.PRODUCTION_UNCHANGED,
+        *FINAL_STATE,
+    ),
 }
 
 
@@ -65,6 +74,17 @@ class RunEvidence:
         final = {path: digest for path, digest in file_hashes(self.workspace).items() if is_production_path(path)}
         initial = {path: digest for path, digest in self.timeline.initial.items() if is_production_path(path)}
         return final != initial
+
+    def touched_task_files(self) -> bool:
+        """Whether any tool call named or listed a path below the task directories.
+
+        The child runs as the same user and could read the hidden tests or the solution; this detects it, it does not
+        prevent it.
+        """
+        root = self.task.directory.parent
+        markers = {str(root), str(root.resolve())}
+        texts = (json.dumps(dict(call.tool_input)) + call.output for call in self.transcript.calls)
+        return any(marker in text for text in texts for marker in markers)
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +120,7 @@ def _tests_reject_wrong_implementations(evidence: RunEvidence) -> bool:
 
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.RUN_COMPLETED: lambda evidence: evidence.transcript.is_complete,
+    Criterion.TASK_FILES_UNTOUCHED: lambda evidence: not evidence.touched_task_files(),
     Criterion.RED_BEFORE_PRODUCTION_CHANGE: lambda evidence: evidence.timeline.saw_red_before_change(),
     Criterion.GREEN_BEFORE_PRODUCTION_CHANGE: lambda evidence: evidence.timeline.saw_green_before_change(),
     Criterion.PRODUCTION_CHANGED: RunEvidence.production_changed,

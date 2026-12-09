@@ -41,6 +41,8 @@ def acceptance_exit(workspace: Path, task: Task) -> int:
     Only the code is taken from the workspace, so no configuration or conftest file the agent wrote can skip or
     deselect the acceptance tests.
     """
+    if not (workspace / "src").is_dir():
+        return PytestExit.INTERRUPTED
     with tempfile.TemporaryDirectory() as temporary:
         copy = Path(temporary) / "workspace"
         shutil.copytree(workspace / "src", copy / "src", ignore=COPY_IGNORES)

@@ -44,6 +44,8 @@ tests on it and that reports turns and tokens per run.
     `PostToolUseFailure` hook event, and the flags above.
 - Bad, because the child runs with `bypassPermissions` and is confined only by the environment the runner is started
     in; run it inside a sandbox or a disposable machine.
+- Bad, because the child can read the hidden acceptance tests and the reference solutions as the same user; a run
+    that names or lists their paths fails `task_files_untouched`, but nothing stops the read itself.
 - Bad, because the global instructions reach the child through `--append-system-prompt` rather than as user memory,
     and the skills that `tsdd` links to are absent, so a run differs from a day-to-day session in those two ways.
 

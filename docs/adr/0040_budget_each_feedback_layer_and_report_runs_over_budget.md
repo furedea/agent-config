@@ -16,10 +16,9 @@ notice a run over budget.
     budget is reported, never a failure
 - The same budgets, enforced: CI fails and Stop blocks when a run is over budget
 - No numbers: keep the qualitative layer policy
-- Where the hook durations are recorded:
-    - The audit log, as a `Timed` row
-    - The Stop duration in the verification record's `results.json`
-    - Nowhere here: read them from the providers' transcripts or atuin threads
+- Record the hook durations in the audit log, as a `Timed` row
+- Record the Stop duration in the verification record's `results.json`
+- Record no durations here: read them from the providers' transcripts or atuin threads
 
 ## Decision Outcome
 

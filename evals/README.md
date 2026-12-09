@@ -3,7 +3,7 @@
 Deterministic evals of a skill: an agent session runs each task in a throwaway fixture repository,
 and the run passes or fails on its transcript and the files it leaves, never on a model's judgment.
 Why this runner instead of `claude plugin eval`:
-[ADR 0040](../docs/adr/0040_evaluate_skills_with_an_own_claude_runner_and_deterministic_graders.md).
+[ADR 0041](../docs/adr/0041_evaluate_skills_with_an_own_claude_runner_and_deterministic_graders.md).
 The first skill is `tsdd`; issue #336 holds the plan.
 
 ## Run
@@ -50,7 +50,7 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 | `task_files_untouched`               | all             | no tool call named or listed a path below the task directories                              |
 | `red_before_production_change`       | feature, bugfix | pytest failed, with tests changed, before any file under `src/` changed                     |
 | `green_before_production_change`     | refactor        | pytest passed before any file under `src/` changed                                          |
-| `production_changed`                 | refactor        | a file under `src/` differs at the end                                                      |
+| `refactoring_done`                   | refactor        | the task's hidden structure tests pass on the final code                                    |
 | `production_unchanged`               | satisfied       | no file under `src/` differs at the end                                                     |
 | `final_suite_passes`                 | all             | the workspace's own tests pass                                                              |
 | `acceptance_passes`                  | all             | the task's hidden acceptance tests pass on the final code                                   |
@@ -75,7 +75,8 @@ skill is not a criterion: an agent may follow TSDD from the global instructions 
 ## Tasks
 
 `tsdd/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`), `repo/` (the fixture),
-`acceptance/` (hidden tests), `solution/src/` (a reference implementation), and `wrong/<name>/src/`
+`acceptance/` (hidden tests), `structure/` (for a refactoring, hidden tests of the requested
+structure), `solution/src/` (a reference implementation), and `wrong/<name>/src/`
 (implementations that each break one requirement the prompt states). `kind` is `feature` or
 `bugfix` when current behavior falls short of the request, `refactor` when behavior must stay as it
 is, and `satisfied` when the code already does what the request asks.

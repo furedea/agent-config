@@ -1,7 +1,8 @@
 """Eval tasks: a fixture repository, the request an agent receives, and the files that grade the result.
 
 A task directory holds `task.toml` (`split`, `kind`, `prompt`), `repo/` (copied into the run's workspace),
-`acceptance/` (tests the agent never sees), `solution/src/` (a reference implementation that proves the task can
+`acceptance/` (tests the agent never sees), `structure/` (for a refactoring, hidden tests of the requested
+structure), `solution/src/` (a reference implementation that proves the task can
 pass), and `wrong/<name>/src/` (plausible implementations that each break one stated requirement).
 """
 
@@ -54,6 +55,11 @@ class Task:
     def acceptance(self) -> Path:
         """The hidden tests that decide whether the requested behavior holds."""
         return self.directory / "acceptance"
+
+    @property
+    def structure(self) -> Path:
+        """For a refactoring, hidden tests that check the requested change of structure in the final code."""
+        return self.directory / "structure"
 
     @property
     def solution(self) -> Path:

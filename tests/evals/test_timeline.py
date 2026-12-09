@@ -155,3 +155,12 @@ def test_a_pytest_command_that_ran_no_test_is_not_red(output: str) -> None:
     )
 
     assert steps.saw_red_before_change() is False
+
+
+def test_an_undecodable_snapshot_line_is_skipped() -> None:
+    steps = build(
+        [call("a"), call("b", "python -m pytest", FAILED, is_error=True), call("c")],
+        [snapshot("a", TEST_CHANGED), '{"tool_use_id": "b", "fi', snapshot("c", PRODUCTION_CHANGED)],
+    )
+
+    assert steps.saw_red_before_change() is True

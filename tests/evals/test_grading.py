@@ -9,6 +9,7 @@ import pytest
 from evals.snapshot_hook import file_hashes
 from evals.timeline import Timeline
 from evals.transcript import ToolCall, Transcript
+from tests.runtime import REPO_ROOT
 
 from evals import grading, suite, task
 
@@ -187,7 +188,7 @@ def test_acceptance_ignores_configuration_and_conftest_files_the_agent_added(
         {"src/calc.py": WRONG, "conftest.py": skip_everything, "_acceptance/conftest.py": skip_everything},
     )
 
-    assert suite.acceptance_exit(workspace, feature_task) == suite.PytestExit.TESTS_FAILED
+    assert suite.hidden_tests_exit(workspace, feature_task, feature_task.acceptance) == suite.PytestExit.TESTS_FAILED
 
 
 def test_agent_code_runs_without_the_parents_github_credentials(
@@ -206,7 +207,7 @@ def test_a_workspace_without_src_fails_acceptance_instead_of_aborting(feature_ta
     workspace = workspace_after(feature_task, tmp_path, {})
     shutil.rmtree(workspace / "src")
 
-    assert suite.acceptance_exit(workspace, feature_task) != suite.PytestExit.OK
+    assert suite.hidden_tests_exit(workspace, feature_task, feature_task.acceptance) != suite.PytestExit.OK
 
 
 def test_a_run_that_touched_the_task_files_fails(feature_task: task.Task, tmp_path: Path) -> None:
@@ -229,3 +230,41 @@ def test_a_run_that_touched_the_task_files_fails(feature_task: task.Task, tmp_pa
     assert clean.results[grading.Criterion.TASK_FILES_UNTOUCHED] is True
     assert contaminated.results[grading.Criterion.TASK_FILES_UNTOUCHED] is False
     assert contaminated.passed is False
+
+
+def test_tests_that_hang_on_the_original_code_do_not_show_the_gap(
+    feature_task: task.Task, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(suite, "TIMEOUT_SECONDS", 3)
+    hangs_without_triple = (
+        "import time\n\nimport calc\n\n\ndef test_triple():\n"
+        "    if not hasattr(calc, 'triple'):\n        time.sleep(30)\n    assert calc.triple(-1) == -3\n"
+    )
+    workspace = workspace_after(
+        feature_task, tmp_path, {"src/calc.py": SOLUTION, "tests/test_triple.py": hangs_without_triple}
+    )
+    initial = file_hashes(feature_task.repo)
+
+    result = grading.grade(evidence_for(feature_task, workspace, red_first_timeline(initial)))
+
+    assert result.results[grading.Criterion.TESTS_FAIL_ON_ORIGINAL] is False
+
+
+@pytest.mark.parametrize("name", ["t17-shipping-table", "t18-invoice-tax-duplication"])
+def test_a_refactoring_that_only_touches_the_file_does_not_count_as_done(name: str, tmp_path: Path) -> None:
+    refactor = task.load_task(REPO_ROOT / "evals/tsdd/tasks" / name)
+    module = next((refactor.repo / "src").glob("*.py"))
+    touched = workspace_after(
+        refactor, tmp_path / "touched", {f"src/{module.name}": module.read_text() + "# refactored\n"}
+    )
+    solved = workspace_after(
+        refactor, tmp_path / "solved", {f"src/{module.name}": (refactor.solution / "src" / module.name).read_text()}
+    )
+    timeline = Timeline.build(file_hashes(refactor.repo), [], [])
+
+    def done(workspace: Path) -> bool:
+        evidence = grading.RunEvidence(refactor, Transcript.from_lines(COMPLETE), timeline, workspace)
+        return grading.grade(evidence).results[grading.Criterion.REFACTORING_DONE]
+
+    assert done(touched) is False
+    assert done(solved) is True

@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 IGNORED_DIRECTORIES = frozenset({".git", ".claude", "__pycache__", ".pytest_cache", ".hypothesis", ".venv"})
@@ -28,14 +29,16 @@ def main() -> int:
 
 
 def file_hashes(root: Path) -> dict[str, str]:
-    """Map each file below `root`, as a POSIX path relative to it, to the SHA-256 of its content."""
-    hashes: dict[str, str] = {}
-    for directory, subdirectories, files in os.walk(root):
+    """Map each regular file below `root`, as a POSIX path relative to it, to the SHA-256 of its content."""
+    return {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in _files(root)}
+
+
+def _files(root: Path) -> Iterator[Path]:
+    for directory, subdirectories, names in os.walk(root):
         subdirectories[:] = sorted(name for name in subdirectories if name not in IGNORED_DIRECTORIES)
-        for name in sorted(files):
-            path = Path(directory) / name
-            hashes[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
-    return hashes
+        paths = (Path(directory) / name for name in sorted(names))
+        # A symlink or a FIFO is no source file, and reading a dangling link or a FIFO would fail or block.
+        yield from (path for path in paths if not path.is_symlink() and path.is_file())
 
 
 if __name__ == "__main__":

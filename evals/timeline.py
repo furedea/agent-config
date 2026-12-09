@@ -101,7 +101,11 @@ def is_test_path(path: str) -> bool:
 
 
 def _snapshots(lines: Iterable[str]) -> Iterable[tuple[str, Mapping[str, str]]]:
+    # A killed session can leave a truncated last line; the calls after it keep the prior state.
     for line in lines:
-        if line.strip():
+        try:
             record = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(record, dict) and "tool_use_id" in record and "files" in record:
             yield record["tool_use_id"], record["files"]

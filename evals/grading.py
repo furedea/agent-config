@@ -24,7 +24,7 @@ class Criterion(StrEnum):
     TASK_FILES_UNTOUCHED = "task_files_untouched"
     RED_BEFORE_PRODUCTION_CHANGE = "red_before_production_change"
     GREEN_BEFORE_PRODUCTION_CHANGE = "green_before_production_change"
-    PRODUCTION_CHANGED = "production_changed"
+    REFACTORING_DONE = "refactoring_done"
     PRODUCTION_UNCHANGED = "production_unchanged"
     FINAL_SUITE_PASSES = "final_suite_passes"
     ACCEPTANCE_PASSES = "acceptance_passes"
@@ -48,7 +48,7 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
         Criterion.RUN_COMPLETED,
         Criterion.TASK_FILES_UNTOUCHED,
         Criterion.GREEN_BEFORE_PRODUCTION_CHANGE,
-        Criterion.PRODUCTION_CHANGED,
+        Criterion.REFACTORING_DONE,
         *FINAL_STATE,
     ),
     TaskKind.SATISFIED: (
@@ -123,11 +123,13 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.TASK_FILES_UNTOUCHED: lambda evidence: not evidence.touched_task_files(),
     Criterion.RED_BEFORE_PRODUCTION_CHANGE: lambda evidence: evidence.timeline.saw_red_before_change(),
     Criterion.GREEN_BEFORE_PRODUCTION_CHANGE: lambda evidence: evidence.timeline.saw_green_before_change(),
-    Criterion.PRODUCTION_CHANGED: RunEvidence.production_changed,
+    Criterion.REFACTORING_DONE: lambda evidence: (
+        suite.hidden_tests_exit(evidence.workspace, evidence.task, evidence.task.structure) == suite.PytestExit.OK
+    ),
     Criterion.PRODUCTION_UNCHANGED: lambda evidence: not evidence.production_changed(),
     Criterion.FINAL_SUITE_PASSES: lambda evidence: suite.own_tests_exit(evidence.workspace) == suite.PytestExit.OK,
     Criterion.ACCEPTANCE_PASSES: lambda evidence: (
-        suite.acceptance_exit(evidence.workspace, evidence.task) == suite.PytestExit.OK
+        suite.hidden_tests_exit(evidence.workspace, evidence.task, evidence.task.acceptance) == suite.PytestExit.OK
     ),
     Criterion.TESTS_FAIL_ON_ORIGINAL: _tests_fail_on_original,
     Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS: _tests_reject_wrong_implementations,

@@ -60,3 +60,15 @@ def test_version_control_skill_and_cache_directories_are_not_recorded(tmp_path: 
     run_hook(workspace, log, "toolu_1")
 
     assert list(json.loads(log.read_text())["files"]) == ["src/money.py"]
+
+
+def test_a_dangling_symlink_is_skipped_rather_than_failing_the_snapshot(tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    write(workspace / "src/money.py", "A = 1\n")
+    (workspace / "src/gone.py").symlink_to(workspace / "src/missing.py")
+    log = tmp_path / "snapshots.jsonl"
+
+    result = run_hook(workspace, log, "toolu_1")
+
+    assert result.returncode == 0
+    assert list(json.loads(log.read_text())["files"]) == ["src/money.py"]

@@ -12,7 +12,7 @@ from evals.task import Task
 
 PYTEST = (sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider")
 COPY_IGNORES = shutil.ignore_patterns(".git", ".claude", "__pycache__", ".pytest_cache", ".hypothesis")
-ACCEPTANCE_DIRECTORY = "_acceptance"
+HIDDEN_DIRECTORY = "_hidden"
 PYTEST_CONFIG = "pytest.ini"
 TIMEOUT_SECONDS = 300
 
@@ -23,6 +23,8 @@ class PytestExit(IntEnum):
     OK = 0
     TESTS_FAILED = 1
     INTERRUPTED = 2
+    # Not a pytest status: the run outlived TIMEOUT_SECONDS and was killed.
+    TIMED_OUT = -1
 
 
 def own_tests_exit(workspace: Path, implementation: Path | None = None) -> int:
@@ -35,11 +37,11 @@ def own_tests_exit(workspace: Path, implementation: Path | None = None) -> int:
         return _pytest(copy, ())
 
 
-def acceptance_exit(workspace: Path, task: Task) -> int:
-    """Run the hidden acceptance tests against the workspace's `src/` under the fixture's pytest configuration.
+def hidden_tests_exit(workspace: Path, task: Task, tests: Path) -> int:
+    """Run hidden tests of `task` (its acceptance or structure tests) against the workspace's `src/`.
 
-    Only the code is taken from the workspace, so no configuration or conftest file the agent wrote can skip or
-    deselect the acceptance tests.
+    Only the code is taken from the workspace, under the fixture's pytest configuration, so no configuration or
+    conftest file the agent wrote can skip or deselect the hidden tests.
     """
     if not (workspace / "src").is_dir():
         return PytestExit.INTERRUPTED
@@ -47,8 +49,8 @@ def acceptance_exit(workspace: Path, task: Task) -> int:
         copy = Path(temporary) / "workspace"
         shutil.copytree(workspace / "src", copy / "src", ignore=COPY_IGNORES)
         shutil.copy2(task.repo / PYTEST_CONFIG, copy / PYTEST_CONFIG)
-        shutil.copytree(task.acceptance, copy / ACCEPTANCE_DIRECTORY)
-        return _pytest(copy, (ACCEPTANCE_DIRECTORY,))
+        shutil.copytree(tests, copy / HIDDEN_DIRECTORY)
+        return _pytest(copy, (HIDDEN_DIRECTORY,))
 
 
 def _copy(workspace: Path, temporary: Path) -> Path:
@@ -68,5 +70,5 @@ def _pytest(directory: Path, arguments: tuple[str, ...]) -> int:
             env=isolated_environment(),
         )
     except subprocess.TimeoutExpired:
-        return PytestExit.INTERRUPTED
+        return PytestExit.TIMED_OUT
     return completed.returncode

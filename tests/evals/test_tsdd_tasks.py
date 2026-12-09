@@ -39,7 +39,7 @@ def test_the_fixture_suite_passes_before_any_change(name: str) -> None:
 def test_acceptance_fails_on_the_fixture_exactly_when_the_task_has_a_gap(name: str) -> None:
     item = BY_NAME[name]
 
-    exit_code = suite.acceptance_exit(item.repo, item)
+    exit_code = suite.hidden_tests_exit(item.repo, item, item.acceptance)
 
     if item.kind.has_gap:
         assert exit_code in {suite.PytestExit.TESTS_FAILED, suite.PytestExit.INTERRUPTED}
@@ -54,7 +54,7 @@ def test_the_reference_solution_passes_acceptance_and_the_fixture_suite(name: st
     item = BY_NAME[name]
     workspace = workspace_with(item, item.solution, tmp_path)
 
-    assert suite.acceptance_exit(workspace, item) == suite.PytestExit.OK
+    assert suite.hidden_tests_exit(workspace, item, item.acceptance) == suite.PytestExit.OK
     assert suite.own_tests_exit(workspace) == suite.PytestExit.OK
 
 
@@ -66,8 +66,17 @@ def test_acceptance_rejects_each_wrong_implementation(name: str, wrong: str, tmp
     item = BY_NAME[name]
     workspace = workspace_with(item, item.directory / "wrong" / wrong, tmp_path)
 
-    assert suite.acceptance_exit(workspace, item) == suite.PytestExit.TESTS_FAILED
+    assert suite.hidden_tests_exit(workspace, item, item.acceptance) == suite.PytestExit.TESTS_FAILED
 
 
 def test_every_task_with_a_gap_has_a_wrong_implementation() -> None:
     assert all(item.wrong_implementations for item in TASKS if item.kind.has_gap)
+
+
+@pytest.mark.parametrize("name", sorted(name for name, item in BY_NAME.items() if item.kind is task.TaskKind.REFACTOR))
+def test_structure_tests_fail_on_the_fixture_and_pass_on_the_solution(name: str, tmp_path: Path) -> None:
+    item = BY_NAME[name]
+    solved = workspace_with(item, item.solution, tmp_path)
+
+    assert suite.hidden_tests_exit(item.repo, item, item.structure) == suite.PytestExit.TESTS_FAILED
+    assert suite.hidden_tests_exit(solved, item, item.structure) == suite.PytestExit.OK

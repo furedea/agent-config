@@ -1,0 +1,6 @@
+split = "train"
+kind = "bugfix"
+prompt = """
+Bug: `page_count` in `src/pagination.py` drops the last, partly filled page: 25 items at 10 per page
+should need 3 pages, but it returns 2. Fix it. Zero items still need zero pages.
+"""

@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+Make `format_row` in `src/csv_row.py` produce valid CSV (RFC 4180) whatever the fields contain: a
+field that contains a comma, a double quote, or a line break must be enclosed in double quotes, with
+each double quote inside it doubled. Other fields stay unquoted.
+"""

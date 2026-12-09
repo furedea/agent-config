@@ -1,0 +1,8 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `top_words(text, n)` to `src/text_stats.py`. It returns the `n` most frequent words of `text` as
+`(word, count)` pairs, most frequent first. Words are compared case-insensitively, as `words()`
+already does. Words with the same count are ordered alphabetically. When the text has fewer than `n`
+distinct words, all of them are returned.
+"""

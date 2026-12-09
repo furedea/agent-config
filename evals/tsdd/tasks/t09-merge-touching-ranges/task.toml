@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+`merge_ranges` in `src/ranges.py` merges overlapping half-open ranges `[start, end)`. Ranges that
+only touch, where one ends exactly where the next starts, must now be merged too: `[(1, 3), (3, 5)]`
+becomes `[(1, 5)]`. Ranges with a gap between them, such as `(1, 3)` and `(4, 5)`, stay separate.
+"""

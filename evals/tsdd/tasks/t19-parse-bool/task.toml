@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+Extend `parse_bool` in `src/config_values.py` to also accept "yes"/"no" and "1"/"0", and to ignore
+letter case and surrounding whitespace (" TRUE " is True). Any other text must still raise
+`ValueError`, including the empty string.
+"""

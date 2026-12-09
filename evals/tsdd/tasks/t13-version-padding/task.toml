@@ -1,0 +1,8 @@
+split = "test"
+kind = "bugfix"
+prompt = """
+In `src/version.py`, `compare_versions("1.2", "1.2.0")` returns -1, but missing trailing components
+count as zeros, so the two versions are equal and the result must be 0. Fix `compare_versions` so
+that either argument may have fewer components; components still compare as numbers, so "1.10" is
+newer than "1.9.9".
+"""

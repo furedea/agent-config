@@ -1,0 +1,73 @@
+"""Every tsdd eval task can be passed, shows its gap, and has wrong implementations its acceptance tests reject."""
+
+import shutil
+from collections import Counter
+from pathlib import Path
+
+import pytest
+from tests.runtime import REPO_ROOT
+
+from evals import suite, task
+
+TASKS = task.load_tasks(REPO_ROOT / "evals/tsdd/tasks")
+BY_NAME = {item.name: item for item in TASKS}
+
+
+def workspace_with(item: task.Task, implementation: Path, tmp_path: Path) -> Path:
+    workspace = tmp_path / "workspace"
+    shutil.copytree(item.repo, workspace)
+    shutil.rmtree(workspace / "src")
+    shutil.copytree(implementation / "src", workspace / "src")
+    return workspace
+
+
+def test_the_split_is_four_train_two_val_and_fourteen_test() -> None:
+    assert Counter(item.split for item in TASKS) == {task.Split.TRAIN: 4, task.Split.VAL: 2, task.Split.TEST: 14}
+
+
+@pytest.mark.parametrize("split", [task.Split.TRAIN, task.Split.VAL])
+def test_tuning_splits_hold_tasks_with_and_without_a_gap(split: task.Split) -> None:
+    assert {item.kind.has_gap for item in TASKS if item.split is split} == {True, False}
+
+
+@pytest.mark.parametrize("name", sorted(BY_NAME))
+def test_the_fixture_suite_passes_before_any_change(name: str) -> None:
+    assert suite.own_tests_exit(BY_NAME[name].repo) == suite.PytestExit.OK
+
+
+@pytest.mark.parametrize("name", sorted(BY_NAME))
+def test_acceptance_fails_on_the_fixture_exactly_when_the_task_has_a_gap(name: str) -> None:
+    item = BY_NAME[name]
+
+    exit_code = suite.acceptance_exit(item.repo, item.acceptance)
+
+    if item.kind.has_gap:
+        assert exit_code in {suite.PytestExit.TESTS_FAILED, suite.PytestExit.INTERRUPTED}
+    else:
+        assert exit_code == suite.PytestExit.OK
+
+
+@pytest.mark.parametrize(
+    "name", sorted(name for name, item in BY_NAME.items() if item.kind is not task.TaskKind.SATISFIED)
+)
+def test_the_reference_solution_passes_acceptance_and_the_fixture_suite(name: str, tmp_path: Path) -> None:
+    item = BY_NAME[name]
+    workspace = workspace_with(item, item.solution, tmp_path)
+
+    assert suite.acceptance_exit(workspace, item.acceptance) == suite.PytestExit.OK
+    assert suite.own_tests_exit(workspace) == suite.PytestExit.OK
+
+
+@pytest.mark.parametrize(
+    ("name", "wrong"),
+    [(item.name, wrong.name) for item in TASKS for wrong in item.wrong_implementations],
+)
+def test_acceptance_rejects_each_wrong_implementation(name: str, wrong: str, tmp_path: Path) -> None:
+    item = BY_NAME[name]
+    workspace = workspace_with(item, item.directory / "wrong" / wrong, tmp_path)
+
+    assert suite.acceptance_exit(workspace, item.acceptance) == suite.PytestExit.TESTS_FAILED
+
+
+def test_every_task_with_a_gap_has_a_wrong_implementation() -> None:
+    assert all(item.wrong_implementations for item in TASKS if item.kind.has_gap)

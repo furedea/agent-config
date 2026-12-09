@@ -1,0 +1,6 @@
+split = "test"
+kind = "feature"
+prompt = """
+Update `letter_grade` in `src/grades.py`: add the grade "D" for scores from 60 through 69 (scores
+below 60 stay "F"), and reject a score outside 0 to 100 inclusive with `ValueError`.
+"""

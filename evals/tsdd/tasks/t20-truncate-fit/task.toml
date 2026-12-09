@@ -1,0 +1,7 @@
+split = "test"
+kind = "bugfix"
+prompt = """
+Bug: `truncate("hello", 5)` in `src/text_format.py` returns `"he..."`, but a text that already fits
+within `limit` must be returned unchanged. Fix it. A text longer than `limit` is still cut so that
+the result, ellipsis included, is exactly `limit` characters long.
+"""

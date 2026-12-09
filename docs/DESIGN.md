@@ -97,7 +97,8 @@ see [ADR-0003](adr/0003_register_verification_in_native_hooks.md).
 - **Pure and stateful pytest tests.** A pytest test without the `stateful` marker is pure. A change that has
     no narrower Python scope (a `pyproject.toml`, `uv.lock`, or `conftest.py` change, or a source no test name
     matches) runs every pure test (`-m "not stateful"`) and the stateful tests of the test files the change selects
-    (`-m stateful <files>`); a change that selects test files and nothing broader runs those files whole. CI runs
+    (`-m stateful <files>`), each joined with `and` to a `-m` in the project's pytest `addopts`, since pytest keeps
+    only the last `-m`; a change that selects test files and nothing broader runs those files whole. CI runs
     everything. A project without the marker has only pure tests, so it runs its full suite as before, and a run
     whose marker expression deselects every test is skipped, not failed. This repository holds its own tests to the
     pure contract at run time; see [ADR-0041](adr/0042_hold_unmarked_tests_to_a_pure_contract_at_run_time.md).

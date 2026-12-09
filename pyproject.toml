@@ -76,6 +76,7 @@ known_first_party = [
   "gh_repository",
   "graphql_document",
   "powershell_options",
+  "pytest_marker_expression",
   "git_safety",
   "github_push",
   "go_selection",

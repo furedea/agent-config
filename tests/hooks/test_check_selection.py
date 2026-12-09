@@ -138,6 +138,18 @@ def test_deleted_configuration_still_selects_the_full_suite(tmp_path: Path) -> N
     assert [item.arguments for item in commands] == [PURE_SUITE]
 
 
+def test_the_project_marker_expression_still_applies_to_the_pure_and_stateful_runs(tmp_path: Path) -> None:
+    rules = project(tmp_path, {})
+    touch_all(tmp_path, ["src/app.py", "tests/test_app.py"])
+    (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\naddopts = \"-m 'not slow'\"\n")
+    commands, errors = selection.language_plan(tmp_path, rules, ("uv.lock", "src/app.py"))
+    assert not errors
+    assert [item.arguments for item in commands] == [
+        (*PYTEST, "-m", "(not slow) and (not stateful)"),
+        (*PYTEST, "-m", "(not slow) and (stateful)", "tests/test_app.py"),
+    ]
+
+
 def test_unmatched_sources_escalate_to_every_pure_test_beside_the_matched_stateful_ones(tmp_path: Path) -> None:
     rules = project(tmp_path, {})
     touch_all(tmp_path, ["pyproject.toml", "tests/test_a.py"])

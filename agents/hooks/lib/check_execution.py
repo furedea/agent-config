@@ -101,13 +101,14 @@ def execute(invocation: Invocation, root: Path, budget: float) -> Result:
 
 
 def deselected_all(invocation: Invocation, end: ProcessEnd) -> bool:
-    """Whether pytest ran nothing because its marker expression deselected every collected test.
+    """Whether pytest ran nothing because the marker expression Stop added deselected every collected test.
 
     The pure suite of a project whose tests are all stateful ends that way, as do the stateful tests of files that
     hold none; there is nothing to verify, which is not a failure.
     """
     return (
         invocation.label == "pytest"
+        and "-m" in invocation.arguments
         and end.returncode == PYTEST_NO_TESTS_COLLECTED
         and re.search(r"\b\d+ deselected\b", end.output) is not None
     )

@@ -28,6 +28,12 @@ def test_only_a_run_that_deselected_every_test_counts_as_nothing_to_verify(
     assert execution.deselected_all(PURE_SUITE, end) is expected
 
 
+def test_selected_files_that_the_project_options_deselect_still_fail() -> None:
+    files = selection.Invocation("pytest", "1 files", ("uv", "run", "pytest", "tests/test_app.py"))
+    end = dev_shell.ProcessEnd(5, "3 deselected in 0.01s\n", timed_out=False, truncated=False)
+    assert not execution.deselected_all(files, end)
+
+
 @pytest.mark.stateful
 def test_a_pure_suite_of_a_project_whose_tests_are_all_stateful_is_skipped(
     executable: StubWriter, tmp_path: Path

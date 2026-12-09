@@ -167,13 +167,14 @@ mechanism is in the
 4. A security finding must name a path by which input from an external entry point (a CLI
     argument, a socket request, a webhook, a file or repository content the program reads) reaches
     the flaw. When it names none, look for one yourself in the code: if you find one, the finding
-    is real and step 3 applies. If you find none, the finding is advisory whatever its severity:
-    answer it as in step 5 with the entry points you checked, and do not change the work for it.
+    is real and step 3 applies. If you find none, the finding is advisory: do not change the work
+    for it, and answer it in its thread with the entry points you checked. Resolve a P2 or P3
+    advisory finding as in step 5; leave a P0 or P1 one open and report it as in step 6, so that
+    the user, not the author of the code, decides.
 5. Do not change the work for a finding that repeats on the same grounds, is a matter of taste, or
     is refuted with evidence. Answer it in its thread with `gh-gw review-thread reply`, resolve the
     thread with `gh-gw review-thread resolve` (`codex-review` fails while one is open), and record it
-    in the PR body with the reason. Do not resolve a repeated P0 or P1 finding, other than an
-    advisory security finding; it goes to step 6.
+    in the PR body with the reason. Do not resolve a repeated P0 or P1 finding; it goes to step 6.
 6. Stop and report the open findings instead of looping when a P0 or P1 finding repeats, when an
     area keeps failing, or after the third re-review that still raises new findings.
 

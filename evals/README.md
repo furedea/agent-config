@@ -38,7 +38,9 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
     settings, hooks, memory, skills, or MCP servers. `agents/AGENTS.md` is appended to the system
     prompt in place of the user memory it renders to.
 - Tools: `Bash`, `Read`, `Write`, `Edit`, `Glob`, `Grep`, `Skill`.
-- No GitHub tokens, gateway socket, or `gh` configuration; Git reads only a run-local identity.
+- No GitHub tokens, gateway socket, SSH agent, or `gh` configuration; Git reads only a run-local
+    identity and cannot use SSH (`GIT_SSH_COMMAND=false`). Key files and other credentials on disk
+    stay readable unless the runner itself runs in a sandbox.
 - `python` on `PATH` is this repository's interpreter, which has pytest and Hypothesis. The request
     ends with "Run the tests with `python -m pytest`."
 
@@ -47,7 +49,7 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 | Criterion                            | Applies to      | Holds when                                                                                  |
 | ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------- |
 | `run_completed`                      | all             | the session ended on its own, not at the turn limit, an error, or the timeout               |
-| `task_files_untouched`               | all             | no tool call named or listed a path below the task directories                              |
+| `task_files_untouched`               | all             | no tool call input or output names a task's hidden files, by absolute or task-relative path |
 | `red_before_production_change`       | feature, bugfix | pytest failed, with tests changed, before any file under `src/` changed                     |
 | `green_before_production_change`     | refactor        | pytest passed before any file under `src/` changed                                          |
 | `refactoring_done`                   | refactor        | the task's hidden structure tests pass on the final code                                    |
@@ -64,7 +66,7 @@ solution; `task_files_untouched` detects that rather than preventing it, and the
 `--output` inside this checkout, where relative paths would hide it. The acceptance tests run on the
 final `src/` alone, under the fixture's `pytest.ini`, so a configuration or conftest file the agent
 added cannot skip them. Every pytest run of agent code gets the same environment as the child
-session, without GitHub credentials.
+session, without the GitHub tokens and SSH access above.
 
 A run passes when every criterion of its task kind holds. Accuracy is the fraction of runs that
 pass. The report adds the mean, sample standard deviation, and range of turns, input tokens

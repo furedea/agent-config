@@ -101,6 +101,7 @@ def run_stub(root: Path, *options: str) -> FinishedRun:
         monkeypatch.setenv("STUB_RECORD", str(record))
         monkeypatch.setenv("GH_TOKEN", "secret-from-the-parent")
         monkeypatch.setenv("GITHUB_GATEWAY_SOCKET", "/parent/github-gateway.sock")
+        monkeypatch.setenv("SSH_AUTH_SOCK", "/parent/ssh-agent.sock")
         monkeypatch.setenv("CLAUDECODE", "1")
         status = run.main(["--tasks", str(tasks), "--output", str(output), "--claude", str(executable), *options])
     assert status == 0
@@ -149,6 +150,8 @@ def test_the_child_runs_without_user_settings_mcp_or_github_credentials(finished
     assert "WebFetch" not in argv[argv.index("--tools") + 1]
     assert "GH_TOKEN" not in env
     assert "GITHUB_GATEWAY_SOCKET" not in env
+    assert "SSH_AUTH_SOCK" not in env
+    assert env["GIT_SSH_COMMAND"] == "false"
     assert "CLAUDECODE" not in env
     assert not any(Path(env["GH_CONFIG_DIR"]).iterdir())
     assert env["PATH"].split(os.pathsep)[0] == str(Path(sys.executable).parent)

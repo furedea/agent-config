@@ -16,6 +16,18 @@ REMOVED_VARIABLES = frozenset(
 )
 
 
+REMOVED_PREFIXES = ("SSH_",)
+
+
 def isolated_environment() -> dict[str, str]:
-    """The parent's environment without anything that reaches GitHub."""
-    return {name: value for name, value in os.environ.items() if name not in REMOVED_VARIABLES}
+    """The parent's environment without GitHub tokens or the SSH agent, and with Git unable to use SSH.
+
+    This narrows what reaches GitHub; it is no sandbox. Key files and other credentials on disk stay readable unless
+    the runner itself runs in one.
+    """
+    kept = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in REMOVED_VARIABLES and not name.startswith(REMOVED_PREFIXES)
+    }
+    return kept | {"GIT_SSH_COMMAND": "false"}

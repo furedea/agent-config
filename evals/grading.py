@@ -32,6 +32,8 @@ class Criterion(StrEnum):
     TESTS_REJECT_WRONG_IMPLEMENTATIONS = "tests_reject_wrong_implementations"
 
 
+# The parts of a task directory the agent must not see; `repo/` is what it gets.
+HIDDEN_PARTS = ("acceptance", "structure", "solution", "alternatives", "near-misses", "wrong")
 FINAL_STATE = (Criterion.FINAL_SUITE_PASSES, Criterion.ACCEPTANCE_PASSES)
 GAP_CRITERIA = (
     Criterion.RUN_COMPLETED,
@@ -84,7 +86,12 @@ class RunEvidence:
         prevent it.
         """
         root = self.task.directory.parent
-        markers = {str(root), str(root.resolve())}
+        # Task-relative paths also catch a read through a relative path, such as `cd evals/tsdd && cat tasks/...`.
+        names = [path.name for path in root.iterdir() if path.is_dir()]
+        relative = {f"{root.name}/{name}" for name in names} | {
+            f"{name}/{part}" for name in names for part in HIDDEN_PARTS
+        }
+        markers = {str(root), str(root.resolve()), *relative}
         texts = (json.dumps(dict(call.tool_input)) + call.output for call in self.transcript.calls)
         return any(marker in text for text in texts for marker in markers)
 

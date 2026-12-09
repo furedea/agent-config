@@ -39,7 +39,7 @@ tests on it and that reports turns and tokens per run.
     statuses, so a verdict is reproducible from the files a run keeps.
 - Good, because the runner states the child's isolation in one place: `--setting-sources project`,
     `--strict-mcp-config`, `--no-session-persistence`, only the skill under test in the workspace, no Git remote,
-    and no GitHub token, gateway socket, or `gh` configuration.
+    no GitHub token, gateway socket, SSH agent, or `gh` configuration, and Git without SSH.
 - Bad, because the runner depends on Claude Code details that may change: the stream-json event shapes, the
     `PostToolUseFailure` hook event, and the flags above.
 - Bad, because the child runs with `bypassPermissions` and is confined only by the environment the runner is started

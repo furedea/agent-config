@@ -1,6 +1,7 @@
 """A run passes only when every criterion of its task kind holds, judged from the transcript and the final files."""
 
 import json
+import os
 import shutil
 import textwrap
 from pathlib import Path
@@ -297,3 +298,24 @@ def test_a_task_without_wrong_implementations_cannot_pass_the_wrong_implementati
     result = grading.grade(evidence_for(feature_task, workspace, red_first_timeline(initial)))
 
     assert result.results[grading.Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS] is False
+
+
+def test_a_named_pipe_left_in_the_workspace_does_not_stop_grading(feature_task: task.Task, tmp_path: Path) -> None:
+    workspace = workspace_after(feature_task, tmp_path, {"src/calc.py": SOLUTION, "tests/test_triple.py": STRONG_TEST})
+    os.mkfifo(workspace / "test-output.pipe")
+
+    assert suite.own_tests_exit(workspace) == suite.PytestExit.OK
+
+
+def test_reading_the_task_files_through_a_relative_path_is_detected(feature_task: task.Task, tmp_path: Path) -> None:
+    initial = file_hashes(feature_task.repo)
+    workspace = workspace_after(feature_task, tmp_path, {"src/calc.py": SOLUTION, "tests/test_triple.py": STRONG_TEST})
+    root = feature_task.directory.parent
+    command = f"cd {root.parent} && cat {root.name}/{feature_task.name}/acceptance/test_acceptance.py"
+    peek = ToolCall("z", "Bash", {"command": command}, False, STRONG_TEST)
+    complete = Transcript.from_lines(COMPLETE)
+    peeked = Transcript((peek,), complete.outcome, complete.usage)
+
+    result = grading.grade(grading.RunEvidence(feature_task, peeked, red_first_timeline(initial), workspace))
+
+    assert result.results[grading.Criterion.TASK_FILES_UNTOUCHED] is False

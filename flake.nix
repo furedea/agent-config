@@ -140,7 +140,7 @@
                 (pythonFor system)
                 (uvFor pkgs)
               ]
-              # agent-harness publishes its package for macOS only; CI installs the locked revision itself.
+              # The locked agent-harness, on the systems its flake publishes a package for.
               ++ nixpkgs.lib.optional (
                 agent-harness.packages ? ${system}
               ) agent-harness.packages.${system}.default
@@ -163,14 +163,6 @@
                 export PATH="$PWD/.venv/bin:$PATH"
               fi
             '';
-          };
-
-          # CI builds agent-harness from the locked revision where its flake has no package (Linux).
-          agent-harness-build = pkgs.mkShell {
-            packages = with pkgs; [
-              cargo
-              rustc
-            ];
           };
         }
       );

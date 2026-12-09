@@ -4,10 +4,9 @@
 
 Render the working tree and verify the rendered output, as the `render` job in CI does. Use the
 `agent-harness` revision locked in `flake.lock`, not whichever one is first on `PATH`: an older
-release may not match this source. CI installs that revision with
-[`install-agent-harness`](.github/actions/install-agent-harness/action.yml); where the flake does
-not publish the package (it does so for macOS only), install it the same way, then run everything
-inside `nix develop` so the locked binary and the declared tools are the ones used:
+release may not match this source. The dev shell provides that revision on the systems the
+agent-harness flake publishes a package for (`x86_64-linux` and `aarch64-darwin`); run
+everything inside `nix develop` so that the locked binary and the declared tools are the ones used:
 
 ```sh
 prefix="$(mktemp -d)"

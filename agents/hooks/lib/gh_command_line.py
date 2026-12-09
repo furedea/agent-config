@@ -56,7 +56,8 @@ DEFAULT_ASSIGNMENT = re.compile(r"\$\{[^}]*?:?=")
 LOWERCASE_NAME = re.compile(r"[a-z_][a-z0-9_]*")
 # Lowercase names that mean something on their own: zsh's special parameters, the tables zsh/parameter and other
 # bundled modules map onto commands, functions, options, and files, bash's own, and the proxies gh's HTTP client
-# reads. Assigning `commands` or `path` changes which gh runs; `mapfile` writes a file.
+# reads. Assigning `commands` or `path` changes which gh runs, `mapfile` writes a file, and a hook array such as
+# chpwd_functions runs functions on a cd.
 SHELL_PARAMETERS = frozenset(
     {"_", "argv", "cdpath", "fignore", "fpath", "histchars", "mailpath", "manpath", "module_path", "path"}
     | {"pipestatus", "prompt", "psvar", "signals", "status", "watch", "zsh_eval_context", "zsh_scheduled_events"}
@@ -66,6 +67,8 @@ SHELL_PARAMETERS = frozenset(
     | {"funcstack", "functrace", "dis_aliases", "dis_builtins", "dis_functions", "dis_functions_source"}
     | {"dis_galiases", "dis_patchars", "dis_reswords", "dis_saliases", "keymaps", "widgets", "termcap", "terminfo"}
     | {"mapfile", "errnos", "sysparams", "epochtime", "langinfo", "auto_resume"}
+    | {"chpwd_functions", "precmd_functions", "preexec_functions", "periodic_functions", "zshexit_functions"}
+    | {"zshaddhistory_functions", "zsh_directory_name_functions"}
     | {"http_proxy", "https_proxy", "no_proxy", "all_proxy", "ftp_proxy", "grpc_proxy"}
 )
 # Expansions that read a variable the text does not name: bash's ${!name}, a zsh flag such as (P), and

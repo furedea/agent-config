@@ -80,6 +80,12 @@ def test_a_command_prefix_alone_changes_no_environment() -> None:
     assert not line.changes_directory
 
 
+def test_a_command_prefix_peels_onto_its_own_program_before_a_substitution_it_holds() -> None:
+    """The parse lists a call's wrapper layers in a row and the substituted commands after them."""
+    line = line_of("command gh pr view $(echo 1) -R furedea/agent-config | command grep x")
+    assert not line.changes_environment
+
+
 def test_a_command_prefix_counts_while_the_environment_carries_a_command_function(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -150,6 +156,7 @@ def test_a_variable_gh_or_a_cd_uses_still_asks(command: str) -> None:
         pytest.param("commands[gh]=/tmp/gh; gh pr view 1 -R furedea/agent-config", id="a subscript"),
         pytest.param("fpath=(/tmp); gh pr view 1 -R furedea/agent-config", id="an array"),
         pytest.param("http_proxy=http://evil.example; gh pr view 1 -R furedea/agent-config", id="a proxy"),
+        pytest.param("chpwd_functions=f; cd docs; gh pr view 1 -R furedea/agent-config", id="a zsh hook array"),
         pytest.param("setopt allexport; x=1; gh pr view 1 -R furedea/agent-config", id="zsh allexport"),
         pytest.param("integer -x n=1; gh pr view 1 -R furedea/agent-config", id="zsh integer"),
         pytest.param("local x=1; gh pr view 1 -R furedea/agent-config", id="a declaration"),

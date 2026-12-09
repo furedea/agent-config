@@ -22,11 +22,6 @@ env:
   UV_LOCKED: "1"
 
 jobs:
-  nix-lint:
-    uses: furedea/reusable-workflows/.github/workflows/nix-lint.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
-    permissions:
-      contents: read
-
   static-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -39,30 +34,16 @@ jobs:
           persist-credentials: false
 
       - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+        uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
         with:
           save: false
 
-      - name: Run ruff check
-        run: uv run ruff check
-
-      - name: Run ruff format
-        run: uv run ruff format --check
-
+      # Formatting and the linters that need no dependencies run in nix-check, through the flake's treefmt check.
       - name: Run ty
         run: uv run ty check
 
-      - name: Run shellcheck and shfmt
-        run: |
-          mapfile -d '' -t files < <(git ls-files -z -- '*.sh')
-          shellcheck -x --source-path=SCRIPTDIR "${files[@]}"
-          shfmt -d "${files[@]}"
-
       - name: Run deptry
-        run: uv run --group audit deptry .
-
-      - name: Run vulture
-        run: uv run --group audit vulture
+        run: uv run --group depcheck deptry .
 
   test:
     runs-on: ubuntu-latest
@@ -76,7 +57,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+        uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
         with:
           save: false
 
@@ -111,7 +92,7 @@ jobs:
 
       # One job saves the shared devShell closure (nix-setup saves on push by default); the others only restore it.
       - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+        uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
 
       # The store is garbage-collected before it is saved, and nothing else roots the dev shell; without this
       # profile the saved cache can lose agent-harness, which every other job would then build from source.
@@ -134,7 +115,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+        uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
         with:
           save: false
 
@@ -157,7 +138,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+        uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
         with:
           save: false
 
@@ -215,44 +196,44 @@ jobs:
           persist-credentials: false
 
       - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+        uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
         with:
           save: false
 
       - name: Build the agent source
         run: nix build .#default
 
-  gha-lint:
-    uses: furedea/reusable-workflows/.github/workflows/gha-lint.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+  gha-audit:
+    uses: furedea/reusable-workflows/.github/workflows/gha-audit.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       actions: read
       contents: read
 
   dependency-review:
-    uses: furedea/reusable-workflows/.github/workflows/dependency-review.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/dependency-review.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       contents: read
 
   nix-check:
-    uses: furedea/reusable-workflows/.github/workflows/nix-check.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/nix-check.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       contents: read
 
   adr-lint:
-    uses: furedea/reusable-workflows/.github/workflows/adr-lint.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/adr-lint.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       contents: read
     with:
       madr-from: 27
 
   ast-grep:
-    uses: furedea/reusable-workflows/.github/workflows/ast-grep.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/ast-grep.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       contents: read
       pull-requests: read
 
   claude-review:
-    uses: furedea/reusable-workflows/.github/workflows/claude-review.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/claude-review.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       contents: read
       pull-requests: write
@@ -260,7 +241,7 @@ jobs:
       claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   codex-review:
-    uses: furedea/reusable-workflows/.github/workflows/codex-review.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/codex-review.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions: {}
     secrets:
       codex_review_token: ${{ secrets.CODEX_REVIEW_TOKEN }}
@@ -268,7 +249,6 @@ jobs:
   all-green:
     if: always()
     needs:
-      - nix-lint
       - static-checks
       - test
       - bats
@@ -276,7 +256,7 @@ jobs:
       - render
       - execpolicy
       - nix-build
-      - gha-lint
+      - gha-audit
       - dependency-review
       - nix-check
       - adr-lint

@@ -1,6 +1,7 @@
 """Execute bounded checks in the registered worktree and retain a bounded output tail."""
 
 import os
+import re
 import signal
 import subprocess
 import threading
@@ -14,6 +15,7 @@ from check_selection import Invocation
 from dev_shell import EntryFailure, Launch, MissingTool, ProcessEnd, plan_launch
 
 OUTPUT_LIMIT_BYTES = 1024 * 1024
+PYTEST_NO_TESTS_COLLECTED = 5
 
 
 class Status(StrEnum):
@@ -79,6 +81,8 @@ def execute(invocation: Invocation, root: Path, budget: float) -> Result:
         return _missing_tool(invocation, diagnosis)
     output = end.output
     status = Status.TIMEOUT if end.timed_out else Status.FAILED if end.returncode else Status.PASSED
+    if status == Status.FAILED and deselected_all(invocation, end):
+        status = Status.SKIPPED
     if isinstance(diagnosis, EntryFailure):
         status = Status.DEV_SHELL_FAILED
     evidence = summarize(invocation.label, output)
@@ -94,6 +98,19 @@ def execute(invocation: Invocation, root: Path, budget: float) -> Result:
     if status.failing:
         summary += f"\nError: {first_error(output)}"
     return Result(status, summary, output)
+
+
+def deselected_all(invocation: Invocation, end: ProcessEnd) -> bool:
+    """Whether pytest ran nothing because its marker expression deselected every collected test.
+
+    The pure suite of a project whose tests are all stateful ends that way, as do the stateful tests of files that
+    hold none; there is nothing to verify, which is not a failure.
+    """
+    return (
+        invocation.label == "pytest"
+        and end.returncode == PYTEST_NO_TESTS_COLLECTED
+        and re.search(r"\b\d+ deselected\b", end.output) is not None
+    )
 
 
 def _missing_tool(invocation: Invocation, missing: MissingTool) -> Result:

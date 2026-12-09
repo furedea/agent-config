@@ -52,7 +52,8 @@ def test_changed_inputs_require_another_execution(
         filename = "source.py" if change == "file" else "pyproject.toml"
         (record.root / filename).write_text("# changed again")
     assert run_cli(SCRIPT, "verify", str(record.directory)).returncode == 0
-    assert len(verification_calls.read_text().splitlines()) == 2
+    # A configuration change runs the pure suite and the stateful tests of tests/test_source.py.
+    assert len(verification_calls.read_text().splitlines()) == (3 if change == "config" else 2)
 
 
 def test_broadened_selection_does_not_reuse_narrow_evidence(
@@ -65,7 +66,8 @@ def test_broadened_selection_does_not_reuse_narrow_evidence(
     (record.root / "pyproject.toml").write_text("[project]\nname = 'demo'\n")
     assert run_cli(SCRIPT, "verify", str(record.directory)).returncode == 0
     assert narrow.isdisjoint(record.results()["checks"])
-    assert len(verification_calls.read_text().splitlines()) == 2
+    # The configuration change runs the pure suite and the stateful tests of tests/test_source.py.
+    assert len(verification_calls.read_text().splitlines()) == 3
 
 
 @pytest.mark.parametrize("provider", ["claude", "codex"])

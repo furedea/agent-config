@@ -34,7 +34,7 @@ def test_status_is_read_only_before_any_verification(
     assert output["state"] == "not_run"
     assert output["worktree"] == str(git_project)
     assert output["checks"][0]["applicability"] == "not_run"
-    assert output["checks"][0]["scope"] == "full suite"
+    assert output["checks"][0]["scope"] == "pure suite"
     assert len(result.stdout.splitlines()) == 1
     assert record.directory.stat().st_mtime_ns == directory_time
     assert {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in before} == before

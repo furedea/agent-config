@@ -70,6 +70,7 @@ RULE_ARRAYS = {
     "full_suite_triggers",
 }
 PYTEST = ("uv", "run", "--frozen", "pytest", "--no-header", "-q")
+PURE_SUITE_SCOPE = "pure suite"
 RUST_FULL_SUITE = Invocation("rust", "full suite", ("cargo", "test", "--quiet"))
 
 
@@ -229,7 +230,7 @@ def selection_plan(selection: Selection) -> tuple[list[Invocation], list[str]]:
         case "bats":
             return bats_plan(selection)
         case "python":
-            return [python_invocation(selection)], []
+            return python_plan(selection), []
         case "rust":
             return rust_plan(selection), []
         case "go":
@@ -335,13 +336,23 @@ def expanded_bats_targets(root: Path, targets: frozenset[str]) -> set[str]:
     return expanded
 
 
-def python_invocation(selection: Selection) -> Invocation:
-    """Run the selected pytest files, or the full suite when nothing narrower is known."""
-    targets = selection.targets
-    if selection.full:
-        return Invocation("pytest", "full suite", PYTEST)
-    scope = f"{len(targets)} files" if targets else "full suite"
-    return Invocation("pytest", scope, (*PYTEST, *sorted(targets)))
+def python_plan(selection: Selection) -> list[Invocation]:
+    """Run the selected pytest files, or every pure test and the stateful tests of the selected files.
+
+    A test without the `stateful` marker is held to be fast, so a change with no narrower known scope runs all of
+    them; a stateful test runs only when its file is related to the change. In a project without the marker every
+    test counts as pure, so the pure suite is the full suite there.
+    """
+    targets = tuple(sorted(selection.targets))
+    if targets and not selection.full:
+        return [Invocation("pytest", f"{len(targets)} files", (*PYTEST, *targets))]
+    pure = Invocation("pytest", PURE_SUITE_SCOPE, (*PYTEST, "-m", "not stateful"))
+    if not targets:
+        return [pure]
+    return [
+        pure,
+        Invocation("pytest", f"stateful tests of {len(targets)} files", (*PYTEST, "-m", "stateful", *targets)),
+    ]
 
 
 def rust_plan(selection: Selection) -> list[Invocation]:

@@ -94,6 +94,13 @@ see [ADR-0003](adr/0003_register_verification_in_native_hooks.md).
     100 MiB in total.
 - Each check may run for 300 seconds. `RUN_RELATED_TESTS_TIMEOUT_SECONDS` overrides that budget
     when it is set explicitly.
+- **Pure and stateful pytest tests.** A pytest test without the `stateful` marker is pure. A change that has
+    no narrower Python scope (a `pyproject.toml`, `uv.lock`, or `conftest.py` change, or a source no test name
+    matches) runs every pure test (`-m "not stateful"`) and the stateful tests of the test files the change selects
+    (`-m stateful <files>`); a change that selects test files and nothing broader runs those files whole. CI runs
+    everything. A project without the marker has only pure tests, so it runs its full suite as before, and a run
+    whose marker expression deselects every test is skipped, not failed. This repository holds its own tests to the
+    pure contract at run time; see [ADR-0041](adr/0042_hold_unmarked_tests_to_a_pure_contract_at_run_time.md).
 - **Durations.** The PostToolUse lint hook and each Stop pass that runs a check append one row to the audit log,
     `${XDG_STATE_HOME:-~/.local/state}/agent-harness/audit/<worktree>/<provider>/<session>-<YYYYMMDD>[.<n>].jsonl`,
     against the budgets of [ADR-0040](adr/0040_budget_each_feedback_layer_and_report_runs_over_budget.md). A reader

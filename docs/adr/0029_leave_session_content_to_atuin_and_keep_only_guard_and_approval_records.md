@@ -31,10 +31,13 @@ second count to reconcile, and the hook records only the decisions that no other
 | Exit code of an agent's shell command | the tool result in the thread (Claude Code keeps `Exit code N` on a failed Bash result) |
 | Compaction details (trigger, tokens before and after, duration) | `compact_boundary` lines in Claude Code's transcript |
 | Guard decisions, approval denials, verification records | this repository's hooks |
+| Durations of this repository's PostToolUse and Stop hooks | this repository's hooks (the audit log) |
 
-- `audit_log.py` records only guard refusals (`Blocked`, `Escalated`) and approval denials (`PermissionDenied`). It no
-    longer records per-tool-call events, touched paths of ordinary calls, `duration_ms`, or compaction. The hashed
-    session id and worktree id stay, so a record can be joined with a thread.
+- `audit_log.py` records only guard refusals (`Blocked`, `Escalated`), approval denials (`PermissionDenied`), and the
+    durations of this repository's own PostToolUse and Stop hooks (`Timed`,
+    [ADR-0040](0040_budget_each_feedback_layer_and_report_runs_over_budget.md)), which no other tool can separate from
+    the tool time. It no longer records per-tool-call events, touched paths of ordinary calls, a tool call's
+    `duration_ms`, or compaction. The hashed session id and worktree id stay, so a record can be joined with a thread.
 - The hook registrations that fed the removed records are dropped for every harness, and the adapters lose their
     `audit` command.
 - Verification records (`verification_session.py`) are unchanged.

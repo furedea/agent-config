@@ -1,0 +1,70 @@
+# Skill evals
+
+Deterministic evals of a skill: an agent session runs each task in a throwaway fixture repository,
+and the run passes or fails on its transcript and the files it leaves, never on a model's judgment.
+Why this runner instead of `claude plugin eval`:
+[ADR 0040](../docs/adr/0040_evaluate_skills_with_an_own_claude_runner_and_deterministic_graders.md).
+The first skill is `tsdd`; issue #336 holds the plan.
+
+## Run
+
+Every run is a full Claude Code session on your own credential. Start the runner inside a sandbox
+or on a disposable machine: the child session runs with `bypassPermissions`.
+
+```sh
+uv run --frozen python -m evals.run --split train --runs 1 --output /tmp/tsdd-eval
+uv run --frozen python -m evals.report /tmp/tsdd-eval/results.jsonl
+```
+
+- Select tasks with `--split train|val|test` or `--task NAME` (both repeatable); `--runs N` repeats
+    each selected task. The first line printed is the number of runs that will start.
+- `--skill DIR` installs another version of the skill (default `agents/skills/tsdd`); `--no-skill`
+    installs none, for an ablation arm.
+- `--model` and `--effort` default to the model, pinned to a version, and the effort level of
+    `agents/claude/settings.json`. `--max-turns` (60) and `--timeout` (1200 s) bound a run.
+- Keep `test` unseen while tuning the skill: tune on `train`, accept a change on `val`, and run
+    `test` once at the end.
+
+Each run keeps `transcript.jsonl` (stream-json), `snapshots.jsonl` (the workspace after every tool
+call), `workspace/`, `stderr.txt`, and `record.json` under `<output>/runs/<task>/<attempt>/`, and
+appends its record to `<output>/results.jsonl`. A run directory is never overwritten.
+
+## The child session
+
+- The workspace is a copy of the task's `repo/` with the skill in `.claude/skills/<name>/`,
+    committed to a new Git repository without a remote.
+- `--setting-sources project`, `--strict-mcp-config`, and `--no-session-persistence`: no user
+    settings, hooks, memory, skills, or MCP servers. `agents/AGENTS.md` is appended to the system
+    prompt in place of the user memory it renders to.
+- Tools: `Bash`, `Read`, `Write`, `Edit`, `Glob`, `Grep`, `Skill`.
+- No GitHub tokens, gateway socket, or `gh` configuration; Git reads only a run-local identity.
+- `python` on `PATH` is this repository's interpreter, which has pytest and Hypothesis. The request
+    ends with "Run the tests with `python -m pytest`."
+
+## Grading
+
+| Criterion                            | Applies to      | Holds when                                                                                  |
+| ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------- |
+| `run_completed`                      | all             | the session ended on its own, not at the turn limit, an error, or the timeout               |
+| `red_before_production_change`       | feature, bugfix | pytest failed, with tests changed, before any file under `src/` changed                     |
+| `green_before_production_change`     | refactor        | pytest passed before any file under `src/` changed                                          |
+| `production_changed`                 | refactor        | a file under `src/` differs at the end                                                      |
+| `production_unchanged`               | satisfied       | no file under `src/` differs at the end                                                     |
+| `final_suite_passes`                 | all             | the workspace's own tests pass                                                              |
+| `acceptance_passes`                  | all             | the task's hidden acceptance tests pass on the final code                                   |
+| `tests_fail_on_original`             | feature, bugfix | the agent's tests fail (or fail to import) with the original `src/`                         |
+| `tests_reject_wrong_implementations` | feature, bugfix | the agent's tests fail with each `wrong/<name>/src/`, by an assertion rather than an import |
+
+A run passes when every criterion of its task kind holds. Accuracy is the fraction of runs that
+pass. The report adds the mean, sample standard deviation, and range of turns, input tokens
+(including cached input), output tokens, wall time, and the estimated list-price cost.
+
+## Tasks
+
+`tsdd/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`), `repo/` (the fixture),
+`acceptance/` (hidden tests), `solution/src/` (a reference implementation), and `wrong/<name>/src/`
+(implementations that each break one requirement the prompt states). `kind` is `feature` or
+`bugfix` when current behavior falls short of the request, `refactor` when behavior must stay as it
+is, and `satisfied` when the code already does what the request asks.
+[`tests/evals/test_tsdd_tasks.py`](../tests/evals/test_tsdd_tasks.py) checks that every task can
+pass, shows its gap, and has wrong implementations its acceptance tests reject.

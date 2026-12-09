@@ -2,11 +2,13 @@
 
 A pure test starts no process, uses no network, writes only inside a temporary directory, and its body stays within a
 CPU-time budget. Python's audit hooks see each of those effects before it happens, so a breach is stopped and fails the
-test, even when the code under test catches the exception. A test that uses a fixture declared stateful is rejected
-before any fixture runs. Keep this module to the standard library and pytest: harness-doctor runs
+test, even when the code under test catches the exception. The `open` event does not carry a directory descriptor,
+so `os.open` relative to one is judged against the working directory. A test that uses a fixture declared stateful
+is rejected before any fixture runs. Keep this module to the standard library and pytest: harness-doctor runs
 tests/host with an interpreter that carries nothing else.
 """
 
+import fcntl
 import os
 import sys
 import time
@@ -43,8 +45,8 @@ NETWORK_EVENTS = frozenset(
         "socket.gethostbyaddr",
     }
 )
-# Audit event -> (indexes of the paths it writes, index of its directory descriptor). A path relative to a
-# descriptor belongs to an operation whose top-level path was already checked, as in shutil.rmtree.
+# Audit event -> (indexes of the paths it writes, index of its directory descriptor); a path relative to a descriptor
+# is judged by the directory the descriptor names.
 PATH_EVENTS: dict[str, tuple[tuple[int, ...], int | None]] = {
     "os.mkdir": ((0,), 2),
     "os.remove": ((0,), 1),
@@ -108,10 +110,23 @@ def written_paths(event: str, arguments: tuple[object, ...]) -> list[str]:
     if event not in PATH_EVENTS:
         return []
     indexes, descriptor = PATH_EVENTS[event]
-    if descriptor is not None and arguments[descriptor] not in {None, -1}:
-        return []
-    paths = (arguments[index] for index in indexes)
-    return [os.fsdecode(path) for path in paths if isinstance(path, str | bytes | os.PathLike)]
+    written = (arguments[index] for index in indexes)
+    paths = [os.fsdecode(path) for path in written if isinstance(path, str | bytes | os.PathLike)]
+    directory = arguments[descriptor] if descriptor is not None else None
+    if not isinstance(directory, int) or directory < 0:
+        return paths
+    base = descriptor_path(directory) or Path(f"<directory descriptor {directory}>")
+    return [str(base / path) for path in paths]
+
+
+def descriptor_path(descriptor: int) -> Path | None:
+    """The directory an open descriptor refers to, or None when the platform cannot say."""
+    try:
+        if sys.platform == "darwin":
+            return Path(os.fsdecode(fcntl.fcntl(descriptor, fcntl.F_GETPATH, bytes(1024)).rstrip(b"\0")))
+        return Path(f"/proc/self/fd/{descriptor}").readlink()
+    except OSError:
+        return None
 
 
 def program(event: str, arguments: tuple[object, ...]) -> str:

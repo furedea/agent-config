@@ -73,12 +73,24 @@ def test_writing_outside_a_temporary_directory_breaks_the_contract(event: str, a
         pytest.param("open", ("/repo/tests/__pycache__/x.pyc", None, os.O_WRONLY | os.O_CREAT), id="bytecode cache"),
         pytest.param("open", ("/repo/.hypothesis/examples/1", "wb", os.O_WRONLY | os.O_CREAT), id="hypothesis"),
         pytest.param("open", (3, "w", os.O_WRONLY), id="a descriptor"),
-        pytest.param("os.remove", ("entry", 3), id="relative to a checked directory"),
         pytest.param("compile", (b"", "<string>"), id="an unrelated event"),
     ],
 )
 def test_reading_temporary_writes_and_tool_caches_keep_the_contract(event: str, arguments: tuple) -> None:
     assert CONTRACT.breach(event, arguments) is None
+
+
+def test_a_write_relative_to_a_directory_descriptor_is_judged_by_that_directory(tmp_path: Path) -> None:
+    contract = PureContract(budget_seconds=1.0, writable_roots=(tmp_path / "scratch",), stateful_fixtures=frozenset())
+    (tmp_path / "scratch").mkdir()
+    outside = os.open(tmp_path, os.O_RDONLY)
+    inside = os.open(tmp_path / "scratch", os.O_RDONLY)
+    try:
+        assert contract.breach("os.remove", ("victim", outside)) is not None
+        assert contract.breach("os.remove", ("entry", inside)) is None
+    finally:
+        os.close(outside)
+        os.close(inside)
 
 
 def test_a_body_over_the_budget_breaks_the_contract() -> None:

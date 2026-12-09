@@ -70,6 +70,8 @@ class RunRecord:
     criteria: dict[str, bool]
     outcome: str
     invoked_skills: list[str]
+    model: str
+    effort: str
     usage: dict[str, float] | None
 
 
@@ -154,6 +156,8 @@ def execute(task: Task, directory: RunDirectory, settings: ChildSettings) -> Run
         criteria={str(criterion): holds for criterion, holds in verdict.results.items()},
         outcome=transcript.outcome or "no_result",
         invoked_skills=list(transcript.invoked_skills),
+        model=settings.model,
+        effort=settings.effort,
         usage=asdict(transcript.usage) if transcript.usage else None,
     )
     (directory.root / "record.json").write_text(json.dumps(asdict(record), indent=2) + "\n")

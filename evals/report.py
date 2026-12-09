@@ -90,9 +90,10 @@ def main(arguments: Sequence[str]) -> int:
 
 
 def render(records: Sequence[Mapping[str, Any]]) -> str:
-    """Markdown tables of accuracy, metrics, failed criteria per split, and passes per task."""
+    """The models the runs used, then Markdown tables of accuracy, metrics, failed criteria, and passes per task."""
+    models = sorted({f"{item.get('model', 'unknown')} (effort {item.get('effort', 'unknown')})" for item in records})
     sections = [_split_section(split, summary) for split, summary in summarize(records).items()]
-    return "\n\n".join([*sections, _task_section(records)])
+    return "\n\n".join(["Models: " + ", ".join(models), *sections, _task_section(records)])
 
 
 def _split_section(split: str, summary: SplitSummary) -> str:

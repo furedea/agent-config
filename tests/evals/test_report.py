@@ -81,3 +81,13 @@ def test_the_runs_that_loaded_a_skill_are_counted() -> None:
     skipped = record("t02", passed=True, turns=10) | {"invoked_skills": []}
 
     assert report.summarize([loaded, skipped, record("t03", passed=True, turns=1)])["val"].skill_loaded == 1
+
+
+def test_the_report_names_the_models_the_runs_used(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    results = tmp_path / "results.jsonl"
+    runs = [record("t01", passed=True, turns=1) | {"model": "claude-sonnet-5-5", "effort": "medium"}]
+    results.write_text("".join(json.dumps(item) + "\n" for item in runs))
+
+    report.main([str(results)])
+
+    assert "claude-sonnet-5-5 (effort medium)" in capsys.readouterr().out

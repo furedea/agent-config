@@ -26,6 +26,8 @@ GH_GUARD_VARIABLES = (
     "GH_FORCE_TTY",
     "LESS",
     "GIT_SSH_COMMAND",
+    "GIT_TEMPLATE_DIR",
+    "CDPATH",
     *gh_environment.LESS_PROGRAM_VARIABLES,
     *gh_environment.STARTUP_FILE_VARIABLES,
     *gh_environment.GIT_OVERRIDE_VARIABLES,

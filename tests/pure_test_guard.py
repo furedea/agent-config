@@ -119,23 +119,31 @@ def written_location(event: str, path: str) -> Path:
     """Where a write lands: the file a link points to for content, the directory entry itself for an entry event."""
     if event not in ENTRY_EVENTS:
         return Path(path).resolve()
-    entry = Path(os.path.abspath(path))  # noqa: PTH100 - normalizes `..` without following the last link
+    # absolute() keeps `..`, so resolve() follows a link in the parent before stepping out of it.
+    entry = Path(path).absolute()
     return entry.parent.resolve() / entry.name
 
 
 def _written(arguments: tuple[object, ...], index: int, descriptor: int | None) -> str | None:
     path = arguments[index]
+    if isinstance(path, int):
+        # A change made through an open file (fchmod, fchown, futimes, ftruncate) lands on that file.
+        return str(_described(path))
     if not isinstance(path, str | bytes | os.PathLike):
         return None
     directory = arguments[descriptor] if descriptor is not None else None
     if not isinstance(directory, int) or directory < 0:
         return os.fsdecode(path)
-    base = descriptor_path(directory) or Path(f"<directory descriptor {directory}>")
-    return str(base / os.fsdecode(path))
+    return str(_described(directory) / os.fsdecode(path))
+
+
+def _described(descriptor: int) -> Path:
+    """The path a descriptor refers to, or a root-level stand-in that no writable root contains."""
+    return descriptor_path(descriptor) or Path(f"/<descriptor {descriptor}>")
 
 
 def descriptor_path(descriptor: int) -> Path | None:
-    """The directory an open descriptor refers to, or None when the platform cannot say."""
+    """The file or directory an open descriptor refers to, or None when the platform cannot say."""
     try:
         if sys.platform == "darwin":
             return Path(os.fsdecode(fcntl.fcntl(descriptor, fcntl.F_GETPATH, bytes(1024)).rstrip(b"\0")))

@@ -107,6 +107,40 @@ def test_an_operation_on_a_link_itself_is_judged_where_the_link_is(tmp_path: Pat
     assert contract.breach("open", (str(scratch / "out"), "w", os.O_WRONLY)) is not None
 
 
+def test_a_parent_reached_through_a_link_is_resolved_before_its_dot_dot(tmp_path: Path) -> None:
+    scratch, outside = tmp_path / "scratch", tmp_path / "outside"
+    scratch.mkdir()
+    (outside / "sub").mkdir(parents=True)
+    (scratch / "link").symlink_to(outside / "sub")
+    contract = PureContract(budget_seconds=1.0, writable_roots=(scratch,), stateful_fixtures=frozenset())
+    assert contract.breach("os.remove", (f"{scratch}/link/../victim", -1)) is not None
+
+
+@pytest.mark.parametrize(
+    ("event", "arguments"),
+    [
+        pytest.param("os.chmod", (0o600, -1), id="fchmod"),
+        pytest.param("os.utime", (None, None, -1), id="futimes"),
+        pytest.param("os.chown", (-1, -1, -1), id="fchown"),
+    ],
+)
+def test_a_change_through_a_file_descriptor_is_judged_by_its_file(
+    tmp_path: Path, event: str, arguments: tuple
+) -> None:
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    (tmp_path / "outside").write_text("")
+    (scratch / "inside").write_text("")
+    contract = PureContract(budget_seconds=1.0, writable_roots=(scratch,), stateful_fixtures=frozenset())
+    outside, inside = os.open(tmp_path / "outside", os.O_RDONLY), os.open(scratch / "inside", os.O_RDONLY)
+    try:
+        assert contract.breach(event, (outside, *arguments)) is not None
+        assert contract.breach(event, (inside, *arguments)) is None
+    finally:
+        os.close(outside)
+        os.close(inside)
+
+
 def test_a_body_over_the_budget_breaks_the_contract() -> None:
     assert CONTRACT.overrun(1.5) is not None
     assert CONTRACT.overrun(0.5) is None

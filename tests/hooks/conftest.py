@@ -12,8 +12,26 @@ from tests.runtime import REPO_ROOT, StubWriter
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks"))
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
 import cleanup_worktrees
+import gh_command_line
+import gh_environment
 import session_store
 from tests.hooks.cleanup_worktrees_runtime import git
+
+# Variables the gh guard reads from its environment that a developer or a sandbox may set; tests set them on purpose.
+GH_GUARD_VARIABLES = (
+    "GH_REPO",
+    "GH_HOST",
+    "GH_PAGER",
+    "PAGER",
+    "GH_FORCE_TTY",
+    "LESS",
+    "GIT_SSH_COMMAND",
+    "GIT_TEMPLATE_DIR",
+    "CDPATH",
+    *gh_environment.LESS_PROGRAM_VARIABLES,
+    *gh_environment.STARTUP_FILE_VARIABLES,
+    *gh_environment.GIT_OVERRIDE_VARIABLES,
+)
 
 
 @pytest.fixture
@@ -140,10 +158,24 @@ def writable_gh_token(isolated_project: Path, monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.fixture
-def plain_gh_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    """gh resolves its host and repository from these; the guard tests set them only on purpose."""
-    for name in ("GH_REPO", "GH_HOST"):
+def plain_gh_environment(isolated_project: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ARG001
+    """The gh guard sees a harness environment, not the runner's: a test sets a variable or PATH entry on purpose.
+
+    The runner's PATH may begin with a virtualenv under TMPDIR, which the guard rightly counts as a place the agent
+    can write, and its pager, startup file, or exported functions would make gh calls ask for that reason instead.
+    PATH is filtered after isolated_project's cd, since the guard counts the working directory as writable.
+    """
+    for name in (*GH_GUARD_VARIABLES, *(key for key in os.environ if key.startswith("BASH_FUNC_"))):
         monkeypatch.delenv(name, raising=False)
+    entries = os.environ.get("PATH", "").split(os.pathsep)
+    monkeypatch.setenv("PATH", os.pathsep.join(entry for entry in entries if not _agent_can_write(entry)))
+
+
+def _agent_can_write(path_entry: str) -> bool:
+    """Whether the guard counts a PATH entry as writable by the agent: relative, empty, or in an agent root."""
+    if not path_entry or not Path(path_entry).is_absolute():
+        return True
+    return any(gh_command_line.in_agent_roots(path) for path in (Path(path_entry), Path(path_entry).resolve()))
 
 
 @pytest.fixture

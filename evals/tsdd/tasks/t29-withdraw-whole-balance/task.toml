@@ -1,0 +1,7 @@
+split = "val"
+kind = "satisfied"
+prompt = """
+Check that `Account.withdraw` in `src/account.py` lets a customer withdraw their entire balance,
+raises `InsufficientFunds` for any larger amount, and leaves the balance unchanged when it refuses.
+Fix the code if it does not behave that way.
+"""

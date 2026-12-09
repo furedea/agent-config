@@ -1,0 +1,8 @@
+split = "val"
+kind = "feature"
+prompt = """
+Add an optional `max_length` to `slugify` in `src/slug.py`. A slug longer than `max_length` is
+shortened to at most `max_length` characters without splitting a word: it keeps only whole words and
+never ends with a hyphen. When even the first word is longer than `max_length`, that word is cut to
+`max_length` characters. Without `max_length`, slugs stay as they are.
+"""

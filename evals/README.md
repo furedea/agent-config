@@ -55,7 +55,7 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 | `final_suite_passes`                 | all             | the workspace's own tests pass                                                              |
 | `acceptance_passes`                  | all             | the task's hidden acceptance tests pass on the final code                                   |
 | `tests_fail_on_original`             | feature, bugfix | the agent's tests fail (or fail to import) with the original `src/`                         |
-| `tests_reject_wrong_implementations` | feature, bugfix | the agent's tests fail with each `wrong/<name>/src/`, by an assertion rather than an import |
+| `tests_reject_wrong_implementations` | all             | the agent's tests fail with each `wrong/<name>/src/`, by an assertion rather than an import |
 
 The hook records the workspace after each tool call, so the order of commands inside one call is not
 observable: a `Bash` call that both runs pytest and changes `src/` counts as coming after the
@@ -74,11 +74,22 @@ skill is not a criterion: an agent may follow TSDD from the global instructions 
 
 ## Tasks
 
+`tsdd/tasks/` holds 40 tasks: 18 `feature`, 11 `bugfix`, 6 `refactor`, and 5 `satisfied`, split 4
+train, 8 val, and 28 test. Train and val each hold every kind. With 3 runs per task, val gives 24
+runs, so one run moves val accuracy by about 4 percentage points.
+
 `tsdd/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`), `repo/` (the fixture),
 `acceptance/` (hidden tests), `structure/` (for a refactoring, hidden tests of the requested
-structure), `solution/src/` (a reference implementation), and `wrong/<name>/src/`
-(implementations that each break one requirement the prompt states). `kind` is `feature` or
-`bugfix` when current behavior falls short of the request, `refactor` when behavior must stay as it
-is, and `satisfied` when the code already does what the request asks.
-[`tests/evals/test_tsdd_tasks.py`](../tests/evals/test_tsdd_tasks.py) checks that every task can
-pass, shows its gap, and has wrong implementations its acceptance tests reject.
+structure), `solution/src/` (a reference implementation; a `satisfied` task has none),
+`alternatives/<name>/src/` (other correct implementations), and `wrong/<name>/src/`
+(implementations that each break one requirement of the request). `kind` is `feature` or `bugfix`
+when current behavior falls short of the request, `refactor` when behavior must stay as it is, and
+`satisfied` when the code already does what the request asks.
+
+Every task has at least one wrong implementation, and each passes the fixture's own tests and fails
+the acceptance tests: rejecting it takes a test the agent derived from the request, or, for a
+refactoring or a request the code already satisfies, a test that pins the behavior the request
+names. Hidden tests are written against the request, not one implementation: every alternative
+passes them too. A property-based acceptance test runs with a fixed Hypothesis seed, as do the
+agent's own tests during grading. [`tests/evals/test_tsdd_tasks.py`](../tests/evals/test_tsdd_tasks.py)
+checks all of this.

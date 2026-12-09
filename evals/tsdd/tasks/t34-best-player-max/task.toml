@@ -1,0 +1,6 @@
+split = "val"
+kind = "refactor"
+prompt = """
+Replace the hand-written loop in `best_player` (`src/leaderboard.py`) with Python's built-in `max`,
+keeping its behavior.
+"""

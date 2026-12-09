@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `merge_sorted(left, right, key)` to `src/merging.py`: given two lists that are each sorted by
+`key`, return one list sorted by `key` that holds every item of both. Items with equal keys keep
+their order, and an item from `left` comes before an item from `right` with an equal key.
+"""

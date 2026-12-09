@@ -1,0 +1,7 @@
+split = "test"
+kind = "satisfied"
+prompt = """
+Check that `parse_price` in `src/prices.py` rejects a price with more than two decimal places, such
+as "1.005", with `ValueError` instead of rounding it, and that "1.5" is 150 cents. Fix it if it does
+not.
+"""

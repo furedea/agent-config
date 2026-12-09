@@ -1,0 +1,7 @@
+split = "test"
+kind = "bugfix"
+prompt = """
+Bug: `next_business_day` in `src/business_days.py` returns Saturday for a Friday. Fix it so that it
+returns the first day after `day` that is neither a Saturday, a Sunday, nor in `holidays`, however
+many such days come in a row.
+"""

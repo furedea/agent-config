@@ -1,0 +1,8 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `parse_query(text)` to `src/query.py`, the inverse of `build_query`: it returns each key with
+its values in order of appearance, and `parse_query(build_query(params)) == params` for any params
+whose value lists are not empty. A pair without `=` is a key with the value `""`, and empty pairs,
+as in `"a=1&&b=2"`, are skipped.
+"""

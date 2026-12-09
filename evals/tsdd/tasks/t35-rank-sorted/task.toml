@@ -1,0 +1,5 @@
+split = "test"
+kind = "refactor"
+prompt = """
+Replace the bubble sort in `rank` (`src/ranking.py`) with `sorted`, keeping its behavior.
+"""

@@ -1,0 +1,8 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `Histogram.add(value)` to `src/histogram.py`. Bucket `i` holds the values from `low + i * width`
+up to but excluding `low + (i + 1) * width`, where `width` is `(high - low) / buckets`; the last
+bucket also holds `high` itself. A value below `low` or above `high` raises `ValueError` and changes
+no count.
+"""

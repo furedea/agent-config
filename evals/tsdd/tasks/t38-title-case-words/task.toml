@@ -1,0 +1,7 @@
+split = "test"
+kind = "bugfix"
+prompt = """
+Bug: `title_case("don't stop")` in `src/titles.py` returns "Don'T Stop". Words are separated by
+whitespace only, so an apostrophe or a hyphen inside a word does not start a new word: the result
+must be "Don't Stop", and "e-mail" must become "E-mail".
+"""

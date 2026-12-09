@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `format_duration(seconds)` to `src/elapsed.py`, the inverse of `parse_duration`: whole seconds
+as hours, minutes, and seconds such as "1h 2m 3s", leaving out every unit that is zero ("1h 3s",
+"2m"), with "0s" for zero. Hours are the largest unit. A negative number raises `ValueError`.
+"""

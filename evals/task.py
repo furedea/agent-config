@@ -2,8 +2,9 @@
 
 A task directory holds `task.toml` (`split`, `kind`, `prompt`), `repo/` (copied into the run's workspace),
 `acceptance/` (tests the agent never sees), `structure/` (for a refactoring, hidden tests of the requested
-structure), `solution/src/` (a reference implementation that proves the task can
-pass), and `wrong/<name>/src/` (plausible implementations that each break one stated requirement).
+structure), `solution/src/` (a reference implementation; a task the fixture already satisfies has none),
+`alternatives/<name>/src/` (other correct implementations the hidden tests must accept), and `wrong/<name>/src/`
+(plausible implementations that pass the fixture's tests but break one requirement of the request).
 """
 
 import tomllib
@@ -67,12 +68,20 @@ class Task:
         return self.directory / "solution"
 
     @property
+    def alternatives(self) -> tuple[Path, ...]:
+        """Other correct implementations, each holding `src/`, that the hidden tests must also accept."""
+        return _subdirectories(self.directory / "alternatives")
+
+    @property
     def wrong_implementations(self) -> tuple[Path, ...]:
         """Each plausible wrong implementation, holding `src/`, in name order."""
-        wrong = self.directory / "wrong"
-        if not wrong.is_dir():
-            return ()
-        return tuple(sorted(path for path in wrong.iterdir() if path.is_dir()))
+        return _subdirectories(self.directory / "wrong")
+
+
+def _subdirectories(directory: Path) -> tuple[Path, ...]:
+    if not directory.is_dir():
+        return ()
+    return tuple(sorted(path for path in directory.iterdir() if path.is_dir()))
 
 
 def load_task(directory: Path) -> Task:

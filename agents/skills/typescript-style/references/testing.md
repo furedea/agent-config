@@ -14,14 +14,30 @@ verification level. The conventions below govern TypeScript test tooling and str
   removing it; `test.fails` fails the run when the test unexpectedly passes. Remove the marker in
   the change that fixes the defect.
 
+## Property-Based Testing
+
+Use fast-check through `@fast-check/vitest` when `tsdd` calls for a property; it belongs in the
+template's dev dependencies.
+
+- Write a property with `test.prop([...arbitraries])(name, predicate)`, using arbitraries that
+  generate only the input domain the requirement covers.
+- Add a counterexample that found a defect as an explicit `it.each` row.
+
 ## Mutation Testing
 
-Use StrykerJS (10.x) with the Vitest runner when `tsdd` calls for mutation testing; add
-`@stryker-mutator/core` and `@stryker-mutator/vitest-runner` as dev dependencies only when needed.
+The template has StrykerJS (10.x) with the Vitest runner: `@stryker-mutator/core` and
+`@stryker-mutator/vitest-runner` in its dev dependencies and a `stryker.config.json`. In a project
+created before that, add both, then run it.
 
 - Set `"testRunner": "vitest"` in `stryker.config.json`.
-- Scope a run to the changed module:
-  `pnpm exec stryker run --mutate "src/engine/cohort.ts"`
+- Stryker has no Git diff mode. Scope a run to the changed module, or to its changed lines with a
+  `:start-end` suffix:
+  `pnpm exec stryker run --mutate "src/engine/cohort.ts"` or
+  `pnpm exec stryker run --mutate "src/engine/cohort.ts:40-75"`
+- `--incremental` reuses the results stored in `reports/stryker-incremental.json` and reruns only
+  mutants whose code or covering tests changed; it does not see changes to other files or to
+  dependencies.
+- `--dryRunOnly` runs only the initial test run, which checks the configuration without mutating.
 - Read survivors in the clear-text output or the HTML report under `reports/`
   (`reports/mutation.html` by default).
 - Keep `.stryker-tmp/` and `reports/` out of version control.

@@ -118,6 +118,9 @@ merely because there is more than one assertion or example row.
   creation boundary instead of repeating it at every consumer.
 - **Choose risk-appropriate evidence.** Unit tests alone may not prove integration, concurrency,
   performance, security, migration, or operational requirements.
+- **Do not rewrite a failing test's expectation without a requirement change.** Fix the
+  implementation instead. When the requirement source did change, update the expectation and state
+  in the PR which part of the requirement changed.
 
 ## Test Oracles and Falsification
 
@@ -142,6 +145,21 @@ the current tests.
   implementation. This section defines the evaluation questions; the repository or runtime review
   mechanism owns how the review is executed.
 
+## Property-Based Testing
+
+A property-based test states a property that must hold for every input in a domain; the tool
+generates inputs and shrinks a failing one to a minimal counterexample.
+
+- Write a property, in place of or beside examples, where the requirement states an invariant:
+  a parser and its printer round-trip, a policy decision holds for every input of a class, only
+  allowed state transitions occur, or a count or total is conserved.
+- Derive the property from the requirement source. A property that recomputes the expected value
+  with the implementation's own algorithm cannot find a fault in that algorithm.
+- Generate only inputs inside the domain the requirement covers, and keep explicit examples for
+  named boundary cases. When a property finds a defect, add the shrunk counterexample as an
+  explicit example.
+- The language style skill names the tool.
+
 ## Change-Type Evidence
 
 Choose evidence by the kind of change. Details are in
@@ -161,13 +179,20 @@ Mutation testing checks whether the tests catch plausible faults: a tool changes
 (flipped operators, altered constants, replaced return values) and reruns the tests. A
 surviving mutant marks behavior that no test observes.
 
-- Run it when changing logic where an undetected fault is costly, such as safety or permission
-  decisions, parsers, and policy evaluation, especially when the same agent wrote both the tests
-  and the implementation. Do not run it for every change or in CI.
-- Scope it to the changed module. The language style skill names the tool and its invocation.
-- For each surviving mutant, add a test that kills it, or record in the PR why it is equivalent.
-- Report the score and the survivors as verification evidence. A high score does not replace
-  oracles derived from the requirements.
+- The project templates include the tool and its configuration. In a project created before
+  them, add both first. The language style skill names the tool, its configuration, and its
+  invocation.
+- Run it when a change touches logic where an undetected fault is costly: safety and permission
+  decisions, parsers of untrusted input, and policy evaluation, such as agent hooks, command
+  policy, and the GitHub Gateway's policy. Do not run it on every push or in the per-PR CI gate.
+- Scope the run to the changed code: the tool's diff mode where it has one, otherwise the changed
+  module.
+- For each surviving mutant, add a test that kills it, or record why it is equivalent: no test can
+  tell it from the original because its observable behavior is the same.
+- The PR for such a change has a `## Mutation 結果` section with the command, its scope, the score
+  (killed of total), and each survivor with the test that now kills it or the reason it is
+  equivalent. When the tool could not run, the section says why.
+- A high score does not replace oracles derived from the requirements.
 
 ## Automatic Verification
 

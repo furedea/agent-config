@@ -50,3 +50,12 @@ def test_a_test_whose_place_and_host_marker_disagree_stops_collection(
     result = suite.runpytest("-p", "no:cacheprovider")
     assert result.ret == pytest.ExitCode.USAGE_ERROR
     result.stderr.fnmatch_lines([f"*{path}::*"])
+
+
+def test_the_suite_rejects_a_host_test_outside_tests_host(pytester: pytest.Pytester) -> None:
+    pytester.makeini("[pytest]\nmarkers =\n    host: checks this machine\n")
+    pytester.makeconftest("from tests.conftest import pytest_collection_modifyitems\n")
+    (pytester.path / "test_source.py").write_text(MARKED)
+    result = pytester.runpytest("-p", "no:cacheprovider")
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(["*test_source.py::*"])

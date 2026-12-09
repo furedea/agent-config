@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.host_marker import reject_misplaced_host_tests
 from tests.runtime import REPO_ROOT, CliRunner, StubWriter
 
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
@@ -20,6 +21,10 @@ import hook_chain
 def pytest_runtest_setup(item: pytest.Item) -> None:
     """Skip tests that need a Nix-built command without it; REQUIRE_<NAME>=1 (CI) makes its absence a failure."""
     require_command(item, "needs_jev_lint", "jev-lint", "REQUIRE_JEV_LINT")
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    reject_misplaced_host_tests(items, REPO_ROOT / "tests/host")
 
 
 def require_command(item: pytest.Item, marker: str, command: str, requirement: str) -> None:

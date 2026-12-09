@@ -22,7 +22,8 @@ uv run --frozen python -m evals.report /tmp/tsdd-eval/results.jsonl
     installs none, for an ablation arm.
 - `--output` must be outside this checkout.
 - `--model` and `--effort` default to the model, pinned to a version, and the effort level of
-    `agents/claude/settings.json`. `--max-turns` (60) and `--timeout` (1200 s) bound a run.
+    `agents/claude/settings.json`; the baseline below uses `--model claude-sonnet-5-5`. Each record
+    keeps the model and effort it ran with. `--max-turns` (60) and `--timeout` (1200 s) bound a run.
 - Keep `test` unseen while tuning the skill: tune on `train`, accept a change on `val`, and run
     `test` once at the end.
 
@@ -73,6 +74,33 @@ pass. The report adds the mean, sample standard deviation, and range of turns, i
 (including cached input), output tokens, wall time, and the estimated list-price cost, and counts
 the runs that loaded a skill through the `Skill` tool; each record lists those skills. Loading the
 skill is not a criterion: an agent may follow TSDD from the global instructions alone.
+
+## Baseline A*
+
+Measured on 2026-12-09 (UTC) with the `tsdd` skill and `agents/AGENTS.md` as of `642acf3` (last changed
+in `36be6ad` and `9e3e37d`), Claude Code 2.1.337, `--model claude-sonnet-5-5 --effort medium`,
+`--max-turns 60`, 3 runs per task with the repetitions interleaved (every task once, then again).
+Opus (`claude-opus-5-5`, the default) passed all 8 runs of the pilot and the smoke runs, too close
+to 1.0 to leave room for improvement, so the baseline uses Sonnet; Sonnet does not saturate, so
+Haiku was not run. The records are in [`tsdd/results/`](tsdd/results/).
+
+| split | passed | accuracy | per repetition      | median turns (range) | median input tokens | median output tokens | median time |  cost |
+| ----- | -----: | -------: | ------------------- | -------------------- | ------------------: | -------------------: | ----------: | ----: |
+| train |   3/12 |    0.250 | 1/4, 1/4, 1/4       | 4.5 (3–10)           |              42,193 |                1,313 |       9.7 s | $0.68 |
+| val   |   7/24 |    0.292 | 3/8, 2/8, 2/8       | 6.5 (3–8)            |              57,090 |                1,655 |      12.8 s | $1.44 |
+| test  |  36/84 |    0.429 | 12/28, 12/28, 12/28 | 7.0 (3–12)           |              71,779 |                1,717 |      13.6 s | $5.70 |
+
+- No run errored, hit the turn limit, or timed out, and none touched the task files; nothing was
+    excluded. Cost is Claude Code's list-price estimate, $7.83 for the 120 runs; the batches took
+    7 min 47 s (train and val) and 20 min 14 s (test) of wall time on a shared machine.
+- The most common failure is no Red before the production change (42 of 120 runs): the agent
+    wrote a test and then the code without running pytest in between. Next come tests that do not
+    reject a wrong implementation (35) and refactorings without a passing run first (16). No
+    refactor task passed.
+- Runs that loaded the skill passed 38 of 49 times, runs that did not 8 of 71 times. This is a
+    correlation over different tasks, not a controlled comparison.
+- One run moves val accuracy by 1/24, about 4 percentage points; the adoption floor of
+    0.9 × A* on val is 0.9 × 0.292 = 0.263, i.e. at least 7 of 24 val runs.
 
 ## Tasks
 

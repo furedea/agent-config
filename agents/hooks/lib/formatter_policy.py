@@ -26,9 +26,11 @@ PERSONAL_DPRINT_CONFIG_NAME = "dprint.json"
 # A leftover personal ~/.prettierrc from the retired prettierd setup must not shadow dprint under $HOME.
 PERSONAL_CONFIG_NAMES = frozenset({PERSONAL_DPRINT_CONFIG_NAME, ".prettierrc"})
 BUNDLED_CONFIG_DIRECTORY = Path(__file__).resolve().parent.parent / "defaults"
-# A flake that builds its `formatter` output with treefmt names both; reading the text costs no Nix evaluation.
-_FLAKE_FORMATTER = re.compile(r"\bformatter\b")
-_FLAKE_TREEFMT = re.compile(r"\btreefmt\b")
+# A flake that builds its `formatter` output with treefmt assigns the output and names a configured treefmt builder;
+# reading the text costs no Nix evaluation. A bare `treefmt` may be a dev shell package beside another formatter.
+_NIX_COMMENT = re.compile(r"/\*.*?\*/|#[^\n]*", re.DOTALL)
+_FLAKE_FORMATTER = re.compile(r"\bformatter(?:\.[\w${}\"-]+)*\s*=")
+_FLAKE_TREEFMT = re.compile(r"\btreefmt\.withConfig\b|\btreefmt-nix\b|\btreefmt-config\b")
 
 
 @dataclass(frozen=True, slots=True)
@@ -333,7 +335,7 @@ def treefmt_root(path: Path) -> Path | None:
     if root is None:
         return None
     try:
-        text = (root / "flake.nix").read_text(errors="replace")
+        text = _NIX_COMMENT.sub("", (root / "flake.nix").read_text(errors="replace"))
     except OSError:
         return None
     return root if _FLAKE_FORMATTER.search(text) and _FLAKE_TREEFMT.search(text) else None

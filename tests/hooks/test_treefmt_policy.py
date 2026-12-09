@@ -68,6 +68,41 @@ def test_flake_without_a_treefmt_formatter_keeps_the_language_plan(tmp_path: Pat
     assert [step.label for step in steps] == ["nixfmt format", "statix fix", "statix lint", "deadnix lint"]
 
 
+@pytest.mark.parametrize(
+    "flake",
+    [
+        # The formatter output is not treefmt, though a dev shell carries treefmt.
+        "{ outputs = { self, nixpkgs }: { formatter.x = nixpkgs.nixfmt;"
+        " devShells.x.default = mkShell { packages = [ treefmt ]; }; }; }\n",
+        # Both words appear only in comments.
+        "# TODO: output a treefmt formatter\n{ outputs = { self, nixpkgs }: { }; }\n",
+        "{ /* formatter = treefmt.withConfig [ ]; */ outputs = { self }: { }; }\n",
+    ],
+)
+def test_a_flake_that_only_mentions_treefmt_keeps_the_language_plan(
+    tmp_path: Path, executable: StubWriter, flake: str
+) -> None:
+    executable("treefmt", "")
+    (tmp_path / "flake.nix").write_text(flake)
+    steps = formatter_policy.plan("sh", tmp_path / "run.sh")
+    assert [step.label for step in steps] == ["shfmt format", "shellcheck lint"]
+
+
+@pytest.mark.parametrize(
+    "formatter",
+    [
+        "formatter = forAllSystems (pkgs: pkgs.treefmt.withConfig [ ./treefmt.nix ]);",
+        "formatter.x86_64-linux = treefmt-nix.lib.evalModule pkgs ./treefmt.nix;",
+    ],
+)
+def test_a_formatter_output_built_with_treefmt_selects_treefmt(
+    tmp_path: Path, executable: StubWriter, formatter: str
+) -> None:
+    executable("treefmt", "")
+    (tmp_path / "flake.nix").write_text(f"{{ outputs = {{ self }}: {{ {formatter} }}; }}\n")
+    assert [step.label for step in formatter_policy.plan("sh", tmp_path / "run.sh")] == ["treefmt"]
+
+
 def test_readonly_plan_runs_no_treefmt_because_it_rewrites_the_file(tmp_path: Path, executable: StubWriter) -> None:
     executable("treefmt", "")
     (tmp_path / "flake.nix").write_text(TREEFMT_FLAKE)

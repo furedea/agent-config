@@ -3,13 +3,14 @@
 import os
 import re
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import command_policy
 import read_only_commands
 import shell_inspection
 import shell_syntax
+import shell_wrappers
 
 PROGRAM = "gh"
 # zsh evaluates a subscript, and a value assigned to an integer variable, as arithmetic that may run a
@@ -42,11 +43,39 @@ ASSIGNING_PROGRAMS = frozenset(
     | {"enable", "disable", "zmodload", "autoload"}
     # zsh's emulate -c and sched run code given as an argument.
     | {"emulate", "sched"}
+    # zsh's integer, float, and private declare like typeset; setopt and unsetopt may turn on allexport,
+    # which exports every later assignment to gh.
+    | {"integer", "float", "private", "setopt", "unsetopt"}
 )
 # Syntax that assigns: a declaration, a loop variable, arithmetic, a ${name:=value} default, or a function,
 # which can stand in for a command of the same name.
 ASSIGNING_NODES = frozenset({"DeclClause", "ForClause", "CStyleLoop", "ArithmCmd", "ArithmExp", "FuncDecl"})
 DEFAULT_ASSIGNMENT = re.compile(r"\$\{[^}]*?:?=")
+# A variable name no shell or program reads by convention: every special or exported one is in capitals,
+# except the lowercase ones below.
+LOWERCASE_NAME = re.compile(r"[a-z_][a-z0-9_]*")
+# Lowercase names that mean something on their own: zsh's special parameters, the tables zsh/parameter and other
+# bundled modules map onto commands, functions, options, and files, bash's own, and the proxies gh's HTTP client
+# reads. Assigning `commands` or `path` changes which gh runs, `mapfile` writes a file, and a hook array such as
+# chpwd_functions runs functions on a cd.
+SHELL_PARAMETERS = frozenset(
+    {"_", "argv", "cdpath", "fignore", "fpath", "histchars", "mailpath", "manpath", "module_path", "path"}
+    | {"pipestatus", "prompt", "psvar", "signals", "status", "watch", "zsh_eval_context", "zsh_scheduled_events"}
+    | {"aliases", "builtins", "commands", "dirstack", "functions", "functions_source", "galiases", "history"}
+    | {"historywords", "jobdirs", "jobstates", "jobtexts", "modules", "nameddirs", "options", "parameters"}
+    | {"patchars", "reswords", "saliases", "userdirs", "usergroups", "funcfiletrace", "funcsourcetrace"}
+    | {"funcstack", "functrace", "dis_aliases", "dis_builtins", "dis_functions", "dis_functions_source"}
+    | {"dis_galiases", "dis_patchars", "dis_reswords", "dis_saliases", "keymaps", "widgets", "termcap", "terminfo"}
+    | {"mapfile", "errnos", "sysparams", "epochtime", "langinfo", "auto_resume"}
+    | {"chpwd_functions", "precmd_functions", "preexec_functions", "periodic_functions", "zshexit_functions"}
+    | {"zshaddhistory_functions", "zsh_directory_name_functions"}
+    | {"http_proxy", "https_proxy", "no_proxy", "all_proxy", "ftp_proxy", "grpc_proxy"}
+)
+# Expansions that read a variable the text does not name: bash's ${!name}, a zsh flag such as (P), and
+# arithmetic, which evaluates the names a variable holds.
+INDIRECT_EXPANSION = re.compile(r"\$\{[!(]|\$\(\(|\$\[|\(\(")
+# The prefix that only skips shell functions; the program it runs is the one its next word names.
+LOOKUP_PREFIX = "command"
 QUOTED_HEREDOC = re.compile(r"""^<<-?\s*(?:'[^']+'|"[^"]+"|\\\w+)$""")
 QUOTED_TEXT = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 INPUT_OPERATOR = re.compile(r"[0-9]*<(?:<<|<-?|>|&)?(?!\()")
@@ -66,10 +95,10 @@ class CommandLine:
     `single_call` says the line is one call with no assignment or wrapper, so every variable comes
     from the harness environment and nothing changes the directory, remotes, or files before gh runs.
     `hides_code` says zsh may run a command substitution inside a subscript or arithmetic assignment,
-    and `changes_environment` that the line assigns a variable, before a call or anywhere else, runs a
+    and `changes_environment` that the line assigns a variable gh, a cd, or the shell may read, runs a
     program through env with a changed environment, or runs any command behind a wrapper or inside a
     script another program reads, whose assignments the line's own syntax does not show; gh may then
-    not see the harness environment.
+    not see the harness environment. A bare `command` prefix is no wrapper: it only skips functions.
     `changes_directory` says another command on the line may write a file or run a program, so the
     directory or its remotes may differ from what the hook reads; otherwise gh runs in one of
     `directories`, the hook's own and each a literal cd may enter. `plants_nothing` says nothing on
@@ -89,10 +118,11 @@ class CommandLine:
 
 def command_line(source: str, commands: tuple[shell_syntax.Command, ...]) -> CommandLine:
     """Read the line's shape once; it parses the source again, so build it only for a line holding gh."""
+    commands = _without_lookup_prefixes(commands)
     outside = shell_inspection.text_outside_single_quotes(source)
     hides_code = bool(SUBSCRIPT.search(outside) or ARITHMETIC_ASSIGNMENT.search(source))
     changes = (
-        _assigns_in_syntax(source)
+        _assigns_what_gh_may_read(source, commands)
         or any(_changes_environment(item) for item in commands)
         or any(item.wrapper_depth for item in commands)
     )
@@ -210,14 +240,82 @@ def _may_plant(target: str, directories: tuple[Path, ...]) -> bool:
     return any(path.parent.resolve() in entries or path.resolve().parent in entries for path in paths)
 
 
-def _assigns_in_syntax(source: str) -> bool:
-    """Whether the line's syntax assigns a variable: a prefix assignment, declaration, loop, or arithmetic."""
+def _without_lookup_prefixes(commands: tuple[shell_syntax.Command, ...]) -> tuple[shell_syntax.Command, ...]:
+    """The commands with each bare `command` prefix peeled, its program standing where the prefix stood.
+
+    The parse lists a wrapper's layers in a row, each one deeper, so the layer after a prefix is what it runs.
+    `command -p` searches another PATH, and an inherited function named command may run anything, so neither peels.
+    """
+    peeled: list[shell_syntax.Command] = []
+    prefixes = 0
+    for item in commands:
+        if _is_lookup_prefix(item):
+            prefixes += 1
+            continue
+        peeled.append(replace(item, wrapper_depth=item.wrapper_depth - prefixes) if prefixes else item)
+        prefixes = 0
+    return tuple(peeled)
+
+
+def _is_lookup_prefix(command: shell_syntax.Command) -> bool:
+    if command.program_is_dynamic or command.arguments[0] != LOOKUP_PREFIX or has_inherited_function(LOOKUP_PREFIX):
+        return False
+    return shell_wrappers.wrapped_index(command.arguments, command.dynamic) == 1
+
+
+def _assigns_what_gh_may_read(source: str, commands: tuple[shell_syntax.Command, ...]) -> bool:
+    """Whether the line assigns a variable that gh, a cd, or the shell itself may read.
+
+    A plain assignment or a for loop's variable counts only by its name. A prefix assignment, which exports to its
+    command, a declaration, an array or subscript, arithmetic, a ${name:=value} default, or a function always counts.
+    """
     if DEFAULT_ASSIGNMENT.search(source):
         return True
-    return any(
-        node.get("Type") in ASSIGNING_NODES or (node.get("Type") == "CallExpr" and node.get("Assigns"))
-        for node in shell_syntax.nodes(shell_syntax.syntax_tree(source))
-    )
+    assigned = [_plainly_assigned(node) for node in shell_syntax.nodes(shell_syntax.syntax_tree(source))]
+    if None in assigned:
+        return True
+    names = [name for found in assigned if found for name in found]
+    if not names:
+        return False
+    readers = "\n".join(item.raw + item.trailer for item in commands if _may_read_line_variables(item))
+    return bool(INDIRECT_EXPANSION.search(readers)) or not all(_is_unread(name, readers) for name in names)
+
+
+def _plainly_assigned(node: dict) -> list[str] | None:
+    """The names a syntax node gives one plain value each, a for loop's included; None when it assigns otherwise."""
+    kind = node.get("Type")
+    if kind == "ForClause" and node["Loop"].get("Type") == "WordIter":
+        return [node["Loop"]["Name"]["Value"]]
+    if kind in ASSIGNING_NODES:
+        return None
+    assigns = (node.get("Assigns") or []) if kind == "CallExpr" else []
+    if assigns and (node.get("Args") or any(_is_compound(assign) for assign in assigns)):
+        return None
+    return [assign["Name"]["Value"] for assign in assigns]
+
+
+def _is_compound(assign: dict) -> bool:
+    """Whether an assignment sets an array, an element, or a declared name rather than one plain value."""
+    return bool(assign.get("Index") or assign.get("Array") or assign.get("Naked"))
+
+
+def _may_read_line_variables(command: shell_syntax.Command) -> bool:
+    """Whether a command's words decide where gh goes: gh's own, a change of directory, or a run-time program."""
+    canonical = command_policy.canonical(command)
+    return command.program_is_dynamic or is_gh(canonical) or canonical.arguments[0] in shell_syntax.DIRECTORY_CHANGES
+
+
+def _is_unread(name: str, readers: str) -> bool:
+    """Whether only the line's own shell keeps a variable: no reader names it, nothing exports it, nothing special.
+
+    Assigning a variable the environment holds changes what every later program receives, and zsh ties a
+    lowercase array such as path to its exported capitals.
+    """
+    if not LOWERCASE_NAME.fullmatch(name) or name in SHELL_PARAMETERS:
+        return False
+    if name in os.environ or name.upper() in os.environ:
+        return False
+    return not re.search(rf"(?<![A-Za-z0-9_]){name}(?![A-Za-z0-9_])", readers)
 
 
 def _changes_environment(command: shell_syntax.Command) -> bool:

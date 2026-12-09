@@ -341,7 +341,8 @@ def _resolved_defaults() -> list[str]:
 
 def _sent_text(call: GhCall, line: CommandLine) -> str:
     """The command text, inline bodies and heredocs included, and the start of each literal file the call sends."""
-    # A line reaching here assigns nothing, so each plain parameter holds the harness environment's value.
+    # A line reaching here assigns nothing gh reads, so each plain parameter in gh's words holds the harness
+    # environment's value.
     expanded = _expand_parameters(line.source)
     return "\n".join([line.source, expanded, *(_file_head(Path(name)) for name in call.files)])
 

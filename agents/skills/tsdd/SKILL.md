@@ -118,6 +118,10 @@ merely because there is more than one assertion or example row.
     creation boundary instead of repeating it at every consumer.
 - **Choose risk-appropriate evidence.** Unit tests alone may not prove integration, concurrency,
     performance, security, migration, or operational requirements.
+- **Keep unmarked tests pure.** A test that starts a process, uses the network, writes outside a
+    temporary directory, or runs long carries the `stateful` marker; otherwise extract the logic into
+    a function a pure test can call. Stop runs every pure test but only the related stateful ones, and
+    a project's run-time check may fail an unmarked test that does any of these.
 - **Do not rewrite a failing test's expectation without a requirement change.** Fix the
     implementation instead. When the requirement source did change, update the expectation and state
     in the PR which part of the requirement changed.

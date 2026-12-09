@@ -17,15 +17,15 @@ that evidence. It is deliberately language- and provider-agnostic.
 Out of scope and delegated elsewhere:
 
 - Language-specific conventions, commands, mock libraries, fixtures, lint rules, assertion style,
-  and package managers → the relevant `*-style` skill and project coding rules.
+    and package managers → the relevant `*-style` skill and project coding rules.
 - Branches, commit authorization and boundaries, commit messages, pushes, and pull requests → the
-  `development-cycle` skill.
+    `development-cycle` skill.
 - Project and CI bootstrap before this methodology applies → the `development-cycle` skill.
 - Information authority, durable prose placement, duplication, traceability, temporary briefs, and
-  agent entry maps → the `source-of-truth` skill.
+    agent entry maps → the `source-of-truth` skill.
 - Changes that introduce, reverse, or review a broad decision or durable constraint → the `adr`
-  skill, which owns decision selection, repository inspection, layout, status, supersession,
-  templates, and workflow.
+    skill, which owns decision selection, repository inspection, layout, status, supersession,
+    templates, and workflow.
 
 If a rule starts feeling like a language-specific command, VCS operation, or ADR procedure, it
 belongs in the owning skill rather than here.
@@ -56,7 +56,7 @@ Before choosing a development path:
 
 1. Identify a requirement source outside the test and planned implementation.
 2. State the minimum observable outcome required by that source before arranging test data or
-   choosing an implementation.
+    choosing an implementation.
 3. Determine whether current behavior has a real gap from that outcome.
 
 Use an independent requirement source, such as an explicit user request or tracked defect. Apply
@@ -83,21 +83,21 @@ merely because there is more than one assertion or example row.
 ### Cycle with a contract gap
 
 1. **Select one behavior slice and expected outcome.** Apply the test quality rules before writing
-   the test.
+    the test.
 2. **Establish Red for that slice.** Use an existing failing test when it proves the gap; otherwise
-   add the minimum test or tightly related test set.
+    add the minimum test or tightly related test set.
 3. **Confirm Red for the expected reason.** Use the narrowest gate that supplies the needed
-   intermediate observation without hiding known failures.
+    intermediate observation without hiding known failures.
 4. **Write the minimum code to pass.** Prefer the obvious implementation; triangulate with another
-   example only when the general rule is still unclear.
+    example only when the general rule is still unclear.
 5. **Confirm Green for the slice.** Keep unrelated behavior out of the change.
 6. **Assess and improve the design while Green.** Inspect changed and nearby code for duplication,
-   unclear names, mixed responsibilities, and unnecessary coupling. Refactor when a concrete
-   improvement is warranted, then re-run the relevant gate. Do not manufacture edits or speculative
-   abstractions merely to perform a Refactor step.
+    unclear names, mixed responsibilities, and unnecessary coupling. Refactor when a concrete
+    improvement is warranted, then re-run the relevant gate. Do not manufacture edits or speculative
+    abstractions merely to perform a Refactor step.
 7. **Finish in a coherent verified state.** Continue with the next slice while required work
-   remains; the first Green does not end the task. VCS recording and delivery are governed by the
-   `development-cycle` skill.
+    remains; the first Green does not end the task. VCS recording and delivery are governed by the
+    `development-cycle` skill.
 
 ### Work without a contract gap
 
@@ -110,17 +110,17 @@ merely because there is more than one assertion or example row.
 ## Test Quality Rules
 
 - **Name tests for requirements.** Use names that state the independently required behavior rather
-  than generic labels such as `test_success` or `test_case_1`.
+    than generic labels such as `test_success` or `test_case_1`.
 - **Avoid overspecification.** Protect only independently required observable contracts. Harmless
-  wording, formatting, ordering, and internal structure changes should pass unless exact
-  representation is itself required.
+    wording, formatting, ordering, and internal structure changes should pass unless exact
+    representation is itself required.
 - **Do not re-test guarantees already enforced elsewhere.** Test a type or parser invariant at its
-  creation boundary instead of repeating it at every consumer.
+    creation boundary instead of repeating it at every consumer.
 - **Choose risk-appropriate evidence.** Unit tests alone may not prove integration, concurrency,
-  performance, security, migration, or operational requirements.
+    performance, security, migration, or operational requirements.
 - **Do not rewrite a failing test's expectation without a requirement change.** Fix the
-  implementation instead. When the requirement source did change, update the expectation and state
-  in the PR which part of the requirement changed.
+    implementation instead. When the requirement source did change, update the expectation and state
+    in the PR which part of the requirement changed.
 
 ## Test Oracles and Falsification
 
@@ -130,20 +130,20 @@ Before accepting Green, try to identify a plausible wrong implementation that co
 the current tests.
 
 - Compare material requirements with the executable evidence and identify required outcomes that
-  have no observation. Tests and implementation can otherwise preserve the same omission or
-  misunderstanding.
+    have no observation. Tests and implementation can otherwise preserve the same omission or
+    misunderstanding.
 - Start from relevant failure modes, then choose the test layer and observation point that can
-  distinguish the required behavior from a plausible failure. Line execution alone is not a
-  sufficient oracle.
+    distinguish the required behavior from a plausible failure. Line execution alone is not a
+    sufficient oracle.
 - Treat mocks, fakes, and stubs as explicit boundary assumptions. They do not demonstrate real
-  integration behavior when protocol, configuration, serialization, timing, or dependency failure
-  is part of the risk.
+    integration behavior when protocol, configuration, serialization, timing, or dependency failure
+    is part of the risk.
 - Include negative, boundary, alternate-path, and failure observations when they are required to
-  distinguish an incorrect implementation from the intended behavior. A happy-path Green is not
-  sufficient evidence for those risks.
+    distinguish an incorrect implementation from the intended behavior. A happy-path Green is not
+    sufficient evidence for those risks.
 - Use independent review in proportion to risk when the same author or agent derived the tests and
-  implementation. This section defines the evaluation questions; the repository or runtime review
-  mechanism owns how the review is executed.
+    implementation. This section defines the evaluation questions; the repository or runtime review
+    mechanism owns how the review is executed.
 
 ## Property-Based Testing
 
@@ -151,13 +151,13 @@ A property-based test states a property that must hold for every input in a doma
 generates inputs and shrinks a failing one to a minimal counterexample.
 
 - Write a property, in place of or beside examples, where the requirement states an invariant:
-  a parser and its printer round-trip, a policy decision holds for every input of a class, only
-  allowed state transitions occur, or a count or total is conserved.
+    a parser and its printer round-trip, a policy decision holds for every input of a class, only
+    allowed state transitions occur, or a count or total is conserved.
 - Derive the property from the requirement source. A property that recomputes the expected value
-  with the implementation's own algorithm cannot find a fault in that algorithm.
+    with the implementation's own algorithm cannot find a fault in that algorithm.
 - Generate only inputs inside the domain the requirement covers, and keep explicit examples for
-  named boundary cases. When a property finds a defect, add the shrunk counterexample as an
-  explicit example.
+    named boundary cases. When a property finds a defect, add the shrunk counterexample as an
+    explicit example.
 - The language style skill names the tool.
 
 ## Change-Type Evidence
@@ -166,12 +166,12 @@ Choose evidence by the kind of change. Details are in
 [Change-type evidence](references/change_types.md).
 
 - **Bug fix:** reproduce in the real environment, write a failing reproduction test, then show the
-  same reproduction passing. Put the failing and passing outputs in the PR. Commit structure
-  follows `development-cycle`.
+    same reproduction passing. Put the failing and passing outputs in the PR. Commit structure
+    follows `development-cycle`.
 - **Refactoring:** pin current behavior with a characterization or golden test before moving
-  structure, migrate callers before deleting the old API, and show behavior is unchanged.
+    structure, migrate callers before deleting the old API, and show behavior is unchanged.
 - **Performance:** record a baseline, vet each number with the `measurement-evidence` skill, fix,
-  then re-measure under the same conditions. Put before and after numbers in the PR.
+    then re-measure under the same conditions. Put before and after numbers in the PR.
 
 ## Mutation Testing
 
@@ -180,18 +180,18 @@ Mutation testing checks whether the tests catch plausible faults: a tool changes
 surviving mutant marks behavior that no test observes.
 
 - The project templates include the tool and its configuration. In a project created before
-  them, add both first. The language style skill names the tool, its configuration, and its
-  invocation.
+    them, add both first. The language style skill names the tool, its configuration, and its
+    invocation.
 - Run it when a change touches logic where an undetected fault is costly: safety and permission
-  decisions, parsers of untrusted input, and policy evaluation, such as agent hooks, command
-  policy, and the GitHub Gateway's policy. Do not run it on every push or in the per-PR CI gate.
+    decisions, parsers of untrusted input, and policy evaluation, such as agent hooks, command
+    policy, and the GitHub Gateway's policy. Do not run it on every push or in the per-PR CI gate.
 - Scope the run to the changed code: the tool's diff mode where it has one, otherwise the changed
-  module.
+    module.
 - For each surviving mutant, add a test that kills it, or record why it is equivalent: no test can
-  tell it from the original because its observable behavior is the same.
+    tell it from the original because its observable behavior is the same.
 - The PR for such a change has a `## Mutation 結果` section with the command, its scope, the score
-  (killed of total), and each survivor with the test that now kills it or the reason it is
-  equivalent. When the tool could not run, the section says why.
+    (killed of total), and each survivor with the test that now kills it or the reason it is
+    equivalent. When the tool could not run, the section says why.
 - A high score does not replace oracles derived from the requirements.
 
 ## Automatic Verification

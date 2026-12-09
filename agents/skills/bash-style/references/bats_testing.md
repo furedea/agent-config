@@ -202,5 +202,5 @@ bats --negative-filter "slow" tests/  # exclude tests matching pattern
 - One `.bats` file per script or module under test
 - Test allowed/passing cases first, then blocked/failing cases
 - Each `@test` tests one behavior. Split independently changing outcomes, not multiple assertions
-  that observe the same behavior.
+    that observe the same behavior.
 - Keep test bodies short; move complex setup into helper functions

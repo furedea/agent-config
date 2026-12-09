@@ -9,7 +9,7 @@ verification level. The conventions below govern Go test tooling and structure.
 - Never touch the real home directory in tests.
 - Keep golden files under `testdata/`, and use them only when exact output is part of the behavior.
 - Go's `testing` package has no strict expected-failure marker; do not use a stacked PR to record
-  a reproduced defect.
+    a reproduced defect.
 
 ## Property-Based Testing
 
@@ -17,9 +17,9 @@ Use `rapid` (`pgregory.net/rapid`) when `tsdd` calls for a property; it belongs 
 `go.mod`.
 
 - Write a property with `rapid.Check(t, func(t *rapid.T) { ... })`, drawing each input from a
-  generator that covers only the input domain the requirement covers.
+    generator that covers only the input domain the requirement covers.
 - rapid shrinks a failing case automatically; add the reported case as a table-driven example when
-  it found a defect.
+    it found a defect.
 
 ## Mutation Testing
 
@@ -31,7 +31,7 @@ flags and configuration can change between minor releases.
 - Scope a run to the code a branch changed: `go tool gremlins unleash --diff origin/main`
 - Scope a run to a package: `go tool gremlins unleash ./internal/foo`
 - Run `go tool gremlins unleash --help` to confirm the flags of the pinned version; `--dry-run`
-  lists mutants without running tests and `--output <file>` writes a JSON report.
+    lists mutants without running tests and `--output <file>` writes a JSON report.
 - Treat `LIVED` mutants as survivors; `NOT COVERED` means no test reaches the code.
 - Keep any report file out of version control.
 

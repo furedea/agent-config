@@ -17,7 +17,7 @@ class Foo:
     - Use `@dataclass(frozen=True, slots=True)` for internal value objects; `slots=True` generates `__slots__`, so do not write it by hand
     - Use pydantic only at boundaries that parse untrusted input (API, JSON, config files), and do not pass boundary models into the domain (see [Pydantic](#pydantic))
     - Resolve routine representation choices from existing dependencies and nearby code. Ask only
-      when a material dependency or compatibility decision is not covered by the user's request.
+        when a material dependency or compatibility decision is not covered by the user's request.
     - Check domain invariants in `__post_init__`, not types:
 
 ```python

@@ -11,18 +11,20 @@ from pathlib import Path
 
 import pytest
 
-from tests.mutation_names import PathNamedFinder
+from tests.mutation_names import MUTMUT_VARIABLE, PathNamedFinder
 from tests.runtime import load_script_module
 
 PROBE = "mutation_names_probe"
 PACKAGE = "mutation_names_lib"
 PATH_NAME = f"agents.hooks.{PACKAGE}.{PROBE}"
+SCRIPT = "agents/hooks/lib/literal_words.py"
+SCRIPT_PATH_NAME = "agents.hooks.lib.literal_words"
 
 
 @pytest.fixture(autouse=True)
 def forget_probe_modules() -> Iterator[None]:
     yield
-    loaded = (PROBE, PACKAGE, "agents.hooks.lib.literal_words")
+    loaded = (PROBE, PACKAGE, SCRIPT_PATH_NAME)
     for name in [name for name in sys.modules if any(part in name for part in loaded)]:
         del sys.modules[name]
 
@@ -74,24 +76,24 @@ def test_module_outside_the_agent_source_keeps_its_bare_name(tmp_path: Path, mon
 
 
 def test_script_module_loads_under_its_repository_path_name_under_mutmut(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MUTANT_UNDER_TEST", "")
+    monkeypatch.setenv(MUTMUT_VARIABLE, "")
 
-    module = load_script_module("agents/hooks/lib/literal_words.py", PROBE)
+    module = load_script_module(SCRIPT, PROBE)
 
-    assert module.__name__ == "agents.hooks.lib.literal_words"
+    assert module.__name__ == SCRIPT_PATH_NAME
     assert sys.modules[PROBE] is module
 
 
 def test_script_module_loaded_under_mutmut_leaves_the_shared_module_in_place(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MUTANT_UNDER_TEST", "")
-    shared = load_script_module("agents/hooks/lib/literal_words.py", "agents.hooks.lib.literal_words")
+    monkeypatch.setenv(MUTMUT_VARIABLE, "")
+    shared = load_script_module(SCRIPT, SCRIPT_PATH_NAME)
 
-    load_script_module("agents/hooks/lib/literal_words.py", PROBE)
+    load_script_module(SCRIPT, PROBE)
 
-    assert sys.modules["agents.hooks.lib.literal_words"] is shared
+    assert sys.modules[SCRIPT_PATH_NAME] is shared
 
 
 def test_script_module_keeps_the_given_name_outside_mutmut(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("MUTANT_UNDER_TEST", raising=False)
+    monkeypatch.delenv(MUTMUT_VARIABLE, raising=False)
 
-    assert load_script_module("agents/hooks/lib/literal_words.py", PROBE).__name__ == PROBE
+    assert load_script_module(SCRIPT, PROBE).__name__ == PROBE

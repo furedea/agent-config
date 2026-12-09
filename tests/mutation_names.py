@@ -18,6 +18,7 @@ from typing import override
 
 # mutmut sets this variable in the process that runs the tests, before pytest imports any conftest.
 MUTMUT_VARIABLE = "MUTANT_UNDER_TEST"
+PACKAGE_MODULE = "__init__"
 
 
 def is_mutmut_run() -> bool:
@@ -27,11 +28,13 @@ def is_mutmut_run() -> bool:
 def path_name(path: Path, root: Path) -> str:
     """The module name mutmut derives from a source file's path under the repository root."""
     parts = path.relative_to(root).with_suffix("").parts
-    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+    return ".".join(parts[:-1] if parts[-1] == PACKAGE_MODULE else parts)
 
 
 class PathNamedFinder:
     """Find a module of the agent source imported under another name, and load it under its path name."""
+
+    __slots__ = ("_root", "_source")
 
     def __init__(self, root: Path) -> None:
         self._source = root / "agents"
@@ -50,7 +53,7 @@ class PathNamedFinder:
             return None
         spec = ModuleSpec(name, _AliasedLoader(name, str(origin), alias=fullname), origin=str(origin))
         spec.has_location = True
-        if origin.name == "__init__.py":
+        if origin.stem == PACKAGE_MODULE:
             spec.submodule_search_locations = [str(origin.parent)]
         return spec
 

@@ -104,6 +104,9 @@ def test_a_command_prefix_counts_while_the_environment_carries_a_command_functio
         pytest.param("xs=(a b); gh pr view 1 -R furedea/agent-config", id="an array"),
         pytest.param("xs[1]=a; gh pr view 1 -R furedea/agent-config", id="an element"),
         pytest.param("p=gh; $p pr view 1 -R furedea/agent-config", id="a program named at run time"),
+        pytest.param("b=x; gh issue create -R furedea/agent-config -t t -F - <<EOF\n$b\nEOF", id="gh's heredoc body"),
+        pytest.param('select r in a b; do gh pr view 1 -R "furedea/$r"; done', id="a select variable in gh"),
+        pytest.param("d=/tmp; pushd $d; gh pr view 1 -R furedea/agent-config", id="an assignment a pushd uses"),
     ],
 )
 def test_a_line_whose_variables_may_reach_gh_changes_its_environment(source: str) -> None:

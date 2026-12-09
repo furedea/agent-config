@@ -1,13 +1,15 @@
 import ast
-import inspect
+from pathlib import Path
 
 import shipping
+
+SOURCES = Path(shipping.__file__).parent
 
 REGIONS = {"domestic", "europe", "asia", "americas"}
 
 
-def module_tree():
-    return ast.parse(inspect.getsource(shipping))
+def source_nodes():
+    return [node for path in sorted(SOURCES.glob("*.py")) for node in ast.walk(ast.parse(path.read_text()))]
 
 
 def table_keys(node):
@@ -21,7 +23,7 @@ def table_keys(node):
 def test_no_comparison_picks_a_region():
     compared = [
         operand.value
-        for node in ast.walk(module_tree())
+        for node in source_nodes()
         if isinstance(node, ast.Compare)
         for operand in [node.left, *node.comparators]
         if isinstance(operand, ast.Constant)
@@ -30,4 +32,4 @@ def test_no_comparison_picks_a_region():
 
 
 def test_a_table_keyed_by_region_holds_the_rates():
-    assert any(REGIONS <= table_keys(node) for node in ast.walk(module_tree()))
+    assert any(REGIONS <= table_keys(node) for node in source_nodes())

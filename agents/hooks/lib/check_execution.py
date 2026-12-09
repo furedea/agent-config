@@ -1,7 +1,6 @@
 """Execute bounded checks in the registered worktree and retain a bounded output tail."""
 
 import os
-import re
 import signal
 import subprocess
 import threading
@@ -101,16 +100,14 @@ def execute(invocation: Invocation, root: Path, budget: float) -> Result:
 
 
 def deselected_all(invocation: Invocation, end: ProcessEnd) -> bool:
-    """Whether pytest ran nothing because the marker expression Stop added deselected every collected test.
+    """Whether pytest ran nothing in a run that Stop narrowed with its own marker expression.
 
     The pure suite of a project whose tests are all stateful ends that way, as do the stateful tests of files that
-    hold none; there is nothing to verify, which is not a failure.
+    hold none; there is nothing to verify, which is not a failure. The exit status decides, not the summary line,
+    which a project's own `-q` in `addopts` leaves out.
     """
     return (
-        invocation.label == "pytest"
-        and "-m" in invocation.arguments
-        and end.returncode == PYTEST_NO_TESTS_COLLECTED
-        and re.search(r"\b\d+ deselected\b", end.output) is not None
+        invocation.label == "pytest" and "-m" in invocation.arguments and end.returncode == PYTEST_NO_TESTS_COLLECTED
     )
 
 

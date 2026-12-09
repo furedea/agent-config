@@ -16,12 +16,12 @@ PURE_SUITE = selection.Invocation("pytest", "pure suite", ("uv", "run", "pytest"
     ("returncode", "output", "expected"),
     [
         pytest.param(5, "12 deselected in 0.05s\n", True, id="every test deselected"),
-        pytest.param(5, "no tests ran in 0.01s\n", False, id="no tests collected at all"),
+        pytest.param(5, "\n", True, id="a project whose addopts quiet the summary"),
         pytest.param(1, "1 failed, 3 passed, 2 deselected in 0.10s\n", False, id="a failure beside deselected tests"),
         pytest.param(0, "3 passed, 2 deselected in 0.10s\n", False, id="a pass"),
     ],
 )
-def test_only_a_run_that_deselected_every_test_counts_as_nothing_to_verify(
+def test_a_run_with_no_test_left_by_the_added_marker_expression_is_nothing_to_verify(
     returncode: int, output: str, *, expected: bool
 ) -> None:
     end = dev_shell.ProcessEnd(returncode, output, timed_out=False, truncated=False)

@@ -55,6 +55,17 @@
 
           # The Stop hook runs this linter, as it runs ast-grep.
           jev-lint = pkgs.callPackage ./nix/jev_lint.nix { };
+
+          # harness-doctor runs the tests that check this machine from the pinned source, without uv.
+          host-tests = pkgs.writeShellApplication {
+            name = "host-tests";
+            text = ''
+              cd ${self}
+              exec ${
+                (pythonFor system).withPackages (packages: [ packages.pytest ])
+              }/bin/python3 -I -B -m pytest -p no:cacheprovider -o addopts= -q -rfEs -m host tests/host "$@"
+            '';
+          };
         }
       );
 

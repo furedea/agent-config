@@ -88,6 +88,8 @@ def test_a_write_relative_to_a_directory_descriptor_is_judged_by_that_directory(
     try:
         assert contract.breach("os.remove", ("victim", outside)) is not None
         assert contract.breach("os.remove", ("entry", inside)) is None
+        assert contract.breach("os.rename", ("entry", "victim", inside, outside)) is not None
+        assert contract.breach("os.rename", ("entry", "moved", inside, inside)) is None
     finally:
         os.close(outside)
         os.close(inside)

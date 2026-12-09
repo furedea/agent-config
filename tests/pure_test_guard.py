@@ -11,6 +11,7 @@ tests/host with an interpreter that carries nothing else.
 import fcntl
 import os
 import sys
+import threading
 import time
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
@@ -45,20 +46,20 @@ NETWORK_EVENTS = frozenset(
         "socket.gethostbyaddr",
     }
 )
-# Audit event -> (indexes of the paths it writes, index of its directory descriptor); a path relative to a descriptor
-# is judged by the directory the descriptor names.
-PATH_EVENTS: dict[str, tuple[tuple[int, ...], int | None]] = {
-    "os.mkdir": ((0,), 2),
-    "os.remove": ((0,), 1),
-    "os.rmdir": ((0,), 1),
-    "os.rename": ((0, 1), 2),
-    "os.symlink": ((1,), 2),
-    "os.link": ((1,), 3),
-    "os.chmod": ((0,), 2),
-    "os.chown": ((0,), 3),
-    "os.utime": ((0,), 3),
-    "os.truncate": ((0,), None),
-    "shutil.rmtree": ((0,), 1),
+# Audit event -> (index of a path it writes, index of the directory descriptor that path is relative to) per path; a
+# path relative to a descriptor is judged by the directory the descriptor names.
+PATH_EVENTS: dict[str, tuple[tuple[int, int | None], ...]] = {
+    "os.mkdir": ((0, 2),),
+    "os.remove": ((0, 1),),
+    "os.rmdir": ((0, 1),),
+    "os.rename": ((0, 2), (1, 3)),
+    "os.symlink": ((1, 2),),
+    "os.link": ((1, 3),),
+    "os.chmod": ((0, 2),),
+    "os.chown": ((0, 3),),
+    "os.utime": ((0, 3),),
+    "os.truncate": ((0, None),),
+    "shutil.rmtree": ((0, 1),),
 }
 WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 # The test tools' own caches, written as a side effect of importing a module or of Hypothesis saving an example.
@@ -102,21 +103,25 @@ class PureContract:
 
 
 def written_paths(event: str, arguments: tuple[object, ...]) -> list[str]:
-    """Return the file system paths an audited event writes, skipping descriptors and descriptor-relative names."""
+    """Return the file system paths an audited event writes, joining a descriptor-relative name to its directory."""
     if event == "open":
         target, _mode, flags = arguments
         indexes = (0,) if isinstance(flags, int) and flags & WRITE_FLAGS else ()
         return [os.fsdecode(target)] if indexes and isinstance(target, str | bytes | os.PathLike) else []
     if event not in PATH_EVENTS:
         return []
-    indexes, descriptor = PATH_EVENTS[event]
-    written = (arguments[index] for index in indexes)
-    paths = [os.fsdecode(path) for path in written if isinstance(path, str | bytes | os.PathLike)]
+    return [path for index, descriptor in PATH_EVENTS[event] if (path := _written(arguments, index, descriptor))]
+
+
+def _written(arguments: tuple[object, ...], index: int, descriptor: int | None) -> str | None:
+    path = arguments[index]
+    if not isinstance(path, str | bytes | os.PathLike):
+        return None
     directory = arguments[descriptor] if descriptor is not None else None
     if not isinstance(directory, int) or directory < 0:
-        return paths
+        return os.fsdecode(path)
     base = descriptor_path(directory) or Path(f"<directory descriptor {directory}>")
-    return [str(base / path) for path in paths]
+    return str(base / os.fsdecode(path))
 
 
 def descriptor_path(descriptor: int) -> Path | None:
@@ -178,6 +183,7 @@ class _AuditObserver:
     def __init__(self) -> None:
         self._watches: list[_Watch] = []
         self._installed = False
+        self._local = threading.local()
 
     @contextmanager
     def watching(self, contract: PureContract) -> Generator[_Watch]:
@@ -192,14 +198,16 @@ class _AuditObserver:
             self._watches.remove(watch)
 
     def _dispatch(self, event: str, arguments: tuple[object, ...]) -> None:
-        if not self._watches or event not in WATCHED_EVENTS:
+        # The hook runs in every thread: read the innermost watch once, and keep the effects of reporting a breach
+        # from being observed again in the same thread.
+        watches = self._watches[-1:]
+        if not watches or event not in WATCHED_EVENTS or getattr(self._local, "observing", False):
             return
-        # Out of the stack while it observes, so the effects of reporting a breach are not observed again.
-        watch = self._watches.pop()
+        self._local.observing = True
         try:
-            watch.observe(event, arguments)
+            watches[0].observe(event, arguments)
         finally:
-            self._watches.append(watch)
+            self._local.observing = False
 
 
 WATCHED_EVENTS = PROCESS_EVENTS | NETWORK_EVENTS | PATH_EVENTS.keys() | {"open"}

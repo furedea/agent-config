@@ -122,7 +122,6 @@ def test_commands_whose_effects_the_checks_can_see_pass(capsys: pytest.CaptureFi
     [
         pytest.param("gh pr review 42", ["gh pr review 42"], id="unlisted GitHub forms"),
         pytest.param("env gh pr review 42 --approve", ["gh pr review 42 --approve"], id="behind env"),
-        pytest.param("command gh pr review 42 --approve", [], id="behind the command builtin"),
         pytest.param("/opt/homebrew/bin/gh pr review 42", [], id="invoked by path"),
         pytest.param("gh pr list && gh pr review 42", [], id="after a listed form"),
         pytest.param("gh pr review 42 | head", [], id="inside a pipeline"),

@@ -13,6 +13,8 @@ ignore:
   - .direnv
   - result
   - result-*
+  # mutmut's working copy, named by the tool
+  - mutants
   - docs/logs
   - package-lock.json
   - "**/package-lock.json"

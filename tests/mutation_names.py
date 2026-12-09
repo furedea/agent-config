@@ -19,6 +19,8 @@ from typing import override
 # mutmut sets this variable in the process that runs the tests, before pytest imports any conftest.
 MUTMUT_VARIABLE = "MUTANT_UNDER_TEST"
 PACKAGE_MODULE = "__init__"
+AGENT_SOURCE = "agents"
+SOURCE_SUFFIX = ".py"
 
 
 def is_mutmut_run() -> bool:
@@ -37,7 +39,7 @@ class PathNamedFinder:
     __slots__ = ("_root", "_source")
 
     def __init__(self, root: Path) -> None:
-        self._source = root / "agents"
+        self._source = root / AGENT_SOURCE
         self._root = root
 
     def find_spec(
@@ -46,7 +48,7 @@ class PathNamedFinder:
         """Leave modules outside the agent source, and those already imported by path name, to the default finders."""
         found = PathFinder.find_spec(fullname, path, target)
         origin = Path(found.origin) if found is not None and found.origin is not None else None
-        if origin is None or origin.suffix != ".py" or not origin.is_relative_to(self._source):
+        if origin is None or origin.suffix != SOURCE_SUFFIX or not origin.is_relative_to(self._source):
             return None
         name = path_name(origin, self._root)
         if name == fullname:

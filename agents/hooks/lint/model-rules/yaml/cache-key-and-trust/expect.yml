@@ -1,6 +1,6 @@
 default: clean
 # The subject is each `uses: actions/cache...` step. clean_real_agent_harness_cache.yml is the first part of
-# .github/actions/install-agent-harness/action.yml.
+# a composite action this repository used to install agent-harness.
 fixtures/bad_key_without_os.yml:
   - { line: 15, label: bad, window: 1, why: "node_modules on two operating systems under one key" }
 fixtures/bad_key_without_lock_hash.yml:

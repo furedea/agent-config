@@ -85,9 +85,6 @@ jobs:
           npm ci --ignore-scripts
           echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
 
-      - name: Install locked agent-harness
-        uses: ./.github/actions/install-agent-harness # zizmor: ignore[self-repository]
-
       # The model-rule tests plan their runs with the flake's jev-lint; its store path stays outside the dev shell.
       - name: Build locked jev-lint
         run: echo "$(nix build .#jev-lint --no-link --print-out-paths)/bin" >> "$GITHUB_PATH"
@@ -116,6 +113,12 @@ jobs:
       - name: Set up Nix
         uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
 
+      # The store is garbage-collected before it is saved, and nothing else roots the dev shell; without this
+      # profile the saved cache can lose agent-harness, which every other job would then build from source.
+      - name: Keep the dev shell in the saved Nix store
+        shell: bash
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command true
+
       - name: Run bats
         run: bats --print-output-on-failure tests/bootstrap_server.bats
 
@@ -135,10 +138,7 @@ jobs:
         with:
           save: false
 
-      - name: Install locked agent-harness
-        uses: ./.github/actions/install-agent-harness # zizmor: ignore[self-repository]
-
-      # verify checks the source-declared runtime commands, which the devShell provides.
+      # The devShell provides the locked agent-harness and the source-declared runtime commands verify checks.
       - name: Render and verify the agent source
         run: |
           prefix="$RUNNER_TEMP/agent-prefix"
@@ -165,9 +165,6 @@ jobs:
         run: |
           npm ci --ignore-scripts
           echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
-
-      - name: Install locked agent-harness
-        uses: ./.github/actions/install-agent-harness # zizmor: ignore[self-repository]
 
       - name: Run Codex execpolicy conformance
         env:

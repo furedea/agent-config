@@ -14,8 +14,8 @@
 - Formatting is oxfmt, linting is oxlint, and type checking is `oxlint --type-aware --type-check`.
 - Do not add ESLint, Prettier, or another type checker.
 - Keep the strict `tsconfig.json` options (`strict`, `noUncheckedIndexedAccess`,
-  `exactOptionalPropertyTypes`, `verbatimModuleSyntax`) and never loosen them to make code compile;
-  fix the code instead.
+    `exactOptionalPropertyTypes`, `verbatimModuleSyntax`) and never loosen them to make code compile;
+    fix the code instead.
 
 ## Directory Structure
 
@@ -23,7 +23,7 @@
 - Colocate unit tests with the module as `*.test.ts`.
 - Store end-to-end tests in `tests/`.
 - Enforce layer boundaries with `no-restricted-imports` instead of review alone. Example: a pure
-  calculation layer such as `src/engine/` imports no copy, data, or UI modules.
+    calculation layer such as `src/engine/` imports no copy, data, or UI modules.
 
 ## Quality Gates
 

@@ -44,6 +44,8 @@ def test_real_formatters_fix_files_without_residual_notifications(
         pytest.skip("rustfmt not installed")
     if kind == "go" and not shutil.which("gofmt"):
         pytest.skip("gofmt not installed")
+    if kind == "py" and not shutil.which("ruff"):
+        pytest.skip("ruff not installed")
     if kind == "py":
         (tmp_path / "pyproject.toml").write_text("[tool.ruff]\n[tool.ruff.format]\n")
     if kind == "js":
@@ -70,6 +72,8 @@ def test_real_formatters_fix_files_without_residual_notifications(
 def test_real_linter_residuals_reach_post_tool_context(
     run_cli: CliRunner, tmp_path: Path, kind: str, source: str, diagnostic: str
 ) -> None:
+    if kind == "py" and not shutil.which("ruff"):
+        pytest.skip("ruff not installed")
     path = tmp_path / f"source.{kind}"
     path.write_text(source)
     result = run_cli("agents/hooks/lint_format.py", kind, payload={"tool_input": {"file_path": str(path)}})

@@ -15,19 +15,19 @@ phase for every change and does not require a grilling session.
 ## Clarify the Model
 
 - Investigate relevant code, requirements, and existing vocabulary before asking questions whose
-  answers are discoverable. Focus on the concepts affected by the task, not a repository-wide model.
+    answers are discoverable. Focus on the concepts affected by the task, not a repository-wide model.
 - Identify overloaded terms, different names for the same concept, and distinct concepts hidden
-  behind one name. Propose precise terms using the domain's established language.
+    behind one name. Propose precise terms using the domain's established language.
 - Establish the context in which each definition applies. Prefer consistent names within that
-  context; preserve legitimate differences across contexts and clarify their mappings rather than
-  forcing one global definition. Context boundaries come from domain meaning, not file layout alone.
+    context; preserve legitimate differences across contexts and clarify their mappings rather than
+    forcing one global definition. Context boundaries come from domain meaning, not file layout alone.
 - Use concrete scenarios to clarify relationships, ownership, identity, lifecycle transitions, and
-  conditions that must remain true. Explore only distinctions that can materially affect the task.
+    conditions that must remain true. Explore only distinctions that can materially affect the task.
 - Treat hypothetical scenarios as questions, not new requirements. Do not automatically require
-  support for every imagined edge case or turn a recommendation into an accepted decision.
+    support for every imagined edge case or turn a recommendation into an accepted decision.
 - Compare statements with code and documents. Distinguish current behavior from intended changes;
-  an implementation mismatch does not establish which source is correct. Surface consequential
-  conflicts for resolution rather than silently choosing an interpretation.
+    an implementation mismatch does not establish which source is correct. Surface consequential
+    conflicts for resolution rather than silently choosing an interpretation.
 
 For example, an account closure request may mean ending one user's access, cancelling an
 organization's subscription, or erasing personal data. Determine whether these are separate

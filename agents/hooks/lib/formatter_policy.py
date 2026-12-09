@@ -2,12 +2,13 @@
 
 import json
 import re
+import shutil
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
 PYTHON_FORMATTER_NAMES = frozenset({"black", "autopep8", "blue", "yapf"})
-HOOK_MANIFEST_NAMES = ("lefthook.yml", "lefthook.yaml", ".pre-commit-config.yaml")
+HOOK_MANIFEST_NAMES = ("lefthook.yml", "lefthook.yaml", ".pre-commit-config.yaml", "prek.toml")
 DPRINT_CONFIG_NAMES = ("dprint.json", "dprint.jsonc", ".dprint.json", ".dprint.jsonc")
 PRETTIER_CONFIG_NAMES = (
     ".prettierrc",
@@ -25,6 +26,11 @@ PERSONAL_DPRINT_CONFIG_NAME = "dprint.json"
 # A leftover personal ~/.prettierrc from the retired prettierd setup must not shadow dprint under $HOME.
 PERSONAL_CONFIG_NAMES = frozenset({PERSONAL_DPRINT_CONFIG_NAME, ".prettierrc"})
 BUNDLED_CONFIG_DIRECTORY = Path(__file__).resolve().parent.parent / "defaults"
+# A flake that builds its `formatter` output with treefmt assigns the output and names a configured treefmt builder;
+# reading the text costs no Nix evaluation. A bare `treefmt` may be a dev shell package beside another formatter.
+_NIX_COMMENT = re.compile(r"/\*.*?\*/|#[^\n]*", re.DOTALL)
+_FLAKE_FORMATTER = re.compile(r"\bformatter(?:\.[\w${}\"-]+)*\s*=")
+_FLAKE_TREEFMT = re.compile(r"\btreefmt\.withConfig\b|\btreefmt-nix\b|\btreefmt-config\b")
 
 
 @dataclass(frozen=True, slots=True)
@@ -311,11 +317,41 @@ def go_plan(path: Path) -> tuple[Step, ...]:
 
 
 def plan(kind: str, path: Path, *, readonly: bool = False) -> tuple[Step, ...]:
-    """Choose the existing quality tools without running any of them."""
-    steps = _plan(kind, path)
+    """Choose the existing quality tools without running any of them.
+
+    A repository whose flake outputs a treefmt formatter declares every formatter and file-local linter there, so
+    that treefmt alone handles the file, whatever its language.
+    """
+    root = treefmt_root(path)
+    steps = treefmt_plan(path, root) if root is not None else _plan(kind, path)
     if readonly:
         steps = tuple(step for step in steps if not step.mutates)
     return steps
+
+
+def treefmt_root(path: Path) -> Path | None:
+    """Return the nearest flake root when that flake outputs a treefmt formatter."""
+    root = project_root(path.parent, ("flake.nix",))
+    if root is None:
+        return None
+    try:
+        text = _NIX_COMMENT.sub("", (root / "flake.nix").read_text(errors="replace"))
+    except OSError:
+        return None
+    return root if _FLAKE_FORMATTER.search(text) and _FLAKE_TREEFMT.search(text) else None
+
+
+def treefmt_plan(path: Path, root: Path) -> tuple[Step, ...]:
+    """Run the configured treefmt on one file from the flake root, through `nix fmt` outside the dev shell.
+
+    `--no-cache` keeps treefmt from writing its cache, which an agent sandbox cannot write, and from skipping a file
+    whose cached entry is stale.
+    """
+    options = ("--no-cache", str(path))
+    if shutil.which("treefmt"):
+        return (Step("treefmt", ("treefmt", *options), root, mutates=True),)
+    # --no-write-lock-file keeps the edited repository's flake.lock as it is.
+    return (Step("treefmt", ("nix", "fmt", "--no-write-lock-file", "--", *options), root, mutates=True),)
 
 
 def _plan(kind: str, path: Path) -> tuple[Step, ...]:

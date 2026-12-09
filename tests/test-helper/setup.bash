@@ -182,6 +182,8 @@ function create_bats_repository() {
   git -C "$_repository" config user.name "Test"
   git -C "$_repository" config commit.gpgsign false
   git -C "$_repository" config tag.gpgsign false
+  # The stub's lines are written literally; `$1` expands when install.sh runs.
+  # shellcheck disable=SC2016
   write_stub "$_repository/install.sh" \
     '#!/usr/bin/env bash' \
     'set -euo pipefail' \

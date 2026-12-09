@@ -21,9 +21,9 @@ verification level. The conventions below govern Rust test tooling and structure
 Use `proptest` when `tsdd` calls for a property; it belongs in the template's `dev-dependencies`.
 
 - Write a property with the `proptest!` macro and strategies that generate only the input domain
-  the requirement covers.
+    the requirement covers.
 - Commit the `proptest-regressions/` files proptest writes for a failing case, so the case runs
-  first in every later run.
+    first in every later run.
 
 ## Mutation Testing
 
@@ -31,11 +31,11 @@ The template's Nix devShell provides `cargo-mutants` (27.x). In a project create
 `cargo-mutants` to the devShell first, then run it.
 
 - Scope a run to the lines a branch changed:
-  `git diff origin/main > "$TMPDIR/branch.diff"`, then `cargo mutants --in-diff "$TMPDIR/branch.diff"`.
+    `git diff origin/main > "$TMPDIR/branch.diff"`, then `cargo mutants --in-diff "$TMPDIR/branch.diff"`.
 - Scope a run to the changed file with `cargo mutants --file <path>`; repeat `--file` for more files.
 - `cargo mutants --list` lists the mutants without building or testing them.
 - Read survivors in `mutants.out/missed.txt`; `caught.txt`, `timeout.txt`, and `unviable.txt` list
-  the other outcomes.
+    the other outcomes.
 - Keep `mutants.out/` out of version control.
 
 ## Test Structure

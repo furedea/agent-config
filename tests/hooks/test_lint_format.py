@@ -96,7 +96,10 @@ def test_conflicting_python_formatters_skip_formatting_but_keep_lint(tmp_path: P
     assert steps[-1].arguments[0] == "ruff"
 
 
-def test_unsupported_python_formatter_is_reported_and_lint_continues(tmp_path: Path, mocker: MockerFixture) -> None:
+def test_unsupported_python_formatter_is_reported_and_lint_continues(
+    tmp_path: Path, mocker: MockerFixture, executable: StubWriter
+) -> None:
+    executable("ruff", "")
     (tmp_path / "pyproject.toml").write_text("[tool.yapf]\n")
     target = tmp_path / "source.py"
     target.touch()

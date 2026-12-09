@@ -58,7 +58,11 @@ Claude Code の Linux 用サンドボックスには，サーバーに `bubblewr
 nix develop
 uv run pytest
 bats tests/bootstrap_server.bats
+nix fmt
+prek run --all-files
 ```
+
+`nix fmt` は [`furedea/treefmt-config`](https://github.com/furedea/treefmt-config) の treefmt モジュールと `treefmt.nix` で全ファイルを整形する．整形が崩れたファイルがあると `nix flake check` が落ちる．dev shell は `prek.toml` の prek フックを入れる．コミット前に treefmt，ty，deptry を，コミットメッセージに commitlint を実行する．
 
 レンダリングされた出力で変更を確認する前に，[`CONTRIBUTING.md`](CONTRIBUTING.md) を参照．
 

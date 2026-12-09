@@ -25,13 +25,13 @@ repository, in atuin. Verified over 14 days, Claude Code tool results never exce
 Chosen option: "Give each kind of information one authority", because each kind then has one place to read and no
 second count to reconcile, and the hook records only the decisions that no other tool can know.
 
-| Information | Authority |
-| --- | --- |
-| Conversation, tool input and output, diffs, error flag, token usage, approximate tool time (message timestamp differences) | atuin threads |
-| Exit code of an agent's shell command | the tool result in the thread (Claude Code keeps `Exit code N` on a failed Bash result) |
-| Compaction details (trigger, tokens before and after, duration) | `compact_boundary` lines in Claude Code's transcript |
-| Guard decisions, approval denials, verification records | this repository's hooks |
-| Durations of this repository's PostToolUse and Stop hooks | this repository's hooks (the audit log) |
+| Information                                                                                                                | Authority                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Conversation, tool input and output, diffs, error flag, token usage, approximate tool time (message timestamp differences) | atuin threads                                                                           |
+| Exit code of an agent's shell command                                                                                      | the tool result in the thread (Claude Code keeps `Exit code N` on a failed Bash result) |
+| Compaction details (trigger, tokens before and after, duration)                                                            | `compact_boundary` lines in Claude Code's transcript                                    |
+| Guard decisions, approval denials, verification records                                                                    | this repository's hooks                                                                 |
+| Durations of this repository's PostToolUse and Stop hooks                                                                  | this repository's hooks (the audit log)                                                 |
 
 - `audit_log.py` records only guard refusals (`Blocked`, `Escalated`), approval denials (`PermissionDenied`), and the
     durations of this repository's own PostToolUse and Stop hooks (`Timed`,

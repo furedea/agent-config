@@ -3,7 +3,7 @@
 ## Structs
 
 - Keep fields unexported when the type has invariants, and construct it with
-  `NewX(...) (X, error)` that validates once.
+    `NewX(...) (X, error)` that validates once.
 - Prefer a useful zero value when no invariant requires construction.
 - Replace a boolean flag parameter with typed constants.
 
@@ -44,7 +44,7 @@ func (s State) String() string {
 ## Sum Types
 
 - Model data-carrying variants as an interface with an unexported marker method, annotated
-  `//sumtype:decl`; `gochecksumtype` checks type switches for exhaustiveness.
+    `//sumtype:decl`; `gochecksumtype` checks type switches for exhaustiveness.
 
 ```go
 //sumtype:decl

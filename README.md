@@ -76,7 +76,14 @@ request.
 nix develop
 uv run pytest
 bats tests/bootstrap_server.bats
+nix fmt
+prek run --all-files
 ```
+
+`nix fmt` formats every file with the treefmt modules of
+[`furedea/treefmt-config`](https://github.com/furedea/treefmt-config) and `treefmt.nix`; `nix flake check` fails
+when a file is not formatted. The dev shell installs the prek hooks in `prek.toml`: treefmt, ty, and deptry before
+a commit, commitlint on its message.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) before checking a change with the rendered output.
 

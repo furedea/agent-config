@@ -19,16 +19,17 @@ set -euo pipefail
     - `-u`: exit on undefined variable reference
     - `-o pipefail`: fail if any command in a pipe chain fails
 
-  The static shebang rule checks only files that already have one, so a missing shebang is not reported. Enable all
-  three options before the first command that does work; if a section must turn one off, turn it back on afterwards.
+The static shebang rule checks only files that already have one, so a missing shebang is not reported. Enable all
+three options before the first command that does work; if a section must turn one off, turn it back on afterwards.
+
 - Choose the working directory by responsibility. Hooks that operate on a project must use the
-  target project's working directory. Resolve bundled resources relative to the script's location.
-  Use `cd "$(dirname "$0")"` only when all relative operations should use that location.
+    target project's working directory. Resolve bundled resources relative to the script's location.
+    Use `cd "$(dirname "$0")"` only when all relative operations should use that location.
 - `set -x` prints expanded commands to stderr before execution. Keep tracing off by default, and never
-  leave it on for scripts handling secrets or user input. Turn it on without editing the script: run
-  `bash -x ./script.sh`.
+    leave it on for scripts handling secrets or user input. Turn it on without editing the script: run
+    `bash -x ./script.sh`.
 - For a script that is debugged often, this opt-in line may follow the strict-mode header. It is optional, and no
-  rule requires it:
+    rule requires it:
 
 ```sh
 if [[ "${TRACE-0}" == "1" ]]; then set -o xtrace; fi
@@ -107,9 +108,9 @@ Indent with **2 spaces** (Google Shell Style Guide convention). Configure via `.
 ## Task-Specific References
 
 - When creating a new script and a complete skeleton is useful, read
-  [script_template.md](references/script_template.md).
+    [script_template.md](references/script_template.md).
 - When designing, writing, or reviewing bats tests, read
-  [bats_testing.md](references/bats_testing.md) for layout, fixtures, assertions, and test commands.
-  Shell scripts use bats for tests; available tools are bats, shellcheck, and shfmt.
+    [bats_testing.md](references/bats_testing.md) for layout, fixtures, assertions, and test commands.
+    Shell scripts use bats for tests; available tools are bats, shellcheck, and shfmt.
 
 Read only the reference relevant to the task.

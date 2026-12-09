@@ -66,18 +66,18 @@ concurrency:
 ## 5. Cache Design
 
 - Measure representative cold and warm runs before adding a cache. Prefer
-  GitHub's cache backend; use an external backend only when self-hosted runner
-  locality and measured transfer time justify its credentials and operating
-  cost.
+    GitHub's cache backend; use an external backend only when self-hosted runner
+    locality and measured transfer time justify its credentials and operating
+    cost.
 - Include every compatibility boundary in the primary key. Use partial matches
-  only when the consumer validates and reconciles stale contents; otherwise
-  require an exact match. Always keep a correct cache-miss fallback.
+    only when the consumer validates and reconciles stale contents; otherwise
+    require an exact match. Always keep a correct cache-miss fallback.
 - Account for cache scope: pull-request caches are scoped to their merge refs
-  and are not reusable by the default branch or sibling pull requests.
+    and are not reusable by the default branch or sibling pull requests.
 - Treat default-branch cache contents as readable by pull requests. Do not
-  cache broad paths that may contain credentials. When using an external shared
-  backend, do not let untrusted workflows write caches that privileged
-  workflows later execute.
+    cache broad paths that may contain credentials. When using an external shared
+    backend, do not let untrusted workflows write caches that privileged
+    workflows later execute.
 
 ## 6. Workflow File Names
 

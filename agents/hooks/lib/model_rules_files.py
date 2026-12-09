@@ -19,6 +19,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from fixture_tree import planted_paths
 from model_rule_fixtures import is_model_rule_fixture
 
 # MADR files are `docs/adr/NNNN_words.md`; the index, a template and nested folders are not decisions.
@@ -66,6 +67,20 @@ def select(root: Path, paths: Iterable[str], span: ReviewedSpan) -> Selection:
             withheld.add(path)
     adrs = tuple(path for path in sendable if _is_changed_adr(root, path, span))
     return Selection(tuple(sendable), frozenset(withheld), adrs)
+
+
+def without_planted(
+    root: Path, committed: tuple[str, ...], uncommitted: tuple[str, ...]
+) -> tuple[tuple[str, ...], ...]:
+    """Drop the files of fixture trees from both reviews of a session.
+
+    A marker that either review changes does not count, so a session cannot exempt its later edits by committing a
+    marker first.
+    """
+    planted = planted_paths(root, (*committed, *uncommitted))
+    return tuple(path for path in committed if path not in planted), tuple(
+        path for path in uncommitted if path not in planted
+    )
 
 
 def review_base(root: Path, session_head: str) -> str:

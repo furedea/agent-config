@@ -4,7 +4,7 @@
 
 - Model states and kinds as discriminated unions with a tag field, not optional fields or flags.
 - In the `default` branch of a `switch` over a union, assign the value with `satisfies never`, so
-  adding a variant fails compilation.
+    adding a variant fails compilation.
 
 ```ts
 type Payment =
@@ -26,7 +26,7 @@ function label(payment: Payment): string {
 ## Value Objects
 
 - Represent values with validation or invariants as branded types created by a validating `parse`
-  function; the brand is not constructible elsewhere.
+    function; the brand is not constructible elsewhere.
 
 ```ts
 type Email = string & { readonly __brand: "Email" };
@@ -44,7 +44,7 @@ export function parseEmail(value: string): Result<Email, "invalid_email"> {
 ## Boundaries
 
 - Accept external input (JSON, environment, network, storage) as `unknown` and parse it once at
-  the boundary into constrained types. Do not re-validate the same value downstream.
+    the boundary into constrained types. Do not re-validate the same value downstream.
 - Do not use `as` casts except immediately after validation, as in the brand example above.
 - Group arguments into a type only when it names a real domain concept, never an anonymous object
-  that mirrors one function's parameters.
+    that mirrors one function's parameters.

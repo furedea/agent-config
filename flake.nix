@@ -9,6 +9,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
     };
+    treefmt-config = {
+      url = "github:furedea/treefmt-config/v0.1.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -17,6 +21,7 @@
       nixpkgs,
       nixpkgs-unstable,
       agent-harness,
+      treefmt-config,
       ...
     }:
     let
@@ -31,8 +36,19 @@
       # intermediates; the stable nixpkgs input still ships 3.15.0.
       pythonFor = system: nixpkgs-unstable.legacyPackages.${system}.python315;
       uvFor = pkgs: pkgs.callPackage ./nix/uv.nix { };
+      treefmtFor =
+        system:
+        (pkgsFor system).treefmt.withConfig [
+          treefmt-config.modules.base
+          treefmt-config.modules.docs
+          treefmt-config.modules.python
+          treefmt-config.modules.shell
+          (import ./treefmt.nix { inherit (nixpkgs-unstable.legacyPackages.${system}) ruff; })
+        ];
     in
     {
+      formatter = forAllSystems treefmtFor;
+
       packages = forAllSystems (
         system:
         let
@@ -76,6 +92,8 @@
           source = self.packages.${system}.default;
         in
         {
+          formatting = (treefmtFor system).check self;
+
           # Building it in CI catches lockfile or npmDepsHash drift, and covers the Linux autoPatchelf path.
           jev-lint = self.packages.${system}.jev-lint;
 
@@ -131,6 +149,7 @@
                 ls-lint
                 nixfmt
                 nodejs_22
+                prek
                 ripgrep
                 shellcheck
                 shfmt
@@ -138,16 +157,15 @@
               ])
               ++ [
                 (pythonFor system)
+                (treefmtFor system)
                 (uvFor pkgs)
+                # The hook tests plan and run ruff for projects without treefmt; the same release treefmt runs.
+                nixpkgs-unstable.legacyPackages.${system}.ruff
               ]
               # The locked agent-harness, on the systems its flake publishes a package for.
               ++ nixpkgs.lib.optional (
                 agent-harness.packages ? ${system}
-              ) agent-harness.packages.${system}.default
-              ++ [
-                # lefthook before 2.1.6 runs hooks under a pty, which agent sandboxes deny.
-                nixpkgs-unstable.legacyPackages.${system}.lefthook
-              ];
+              ) agent-harness.packages.${system}.default;
 
             env = {
               UV_PYTHON_DOWNLOADS = "never";
@@ -158,10 +176,14 @@
               LD_LIBRARY_PATH = nixpkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ];
             };
 
+            # --overwrite replaces the earlier lefthook shims instead of keeping them as `.legacy` hooks.
+            # An agent sandbox cannot write the hooks directory or the prek cache; the shell must still
+            # start there, including under `set -e` loaders such as direnv.
             shellHook = ''
               if [ -d .venv/bin ]; then
                 export PATH="$PWD/.venv/bin:$PATH"
               fi
+              prek install --overwrite --quiet || echo "prek install failed; run it outside the sandbox" >&2
             '';
           };
         }

@@ -46,6 +46,13 @@ def test_codex_git_matches_the_claude_git_environment() -> None:
     assert git_config(codex)["commit.gpgsign"] == "false"
 
 
+def test_codex_git_hooks_keep_prek_state_where_claude_keeps_it() -> None:
+    claude = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["env"]
+    codex = codex_config()["shell_environment_policy"]["set"]
+    assert codex["PREK_HOME"] == claude["PREK_HOME"]
+    assert codex_config()["permissions"]["guarded"]["filesystem"]["~/.local/state/agent-harness"] == "write"
+
+
 def test_codex_session_start_cleans_merged_worktrees_in_the_background() -> None:
     hooks = json.loads((REPO_ROOT / "agents/hooks.json").read_text())["codex"]["hooks"]
     cleanup = [handler for handler in session_start_handlers(hooks) if handler["command"] == CLEANUP_COMMAND]

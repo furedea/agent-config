@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from explicit_targets import TARGET_LANGUAGES, project_targets, strings
+from fixture_tree import planted_paths
 from go_selection import GO_FULL_SUITE, go_files, go_package_exists, go_test_arguments
 from javascript_runner import javascript_runner, package_manager, runner_arguments
 from model_rule_fixtures import is_model_rule_fixture
@@ -182,9 +183,11 @@ def suite_triggered(rule: dict, changed: tuple[str, ...]) -> bool:
 def language_plan(root: Path, rules: dict, changed: tuple[str, ...]) -> tuple[list[Invocation], list[str]]:
     """Build runner invocations without executing external commands.
 
-    Model-rule eval fixtures are inputs for jev-lint and are never part of any language project, so they are dropped.
+    Model-rule eval fixtures and marked fixture trees are planted inputs, never part of any language project, so they
+    are dropped.
     """
-    changed = tuple(path for path in changed if not is_model_rule_fixture(path))
+    planted = planted_paths(root, changed)
+    changed = tuple(path for path in changed if not is_model_rule_fixture(path) and path not in planted)
     explicit, covered, errors = project_targets(root, changed)
     invocations: list[Invocation] = []
     for language in LANGUAGES:

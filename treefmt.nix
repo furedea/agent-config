@@ -1,0 +1,28 @@
+# This repository's own additions to the shared treefmt-config modules.
+# `ruff` is the release the rest of the Python toolchain follows (nixpkgs-unstable, as Python itself).
+{ ruff }:
+{ lib, pkgs, ... }:
+{
+  settings = {
+    # Model-rule eval fixtures plant the defects a rule must find; the model-rule tests read them as they are.
+    excludes = [ "agents/hooks/lint/model-rules/*/*/fixtures/*" ];
+
+    formatter = {
+      # The stable ruff lags the rules and the Python 3.15 support this configuration selects.
+      ruff-fix.command = lib.mkForce (lib.getExe ruff);
+      ruff-format.command = lib.mkForce (lib.getExe ruff);
+      ruff-check.command = lib.mkForce (lib.getExe ruff);
+
+      # The default python3 (3.13) cannot parse the unparenthesized `except A, B:` of Python 3.14. The
+      # python315 build is not in the binary cache and pulls a source build of its test dependencies.
+      vulture.command = lib.mkForce (lib.getExe pkgs.python314Packages.vulture);
+
+      # These files were over the limit before treefmt checked every file; splitting them is separate work.
+      file-length.excludes = [
+        "scripts/bootstrap_server.sh"
+        "tests/bootstrap_server.bats"
+        "tests/test_model_rule_files.py"
+      ];
+    };
+  };
+}

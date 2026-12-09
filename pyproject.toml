@@ -19,7 +19,16 @@ markers = [
 source_paths = ["agents/", "scripts/"]
 # Model-rule eval fixtures are planted code the model reads, not modules; see tool.ruff.extend-exclude.
 do_not_mutate = ["agents/hooks/lint/model-rules/*"]
-also_copy = [".agents/", "flake.lock", "flake.nix", "lefthook.yml", "nix/", "package-lock.json", "package.json"]
+also_copy = [
+  ".agents/",
+  "flake.lock",
+  "flake.nix",
+  "nix/",
+  "package-lock.json",
+  "package.json",
+  "prek.toml",
+  "treefmt.nix",
+]
 # Trampoline hits are recorded in the test process, so the tests run without xdist workers. Deselected: tests that
 # list files through Git, which ignores the copy under mutants/, and a wall-clock bound that every instrumented call
 # slows past.
@@ -55,6 +64,7 @@ known_first_party = [
   "explicit_targets",
   "feedback_budget",
   "fish_script",
+  "fixture_tree",
   "foreign_shell_policy",
   "gh_catalog",
   "gh_command_line",
@@ -127,13 +137,10 @@ exclude = [".venv", "build", "dist", "*/agents/hooks/lint/model-rules/*/*/fixtur
 [tool.uv]
 managed = true
 package = false
-default-groups = ["lint", "typecheck", "test"]
+default-groups = ["typecheck", "test"]
 exclude-newer = "1 week"
 
 [dependency-groups]
-lint = [
-  "ruff==0.17.6",
-]
 typecheck = [
   "ty==0.0.87",
 ]
@@ -146,9 +153,8 @@ test = [
   "pytest-xdist==3.8.0",
   "z3-solver==5.3.3.0",
 ]
-audit = [
+depcheck = [
   "deptry==0.25.1",
-  "vulture==2.16",
 ]
 
 [tool.ruff]

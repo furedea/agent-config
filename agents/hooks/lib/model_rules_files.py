@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from fixture_tree import in_fixture_tree
+from fixture_tree import planted_paths
 from model_rule_fixtures import is_model_rule_fixture
 
 # MADR files are `docs/adr/NNNN_words.md`; the index, a template and nested folders are not decisions.
@@ -52,9 +52,9 @@ class ReviewedSpan:
 def select(root: Path, paths: Iterable[str], span: ReviewedSpan) -> Selection:
     """Split changed `paths` of the repository at `root` into the sendable and the withheld.
 
-    A path that no longer exists, is not a file (a nested repository), reads like an option, is a rule fixture, or lies
-    in a fixture tree has nothing to send and is left out without being counted. An ADR's body is compared across
-    `span`, the change the review judges.
+    A path that no longer exists, is not a file (a nested repository), reads like an option, or is a rule fixture has
+    nothing to send and is left out without being counted. An ADR's body is compared across `span`, the change the
+    review judges.
     """
     real_root = root.resolve()
     sendable: list[str] = []
@@ -67,6 +67,20 @@ def select(root: Path, paths: Iterable[str], span: ReviewedSpan) -> Selection:
             withheld.add(path)
     adrs = tuple(path for path in sendable if _is_changed_adr(root, path, span))
     return Selection(tuple(sendable), frozenset(withheld), adrs)
+
+
+def without_planted(
+    root: Path, committed: tuple[str, ...], uncommitted: tuple[str, ...]
+) -> tuple[tuple[str, ...], ...]:
+    """Drop the files of fixture trees from both reviews of a session.
+
+    A marker that either review changes does not count, so a session cannot exempt its later edits by committing a
+    marker first.
+    """
+    planted = planted_paths(root, (*committed, *uncommitted))
+    return tuple(path for path in committed if path not in planted), tuple(
+        path for path in uncommitted if path not in planted
+    )
 
 
 def review_base(root: Path, session_head: str) -> str:
@@ -122,7 +136,7 @@ def committed_paths(root: Path, base: str) -> tuple[str, ...]:
 
 def _verdict(real_root: Path, candidate: Path, path: str) -> bool | None:
     """True to send, False to withhold, None when there is nothing to send."""
-    if path.startswith("-") or is_model_rule_fixture(path) or in_fixture_tree(real_root, path):
+    if path.startswith("-") or is_model_rule_fixture(path):
         return None
     try:
         mode = candidate.lstat().st_mode

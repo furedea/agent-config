@@ -18,7 +18,7 @@ import model_rules_resume
 import model_rules_run
 import model_rules_seen
 import trusted_owners
-from model_rules_files import ReviewedSpan, Selection, committed_paths, review_base, select
+from model_rules_files import ReviewedSpan, Selection, committed_paths, review_base, select, without_planted
 from model_rules_outcome import Judgement, Prevented, Resume
 from model_rules_programs import Programs
 from session_snapshot import capture, head_commit
@@ -208,13 +208,19 @@ class _Changes:
     def of(cls, record: SessionRecord) -> _Changes:
         """Select among the commits made since the session started and the files that differ from its baseline.
 
-        Files that were already there when the session started and that it never touched are not sent.
+        Files that were already there when the session started and that it never touched are not sent, and neither
+        are the files of fixture trees.
         """
         base = review_base(record.root, record.head) if record.head is not None else None
-        committed = Selection()
-        if base is not None and head_commit(record.root) != base:
-            committed = select(record.root, committed_paths(record.root, base), ReviewedSpan(base, "HEAD"))
-        changed = record.baseline.changed_paths(capture(record.root))
+        since = base if base is not None and head_commit(record.root) != base else None
+        committed_changes, changed = without_planted(
+            record.root,
+            committed_paths(record.root, since) if since is not None else (),
+            record.baseline.changed_paths(capture(record.root)),
+        )
+        committed = (
+            Selection() if since is None else select(record.root, committed_changes, ReviewedSpan(since, "HEAD"))
+        )
         return cls(committed, select(record.root, changed, ReviewedSpan("HEAD")), base)
 
     @property

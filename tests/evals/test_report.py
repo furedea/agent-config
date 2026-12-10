@@ -45,6 +45,7 @@ def test_accuracy_and_metric_spread_are_computed_per_split() -> None:
     assert val.metrics["turns"].mean == pytest.approx(20)
     assert val.metrics["turns"].stdev == pytest.approx(10)
     assert (val.metrics["turns"].low, val.metrics["turns"].high) == (10, 30)
+    assert val.metrics["turns"].median == 20
     assert val.metrics["duration_s"].mean == pytest.approx(40)
     assert val.failures == {"acceptance_passes": 1}
     assert summaries["train"].failures == {"run_completed": 1}
@@ -91,3 +92,31 @@ def test_the_report_names_the_models_the_runs_used(tmp_path: Path, capsys: pytes
     report.main([str(results)])
 
     assert "claude-sonnet-5-5 (effort medium)" in capsys.readouterr().out
+
+
+def test_the_report_names_the_guards_the_runs_used(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    results = tmp_path / "results.jsonl"
+    model = {"model": "claude-sonnet-5-5", "effort": "medium"}
+    runs = [
+        record("t01", passed=True, turns=1) | model | {"guards": ["test-first"]},
+        record("t02", passed=True, turns=1) | model,
+    ]
+    results.write_text("".join(json.dumps(item) + "\n" for item in runs))
+
+    report.main([str(results)])
+
+    out = capsys.readouterr().out
+    assert "claude-sonnet-5-5 (effort medium, guards test-first)" in out
+    assert "claude-sonnet-5-5 (effort medium)" in out
+
+
+def test_the_metric_table_shows_the_median(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    results = tmp_path / "results.jsonl"
+    runs = [record(f"t0{turns}", passed=True, turns=turns) for turns in (3, 4, 20)]
+    results.write_text("".join(json.dumps(item) + "\n" for item in runs))
+
+    report.main([str(results)])
+
+    out = capsys.readouterr().out
+    assert "| metric | n | mean | median | sd | min | max |" in out
+    assert "| turns | 3 | 9.0 | 4.0 |" in out

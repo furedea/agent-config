@@ -23,10 +23,11 @@ METRICS: Mapping[str, tuple[str, float]] = {
 
 @dataclass(frozen=True, slots=True)
 class Spread:
-    """Count, mean, sample standard deviation (0 below two values), and range of one metric."""
+    """Count, mean, median, sample standard deviation (0 below two values), and range of one metric."""
 
     count: int
     mean: float
+    median: float
     stdev: float
     low: float
     high: float
@@ -35,9 +36,9 @@ class Spread:
     def of(cls, values: Sequence[float]) -> Self:
         """Describe `values`; an empty sequence gives zeros."""
         if not values:
-            return cls(0, 0, 0, 0, 0)
+            return cls(0, 0, 0, 0, 0, 0)
         stdev = statistics.stdev(values) if len(values) > 1 else 0
-        return cls(len(values), statistics.fmean(values), stdev, min(values), max(values))
+        return cls(len(values), statistics.fmean(values), statistics.median(values), stdev, min(values), max(values))
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,9 +92,14 @@ def main(arguments: Sequence[str]) -> int:
 
 def render(records: Sequence[Mapping[str, Any]]) -> str:
     """The models the runs used, then Markdown tables of accuracy, metrics, failed criteria, and passes per task."""
-    models = sorted({f"{item.get('model', 'unknown')} (effort {item.get('effort', 'unknown')})" for item in records})
+    models = sorted({_conditions(item) for item in records})
     sections = [_split_section(split, summary) for split, summary in summarize(records).items()]
     return "\n\n".join(["Models: " + ", ".join(models), *sections, _task_section(records)])
+
+
+def _conditions(item: Mapping[str, Any]) -> str:
+    guards = ", guards " + ", ".join(item["guards"]) if item.get("guards") else ""
+    return f"{item.get('model', 'unknown')} (effort {item.get('effort', 'unknown')}{guards})"
 
 
 def _split_section(split: str, summary: SplitSummary) -> str:
@@ -102,8 +108,8 @@ def _split_section(split: str, summary: SplitSummary) -> str:
         "",
         f"Runs that loaded a skill: {summary.skill_loaded}/{summary.runs}",
         "",
-        "| metric | n | mean | sd | min | max |",
-        "| --- | ---: | ---: | ---: | ---: | ---: |",
+        "| metric | n | mean | median | sd | min | max |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
         *(_metric_row(name, spread) for name, spread in summary.metrics.items()),
     ]
     if summary.failures:
@@ -117,7 +123,7 @@ def _metric_row(name: str, spread: Spread) -> str:
     cells = [
         name,
         str(spread.count),
-        *(f"{value:.{decimals}f}" for value in (spread.mean, spread.stdev, spread.low, spread.high)),
+        *(f"{value:.{decimals}f}" for value in (spread.mean, spread.median, spread.stdev, spread.low, spread.high)),
     ]
     return "| " + " | ".join(cells) + " |"
 

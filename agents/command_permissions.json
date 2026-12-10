@@ -2307,7 +2307,7 @@
         "thread",
         "start"
       ],
-      "justification": "Allow starting a T3 thread, which runs outside the sandbox under its own hooks; the guard requires an explicit claudeAgent or codex provider instance and refuses any other."
+      "justification": "Allow starting a T3 thread, which runs outside the sandbox under its own hooks; the guard requires an explicit claudeAgent or pi provider instance and refuses any other."
     },
     {
       "decision": "allow",

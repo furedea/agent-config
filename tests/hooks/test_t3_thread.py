@@ -38,6 +38,8 @@ def verdict(command: str) -> str:
             "t3 thread start --provider claudeAgent --model m --option=effort=high --option fastMode=true --json . hi",
             id="model options with distinct ids",
         ),
+        pytest.param("t3 thread start --provider pi --model default --json . hi", id="a Pi lane on its default model"),
+        pytest.param("t3 thread start --provider=pi --model=default . hello --json", id="a Pi lane with ="),
         pytest.param("t3 thread send thread-1 'Address the review' --wait --json", id="a message to a thread"),
         pytest.param("t3 thread show thread-1 --messages 3 --json", id="a thread read"),
         pytest.param("t3 thread list --project . --json", id="a thread listing"),
@@ -63,6 +65,12 @@ def test_lane_forms_run_without_approval(command: str) -> None:
         pytest.param("t3 thread start --provider=antigravity --model=gemini . hello", id="Antigravity with ="),
         pytest.param("t3 thread start --provider my-claude --model opus . hello", id="a user-named instance"),
         pytest.param("t3 thread start --provider ClaudeAgent --model opus . hello", id="a near miss of the id"),
+        pytest.param("t3 thread start --provider Pi --model default . hello", id="a near miss of the Pi id"),
+        pytest.param("t3 thread start --provider pi2 --model default . hello", id="a Pi id with a suffix"),
+        pytest.param(
+            "t3 thread start --provider pi --provider antigravity --model m . hi", id="Pi beside Antigravity"
+        ),
+        pytest.param("t3 thread start --model default . hello", id="a Pi model without a provider"),
         pytest.param(
             "t3 thread start --provider codex --model gpt-5.5 --json . hello", id="Codex, which T3 lanes do not use"
         ),
@@ -93,6 +101,7 @@ def test_a_thread_on_a_provider_other_than_claude_is_refused(command: str) -> No
             "T3CODE_HOME=/tmp/t3 t3 thread start --provider claudeAgent --model m . hi", id="a data directory env"
         ),
         pytest.param("t3 thread start --provider claudeAgent . hi", id="a provider without a model"),
+        pytest.param("t3 thread start --provider pi --json . hi", id="a Pi provider without a model"),
         pytest.param("t3 thread start --provider claudeAgent --model m --wizard . hi", id="an unknown option"),
         pytest.param("t3 thread start --provider claudeAgent --model m . hi extra", id="an extra word"),
         pytest.param(

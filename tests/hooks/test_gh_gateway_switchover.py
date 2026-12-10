@@ -194,7 +194,17 @@ def test_a_push_to_github_is_denied_with_its_gh_gw_command(origin: str, command:
     result = git_verdict(command)
     assert result.decision == "deny"
     assert gateway in result.reason
+
+
+@pytest.mark.parametrize("command", ["git push origin feat/x", "git push"])
+def test_the_push_denial_describes_the_step_up_approval_of_a_workflow_push(command: str) -> None:
+    subprocess.run(["git", "init", "--quiet", "--initial-branch=feat/x"], check=True)
+    subprocess.run(["git", "remote", "add", "origin", "git@github.com:furedea/agent-config.git"], check=True)
+    result = git_verdict(command)
     assert ".github/workflows/" in result.reason
+    assert "gh-gw approval status" in result.reason
+    assert "approval" in result.reason
+    assert "for the user to push" not in result.reason
 
 
 def test_a_push_to_a_local_repository_keeps_the_usual_git_rules(isolated_project: Path) -> None:

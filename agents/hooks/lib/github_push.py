@@ -2,7 +2,8 @@
 
 The agent's gh token, which git pushes to GitHub with, reads public repositories only, so a push
 to github.com fails there. The guard denies it and names the `gh-gw git push` form, or leaves the
-push to the user where gh-gw, which pushes one branch to its own name, cannot make it.
+push to the user where gh-gw, which pushes one branch to its own name, cannot make it. A branch that
+changes .github/workflows/ is held for the owner's step-up approval, which the message describes.
 """
 
 import re
@@ -47,7 +48,9 @@ SCP_LIKE = re.compile(r"(?:[^@/]+@)?(?P<host>[^:/]+):")
 TOKEN_REASON = "the agent's gh token, which git pushes to GitHub with, reads public repositories only"
 GATEWAY_PUSH = (
     f"{TOKEN_REASON}; push with `gh-gw git push --repo {{repository}} --branch {{branch}}`, which asks the "
-    "GitHub Gateway, and leave a branch that changes .github/workflows/ for the user to push"
+    "GitHub Gateway. A branch that changes .github/workflows/ is held for the owner's step-up approval: "
+    "gh-gw exits 4 and prints an approval id, so report the id and wait for the owner, then confirm with "
+    "`gh-gw approval status --repo {repository} <id>`"
 )
 UNBRANCHED_PUSH = (
     f"{TOKEN_REASON}, and gh-gw pushes one branch to its own name only, so leave a deletion, tag, rename, "

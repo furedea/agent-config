@@ -78,6 +78,7 @@ def test_sandboxed_commands_cannot_write_the_state_only_hooks_write() -> None:
         "~/.local/state/agent-harness/model-rules",
         "~/.local/state/agent-harness/trusted-owners",
         "~/.local/state/agent-harness/audit",
+        "~/.local/state/agent-harness/test-first",
     } <= set(filesystem["denyWrite"])
 
 

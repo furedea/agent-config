@@ -69,6 +69,7 @@ HOOK_OWNED_STATE = [
     "/Users/someone/.local/state/agent-harness/trusted-owners/owners.json",
     "$HOME/.local/state/agent-harness/audit/claude/2026-11-11.jsonl",
     "~/.local/state/agent-harness/model-rules/verdicts.json",
+    "~/.local/state/agent-harness/test-first/0463f9a1.json",
 ]
 
 

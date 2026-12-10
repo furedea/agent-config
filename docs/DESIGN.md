@@ -78,13 +78,14 @@ see [ADR-0003](adr/0003_register_verification_in_native_hooks.md).
     `~/.claude/hooks/verification_session.py verify <session-directory>` yourself, outside the agent sandbox:
     the agent cannot write the record. Add `--force` to rerun
     checks whose receipts are still valid. `status <session-directory>` prints the record and is read-only.
-- **Hook-owned state.** The receipts, the session baseline, the trusted-owner cache, the audit log, and the
-    model-rule verdict cache decide what Stop reruns and what is trusted, so only the hooks, which run outside
-    the sandbox, write `verification/`, `model-rules/`, `trusted-owners/`, and `audit/` under
+- **Hook-owned state.** The receipts, the session baseline, the trusted-owner cache, the audit log, the
+    model-rule verdict cache, and the test runs the test-first guard remembers decide what Stop reruns, what is
+    trusted, and what may be edited, so only the hooks, which run outside
+    the sandbox, write `verification/`, `model-rules/`, `trusted-owners/`, `audit/`, and `test-first/` under
     `agent-harness/`. The Claude sandbox keeps `~/.local/state/agent-harness` writable (the editor log lives there, and `prek/`,
     the `PREK_HOME` that agent sessions set so that git hooks run inside the sandbox without letting agents
     write the `~/.cache/prek` the user's own commits use),
-    and `agents/claude/settings.json` lists those four directories in `denyWrite`, which agent-harness keeps when it
+    and `agents/claude/settings.json` lists those five directories in `denyWrite`, which agent-harness keeps when it
     renders the settings ([agent-harness#213](https://github.com/furedea/agent-harness/issues/213)).
     `secret_path_policy.json` also refuses file-tool edits that name the directories, but lets commands and read
     tools read them, because the agent reads the failure logs. Tools that run outside the sandbox
@@ -224,8 +225,13 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     their manifests), and answers with the first denial, else the first review. A guard that crashes denies; see
     [ADR-0037](adr/0037_run_pretooluse_hooks_in_one_process_that_stops_at_the_first_denial.md).
 - Denials are reserved for deny prefixes, forbidden patterns, dangerous Git operations, secret
-    policies, missing verification registration, and GitHub writes the agent's read-only `gh` token cannot
-    make, which name the `gh-gw` form instead.
+    policies, missing verification registration, GitHub writes the agent's read-only `gh` token cannot
+    make, which name the `gh-gw` form instead, and Claude's edits of Python production code before a pytest run has
+    seen the current tests.
+- A Write or Edit of a Python module in a project with tests waits until a pytest run in the same session has seen
+    the tests as they are now, so a new test is seen failing before the code and a suite is seen passing before a
+    refactoring; production code edited through Bash is not held; see
+    [ADR-0043](adr/0043_hold_production_edits_until_a_test_run_has_seen_the_current_tests.md).
 - File tools never write a write-protected path, declared once in `agents/hooks/rules/write_protected_paths.json`:
     the harness roots (`~/.claude`, `~/.codex`, and the others) and the gh configuration the host mints for agents
     (`~/.config/agent-harness/gh`). Each provider's settings deny them natively where it has rules,

@@ -96,3 +96,20 @@ def test_declared_adapter_commands_run_the_deployed_adapter_with_arguments_it_ac
             continue
         kind, *rest = command.split(ADAPTER_SCRIPT)[1].split()
         assert adapter._accepts(kind, rest), command
+
+
+@pytest.mark.parametrize("tool", ["Write", "Edit"])
+def test_claude_edits_wait_for_a_test_run(tool: str) -> None:
+    assert any(command.endswith('guard_test_first.py" pre') for command in commands("claude", tool))
+
+
+@pytest.mark.parametrize("event", ["PostToolUse", "PostToolUseFailure"])
+def test_claude_bash_calls_are_recorded_for_the_test_run_guard_whatever_their_exit_status(event: str) -> None:
+    groups = json.loads((REPO_ROOT / "agents/hooks.json").read_text())["claude"][event]
+    recorded = [
+        hook
+        for hook in hook_dispatch.matching_hooks(groups, "Bash")
+        if isinstance(hook, dict) and hook.get("command", "").endswith('guard_test_first.py" record')
+    ]
+    assert recorded
+    assert all("if" not in hook for hook in recorded)

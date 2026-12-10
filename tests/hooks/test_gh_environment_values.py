@@ -3,7 +3,6 @@
 test_gh_targets runs one value of each kind through the command guard, so the wiring stays covered end to end.
 """
 
-import shutil
 import sys
 
 import pytest
@@ -69,9 +68,17 @@ def test_an_fsmonitor_program_may_run_code(value: str) -> None:
     assert not gh_environment.is_installed_checkout_program(f"core.fsmonitor {value}")
 
 
-@pytest.mark.skipif(shutil.which("git-lfs") is None, reason="git-lfs is not installed")
+# Whether the installed git-lfs is trusted is test_gh_targets' end-to-end case; here only the setting's text is judged.
 @pytest.mark.parametrize(
     "setting", ["filter.lfs.smudge git-lfs smudge -- %f", "filter.lfs.process git-lfs filter-process"]
 )
-def test_the_git_lfs_filter_runs_only_the_installed_git_lfs(setting: str) -> None:
+def test_the_git_lfs_filter_is_accepted_when_git_lfs_is_a_system_program(
+    setting: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gh_environment, "is_system_program", lambda name: name == "git-lfs")
     assert gh_environment.is_installed_checkout_program(setting)
+
+
+def test_the_git_lfs_filter_is_refused_when_git_lfs_is_not_a_system_program(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gh_environment, "is_system_program", lambda _name: False)
+    assert not gh_environment.is_installed_checkout_program("filter.lfs.smudge git-lfs smudge -- %f")

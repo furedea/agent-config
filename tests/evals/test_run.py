@@ -113,6 +113,7 @@ def finished(tmp_path_factory: pytest.TempPathFactory) -> FinishedRun:
     return run_stub(tmp_path_factory.mktemp("run"), "--split", "train", "--runs", "1")
 
 
+@pytest.mark.stateful
 def test_a_red_first_run_is_graded_and_its_usage_recorded(finished: FinishedRun) -> None:
     records = [json.loads(line) for line in (finished.output / "results.jsonl").read_text().splitlines()]
 
@@ -143,6 +144,7 @@ def test_a_red_first_run_is_graded_and_its_usage_recorded(finished: FinishedRun)
     assert record["usage"] == {"turns": 5, "input_tokens": 6, "output_tokens": 4, "duration_ms": 6, "cost_usd": 0.7}
 
 
+@pytest.mark.stateful
 def test_the_child_runs_without_user_settings_mcp_or_github_credentials(finished: FinishedRun) -> None:
     argv, env = finished.stub["argv"], finished.stub["env"]
 
@@ -159,6 +161,7 @@ def test_the_child_runs_without_user_settings_mcp_or_github_credentials(finished
     assert env["PATH"].split(os.pathsep)[0] == str(Path(sys.executable).parent)
 
 
+@pytest.mark.stateful
 def test_the_child_gets_the_request_the_global_instructions_and_the_skill_under_test(finished: FinishedRun) -> None:
     argv = finished.stub["argv"]
     workspace = finished.output / "runs/t01-triple/1/workspace"
@@ -172,12 +175,14 @@ def test_the_child_gets_the_request_the_global_instructions_and_the_skill_under_
     assert remotes.stdout == ""
 
 
+@pytest.mark.stateful
 def test_without_a_skill_the_workspace_has_no_skills(tmp_path: Path) -> None:
     finished = run_stub(tmp_path, "--task", "t01-triple", "--no-skill")
 
     assert not (finished.output / "runs/t01-triple/1/workspace/.claude/skills").exists()
 
 
+@pytest.mark.stateful
 def test_an_existing_run_directory_is_never_overwritten(finished: FinishedRun) -> None:
     tasks = finished.output.parent / "tasks"
 
@@ -197,6 +202,7 @@ LINGERING_AGENT = textwrap.dedent(
 )
 
 
+@pytest.mark.stateful
 def test_a_timed_out_session_leaves_no_process_that_could_change_files_during_grading(tmp_path: Path) -> None:
     executable = tmp_path / "bin/claude"
     executable.parent.mkdir()

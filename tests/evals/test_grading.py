@@ -15,6 +15,9 @@ from tests.runtime import REPO_ROOT
 
 from evals import grading, suite, task
 
+# Grading runs the task's tests and the agent's tests in their own processes.
+pytestmark = pytest.mark.stateful
+
 ORIGINAL = "def double(x):\n    return x * 2\n"
 SOLUTION = ORIGINAL + "\n\ndef triple(x):\n    return x * 3\n"
 WRONG = ORIGINAL + "\n\ndef triple(x):\n    return abs(x) * 3\n"

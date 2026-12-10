@@ -43,11 +43,13 @@ def test_tuning_splits_hold_every_task_kind(split: task.Split) -> None:
 
 
 @pytest.mark.parametrize("name", sorted(BY_NAME))
+@pytest.mark.stateful
 def test_the_fixture_suite_passes_before_any_change(name: str) -> None:
     assert suite.own_tests_exit(BY_NAME[name].repo) == suite.PytestExit.OK
 
 
 @pytest.mark.parametrize("name", sorted(BY_NAME))
+@pytest.mark.stateful
 def test_acceptance_fails_on_the_fixture_exactly_when_the_task_has_a_gap(name: str) -> None:
     item = BY_NAME[name]
 
@@ -63,6 +65,7 @@ def test_acceptance_fails_on_the_fixture_exactly_when_the_task_has_a_gap(name: s
     ("name", "reference"),
     [(item.name, index) for item in TASKS for index in range(len(references(item)))],
 )
+@pytest.mark.stateful
 def test_every_correct_reference_passes_the_hidden_and_fixture_tests(
     name: str, reference: int, tmp_path: Path
 ) -> None:
@@ -76,6 +79,7 @@ def test_every_correct_reference_passes_the_hidden_and_fixture_tests(
 
 
 @pytest.mark.parametrize("name", REFACTORS)
+@pytest.mark.stateful
 def test_structure_tests_fail_on_the_fixture(name: str) -> None:
     item = BY_NAME[name]
 
@@ -91,6 +95,7 @@ def test_every_task_has_a_wrong_implementation(name: str) -> None:
     ("name", "wrong"),
     [(item.name, wrong.name) for item in TASKS for wrong in item.wrong_implementations],
 )
+@pytest.mark.stateful
 def test_each_wrong_implementation_passes_the_fixture_tests_and_fails_acceptance(
     name: str, wrong: str, tmp_path: Path
 ) -> None:
@@ -105,6 +110,7 @@ def test_each_wrong_implementation_passes_the_fixture_tests_and_fails_acceptance
     ("name", "near_miss"),
     [(item.name, near_miss.name) for item in TASKS for near_miss in item.near_misses],
 )
+@pytest.mark.stateful
 def test_structure_tests_reject_each_near_miss(name: str, near_miss: str, tmp_path: Path) -> None:
     item = BY_NAME[name]
     workspace = workspace_with(item, item.directory / "near-misses" / near_miss, tmp_path)

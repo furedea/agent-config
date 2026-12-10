@@ -1,9 +1,10 @@
 ---
 name: tsdd
 description: >
-    Test-Specification-Driven Development: use when designing behavior specifications or developing
-    production code and tests. Defines tests as durable executable evidence of independently
-    required observable contracts and applies TDD by behavior slice.
+    Test-Specification-Driven Development: use before writing or changing production code or tests,
+    including features, bug fixes, refactorings, and requests the code may already satisfy. Defines
+    tests as durable executable evidence of independently required observable contracts and applies
+    TDD by behavior slice.
 ---
 
 # Test-Specification-Driven Development (TSDD)
@@ -49,6 +50,19 @@ independent sources, types, review, and risk-appropriate verification together: 
 supplies fast objective feedback, and the other layers anchor it to the intended system.
 
 ## TDD Operating Discipline
+
+### Before the first production edit
+
+Decide which case the request is, then read the evidence it needs from a test run before changing
+production code:
+
+- **Feature or bug fix (a gap):** for each requirement in the request, write a test whose expected
+    value comes from the request and that a plausible wrong implementation, such as an off-by-one
+    boundary, a missing case, or the wrong branch, would fail. Run it and read the failure (Red).
+- **Refactoring (no gap):** list the behaviors the change could break and add a characterization
+    test for each one no test pins yet. Run the suite and see it pass (Green).
+- **Already satisfied (no gap):** change no production code. When no test observes the behavior the
+    request names, add a passing test that does, so a regression would fail it.
 
 ### Red eligibility
 

@@ -57,11 +57,11 @@ def test_unknown_options_of_added_wrappers_are_left_to_the_user(command: str) ->
     assert verdict("forbidden", command) == "ask"
 
 
-# A deny prefix behind a wrapper reaches the allowed hook, which asks; an ask prefix behind each wrapper is checked in
-# test_guard_transformations.
+# gh and docker are judged by their own rules, and a deny prefix behind a wrapper reaches the allowed hook, which asks.
 @pytest.mark.parametrize("wrapper", WRAPPERS)
-def test_a_deny_prefix_behind_a_wrapper_asks_in_the_allowed_hook(wrapper: str) -> None:
-    assert verdict("allowed", f"{wrapper} rm -r build") == "ask"
+@pytest.mark.parametrize("program", ["gh pr merge 76 --merge", "docker run alpine", "rm -r build"])
+def test_ask_prefixes_apply_behind_wrappers(wrapper: str, program: str) -> None:
+    assert verdict("allowed", f"{wrapper} {program}") == "ask"
 
 
 @pytest.mark.parametrize(

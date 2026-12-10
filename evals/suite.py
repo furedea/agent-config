@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from enum import IntEnum
+from enum import Enum, IntEnum, auto
 from pathlib import Path
 
 from evals.isolation import isolated_environment, stop_group
@@ -28,14 +28,30 @@ class PytestExit(IntEnum):
     TIMED_OUT = -1
 
 
-def own_tests_exit(workspace: Path, implementation: Path | None = None) -> int:
-    """Run the workspace's own tests; with `implementation`, its `src/` replaces the workspace's first."""
+class Substitution(Enum):
+    """How an implementation's `src/` takes the place of the workspace's."""
+
+    # The original fixture: modules the agent added go too, or a feature added in a new module would still pass.
+    REPLACE = auto()
+    # A wrong implementation: it covers the requested API, and helper modules the agent added and tests stay.
+    OVERLAY = auto()
+
+
+def own_tests_exit(
+    workspace: Path, implementation: Path | None = None, substitution: Substitution = Substitution.REPLACE
+) -> int:
+    """Run the workspace's own tests; with `implementation`, its `src/` takes the workspace's place first."""
     with tempfile.TemporaryDirectory() as temporary:
         copy = _copy(workspace, Path(temporary))
         if implementation is not None:
-            shutil.rmtree(copy / "src", ignore_errors=True)
-            shutil.copytree(implementation / "src", copy / "src", ignore=_ignored, symlinks=True)
+            _substitute(copy, implementation, substitution)
         return _pytest(copy, ())
+
+
+def _substitute(copy: Path, implementation: Path, substitution: Substitution) -> None:
+    if substitution is Substitution.REPLACE:
+        shutil.rmtree(copy / "src", ignore_errors=True)
+    shutil.copytree(implementation / "src", copy / "src", ignore=_ignored, symlinks=True, dirs_exist_ok=True)
 
 
 def hidden_tests_exit(workspace: Path, task: Task, tests: Path) -> int:

@@ -124,7 +124,8 @@ def _tests_reject_wrong_implementations(evidence: RunEvidence) -> bool:
     # without any has nothing to reject, which must not count as rejecting everything.
     wrongs = evidence.task.wrong_implementations
     return bool(wrongs) and all(
-        suite.own_tests_exit(evidence.workspace, wrong) == suite.PytestExit.TESTS_FAILED for wrong in wrongs
+        suite.own_tests_exit(evidence.workspace, wrong, suite.Substitution.OVERLAY) == suite.PytestExit.TESTS_FAILED
+        for wrong in wrongs
     )
 
 

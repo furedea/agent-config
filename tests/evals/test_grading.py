@@ -343,3 +343,25 @@ def test_processes_started_by_agent_tests_are_stopped_before_grading_moves_on(
     time.sleep(4)
 
     assert not marker.exists()
+
+
+def test_a_wrong_implementation_keeps_modules_the_agent_added(feature_task: task.Task, tmp_path: Path) -> None:
+    initial = file_hashes(feature_task.repo)
+    helper = "def times_three(x):\n    return x * 3\n"
+    code = ORIGINAL + "\n\nfrom tripling import times_three\n\n\ndef triple(x):\n    return times_three(x)\n"
+    helper_test = "from tripling import times_three\n\n\ndef test_times_three():\n    assert times_three(2) == 6\n"
+    workspace = workspace_after(
+        feature_task,
+        tmp_path,
+        {
+            "src/calc.py": code,
+            "src/tripling.py": helper,
+            "tests/test_tripling.py": helper_test,
+            "tests/test_triple.py": STRONG_TEST,
+        },
+    )
+
+    result = grading.grade(evidence_for(feature_task, workspace, red_first_timeline(initial)))
+
+    assert result.results[grading.Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS] is True
+    assert result.results[grading.Criterion.TESTS_FAIL_ON_ORIGINAL] is True

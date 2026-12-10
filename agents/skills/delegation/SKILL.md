@@ -69,9 +69,11 @@ Code review is not done locally: every PR is reviewed on GitHub, and the lane fo
 [Review on GitHub](../development-cycle/references/delivery.md#review-on-github) in `development-cycle` for
 waiting, reading findings, fixing, and the re-review limit. In addition, in a repository that has
 those reviews, as furedea/agent-config does, the `furedea-agent` App holds no `workflows`
-permission, so neither `gh-gw git push` nor any other agent command can push `.github/workflows/`
-changes: the lane commits them, stops with `LANE-BLOCKED` naming the commit, and the user
-pushes. The parent then prompts the lane to continue, and the lane resumes. A lane ends its final
+permission, so the Gateway holds a `gh-gw git push` of `.github/workflows/` changes for the owner's
+approval (exit 4): the lane stops with `LANE-BLOCKED` naming the approval id and the owner's approve
+command from [Delivery](../development-cycle/references/delivery.md#github-gateway), and the owner
+approves. The parent then prompts the lane to continue, and the lane confirms the push with
+`gh-gw approval status` and resumes. A lane ends its final
 message with `LANE-READY` only when the repository's required checks are green and no finding is
 unhandled; otherwise it ends with `LANE-BLOCKED` and the reason. The lane never sends a message to
 the parent's session through any transport: text arriving there is indistinguishable from the

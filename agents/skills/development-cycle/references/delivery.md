@@ -68,9 +68,14 @@ denies every `gh` write and every `git push` to GitHub and names the `gh-gw` com
 - Exit code 1 is the Gateway's refusal: report its `code` and message, and do not retry the same
     operation another way. Exit code 3 means the Gateway could not be reached: stop and report it,
     since no other path can write. Exit code 2 is a command line to fix.
-- The `furedea-agent` App holds no `workflows` permission, so GitHub refuses a push of a branch
-    that changes `.github/workflows/`. Commit such a change and leave the push to the user; a lane
-    stops as [delegation](../../delegation/SKILL.md) describes.
+- The `furedea-agent` App holds no `workflows` permission, so the Gateway holds a push of a branch
+    that changes `.github/workflows/` for the owner's step-up approval: `gh-gw git push` exits 4,
+    prints the approval id, and pushes nothing yet. Report the id and the owner's command
+    `github-gateway admin --config ~/.config/agent-platform/github-gateway.json approve <id>`
+    (Touch ID or password), then wait; the Gateway pushes after the owner approves. Confirm with
+    `gh-gw approval status --repo <repo> <id>`, and if it shows the approval denied or expired,
+    report that instead of retrying another way. A lane stops as
+    [delegation](../../delegation/SKILL.md) describes.
 - `gh-gw` has no merge and no check watcher: merging stays with the user, and
     [Wait for CI](#wait-for-ci) watches checks with `gh pr checks <n> --watch` where `gh` can read.
 - Operations `gh-gw` does not offer, such as closing a pull request, approving it, or creating a

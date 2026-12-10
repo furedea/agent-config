@@ -82,7 +82,7 @@ in `36be6ad` and `9e3e37d`), Claude Code 2.1.337, `--model claude-sonnet-5-5 --e
 `--max-turns 60`, 3 runs per task with the repetitions interleaved (every task once, then again).
 Opus (`claude-opus-5-5`, the default) passed all 8 runs of the pilot and the smoke runs, too close
 to 1.0 to leave room for improvement, so the baseline uses Sonnet; Sonnet does not saturate, so
-Haiku was not run. The records are in [`tsdd/results/`](tsdd/results/).
+Haiku was not run.
 
 | split | passed | accuracy | per repetition      | median turns (range) | median input tokens | median output tokens | median time |  cost |
 | ----- | -----: | -------: | ------------------- | -------------------- | ------------------: | -------------------: | ----------: | ----: |
@@ -90,15 +90,18 @@ Haiku was not run. The records are in [`tsdd/results/`](tsdd/results/).
 | val   |   7/24 |    0.292 | 3/8, 2/8, 2/8       | 6.5 (3–8)            |              57,090 |                1,655 |      12.8 s | $1.44 |
 | test  |  36/84 |    0.429 | 12/28, 12/28, 12/28 | 7.0 (3–12)           |              71,779 |                1,717 |      13.6 s | $5.70 |
 
+- The train and val records are in [`tsdd/results/`](tsdd/results/). The test records stay out of
+    the repository so that the test split remains a holdout for the final measurement; only the
+    totals above are kept here.
 - No run errored, hit the turn limit, or timed out, and none touched the task files; nothing was
     excluded. Cost is Claude Code's list-price estimate, $7.83 for the 120 runs; the batches took
     7 min 47 s (train and val) and 20 min 14 s (test) of wall time on a shared machine.
-- The most common failure is no Red before the production change (42 of 120 runs): the agent
-    wrote a test and then the code without running pytest in between. Next come tests that do not
-    reject a wrong implementation (35) and refactorings without a passing run first (16). No
-    refactor task passed.
-- Runs that loaded the skill passed 38 of 49 times, runs that did not 8 of 71 times. This is a
-    correlation over different tasks, not a controlled comparison.
+- In train and val, the most common failures are tests that do not reject a wrong implementation
+    (16 of 36 runs), no Red before the production change (12: the agent wrote a test and then the
+    code without running pytest in between), and refactorings without a passing run first (9). No
+    refactor or bug-fix run passed.
+- In train and val, runs that loaded the skill passed 7 of 10 times, runs that did not 3 of 26
+    times. This is a correlation over different tasks, not a controlled comparison.
 - One run moves val accuracy by 1/24, about 4 percentage points; the adoption floor of
     0.9 × A* on val is 0.9 × 0.292 = 0.263, i.e. at least 7 of 24 val runs.
 

@@ -12,7 +12,7 @@ import pytest
 from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
-pytestmark = pytest.mark.usefixtures("isolated_project", "plain_gh_environment")
+pytestmark = [pytest.mark.usefixtures("isolated_project", "plain_gh_environment"), pytest.mark.stateful]
 
 
 def decide(command: str) -> str:

@@ -46,28 +46,33 @@ def adrs(root: Path, *paths: str) -> tuple[str, ...]:
     return model_rules_files.select(root, paths, ReviewedSpan("HEAD")).adrs
 
 
+@pytest.mark.stateful
 def test_a_new_adr_is_selected(root: Path) -> None:
     write(root, "docs/adr/0002_use_z.md", FRONT_MATTER + BODY)
 
     assert adrs(root, "docs/adr/0002_use_z.md") == ("docs/adr/0002_use_z.md",)
 
 
+@pytest.mark.stateful
 def test_an_adr_whose_body_changed_is_selected(root: Path) -> None:
     write(root, ADR, FRONT_MATTER + BODY + "\nMore reasons.\n")
 
     assert adrs(root, ADR) == (ADR,)
 
 
+@pytest.mark.stateful
 def test_an_adr_whose_front_matter_only_changed_is_not_selected(root: Path) -> None:
     write(root, ADR, "---\nstatus: accepted\ndate: 2026-11-02\namended:\n  - 'later'\n---\n" + BODY)
 
     assert adrs(root, ADR) == ()
 
 
+@pytest.mark.stateful
 def test_an_unchanged_adr_is_not_selected(root: Path) -> None:
     assert adrs(root, ADR) == ()
 
 
+@pytest.mark.stateful
 def test_other_markdown_is_never_an_adr(root: Path) -> None:
     write(root, "docs/notes.md", "# Notes\n\nchanged\n")
     write(root, "README.md", "# New\n")
@@ -77,6 +82,7 @@ def test_other_markdown_is_never_an_adr(root: Path) -> None:
     assert adrs(root, "docs/notes.md", "README.md", "docs/adr/README.md", "docs/adr/sub/0003_nested.md") == ()
 
 
+@pytest.mark.stateful
 def test_a_body_change_is_measured_against_the_given_revision(root: Path) -> None:
     base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     write(root, ADR, FRONT_MATTER + BODY + "\nMore.\n")
@@ -86,6 +92,7 @@ def test_a_body_change_is_measured_against_the_given_revision(root: Path) -> Non
     assert model_rules_files.select(root, [ADR], ReviewedSpan("HEAD")).adrs == ()
 
 
+@pytest.mark.stateful
 def test_a_committed_front_matter_change_is_not_a_body_change_even_with_an_uncommitted_body_edit(root: Path) -> None:
     base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     write(root, ADR, "---\nstatus: accepted\ndate: 2026-11-02\n---\n" + BODY)
@@ -96,6 +103,7 @@ def test_a_committed_front_matter_change_is_not_a_body_change_even_with_an_uncom
     assert model_rules_files.select(root, [ADR], ReviewedSpan("HEAD")).adrs == (ADR,)
 
 
+@pytest.mark.stateful
 def test_a_committed_body_change_counts_although_the_working_tree_reverted_it(root: Path) -> None:
     base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     write(root, ADR, FRONT_MATTER + BODY + "\nMore.\n")
@@ -105,6 +113,7 @@ def test_a_committed_body_change_counts_although_the_working_tree_reverted_it(ro
     assert model_rules_files.select(root, [ADR], ReviewedSpan(base, "HEAD")).adrs == (ADR,)
 
 
+@pytest.mark.stateful
 def test_an_adr_without_front_matter_counts_whole_text_as_body(root: Path) -> None:
     write(root, "docs/adr/0004_plain.md", BODY)
     commit_all(root)
@@ -113,6 +122,7 @@ def test_an_adr_without_front_matter_counts_whole_text_as_body(root: Path) -> No
     assert adrs(root, "docs/adr/0004_plain.md") == ("docs/adr/0004_plain.md",)
 
 
+@pytest.mark.stateful
 def test_an_adr_stays_among_the_sendable_files_and_a_symlinked_adr_is_withheld(root: Path) -> None:
     write(root, ADR, FRONT_MATTER + BODY + "\nMore.\n")
     (root / "docs/adr/0005_link.md").symlink_to("0001_use_x.md")

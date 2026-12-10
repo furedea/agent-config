@@ -50,6 +50,7 @@ def test_options_that_skip_hooks_are_denied(arguments: tuple[str, ...]) -> None:
     assert REASON in git.reason(arguments)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "arguments",
     [
@@ -85,6 +86,7 @@ def test_values_and_unrelated_forms_that_only_spell_the_option_are_allowed(argum
     assert git.reason(arguments) == ""
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -106,6 +108,7 @@ def test_run_time_words_where_a_hook_skipping_option_could_be_are_left_to_the_us
     assert guard.decide({"tool_input": {"command": command}}).decision == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -122,6 +125,7 @@ def test_run_time_option_values_and_paths_do_not_need_review(command: str) -> No
     assert guard.decide({"tool_input": {"command": command}}).decision == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -139,6 +143,7 @@ def test_environment_settings_that_move_the_hooks_are_denied(command: str) -> No
     assert REASON in verdict.reason
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -152,6 +157,7 @@ def test_other_environment_settings_pass(command: str) -> None:
     assert guard.decide({"tool_input": {"command": command}}).decision == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -169,11 +175,13 @@ def test_a_settled_hook_skip_is_denied_even_beside_a_run_time_word(command: str)
     assert REASON in verdict.reason
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("isolated_project")
 def test_a_run_time_operand_without_a_forbidden_option_is_still_reviewed() -> None:
     assert guard.decide({"tool_input": {"command": 'git merge "$BRANCH"'}}).decision == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -186,6 +194,7 @@ def test_a_hook_skip_in_a_later_segment_is_denied_before_an_earlier_review(comma
     assert guard.decide({"tool_input": {"command": command}}).decision == "deny"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -199,6 +208,7 @@ def test_env_words_after_the_wrapped_command_are_its_arguments_not_settings(comm
     assert guard.decide({"tool_input": {"command": command}}).decision == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -213,6 +223,7 @@ def test_env_settings_after_env_options_are_still_read(command: str) -> None:
     assert guard.decide({"tool_input": {"command": command}}).decision == "deny"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [

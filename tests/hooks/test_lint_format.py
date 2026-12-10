@@ -132,6 +132,7 @@ def test_format_hook_declares_ruff_formatter_adoption(tmp_path: Path) -> None:
     assert [step.label for step in steps] == ["ruff fix", "ruff format", "ruff lint"]
 
 
+@pytest.mark.stateful
 def test_ruff_fix_runs_before_format_and_lint(tmp_path: Path, executable: StubWriter) -> None:
     (tmp_path / "pyproject.toml").write_text("[tool.ruff]\n[tool.ruff.format]\n")
     calls = tmp_path / "calls.log"
@@ -304,6 +305,7 @@ def test_successful_steps_are_silent_even_with_output(tmp_path: Path, mocker: Mo
     assert lint_engine.run_step(formatter_policy.Step("example lint", ("example",)), tmp_path / "file") == ""
 
 
+@pytest.mark.stateful
 def test_process_output_is_bounded(executable: StubWriter, tmp_path: Path) -> None:
     executable("noisy", "import sys; print('diagnostic ' * 100000); sys.exit(1)")
     message = lint_engine.run_step(formatter_policy.Step("example lint", ("noisy",)), tmp_path / "file")
@@ -311,6 +313,7 @@ def test_process_output_is_bounded(executable: StubWriter, tmp_path: Path) -> No
     assert "[process output truncated]" in message
 
 
+@pytest.mark.stateful
 def test_process_timeout_is_reported(executable: StubWriter, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     executable("slow", "import time; time.sleep(1)")
     monkeypatch.setattr(process_runner, "STEP_TIMEOUT_SECONDS", 0.01)
@@ -319,6 +322,7 @@ def test_process_timeout_is_reported(executable: StubWriter, tmp_path: Path, mon
     assert "0.01s" in message
 
 
+@pytest.mark.stateful
 def test_formatted_output_limit_does_not_replace_the_target(executable: StubWriter, tmp_path: Path) -> None:
     executable("formatted", "import sys; sys.stdout.write('x' * 10000000)")
     target = tmp_path / "article.md"
@@ -328,6 +332,7 @@ def test_formatted_output_limit_does_not_replace_the_target(executable: StubWrit
     assert target.read_bytes() == b"before"
 
 
+@pytest.mark.stateful
 def test_formatter_diagnostics_are_bounded_separately_from_formatted_output(
     executable: StubWriter, tmp_path: Path
 ) -> None:

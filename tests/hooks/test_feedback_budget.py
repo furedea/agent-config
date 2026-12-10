@@ -104,6 +104,7 @@ def test_adapter_lint_budget_grows_with_the_patched_files_under_its_provider(
     assert row["budget_seconds"] == 4.0
 
 
+@pytest.mark.stateful
 def test_stop_that_runs_checks_records_its_duration_and_a_reuse_records_none(
     verification_record: session_store.SessionRecord,
 ) -> None:

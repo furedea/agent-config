@@ -76,6 +76,7 @@ def stdout_object(result: subprocess.CompletedProcess[str]) -> dict:
     return json.loads(result.stdout)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "arguments",
     [
@@ -163,6 +164,7 @@ def test_common_fields_are_normalized(adapter: ModuleType) -> None:
     assert context["tool_response"] == {"isError": True, "error": "exit status 1"}
 
 
+@pytest.mark.stateful
 def test_the_payload_cwd_wins_over_the_hook_process_directory(
     run_in_process: CliRunner, project: Path, isolated_project: Path
 ) -> None:
@@ -209,6 +211,7 @@ def test_pre_tool_use_refusals_never_use_the_cacheable_ask(adapter: ModuleType, 
     assert adapter.output("PreToolUse", result) == {"decision": expected, "reason": "why"}
 
 
+@pytest.mark.stateful
 def test_a_forbidden_command_is_denied_on_stdout_and_stderr(run_in_process: CliRunner, project: Path) -> None:
     payload = tool_payload(project, "run_command", {"CommandLine": "rm -rf /"})
     result = run_in_process(SCRIPT, "shell", "forbidden", payload=payload)
@@ -218,6 +221,7 @@ def test_a_forbidden_command_is_denied_on_stdout_and_stderr(run_in_process: CliR
     assert "BLOCKED" in result.stderr
 
 
+@pytest.mark.stateful
 def test_a_command_that_needs_review_is_force_asked(run_in_process: CliRunner, project: Path) -> None:
     payload = tool_payload(project, "run_command", {"CommandLine": "git push origin $'topic'"})
     result = run_in_process(SCRIPT, "shell", "git", payload=payload)
@@ -227,6 +231,7 @@ def test_a_command_that_needs_review_is_force_asked(run_in_process: CliRunner, p
     assert "review" in output["reason"]
 
 
+@pytest.mark.stateful
 def test_a_guard_that_finds_nothing_answers_allow_because_an_empty_object_is_denied(
     run_in_process: CliRunner, project: Path
 ) -> None:
@@ -236,6 +241,7 @@ def test_a_guard_that_finds_nothing_answers_allow_because_an_empty_object_is_den
     assert stdout_object(result) == {"decision": "allow"}
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "name,args",
     [
@@ -252,6 +258,7 @@ def test_secret_paths_are_denied_for_every_file_tool(
     assert stdout_object(result)["decision"] == "deny"
 
 
+@pytest.mark.stateful
 def test_secret_paths_in_a_command_are_denied(run_in_process: CliRunner, project: Path) -> None:
     result = run_in_process(
         SCRIPT, "paths", "command", payload=tool_payload(project, "run_command", {"CommandLine": "cat .env"})
@@ -260,6 +267,7 @@ def test_secret_paths_in_a_command_are_denied(run_in_process: CliRunner, project
     assert stdout_object(result)["decision"] == "deny"
 
 
+@pytest.mark.stateful
 def test_editing_the_hook_adapter_is_denied_by_the_harness_guard(run_in_process: CliRunner, project: Path) -> None:
     args = {"TargetFile": "~/.gemini/config/hooks/hook_adapter.py", "ReplacementContent": "x"}
     result = run_in_process(SCRIPT, "harness", payload=tool_payload(project, "replace_file_content", args))
@@ -267,12 +275,14 @@ def test_editing_the_hook_adapter_is_denied_by_the_harness_guard(run_in_process:
     assert "agent harness boundary" in stdout_object(result)["reason"]
 
 
+@pytest.mark.stateful
 def test_sensitive_content_is_denied_not_blocked(run_in_process: CliRunner, project: Path) -> None:
     args = {"Path": str(project / "a.txt"), "Content": "fixture-sensitive-marker"}
     result = run_in_process(SCRIPT, "content", "write", payload=tool_payload(project, "write_file", args))
     assert stdout_object(result) == {"decision": "deny", "reason": "BLOCKED: Fixture detected (fixture)"}
 
 
+@pytest.mark.stateful
 def test_a_new_suppression_is_force_asked(run_in_process: CliRunner, project: Path) -> None:
     args = {"Path": "src/app.py", "Content": "x = 1  # noqa: E501\n"}
     result = run_in_process(SCRIPT, "content", "suppression", payload=tool_payload(project, "write_file", args))
@@ -280,6 +290,7 @@ def test_a_new_suppression_is_force_asked(run_in_process: CliRunner, project: Pa
     assert stdout_object(result)["decision"] == "force_ask"
 
 
+@pytest.mark.stateful
 def test_session_start_asks_nothing_and_reports_the_verification_record(
     run_in_process: CliRunner, project: Path
 ) -> None:
@@ -290,6 +301,7 @@ def test_session_start_asks_nothing_and_reports_the_verification_record(
     assert "Verification record:" in step["systemMessage"]["systemMessage"]
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "spelling,decision", [(None, "continue"), ("continuationActive", None), ("continuation_active", None)]
 )
@@ -305,6 +317,7 @@ def test_stop_continues_once_then_lets_the_agent_stop(
     assert stdout_object(result).get("decision") == decision
 
 
+@pytest.mark.stateful
 def test_lint_never_blocks_the_agent_through_post_tool_use(run_in_process: CliRunner, project: Path) -> None:
     source = project / "bad.py"
     source.write_text("import os\n")
@@ -321,6 +334,7 @@ def test_non_object_payloads_are_denied(run_in_process: CliRunner, raw: str) -> 
     assert stdout_object(result)["decision"] == "deny"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "args",
     [
@@ -342,6 +356,7 @@ def test_replacement_chunks_add_to_the_single_replacement(adapter: ModuleType) -
     assert adapter.shared_arguments(args)["new_string"] == "ab"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "arguments",
     [("lint",)],
@@ -393,6 +408,7 @@ def test_a_malformed_workspace_list_gives_no_cwd(adapter: ModuleType, paths: obj
     assert adapter.read({"workspacePaths": paths})["cwd"] == ""
 
 
+@pytest.mark.stateful
 def test_session_start_registers_from_workspace_paths_alone(run_in_process: CliRunner, project: Path) -> None:
     payload = {"conversationId": CONVERSATION, "workspacePaths": [str(project)], "hookEventName": "SessionStart"}
     result = run_in_process(SCRIPT, "native", "session-start", payload=payload)
@@ -400,6 +416,7 @@ def test_session_start_registers_from_workspace_paths_alone(run_in_process: CliR
     assert "injectSteps" in stdout_object(result)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("chunks", ["text", [1], [{"ReplacementContent": 1}], [{}], {"ReplacementContent": "x"}])
 def test_malformed_replacement_chunks_are_denied(run_in_process: CliRunner, project: Path, chunks: object) -> None:
     args = {"TargetFile": "src/a.py", "ReplacementChunks": chunks}

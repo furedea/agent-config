@@ -12,6 +12,8 @@ from tests.runtime import REPO_ROOT, StubWriter
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
 import session_store
 
+pytestmark = pytest.mark.stateful
+
 THREE_FILES = [("a.py", 12), ("b.py", 15), ("c.py", 8)]
 SECONDS = r"\d+\.\ds"
 

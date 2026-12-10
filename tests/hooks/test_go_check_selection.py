@@ -80,6 +80,7 @@ def test_go_package_names_cannot_become_options(tmp_path: Path) -> None:
     assert [item.arguments for item in commands] == [("go", "test", "./-race")]
 
 
+@pytest.mark.stateful
 def test_removing_a_whole_go_project_skips_its_verification(tmp_path: Path) -> None:
     rules = project(tmp_path, {})
     commands, errors = selection.language_plan(tmp_path, rules, ("go.mod", "go.sum", "main.go"))

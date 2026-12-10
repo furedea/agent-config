@@ -16,6 +16,8 @@ import model_rules_gate
 import session_gate
 import session_store
 
+pytestmark = pytest.mark.stateful
+
 HOOK = REPO_ROOT / "agents/hooks/verification_session.py"
 
 

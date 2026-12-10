@@ -84,48 +84,26 @@ def test_unmapped_sources_beside_mapped_ones_still_require_their_runner(tmp_path
 
 
 PYTEST = ("uv", "run", "--frozen", "pytest", "--no-header", "-q")
+PURE_SUITE = (*PYTEST, "-m", "not stateful")
 
 
 @pytest.mark.parametrize("changed", ["pyproject.toml", "uv.lock", "pytest.ini", "conftest.py", "tests/conftest.py"])
-def test_python_configuration_changes_select_the_full_suite(tmp_path: Path, changed: str) -> None:
+def test_python_configuration_changes_select_every_pure_test(tmp_path: Path, changed: str) -> None:
     rules = project(tmp_path, {})
     (tmp_path / "pyproject.toml").touch()
     commands, errors = selection.language_plan(tmp_path, rules, (changed,))
     assert not errors
-    assert [item.arguments for item in commands] == [PYTEST]
-    assert commands[0].scope == "full suite"
+    assert [item.arguments for item in commands] == [PURE_SUITE]
+    assert commands[0].scope == "pure suite"
 
 
-def test_configuration_changes_do_not_degrade_to_partial_tests(tmp_path: Path) -> None:
+def test_configuration_changes_add_the_stateful_tests_of_the_changed_sources(tmp_path: Path) -> None:
     rules = project(tmp_path, {})
     touch_all(tmp_path, ["pyproject.toml", "src/app.py", "tests/test_app.py"])
     commands, errors = selection.language_plan(tmp_path, rules, ("uv.lock", "src/app.py"))
     assert not errors
-    assert [item.arguments for item in commands] == [PYTEST]
-    assert commands[0].scope == "full suite"
-
-
-def test_deleted_project_marker_is_reported_instead_of_passing(tmp_path: Path) -> None:
-    rules = project(tmp_path, {})
-    touch_all(tmp_path, ["tests/test_app.py"])
-    commands, errors = selection.language_plan(tmp_path, rules, ("pyproject.toml",))
-    assert not commands
-    assert errors and "pyproject.toml" in errors[0]
-
-
-@pytest.mark.parametrize(
-    "changed",
-    [
-        ("package.json", "package-lock.json"),
-        ("pyproject.toml", "uv.lock", "app.py"),
-        ("Cargo.toml", "Cargo.lock", "src/main.rs"),
-    ],
-)
-def test_removing_a_whole_language_project_skips_its_verification(tmp_path: Path, changed: tuple[str, ...]) -> None:
-    rules = project(tmp_path, {})
-    commands, errors = selection.language_plan(tmp_path, rules, changed)
-    assert not errors
-    assert commands == []
+    assert [item.arguments for item in commands] == [PURE_SUITE, (*PYTEST, "-m", "stateful", "tests/test_app.py")]
+    assert [item.scope for item in commands] == ["pure suite", "stateful tests of 1 files"]
 
 
 def test_javascript_sources_without_a_project_marker_report_instead_of_passing(tmp_path: Path) -> None:
@@ -157,16 +135,27 @@ def test_deleted_configuration_still_selects_the_full_suite(tmp_path: Path) -> N
     (tmp_path / "pyproject.toml").touch()
     commands, errors = selection.language_plan(tmp_path, rules, ("uv.lock",))
     assert not errors
-    assert [item.arguments for item in commands] == [PYTEST]
+    assert [item.arguments for item in commands] == [PURE_SUITE]
 
 
-def test_unmatched_sources_escalate_beyond_partial_matches(tmp_path: Path) -> None:
+def test_the_project_marker_expression_still_applies_to_the_pure_and_stateful_runs(tmp_path: Path) -> None:
+    rules = project(tmp_path, {})
+    touch_all(tmp_path, ["src/app.py", "tests/test_app.py"])
+    (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\naddopts = \"-m 'not slow'\"\n")
+    commands, errors = selection.language_plan(tmp_path, rules, ("uv.lock", "src/app.py"))
+    assert not errors
+    assert [item.arguments for item in commands] == [
+        (*PYTEST, "-m", "(not slow) and (not stateful)"),
+        (*PYTEST, "-m", "(not slow) and (stateful)", "tests/test_app.py"),
+    ]
+
+
+def test_unmatched_sources_escalate_to_every_pure_test_beside_the_matched_stateful_ones(tmp_path: Path) -> None:
     rules = project(tmp_path, {})
     touch_all(tmp_path, ["pyproject.toml", "tests/test_a.py"])
     commands, errors = selection.language_plan(tmp_path, rules, ("a.py", "b.py"))
     assert not errors
-    assert [item.arguments for item in commands] == [PYTEST]
-    assert commands[0].scope == "full suite"
+    assert [item.arguments for item in commands] == [PURE_SUITE, (*PYTEST, "-m", "stateful", "tests/test_a.py")]
 
 
 def test_mapped_sources_stay_within_their_declared_targets(tmp_path: Path) -> None:

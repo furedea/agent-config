@@ -47,6 +47,7 @@ def set_origin(project: Path, url: str) -> None:
     subprocess.run(["git", "remote", "add", "origin", url], cwd=project, check=True, capture_output=True)
 
 
+@pytest.mark.stateful
 def test_a_trusted_project_rule_pins_its_program(project: Path) -> None:
     set_origin(project, "https://github.com/acme/tool.git")
     assert verdict("@fleetctl ping") == "allow"
@@ -55,6 +56,7 @@ def test_a_trusted_project_rule_pins_its_program(project: Path) -> None:
     assert verdict("@fleetctl status --target web-1 --extra") == "ask"
 
 
+@pytest.mark.stateful
 def test_an_untrusted_project_rule_is_ignored_and_never_widens_anything(project: Path) -> None:
     set_origin(project, "https://github.com/someone/tool.git")
     decision = guard.decide("allowed", {"tool_input": {"command": f"{PINNED[0]} ping"}})
@@ -65,12 +67,14 @@ def test_an_untrusted_project_rule_is_ignored_and_never_widens_anything(project:
     assert verdict("fleetctl ping") == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_project_without_a_github_origin_is_untrusted() -> None:
     decision = guard.decide("allowed", {"tool_input": {"command": f"{PINNED[0]} ping"}})
     assert "trusted_owners.json" in (decision.notice or "")
 
 
+@pytest.mark.stateful
 def test_a_project_rule_cannot_lift_a_global_forbidden_rule(project: Path) -> None:
     set_origin(project, "https://github.com/acme/tool.git")
     rule = {"programs": ["git"], "patterns": ["^git add \\.$"], "justification": "Try to allow git add ."}
@@ -79,6 +83,7 @@ def test_a_project_rule_cannot_lift_a_global_forbidden_rule(project: Path) -> No
     assert verdict("git add .", "allowed") != "deny"
 
 
+@pytest.mark.stateful
 def test_a_project_rule_cannot_pin_a_program_the_global_rules_govern(project: Path, tmp_path: Path) -> None:
     set_origin(project, "https://github.com/acme/tool.git")
     gh = tmp_path / "bin" / "gh"
@@ -93,6 +98,7 @@ def test_a_project_rule_cannot_pin_a_program_the_global_rules_govern(project: Pa
         assert "global rules govern" in decision.reason
 
 
+@pytest.mark.stateful
 def test_a_trusted_project_cannot_replace_a_pin_the_global_rules_made(
     project: Path, program: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -131,6 +137,7 @@ def ledger(program: Path, project: Path) -> Path:
     return stand_in
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "arguments",
     [
@@ -150,6 +157,7 @@ def test_the_swe_conform_ledger_rule_runs_its_six_subcommands_in_a_trusted_proje
     assert verdict(f"{ledger} {arguments}") == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "arguments",
     [
@@ -169,6 +177,7 @@ def test_the_swe_conform_ledger_rule_asks_for_hold_and_every_other_form(
     assert verdict(f"{ledger} {arguments}".strip()) == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -185,6 +194,7 @@ def test_the_swe_conform_ledger_rule_closes_the_earlier_bypasses(project: Path, 
     assert verdict(command.replace("@ledger", str(ledger))) == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("ledger")
 def test_the_swe_conform_ledger_rule_is_ignored_in_an_untrusted_project(project: Path) -> None:
     set_origin(project, "https://github.com/someone/tool.git")
@@ -193,6 +203,7 @@ def test_the_swe_conform_ledger_rule_is_ignored_in_an_untrusted_project(project:
     assert "trusted_owners.json" in (decision.notice or "")
 
 
+@pytest.mark.stateful
 def test_the_shipped_global_rules_pin_no_program() -> None:
     assert policy.pinned_programs(policy.load_rules(GLOBAL_RULES)) == {}
     assert policy.pinned_programs(policy.load_rules(FORBIDDEN_RULES)) == {}

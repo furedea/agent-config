@@ -12,6 +12,8 @@ sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
 import model_rules_gate
 import session_store
 
+pytestmark = pytest.mark.stateful
+
 SUBJECT = "def first():\n    return 1\n"
 
 

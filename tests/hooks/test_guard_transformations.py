@@ -15,7 +15,7 @@ from hypothesis import strategies as st
 from tests.runtime import REPO_ROOT, load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
-pytestmark = pytest.mark.usefixtures("isolated_project")
+pytestmark = [pytest.mark.usefixtures("isolated_project"), pytest.mark.stateful]
 
 PREFIXES = json.loads((REPO_ROOT / "agents/command_permissions.json").read_text())["rules"]
 DENY = [tuple(rule["prefix"]) for rule in PREFIXES if rule["decision"] == "deny"]

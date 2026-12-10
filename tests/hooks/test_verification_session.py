@@ -11,6 +11,8 @@ hook = REPO_ROOT / "agents/hooks/verification_session.py"
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
 import session_store as store
 
+pytestmark = pytest.mark.stateful
+
 
 @pytest.fixture
 def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

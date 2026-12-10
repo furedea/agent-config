@@ -46,6 +46,7 @@ def audit_rows(state: Path) -> list[dict]:
     return [json.loads(line) for path in logs for line in path.read_text().splitlines()]
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.parametrize(
     "case",
@@ -108,6 +109,7 @@ def test_an_unknown_home_directory_error_blocks_instead_of_exiting_without_a_dec
     assert "BLOCKED: Could not determine home directory." in capsys.readouterr().err
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.parametrize("mode", ["allowed", "forbidden", "git"])
 @pytest.mark.usefixtures("harness")
@@ -122,6 +124,7 @@ def test_escalations_are_denied_for_providers_whose_hooks_cannot_ask(
     assert "review" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.parametrize("command", ["docker cp a web:/tmp/", "docker compose run web sh", "docker-compose up"])
 @pytest.mark.usefixtures("harness")
@@ -134,6 +137,7 @@ def test_unlisted_docker_forms_are_held_for_review_in_every_provider(
     assert "review" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.parametrize(
     "command", ["docker ps", "docker compose logs web", "docker run alpine", "docker build .", "docker compose up"]
@@ -155,6 +159,7 @@ def test_non_object_payloads_are_rejected(run_in_process: CliRunner, provider: s
     assert "BLOCKED" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.usefixtures("harness")
 def test_commit_escalations_are_denied_for_providers_whose_hooks_cannot_ask(
@@ -170,6 +175,7 @@ def test_commit_escalations_are_denied_for_providers_whose_hooks_cannot_ask(
 NATIVE_WRITE_TOOLS = {"codex": "Write", "devin": "write", "dsh": "write", "hermes": "write_file", "pi": "write"}
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.usefixtures("harness")
 def test_a_new_suppression_is_denied_for_providers_whose_hooks_cannot_ask(
@@ -208,6 +214,7 @@ def test_viewing_a_file_with_a_suppression_passes_the_suppression_guard(
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "provider,event", [("hermes", "pre_tool_call"), ("pi", "tool_call"), ("dsh", "tools/pre-execute")]
 )

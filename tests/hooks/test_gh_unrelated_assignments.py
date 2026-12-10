@@ -17,7 +17,10 @@ from tests.runtime import load_script_module
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 gh_command_line = sys.modules["gh_command_line"]
 shell_syntax = sys.modules["shell_syntax"]
-pytestmark = pytest.mark.usefixtures("plain_gh_environment", "furedea_checkout", "protected_gh_config")
+pytestmark = [
+    pytest.mark.usefixtures("plain_gh_environment", "furedea_checkout", "protected_gh_config"),
+    pytest.mark.stateful,
+]
 
 
 def decide(command: str) -> str:

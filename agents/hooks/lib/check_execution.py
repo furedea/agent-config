@@ -12,8 +12,10 @@ from pathlib import Path
 from check_evidence import first_error, summarize
 from check_selection import Invocation
 from dev_shell import EntryFailure, Launch, MissingTool, ProcessEnd, plan_launch
+from pytest_marker_expression import MARKER_OPTION
 
 OUTPUT_LIMIT_BYTES = 1024 * 1024
+PYTEST_NO_TESTS_COLLECTED = 5
 
 
 class Status(StrEnum):
@@ -79,6 +81,8 @@ def execute(invocation: Invocation, root: Path, budget: float) -> Result:
         return _missing_tool(invocation, diagnosis)
     output = end.output
     status = Status.TIMEOUT if end.timed_out else Status.FAILED if end.returncode else Status.PASSED
+    if status == Status.FAILED and deselected_all(invocation, end):
+        status = Status.SKIPPED
     if isinstance(diagnosis, EntryFailure):
         status = Status.DEV_SHELL_FAILED
     evidence = summarize(invocation.label, output)
@@ -94,6 +98,20 @@ def execute(invocation: Invocation, root: Path, budget: float) -> Result:
     if status.failing:
         summary += f"\nError: {first_error(output)}"
     return Result(status, summary, output)
+
+
+def deselected_all(invocation: Invocation, end: ProcessEnd) -> bool:
+    """Whether pytest ran nothing in a run that Stop narrowed with its own marker expression.
+
+    The pure suite of a project whose tests are all stateful ends that way, as do the stateful tests of files that
+    hold none; there is nothing to verify, which is not a failure. The exit status decides, not the summary line,
+    which a project's own `-q` in `addopts` leaves out.
+    """
+    return (
+        invocation.label == "pytest"
+        and MARKER_OPTION in invocation.arguments
+        and end.returncode == PYTEST_NO_TESTS_COLLECTED
+    )
 
 
 def _missing_tool(invocation: Invocation, missing: MissingTool) -> Result:

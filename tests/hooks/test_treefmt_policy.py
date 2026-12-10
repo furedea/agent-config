@@ -110,6 +110,7 @@ def test_readonly_plan_runs_no_treefmt_because_it_rewrites_the_file(tmp_path: Pa
     assert formatter_policy.plan("py", tmp_path / "file.py", readonly=True) == ()
 
 
+@pytest.mark.stateful
 def test_treefmt_runs_from_the_flake_root_with_the_edited_file(tmp_path: Path, executable: StubWriter) -> None:
     calls = tmp_path / "calls.log"
     executable(
@@ -124,6 +125,7 @@ def test_treefmt_runs_from_the_flake_root_with_the_edited_file(tmp_path: Path, e
     assert calls.read_text() == f"{os.path.realpath(tmp_path)} --no-cache {target}"
 
 
+@pytest.mark.stateful
 def test_treefmt_findings_are_reported_as_a_failed_step(tmp_path: Path, executable: StubWriter) -> None:
     executable(TREEFMT, "import sys; print('file.py:1:1: F401 unused import', file=sys.stderr); sys.exit(1)")
     (tmp_path / "flake.nix").write_text(TREEFMT_FLAKE)

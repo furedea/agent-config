@@ -7,7 +7,7 @@ from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 CLEANUP_PATHS = ["~/.claude/hooks/cleanup_worktrees.py", str(Path.home() / ".claude/hooks/cleanup_worktrees.py")]
-pytestmark = pytest.mark.usefixtures("isolated_project")
+pytestmark = [pytest.mark.usefixtures("isolated_project"), pytest.mark.stateful]
 
 
 @pytest.mark.parametrize("quote", ["", "'", '"'])

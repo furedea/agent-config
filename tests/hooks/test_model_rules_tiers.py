@@ -119,6 +119,7 @@ def test_the_first_review_that_fails_still_prevents_the_run() -> None:
     assert outcome == Prevented("jev-lint timed out")
 
 
+@pytest.mark.stateful
 def test_adding_a_baseline_changes_the_input_fingerprint(
     git_project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

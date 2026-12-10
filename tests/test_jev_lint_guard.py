@@ -4,7 +4,11 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 from tests.runtime import REPO_ROOT
+
+pytestmark = pytest.mark.stateful
 
 
 def run_without_jev_lint(**environment: str) -> subprocess.CompletedProcess[str]:

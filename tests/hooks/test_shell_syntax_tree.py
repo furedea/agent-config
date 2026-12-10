@@ -9,6 +9,8 @@ import pytest
 from pytest_mock import MockerFixture, MockType
 from tests.runtime import load_script_module
 
+pytestmark = pytest.mark.stateful
+
 syntax = load_script_module("agents/hooks/lib/shell_syntax.py", "shell_syntax")
 SOURCE = "git status && ls -la"
 

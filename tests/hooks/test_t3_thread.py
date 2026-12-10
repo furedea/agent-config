@@ -21,6 +21,7 @@ def verdict(command: str) -> str:
     return next(decision for decision in (DENY, "ask", "allow") if decision in decisions)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -48,6 +49,7 @@ def test_lane_forms_run_without_approval(command: str) -> None:
     assert verdict(command) == "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -80,6 +82,7 @@ def test_a_thread_on_a_provider_other_than_claude_is_refused(command: str) -> No
     assert "claudeAgent" in result.reason
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     [
@@ -175,6 +178,7 @@ def test_forms_the_guard_cannot_read_need_review(command: str) -> None:
     assert verdict(command) == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     ["echo t3 thread start . hello", "git commit -m 't3 thread start . hello'", "t3 service status"],

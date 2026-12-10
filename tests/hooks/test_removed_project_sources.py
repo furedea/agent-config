@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 from tests.runtime import REPO_ROOT, load_script_module
 
+pytestmark = pytest.mark.stateful
+
 selection = load_script_module("agents/hooks/lib/check_selection.py", "check_selection")
 
 
@@ -72,5 +74,28 @@ def test_outside_git_excluded_directories_do_not_count(tmp_path: Path) -> None:
     rules = rules_for(tmp_path)
     touch(tmp_path, "node_modules/dep/index.js")
     commands, errors = selection.language_plan(tmp_path, rules, ("package.json",))
+    assert not errors
+    assert commands == []
+
+
+def test_deleted_project_marker_is_reported_instead_of_passing(tmp_path: Path) -> None:
+    rules = rules_for(tmp_path)
+    touch(tmp_path, "tests/test_app.py")
+    commands, errors = selection.language_plan(tmp_path, rules, ("pyproject.toml",))
+    assert not commands
+    assert errors and "pyproject.toml" in errors[0]
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        ("package.json", "package-lock.json"),
+        ("pyproject.toml", "uv.lock", "app.py"),
+        ("Cargo.toml", "Cargo.lock", "src/main.rs"),
+    ],
+)
+def test_removing_a_whole_language_project_skips_its_verification(tmp_path: Path, changed: tuple[str, ...]) -> None:
+    rules = rules_for(tmp_path)
+    commands, errors = selection.language_plan(tmp_path, rules, changed)
     assert not errors
     assert commands == []

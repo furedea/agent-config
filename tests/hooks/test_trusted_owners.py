@@ -141,6 +141,7 @@ def is_listed(result: subprocess.CompletedProcess[str]) -> bool:
     return result.returncode == 0 and result.stdout == ""
 
 
+@pytest.mark.stateful
 def test_a_listed_owner_that_is_not_a_fork_keeps_its_project_rules(
     run_cli: CliRunner, origin: SetOrigin, gh: AnswerGh
 ) -> None:
@@ -150,6 +151,7 @@ def test_a_listed_owner_that_is_not_a_fork_keeps_its_project_rules(
     assert calls.read_text() == "api repos/furedea/agent-config --jq .fork\n"
 
 
+@pytest.mark.stateful
 def test_an_owner_not_in_the_list_loses_its_project_rules(run_cli: CliRunner, origin: SetOrigin, gh: AnswerGh) -> None:
     origin("https://github.com/someone/agent-config.git")
     calls = gh("false")
@@ -158,12 +160,14 @@ def test_an_owner_not_in_the_list_loses_its_project_rules(run_cli: CliRunner, or
     assert not calls.exists()
 
 
+@pytest.mark.stateful
 def test_a_fork_of_a_listed_owner_loses_its_project_rules(run_cli: CliRunner, origin: SetOrigin, gh: AnswerGh) -> None:
     origin("https://github.com/furedea/agent-config.git")
     gh("true")
     assert '"permissionDecision":"ask"' in decide(run_cli).stdout
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_missing_origin_loses_the_project_rules(run_cli: CliRunner, gh: AnswerGh) -> None:
     calls = gh("false")
@@ -171,6 +175,7 @@ def test_a_missing_origin_loses_the_project_rules(run_cli: CliRunner, gh: Answer
     assert not calls.exists()
 
 
+@pytest.mark.stateful
 def test_an_origin_that_is_not_github_loses_the_project_rules(
     run_cli: CliRunner, origin: SetOrigin, gh: AnswerGh
 ) -> None:
@@ -179,6 +184,7 @@ def test_an_origin_that_is_not_github_loses_the_project_rules(
     assert '"permissionDecision":"ask"' in decide(run_cli).stdout
 
 
+@pytest.mark.stateful
 def test_the_folder_name_does_not_make_an_owner_trusted(
     run_cli: CliRunner, project: Path, origin: SetOrigin, gh: AnswerGh
 ) -> None:
@@ -188,6 +194,7 @@ def test_the_folder_name_does_not_make_an_owner_trusted(
     assert '"permissionDecision":"ask"' in decide(run_cli).stdout
 
 
+@pytest.mark.stateful
 def test_a_successful_fork_lookup_is_remembered_per_repository(
     run_cli: CliRunner, origin: SetOrigin, gh: AnswerGh
 ) -> None:
@@ -198,6 +205,7 @@ def test_a_successful_fork_lookup_is_remembered_per_repository(
     assert len(calls.read_text().splitlines()) == 1
 
 
+@pytest.mark.stateful
 def test_the_ignored_rules_are_announced_once_with_the_way_to_fix_it(
     run_cli: CliRunner, origin: SetOrigin, gh: AnswerGh
 ) -> None:
@@ -210,6 +218,7 @@ def test_the_ignored_rules_are_announced_once_with_the_way_to_fix_it(
     assert "trusted_owners.json" not in second
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("project")
 def test_a_prompt_that_a_provider_turns_into_a_denial_still_carries_the_announcement(
     origin: SetOrigin, gh: AnswerGh
@@ -221,6 +230,7 @@ def test_a_prompt_that_a_provider_turns_into_a_denial_still_carries_the_announce
     assert "trusted_owners.json" in verdict.reason
 
 
+@pytest.mark.stateful
 def test_the_announcement_also_reaches_a_command_the_project_rules_did_not_matter_for(
     run_cli: CliRunner, origin: SetOrigin, gh: AnswerGh
 ) -> None:
@@ -231,12 +241,14 @@ def test_the_announcement_also_reaches_a_command_the_project_rules_did_not_matte
     assert "trusted_owners.json" in json.loads(result.stdout)["systemMessage"]
 
 
+@pytest.mark.stateful
 def test_a_trusted_project_is_not_announced(run_cli: CliRunner, origin: SetOrigin, gh: AnswerGh) -> None:
     origin("https://github.com/furedea/agent-config.git")
     gh("false")
     assert decide(run_cli, command="ls").stdout == ""
 
 
+@pytest.mark.stateful
 def test_project_forbidden_rules_apply_whoever_owns_the_project(
     run_cli: CliRunner, project: Path, origin: SetOrigin, gh: AnswerGh
 ) -> None:

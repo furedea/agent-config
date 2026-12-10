@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from tests.runtime import REPO_ROOT, CliRunner, StubWriter
 
-pytestmark = pytest.mark.usefixtures("harness")
+pytestmark = [pytest.mark.usefixtures("harness"), pytest.mark.stateful]
 
 SCRIPT = "agents/dsh/hooks/hook_adapter.py"
 PRE = "tools/pre-execute"

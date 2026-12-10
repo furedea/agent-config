@@ -20,16 +20,19 @@ def start_thread(repository: Path, thread: str = "thread-1", command: str = STAR
     after(repository, command, launched(thread))
 
 
+@pytest.mark.stateful
 def test_a_session_messages_the_thread_it_started(repository: Path) -> None:
     start_thread(repository)
     assert decision(run(repository, "t3 thread send thread-1 'Address the review' --wait")) == "allow"
 
 
+@pytest.mark.stateful
 def test_a_thread_id_is_matched_as_t3_reads_it(repository: Path) -> None:
     start_thread(repository)
     assert decision(run(repository, "t3 thread send ' thread-1 ' hi")) == "allow"
 
 
+@pytest.mark.stateful
 def test_a_waited_start_records_the_thread_from_its_run_result(repository: Path) -> None:
     command = START.replace("--json", "--json --wait")
     result = {"threadId": "thread-2", "runId": "run-1", "status": "completed", "reply": "thread-9", "error": None}
@@ -38,6 +41,7 @@ def test_a_waited_start_records_the_thread_from_its_run_result(repository: Path)
     assert decision(run(repository, "t3 thread send thread-9 hi")) == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "target", ["thread-other", "$THREAD", "thread-1x"], ids=["another thread", "a run-time target", "a longer id"]
 )
@@ -48,17 +52,20 @@ def test_messaging_a_thread_the_session_did_not_start_asks(repository: Path, tar
     assert "not started by this session" in output["hookSpecificOutput"]["permissionDecisionReason"]
 
 
+@pytest.mark.stateful
 def test_every_send_in_a_command_must_target_an_owned_thread(repository: Path) -> None:
     start_thread(repository)
     assert decision(run(repository, "t3 thread send thread-1 a && t3 thread send thread-other b")) == "ask"
     assert decision(run(repository, "env t3 thread send thread-other b")) == "ask"
 
 
+@pytest.mark.stateful
 def test_ownership_belongs_to_one_session(repository: Path) -> None:
     start_thread(repository)
     assert decision(run(repository, "t3 thread send thread-1 hi", session="other")) != "allow"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     ("command", "response"),
     [
@@ -82,6 +89,7 @@ def test_only_the_launch_result_of_one_plain_start_records_a_thread(
     assert decision(run(repository, "t3 thread send thread-1 hi")) == "ask"
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     ["t3 thread show thread-other --json", "t3 thread list --json", START, "echo t3 thread send thread-other hi"],

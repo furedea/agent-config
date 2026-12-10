@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 from tests.runtime import REPO_ROOT, CliRunner
 
+pytestmark = pytest.mark.stateful
+
 SCRIPT = "agents/hooks/guard_file.py"
 
 

@@ -44,6 +44,7 @@ def test_extension_values_are_nonempty_arrays_of_paths(extension: dict[str, list
         assert all(isinstance(target, str) and target for target in targets), source
 
 
+@pytest.mark.stateful
 def test_every_extension_source_matches_a_repository_file(
     extension: dict[str, list[str]], repository_files: list[str]
 ) -> None:

@@ -35,6 +35,7 @@ def test_event_without_groups_is_a_noop(manifest: Path) -> None:
     assert hook_dispatch.run(manifest, "other_event", {"tool_name": "bash"}) == 0
 
 
+@pytest.mark.stateful
 def test_runs_matching_commands_with_the_payload_on_stdin(
     manifest: Path, executable: StubWriter, tmp_path: Path
 ) -> None:
@@ -71,6 +72,7 @@ def test_matcher_skips_non_matching_tools(manifest: Path, executable: StubWriter
     assert not marker.exists()
 
 
+@pytest.mark.stateful
 def test_absent_matcher_matches_every_payload(manifest: Path, executable: StubWriter, tmp_path: Path) -> None:
     source, marker = called_marker(tmp_path)
     stub = executable("mark-called", source)
@@ -84,6 +86,7 @@ def test_absent_matcher_matches_every_payload(manifest: Path, executable: StubWr
     assert marker.exists()
 
 
+@pytest.mark.stateful
 def test_exit_code_two_propagates_with_stderr(
     manifest: Path, executable: StubWriter, capsys: pytest.CaptureFixture
 ) -> None:
@@ -105,6 +108,7 @@ def test_exit_code_two_propagates_with_stderr(
     assert "forbidden command" in capsys.readouterr().err
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "output",
     [
@@ -133,6 +137,7 @@ def test_decision_output_is_reemitted(
     assert json.loads(capsys.readouterr().out.strip()) == output
 
 
+@pytest.mark.stateful
 def test_system_message_output_is_reemitted(
     manifest: Path, executable: StubWriter, capsys: pytest.CaptureFixture
 ) -> None:
@@ -153,6 +158,7 @@ def test_system_message_output_is_reemitted(
     assert json.loads(capsys.readouterr().out.strip()) == {"systemMessage": "lint says"}
 
 
+@pytest.mark.stateful
 def test_a_later_block_wins_over_an_earlier_system_message(
     manifest: Path, executable: StubWriter, capsys: pytest.CaptureFixture
 ) -> None:
@@ -168,6 +174,7 @@ def test_a_later_block_wins_over_an_earlier_system_message(
     assert json.loads(capsys.readouterr().out.strip()) == {"decision": "block", "reason": "no"}
 
 
+@pytest.mark.stateful
 def test_the_first_system_message_is_kept_when_nothing_blocks(
     manifest: Path, executable: StubWriter, capsys: pytest.CaptureFixture
 ) -> None:
@@ -183,6 +190,7 @@ def test_the_first_system_message_is_kept_when_nothing_blocks(
     assert json.loads(capsys.readouterr().out.strip()) == {"systemMessage": "one"}
 
 
+@pytest.mark.stateful
 def test_nonzero_exit_other_than_two_is_ignored(manifest: Path, executable: StubWriter) -> None:
     stub = executable(
         "fail-soft",
@@ -201,6 +209,7 @@ def test_nonzero_exit_other_than_two_is_ignored(manifest: Path, executable: Stub
     assert hook_dispatch.run(manifest, "pre_tool_call", {}) == 0
 
 
+@pytest.mark.stateful
 def test_environment_variables_expand_in_commands(
     manifest: Path, executable: StubWriter, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -217,6 +226,7 @@ def test_environment_variables_expand_in_commands(
     assert marker.exists()
 
 
+@pytest.mark.stateful
 def test_first_decision_wins_but_remaining_hooks_still_observe(
     manifest: Path, executable: StubWriter, capsys: pytest.CaptureFixture, tmp_path: Path
 ) -> None:
@@ -247,6 +257,7 @@ def test_first_decision_wins_but_remaining_hooks_still_observe(
     assert marker.exists()
 
 
+@pytest.mark.stateful
 def test_context_output_does_not_stop_later_hooks(
     manifest: Path, executable: StubWriter, tmp_path: Path, capsys: pytest.CaptureFixture
 ) -> None:

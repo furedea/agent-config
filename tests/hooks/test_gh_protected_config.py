@@ -16,7 +16,7 @@ from tests.runtime import load_script_module
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 # The gh environment module the guard itself imported, so a patch reaches the code under test.
 gh_environment = sys.modules["command_objections"].gh_policy.gh_environment
-pytestmark = pytest.mark.usefixtures("plain_gh_environment", "furedea_checkout")
+pytestmark = [pytest.mark.usefixtures("plain_gh_environment", "furedea_checkout"), pytest.mark.stateful]
 
 FETCH_THEN_READ = "git fetch -q origin && gh issue list --repo furedea/agent-config"
 GH_CONFIG = "gh-config"

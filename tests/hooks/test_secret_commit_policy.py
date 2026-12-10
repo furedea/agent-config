@@ -18,6 +18,7 @@ def test_commit_policy_has_the_supported_schema() -> None:
         assert all(isinstance(rule.get(field), str) and rule[field] for field in ("pattern", "reason"))
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("rule", POLICY["rules"], ids=lambda rule: rule["reason"])
 def test_filename_pattern_compiles_as_posix_ere(rule: dict[str, str]) -> None:
     result = subprocess.run(

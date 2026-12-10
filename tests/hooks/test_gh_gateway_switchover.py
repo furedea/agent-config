@@ -14,7 +14,10 @@ from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 git_guard = load_script_module("agents/hooks/guard_git.py", "guard_git")
-pytestmark = pytest.mark.usefixtures("isolated_project", "plain_gh_environment", "installed_gateway")
+pytestmark = [
+    pytest.mark.usefixtures("isolated_project", "plain_gh_environment", "installed_gateway"),
+    pytest.mark.stateful,
+]
 FIND_PROGRAM = shutil.which
 GATEWAY = "gh-gw"
 INSTALLED_GATEWAY = "/run/current-system/sw/bin/gh-gw"

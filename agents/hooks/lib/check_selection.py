@@ -13,6 +13,7 @@ from fixture_tree import planted_paths
 from go_selection import GO_FULL_SUITE, go_files, go_package_exists, go_test_arguments
 from javascript_runner import javascript_runner, package_manager, runner_arguments
 from model_rule_fixtures import is_model_rule_fixture
+from pytest_marker_expression import MARKER_OPTION, combined
 from rust_targets import rust_test_target
 from source_listing import remaining_sources
 
@@ -70,6 +71,7 @@ RULE_ARRAYS = {
     "full_suite_triggers",
 }
 PYTEST = ("uv", "run", "--frozen", "pytest", "--no-header", "-q")
+PURE_SUITE_SCOPE = "pure suite"
 RUST_FULL_SUITE = Invocation("rust", "full suite", ("cargo", "test", "--quiet"))
 
 
@@ -229,7 +231,7 @@ def selection_plan(selection: Selection) -> tuple[list[Invocation], list[str]]:
         case "bats":
             return bats_plan(selection)
         case "python":
-            return [python_invocation(selection)], []
+            return python_plan(selection), []
         case "rust":
             return rust_plan(selection), []
         case "go":
@@ -335,13 +337,22 @@ def expanded_bats_targets(root: Path, targets: frozenset[str]) -> set[str]:
     return expanded
 
 
-def python_invocation(selection: Selection) -> Invocation:
-    """Run the selected pytest files, or the full suite when nothing narrower is known."""
-    targets = selection.targets
-    if selection.full:
-        return Invocation("pytest", "full suite", PYTEST)
-    scope = f"{len(targets)} files" if targets else "full suite"
-    return Invocation("pytest", scope, (*PYTEST, *sorted(targets)))
+def python_plan(selection: Selection) -> list[Invocation]:
+    """Run the selected pytest files, or every pure test and the stateful tests of the selected files.
+
+    A test without the `stateful` marker is held to be fast, so a change with no narrower known scope runs all of
+    them; a stateful test runs only when its file is related to the change. In a project without the marker every
+    test counts as pure, so the pure suite is the full suite there.
+    """
+    targets = tuple(sorted(selection.targets))
+    if targets and not selection.full:
+        return [Invocation("pytest", f"{len(targets)} files", (*PYTEST, *targets))]
+    root = selection.scope.root
+    pure = Invocation("pytest", PURE_SUITE_SCOPE, (*PYTEST, MARKER_OPTION, combined(root, "not stateful")))
+    if not targets:
+        return [pure]
+    stateful = (*PYTEST, MARKER_OPTION, combined(root, "stateful"), *targets)
+    return [pure, Invocation("pytest", f"stateful tests of {len(targets)} files", stateful)]
 
 
 def rust_plan(selection: Selection) -> list[Invocation]:

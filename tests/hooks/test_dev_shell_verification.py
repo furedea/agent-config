@@ -55,6 +55,7 @@ def nix_calls(tmp_path: Path) -> list[list[str]]:
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
 
+@pytest.mark.stateful
 def test_tool_missing_from_path_runs_through_the_flake_dev_shell(project: Path, tmp_path: Path) -> None:
     (project / "flake.nix").write_text(FLAKE_WITH_DEV_SHELL)
     install_go_in_dev_shell(tmp_path)
@@ -65,6 +66,7 @@ def test_tool_missing_from_path_runs_through_the_flake_dev_shell(project: Path, 
     assert command[-3:] == [TOOL, "test", "./a"]
 
 
+@pytest.mark.stateful
 def test_tool_on_path_runs_directly_even_when_a_dev_shell_exists(
     project: Path, tmp_path: Path, executable: StubWriter
 ) -> None:
@@ -74,6 +76,7 @@ def test_tool_on_path_runs_directly_even_when_a_dev_shell_exists(
     assert nix_calls(tmp_path) == []
 
 
+@pytest.mark.stateful
 def test_dev_shell_run_keeps_failure_as_failed(project: Path, tmp_path: Path) -> None:
     (project / "flake.nix").write_text(FLAKE_WITH_DEV_SHELL)
     install_go_in_dev_shell(tmp_path, "import sys\nprint('FAIL\\texample/a\\t0.01s')\nsys.exit(1)\n")
@@ -81,6 +84,7 @@ def test_dev_shell_run_keeps_failure_as_failed(project: Path, tmp_path: Path) ->
     assert result.status == execution.Status.FAILED
 
 
+@pytest.mark.stateful
 def test_dev_shell_run_keeps_the_timeout(project: Path, tmp_path: Path) -> None:
     (project / "flake.nix").write_text(FLAKE_WITH_DEV_SHELL)
     install_go_in_dev_shell(tmp_path, "import time\ntime.sleep(60)\n")
@@ -88,6 +92,7 @@ def test_dev_shell_run_keeps_the_timeout(project: Path, tmp_path: Path) -> None:
     assert result.status == execution.Status.TIMEOUT
 
 
+@pytest.mark.stateful
 def test_dev_shell_run_keeps_the_empty_run_rule(project: Path, tmp_path: Path) -> None:
     (project / "flake.nix").write_text(FLAKE_WITH_DEV_SHELL)
     install_go_in_dev_shell(tmp_path, "print('?   \\texample/a\\t[no test files]')\n")
@@ -109,6 +114,7 @@ def test_flake_without_a_dev_shell_does_not_provide_the_tool(project: Path, tmp_
     assert nix_calls(tmp_path) == []
 
 
+@pytest.mark.stateful
 def test_dev_shell_that_lacks_the_tool_is_a_missing_tool(project: Path, tmp_path: Path) -> None:
     (project / "flake.nix").write_text(FLAKE_WITH_DEV_SHELL)
     result = execution.execute(GO_TEST, project, 30)
@@ -117,6 +123,7 @@ def test_dev_shell_that_lacks_the_tool_is_a_missing_tool(project: Path, tmp_path
     assert len(nix_calls(tmp_path)) == 1
 
 
+@pytest.mark.stateful
 def test_broken_flake_that_nix_cannot_enter_is_a_blocking_failure_with_nix_output(
     project: Path, executable: StubWriter
 ) -> None:
@@ -132,6 +139,7 @@ def test_broken_flake_that_nix_cannot_enter_is_a_blocking_failure_with_nix_outpu
     assert "syntax error" in result.summary
 
 
+@pytest.mark.stateful
 def test_dev_shell_still_building_when_the_budget_ends_is_unavailable_not_a_timeout(
     project: Path, executable: StubWriter
 ) -> None:
@@ -142,6 +150,7 @@ def test_dev_shell_still_building_when_the_budget_ends_is_unavailable_not_a_time
     assert "did not start within the check budget" in result.summary
 
 
+@pytest.mark.stateful
 def test_failure_with_output_past_the_retained_tail_stays_failed(project: Path, tmp_path: Path) -> None:
     (project / "flake.nix").write_text(FLAKE_WITH_DEV_SHELL)
     noisy = f"import sys\nsys.stdout.write('x' * {execution.OUTPUT_LIMIT_BYTES * 2})\nsys.exit(1)\n"

@@ -9,6 +9,8 @@ import pytest
 from tests.hooks.system_programs import system_programs, trust_directory, use_own_program, use_system_programs
 from tests.runtime import load_script_module
 
+pytestmark = pytest.mark.stateful
+
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 
 

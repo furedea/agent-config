@@ -19,6 +19,7 @@ def test_the_budget_fits_the_hook_timeout() -> None:
     assert comment_nodes.BUDGET_SECONDS <= 20
 
 
+@pytest.mark.stateful
 def test_a_hanging_scanner_ends_the_decision_within_the_budget_and_asks(
     tmp_path: Path, executable: StubWriter, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -44,6 +45,7 @@ def test_a_hanging_scanner_ends_the_decision_within_the_budget_and_asks(
     assert verdict.decision == "ask"
 
 
+@pytest.mark.stateful
 def test_a_scan_out_of_budget_is_unknown_and_the_next_decision_scans_again() -> None:
     comment_nodes.start_budget(0)
     assert comment_nodes.comment_spans("x = 1  # a\n", ".py") is None
@@ -53,6 +55,7 @@ def test_a_scan_out_of_budget_is_unknown_and_the_next_decision_scans_again() -> 
     assert not comment_nodes.budget_ran_out()
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "name,text",
     [

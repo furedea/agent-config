@@ -34,6 +34,7 @@ def test_expired_rate_window_has_no_misleading_elapsed_prefix() -> None:
     assert "/5h" not in rendered
 
 
+@pytest.mark.stateful
 def test_executable_entry_point_renders_the_single_line_snapshot(isolated_project: Path) -> None:
     script = REPO_ROOT / "agents/claude/statusline/statusline.py"
     assert script.is_file() and os.access(script, os.X_OK)
@@ -59,6 +60,7 @@ def test_executable_entry_point_renders_the_single_line_snapshot(isolated_projec
     assert "5h:" not in lines[0]
 
 
+@pytest.mark.stateful
 def test_git_repository_contributes_no_branch_segment() -> None:
     """A Git working directory must not add a segment beyond the directory and model."""
     script = REPO_ROOT / "agents/claude/statusline/statusline.py"

@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 from tests.runtime import load_script_module
 
+pytestmark = pytest.mark.stateful
+
 guard = load_script_module("agents/hooks/guard_suppression.py", "guard_suppression_for_target")
 
 

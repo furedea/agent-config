@@ -10,6 +10,8 @@ import pytest
 from tests.hooks.cleanup_worktrees_runtime import SCRIPT, branches, cleanup, git, task_worktree
 from tests.runtime import real_git
 
+pytestmark = pytest.mark.stateful
+
 
 def test_a_merged_clean_worktree_and_its_branch_are_removed(primary: Path, merged: dict[str, str]) -> None:
     path = task_worktree(primary, "feat/done")

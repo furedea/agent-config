@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from tests.runtime import CliRunner
 
+pytestmark = pytest.mark.stateful
+
 ESCAPE_RULE = "Bash(dangerouslyDisableSandbox:true)"
 
 

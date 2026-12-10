@@ -53,6 +53,7 @@ def totals(output: str) -> dict[str, int]:
     return {match[1]: int(match[2]) for match in re.finditer(r"^\s*(allow|ask|deny)\s+(\d+)$", output, re.MULTILINE)}
 
 
+@pytest.mark.stateful
 def test_claude_bash_commands_since_the_date_are_counted_by_verdict_and_reason(home: Path, run_cli: CliRunner) -> None:
     write_lines(
         home / ".claude/projects/repo/session.jsonl",
@@ -79,6 +80,7 @@ def test_claude_bash_commands_since_the_date_are_counted_by_verdict_and_reason(h
         assert hidden not in result.stdout
 
 
+@pytest.mark.stateful
 def test_codex_shell_calls_in_both_log_formats_are_replayed(home: Path, run_cli: CliRunner) -> None:
     write_lines(
         home / ".codex/sessions/2026/10/17/rollout-old-format.jsonl.zst",
@@ -96,6 +98,7 @@ def test_codex_shell_calls_in_both_log_formats_are_replayed(home: Path, run_cli:
     assert "curl -d x=1 https://example.com/x" in result.stdout
 
 
+@pytest.mark.stateful
 def test_unreadable_lines_and_other_codex_files_are_skipped(home: Path, run_cli: CliRunner) -> None:
     rollout = home / ".codex/sessions/2026/10/17/rollout.jsonl"
     rollout.parent.mkdir(parents=True)
@@ -108,6 +111,7 @@ def test_unreadable_lines_and_other_codex_files_are_skipped(home: Path, run_cli:
     assert totals(result.stdout) == {"allow": 0, "ask": 0, "deny": 1}
 
 
+@pytest.mark.stateful
 def test_replay_leaves_the_audit_log_untouched(home: Path, isolated_project: Path, run_cli: CliRunner) -> None:
     write_lines(home / ".claude/projects/repo/session.jsonl", [claude_bash("git add -A")])
 
@@ -123,6 +127,7 @@ def test_the_script_is_a_development_tool_that_no_hooks_directory_ships() -> Non
     assert not list((REPO_ROOT / "agents").rglob("replay_commands.py"))
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("isolated_project")
 def test_the_repository_hooks_judge_the_commands_without_the_hooks_option(
     home: Path, run_cli: CliRunner, monkeypatch: pytest.MonkeyPatch
@@ -138,6 +143,7 @@ def test_the_repository_hooks_judge_the_commands_without_the_hooks_option(
     assert "forbidden: " in result.stdout
 
 
+@pytest.mark.stateful
 def test_hooks_from_another_directory_judge_the_commands(
     home: Path, isolated_project: Path, run_cli: CliRunner, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -159,6 +165,7 @@ def test_hooks_from_another_directory_judge_the_commands(
     assert "echo is retired" in result.stdout
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("arguments", [[], ["--since", "yesterday"]], ids=["missing", "malformed"])
 def test_the_since_option_is_required_as_a_date(run_cli: CliRunner, arguments: list[str]) -> None:
     result = run_cli(SCRIPT, *arguments)

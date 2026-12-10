@@ -108,6 +108,7 @@ def test_translated_command_preserves_session_and_provider_context() -> None:
     }
 
 
+@pytest.mark.stateful
 def test_staged_filename_policy_does_not_guess_from_generic_secret_words() -> None:
     policy = REPO_ROOT / "agents/hooks/rules/secret_commit_policy.json"
     rules = files.commit_filename_rules(policy)
@@ -125,6 +126,7 @@ def test_content_source_keeps_both_write_fields() -> None:
     assert files.content_text("write", {"tool_input": {"content": "one", "new_string": "two"}}) == "onetwo"
 
 
+@pytest.mark.stateful
 def test_commit_denial_reports_filenames_without_file_bodies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert files.__file__ is not None
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
@@ -178,6 +180,7 @@ def test_blocked_audit_rows_preserve_schema_and_append(tmp_path: Path, mocker: M
     assert {row["session"] for row in rows} == {"unknown", audit._session("session")}
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "source,expected",
     [
@@ -203,6 +206,7 @@ def test_ast_command_boundaries_preserve_literals(source: str, expected: list[st
     assert [command.raw for command in shared.shell_syntax.parse(source)] == expected
 
 
+@pytest.mark.stateful
 def test_redirect_paths_are_inspected_separately_from_command_arguments() -> None:
     command = shared.shell_syntax.parse("printf x > .env")[0]
     assert command.arguments == ("printf", "x")
@@ -303,6 +307,7 @@ def test_malformed_guard_input_remains_auditable(
     assert (refusal.hook, refusal.session, refusal.payload) == (identifier, "", None)
 
 
+@pytest.mark.stateful
 def test_globs_expand_in_the_payload_directory_not_the_hook_process_directory(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

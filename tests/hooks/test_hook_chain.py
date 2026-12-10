@@ -166,6 +166,7 @@ def test_a_python_hook_leaves_the_working_directory_arguments_and_import_path_as
     assert (Path.cwd(), sys.argv, sys.path) == before
 
 
+@pytest.mark.stateful
 def test_a_hook_that_is_not_python_runs_as_a_process(tmp_path: Path) -> None:
     hook = tmp_path / "deny.sh"
     hook.write_text("#!/bin/sh\ncat >/dev/null\necho 'BLOCKED: shell' >&2\nexit 2\n")
@@ -174,6 +175,7 @@ def test_a_hook_that_is_not_python_runs_as_a_process(tmp_path: Path) -> None:
     assert hook_chain.run_hook([str(hook)], "{}", 30) == Outcome(2, "", "BLOCKED: shell\n")
 
 
+@pytest.mark.stateful
 def test_a_hook_that_cannot_start_denies(tmp_path: Path) -> None:
     result = hook_chain.run_hook([str(tmp_path / "missing")], "{}", 30)
 
@@ -230,6 +232,7 @@ def test_a_hook_runs_and_answers_when_the_working_directory_was_removed(
     assert hook_chain.run_hook([str(hook)], "{}", 30) == Outcome(0, "", "")
 
 
+@pytest.mark.stateful
 def test_a_python_hook_with_its_own_interpreter_runs_as_a_process_beside_its_modules(tmp_path: Path) -> None:
     (tmp_path / "helper.py").write_text("VERDICT = 'from the helper'\n")
     hook = tmp_path / "custom.py"

@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 from tests.runtime import REPO_ROOT, CliRunner
 
+pytestmark = pytest.mark.stateful
+
 
 def audit_paths(state: Path) -> list[Path]:
     return list((state / "agent-harness/audit").glob("*/*/*.jsonl"))

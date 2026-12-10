@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from tests.runtime import REPO_ROOT
 
+pytestmark = pytest.mark.stateful
+
 HOOK = REPO_ROOT / "agents/hooks/verification_session.py"
 
 

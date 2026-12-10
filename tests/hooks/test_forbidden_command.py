@@ -8,7 +8,7 @@ from pytest_mock import MockerFixture
 from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
-pytestmark = pytest.mark.usefixtures("isolated_project")
+pytestmark = [pytest.mark.usefixtures("isolated_project"), pytest.mark.stateful]
 COMPANION = "~/.claude/plugins/cache/openai-codex/codex/1.0.3/scripts/codex-companion.mjs"
 HOME_COMPANION = f"{Path.home()}/.claude/plugins/cache/openai-codex/codex/1.0.3/scripts/codex-companion.mjs"
 

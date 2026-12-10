@@ -33,6 +33,7 @@ def platform_free(names: list[str]) -> set[str]:
     return {name for name in names if not name.startswith("__CF")}
 
 
+@pytest.mark.stateful
 def test_the_model_is_asked_through_op_with_the_exact_argv(
     record: session_store.SessionRecord, tools: Tools, tmp_path: Path
 ) -> None:
@@ -52,6 +53,7 @@ def test_the_model_is_asked_through_op_with_the_exact_argv(
         assert dry_run["cwd"] == str(record.root.resolve())
 
 
+@pytest.mark.stateful
 def test_the_model_child_runs_under_its_own_deadline_so_it_ends_if_the_hook_is_killed(
     record: session_store.SessionRecord, tools: Tools, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -67,6 +69,7 @@ def test_the_model_child_runs_under_its_own_deadline_so_it_ends_if_the_hook_is_k
     assert all(call["argv"][:4] == ["-s", "TERM", "-k", "5"] for call in tools.calls("timeout"))
 
 
+@pytest.mark.stateful
 def test_without_timeout_at_its_path_the_child_still_runs_and_only_the_in_hook_kill_bounds_it(
     record: session_store.SessionRecord, tools: Tools, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -79,6 +82,7 @@ def test_without_timeout_at_its_path_the_child_still_runs_and_only_the_in_hook_k
     assert [call["argv"][0] for call in tools.calls("op")] == ["run"]
 
 
+@pytest.mark.stateful
 def test_a_timeout_found_only_on_path_is_not_used(
     record: session_store.SessionRecord, tools: Tools, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -90,6 +94,7 @@ def test_a_timeout_found_only_on_path_is_not_used(
     assert tools.calls("timeout") == []
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("status", [124, 137, -9], ids=["expired", "killed-after", "kill-signal"])
 def test_every_way_timeout_reports_an_expired_deadline_is_a_timeout(
     record: session_store.SessionRecord, tools: Tools, status: int
@@ -102,6 +107,7 @@ def test_every_way_timeout_reports_an_expired_deadline_is_a_timeout(
     assert "timed out" in result["systemMessage"]
 
 
+@pytest.mark.stateful
 def test_a_timed_out_planning_dry_run_ends_the_run_before_the_model_is_asked(
     record: session_store.SessionRecord, tools: Tools
 ) -> None:
@@ -114,6 +120,7 @@ def test_a_timed_out_planning_dry_run_ends_the_run_before_the_model_is_asked(
     assert [call for call in tools.calls("timeout") if "--environment" in call["argv"]] == []
 
 
+@pytest.mark.stateful
 def test_only_the_op_process_receives_the_token_and_only_allowlisted_variables(
     record: session_store.SessionRecord, tools: Tools, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -138,6 +145,7 @@ def test_only_the_op_process_receives_the_token_and_only_allowlisted_variables(
     assert all(FAKE_TOKEN not in argument for call in tools.calls() for argument in call["argv"])
 
 
+@pytest.mark.stateful
 def test_every_jev_lint_run_reads_paths_literally_whatever_the_caller_environment(
     record: session_store.SessionRecord, tools: Tools, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -150,12 +158,14 @@ def test_every_jev_lint_run_reads_paths_literally_whatever_the_caller_environmen
     assert {run["literal_pathspecs"] for run in runs} == {"1"}
 
 
+@pytest.mark.stateful
 def test_the_token_never_reaches_the_output_even_when_a_tool_prints_it(record: session_store.SessionRecord) -> None:
     result = stop(record)
 
     assert FAKE_TOKEN not in json.dumps(result)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     ("behavior", "reason"),
     [({"exit": 3}, "exited with status 3"), ({"timeout_status": 124}, "timed out")],
@@ -175,6 +185,7 @@ def test_a_failed_review_only_notifies(
     assert reason in result["systemMessage"]
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("output", ["not json", '{"findings": 3}', '{"findings": [], "errors": ["x"]}'])
 def test_an_unreadable_report_only_notifies(record: session_store.SessionRecord, tools: Tools, output: str) -> None:
     tools.raw_report(output)
@@ -185,6 +196,7 @@ def test_an_unreadable_report_only_notifies(record: session_store.SessionRecord,
     assert "jev-lint: skipped · " in result["systemMessage"]
 
 
+@pytest.mark.stateful
 def test_a_prevented_run_is_tried_again_at_the_next_stop(record: session_store.SessionRecord, tools: Tools) -> None:
     tools.behave(exit=3)
     stop(record)
@@ -193,6 +205,7 @@ def test_a_prevented_run_is_tried_again_at_the_next_stop(record: session_store.S
     assert stop(record)["decision"] == "block"
 
 
+@pytest.mark.stateful
 def test_another_session_holding_the_cache_lock_skips_the_run(
     record: session_store.SessionRecord, tools: Tools, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -208,6 +221,7 @@ def test_another_session_holding_the_cache_lock_skips_the_run(
     assert tools.calls("op") == []
 
 
+@pytest.mark.stateful
 def test_the_credentials_come_from_the_two_keychain_items_of_the_current_user(tools: Tools) -> None:
     credentials = model_rules_credentials.load()
 
@@ -218,6 +232,7 @@ def test_the_credentials_come_from_the_two_keychain_items_of_the_current_user(to
     ]
 
 
+@pytest.mark.stateful
 def test_an_environment_id_need_not_be_a_uuid_but_must_be_lowercase_alphanumeric(tools: Tools) -> None:
     tools.keychain(**{"agent-model-rules-op-token": FAKE_TOKEN, "agent-model-rules-op-environment": "NOT-valid"})
 

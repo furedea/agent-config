@@ -58,6 +58,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return root
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "arguments",
     [
@@ -77,6 +78,7 @@ def test_usage(run_cli: CliRunner, arguments: tuple[str, ...]) -> None:
     assert "Usage" in result.stderr
 
 
+@pytest.mark.stateful
 def test_missing_registration_blocks_tools_with_devin_decision(run_in_process: CliRunner, project: Path) -> None:
     payload = {
         "hook_event_name": "PreToolUse",
@@ -91,6 +93,7 @@ def test_missing_registration_blocks_tools_with_devin_decision(run_in_process: C
     assert "Verification" in decision["reason"]
 
 
+@pytest.mark.stateful
 def test_registered_session_allows_tools_via_devin_project_dir(run_in_process: CliRunner, project: Path) -> None:
     store.register(project, "devin", "devin-session")
     payload = {
@@ -104,6 +107,7 @@ def test_registered_session_allows_tools_via_devin_project_dir(run_in_process: C
     assert json.loads(result.stdout) == {}
 
 
+@pytest.mark.stateful
 def test_session_start_registers_the_devin_session(run_in_process: CliRunner, project: Path) -> None:
     payload = {
         "hook_event_name": "SessionStart",
@@ -117,6 +121,7 @@ def test_session_start_registers_the_devin_session(run_in_process: CliRunner, pr
     assert store.session_directory(store.SessionKey(project, "devin", "devin-session")).exists()
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("command,blocked", [("git reset --hard", True), ("git status", False)])
 def test_shell_git_guard(run_in_process: CliRunner, project: Path, command: str, blocked: bool) -> None:
     payload = {"tool_name": "exec", "tool_input": {"command": command}}
@@ -126,6 +131,7 @@ def test_shell_git_guard(run_in_process: CliRunner, project: Path, command: str,
         assert "BLOCKED" in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "mode,payload,blocked_path",
     [
@@ -141,6 +147,7 @@ def test_secret_paths(run_in_process: CliRunner, mode: str, payload: dict, block
         assert "BLOCKED" in result.stderr and blocked_path in result.stderr
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("harness")
 def test_prompt_content_block_uses_devin_decision(run_in_process: CliRunner, project: Path) -> None:
     payload = {"hook_event_name": "UserPromptSubmit", "prompt": "fixture-sensitive-marker"}
@@ -149,6 +156,7 @@ def test_prompt_content_block_uses_devin_decision(run_in_process: CliRunner, pro
     assert json.loads(result.stdout)["decision"] == "block"
 
 
+@pytest.mark.stateful
 @pytest.mark.usefixtures("harness")
 def test_write_content_block_uses_devin_decision(run_in_process: CliRunner, project: Path) -> None:
     payload = {
@@ -211,6 +219,7 @@ def test_conflicting_patch_fields_are_rejected(run_in_process: CliRunner) -> Non
     assert "conflict" in result.stderr.lower()
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("field", ["patch", "command"])
 def test_lint_routes_apply_patch_targets_to_shared_diagnostics(
     run_in_process: CliRunner, tmp_path: Path, executable: StubWriter, field: str

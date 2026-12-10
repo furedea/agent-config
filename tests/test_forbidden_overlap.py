@@ -8,6 +8,8 @@ a forbidden form, or one that stops overlapping because a rule was deleted, chan
 import json
 import sys
 
+import pytest
+
 from tests.rule_overlap import COMMAND_LOOKUP, find_overlaps
 from tests.runtime import REPO_ROOT
 
@@ -90,15 +92,18 @@ def overlap_keys(prefixes: list[tuple[str, ...]], rules: list[dict]) -> set[tupl
     return {(" ".join(item.prefix), item.pattern) for item in find_overlaps(prefixes, rules, wrappers=WRAPPERS)}
 
 
+@pytest.mark.stateful
 def test_the_overlaps_between_allow_prefixes_and_forbidden_rules_are_the_reviewed_ones() -> None:
     found = overlap_keys(ALLOW, FORBIDDEN)
     assert (found - REVIEWED, REVIEWED - found) == (set(), set())
 
 
+@pytest.mark.stateful
 def test_a_widened_allow_prefix_changes_the_overlaps() -> None:
     assert overlap_keys([*ALLOW, ("git",)], FORBIDDEN) != REVIEWED
 
 
+@pytest.mark.stateful
 def test_a_deleted_forbidden_rule_changes_the_overlaps() -> None:
     assert overlap_keys(ALLOW, FORBIDDEN[1:]) != REVIEWED
 

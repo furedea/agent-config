@@ -36,6 +36,7 @@ def test_destructive_operations_are_rejected(arguments: tuple[str, ...]) -> None
     assert git.reason(arguments)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "arguments",
     [
@@ -79,6 +80,7 @@ def test_unique_abbreviations_of_long_options_are_judged_as_the_full_option(argu
     assert git.reason(arguments)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "arguments",
     [
@@ -121,12 +123,14 @@ def test_an_abbreviation_after_an_option_value_is_still_normalized(arguments: tu
     assert git.reason(arguments)
 
 
+@pytest.mark.stateful
 def test_unicode_and_quotes_do_not_shift_command_boundaries() -> None:
     commands = syntax.parse('echo "日本語; unchanged"; git push origin "feature/topic"')
     assert commands[0].arguments == ("echo", "日本語; unchanged")
     assert commands[1].arguments == ("git", "push", "origin", "feature/topic")
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command,inner",
     [
@@ -143,11 +147,13 @@ def test_commands_inside_substitutions_and_clauses_are_exposed(command: str, inn
     assert inner in [parsed.arguments for parsed in syntax.parse(command)]
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("command", ['echo "$(date)"', "echo $((1 + 1))", "echo <(git status)"])
 def test_substituted_words_are_run_time_words(command: str) -> None:
     assert syntax.parse(command)[0].dynamic == (False, True)
 
 
+@pytest.mark.stateful
 def test_quoted_heredocs_are_standard_input() -> None:
     parsed = syntax.parse("python3 - <<'EOF' > out.txt\nprint('$HOME')\nEOF")[0]
     assert parsed.arguments == ("python3", "-")
@@ -155,17 +161,20 @@ def test_quoted_heredocs_are_standard_input() -> None:
     assert parsed.words_text == "python3 -"
 
 
+@pytest.mark.stateful
 def test_a_heredoc_fed_to_a_shell_is_parsed_as_a_script() -> None:
     commands = syntax.parse("bash <<'EOF'\ngit reset --hard\nEOF")
     assert ("git", "reset", "--hard") in [parsed.arguments for parsed in commands]
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("command", ["bash <<EOF\necho $X\nEOF", "echo $'\\x41'"])
 def test_scripts_whose_text_is_computed_still_require_review(command: str) -> None:
     with pytest.raises(syntax.UnsupportedSyntaxError):
         syntax.parse(command)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command,arguments,dynamic",
     [
@@ -186,12 +195,14 @@ def test_run_time_words_are_reported_rather_than_refused(
     assert parsed.program_is_dynamic == dynamic[0]
 
 
+@pytest.mark.stateful
 def test_dynamic_flags_follow_arguments_through_wrappers() -> None:
     innermost = syntax.parse("env CI=1 rg foo *.py")[-1]
     assert innermost.arguments == ("rg", "foo", "*.py")
     assert innermost.dynamic == (False, False, True)
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command,writes",
     [
@@ -209,6 +220,7 @@ def test_output_redirections_are_reported_as_writes(command: str, writes: tuple[
     assert syntax.parse(command)[0].writes == writes
 
 
+@pytest.mark.stateful
 def test_home_directory_expansions_are_resolved_statically(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", "/home/tester")
     command = syntax.parse('cat "$HOME/notes.txt" ~/todo.txt ~ ${HOME}/x')[0]
@@ -222,11 +234,13 @@ def test_home_directory_expansions_are_resolved_statically(monkeypatch: pytest.M
     assert command.raw == 'cat "$HOME/notes.txt" ~/todo.txt ~ ${HOME}/x'
 
 
+@pytest.mark.stateful
 def test_single_quoted_home_text_stays_literal(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", "/home/tester")
     assert syntax.parse("printf '%s' '$HOME' '~'")[0].arguments == ("printf", "%s", "$HOME", "~")
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command",
     ["cat ~tester/x", "cat $HOME_DIR/x", "cat ${HOME:-/tmp}/x", "cat ${#HOME}", "cat ${HOME}/$TARGET"],
@@ -237,10 +251,12 @@ def test_other_expansions_are_not_resolved(command: str) -> None:
     assert "/home/" not in parsed.arguments[1]
 
 
+@pytest.mark.stateful
 def test_literal_wrapper_commands_are_inspected_recursively() -> None:
     assert syntax.parse("bash -lc 'git status'")[-1].arguments == ("git", "status")
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "command,expected",
     [
@@ -268,6 +284,7 @@ def test_process_wrappers_expose_the_command_they_run(command: str, expected: tu
     assert innermost.raw == " ".join(expected)
 
 
+@pytest.mark.stateful
 def test_wrapped_commands_keep_their_redirections_and_depth() -> None:
     innermost = syntax.parse("env CI=1 cargo test > /tmp/blocked")[-1]
     assert innermost.raw == "cargo test > /tmp/blocked"
@@ -275,6 +292,7 @@ def test_wrapped_commands_keep_their_redirections_and_depth() -> None:
     assert innermost.wrapper_depth == 1
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("command", ["command -v rg", "env", "env -i", "xargs"])
 def test_wrapper_lookups_and_bare_invocations_are_not_unwrapped(command: str) -> None:
     commands = syntax.parse(command)
@@ -282,11 +300,13 @@ def test_wrapper_lookups_and_bare_invocations_are_not_unwrapped(command: str) ->
     assert commands[0].wrapper_depth == 0
 
 
+@pytest.mark.stateful
 def test_sudo_with_a_script_shell_is_judged_as_the_shell_it_runs() -> None:
     commands = syntax.parse("sudo sh -c 'git reset --hard'")
     assert commands[-1].arguments == ("git", "reset", "--hard")
 
 
+@pytest.mark.stateful
 def test_unknown_wrapper_options_are_not_silently_skipped() -> None:
     with pytest.raises(syntax.UnsupportedSyntaxError):
         syntax.parse("xargs --unknown-option git add .")
@@ -294,6 +314,7 @@ def test_unknown_wrapper_options_are_not_silently_skipped() -> None:
         syntax.parse("sudo --unknown-option git status")
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("command", ["sudo -D /other git commit", "sudo -R /other git status", "sudo -D/other git x"])
 def test_sudo_directory_changes_need_review_since_they_are_not_tracked(command: str) -> None:
     with pytest.raises(syntax.UnsupportedSyntaxError):

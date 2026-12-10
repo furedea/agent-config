@@ -2,7 +2,10 @@
 
 from pathlib import Path
 
+import pytest
 from tests.runtime import StubWriter, load_script_module
+
+pytestmark = pytest.mark.stateful
 
 execution = load_script_module("agents/hooks/lib/check_execution.py", "check_execution")
 selection = load_script_module("agents/hooks/lib/check_selection.py", "check_selection")

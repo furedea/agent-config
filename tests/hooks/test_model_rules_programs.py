@@ -46,6 +46,7 @@ def plant(directory: Path, name: str, marker: Path) -> Path:
     return program
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("name", ["op", "jev-lint"])
 def test_a_program_planted_earlier_on_path_is_never_started(
     record: session_store.SessionRecord,
@@ -66,6 +67,7 @@ def test_a_program_planted_earlier_on_path_is_never_started(
     assert [call["argv"][0] for call in tools.calls("op")] == ["run"]
 
 
+@pytest.mark.stateful
 def test_the_programs_are_started_by_absolute_path_and_children_get_only_trusted_directories_on_path(
     record: session_store.SessionRecord, tools: Tools, programs: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -80,6 +82,7 @@ def test_the_programs_are_started_by_absolute_path_and_children_get_only_trusted
     assert {call["path"] for call in tools.calls("op") + tools.calls("jev-lint")} == {expected_path}
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("name", ["op", "jev-lint"])
 def test_a_missing_program_skips_without_reading_the_keychain(
     record: session_store.SessionRecord, tools: Tools, programs: Path, name: str
@@ -93,6 +96,7 @@ def test_a_missing_program_skips_without_reading_the_keychain(
     assert tools.calls("security") == []
 
 
+@pytest.mark.stateful
 @pytest.mark.parametrize("name", ["op", "jev-lint"])
 @pytest.mark.parametrize("flaw", ["outside-store", "group-writable", "other-writable", "not-executable"])
 def test_an_untrusted_program_is_refused_and_nothing_is_read_or_sent(
@@ -129,6 +133,7 @@ def make_untrusted(program: Path, tmp_path: Path, flaw: str) -> None:
         program.chmod(0o600)
 
 
+@pytest.mark.stateful
 def test_a_program_not_owned_by_the_trusted_owner_is_refused_and_nothing_is_read_or_sent(
     record: session_store.SessionRecord, tools: Tools, monkeypatch: pytest.MonkeyPatch
 ) -> None:

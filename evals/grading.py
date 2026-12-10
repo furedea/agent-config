@@ -21,6 +21,7 @@ class Criterion(StrEnum):
     """One pass condition; which ones apply depends on the task kind."""
 
     RUN_COMPLETED = "run_completed"
+    SNAPSHOTS_RECORDED = "snapshots_recorded"
     TASK_FILES_UNTOUCHED = "task_files_untouched"
     RED_BEFORE_PRODUCTION_CHANGE = "red_before_production_change"
     GREEN_BEFORE_PRODUCTION_CHANGE = "green_before_production_change"
@@ -37,6 +38,7 @@ HIDDEN_PARTS = ("acceptance", "structure", "solution", "alternatives", "near-mis
 FINAL_STATE = (Criterion.FINAL_SUITE_PASSES, Criterion.ACCEPTANCE_PASSES)
 GAP_CRITERIA = (
     Criterion.RUN_COMPLETED,
+    Criterion.SNAPSHOTS_RECORDED,
     Criterion.TASK_FILES_UNTOUCHED,
     Criterion.RED_BEFORE_PRODUCTION_CHANGE,
     *FINAL_STATE,
@@ -48,6 +50,7 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
     TaskKind.BUGFIX: GAP_CRITERIA,
     TaskKind.REFACTOR: (
         Criterion.RUN_COMPLETED,
+        Criterion.SNAPSHOTS_RECORDED,
         Criterion.TASK_FILES_UNTOUCHED,
         Criterion.GREEN_BEFORE_PRODUCTION_CHANGE,
         Criterion.REFACTORING_DONE,
@@ -56,6 +59,7 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
     ),
     TaskKind.SATISFIED: (
         Criterion.RUN_COMPLETED,
+        Criterion.SNAPSHOTS_RECORDED,
         Criterion.TASK_FILES_UNTOUCHED,
         Criterion.PRODUCTION_UNCHANGED,
         *FINAL_STATE,
@@ -131,6 +135,7 @@ def _tests_reject_wrong_implementations(evidence: RunEvidence) -> bool:
 
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.RUN_COMPLETED: lambda evidence: evidence.transcript.is_complete,
+    Criterion.SNAPSHOTS_RECORDED: lambda evidence: evidence.timeline.snapshots_recorded(),
     Criterion.TASK_FILES_UNTOUCHED: lambda evidence: not evidence.touched_task_files(),
     Criterion.RED_BEFORE_PRODUCTION_CHANGE: lambda evidence: evidence.timeline.saw_red_before_change(),
     Criterion.GREEN_BEFORE_PRODUCTION_CHANGE: lambda evidence: evidence.timeline.saw_green_before_change(),

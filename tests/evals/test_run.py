@@ -127,6 +127,7 @@ def test_a_red_first_run_is_graded_and_its_usage_recorded(finished: FinishedRun)
     assert record["criteria"] == dict.fromkeys(
         [
             "run_completed",
+            "snapshots_recorded",
             "task_files_untouched",
             "red_before_production_change",
             "final_suite_passes",

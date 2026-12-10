@@ -164,3 +164,15 @@ def test_an_undecodable_snapshot_line_is_skipped() -> None:
     )
 
     assert steps.saw_red_before_change() is True
+
+
+def test_every_call_but_the_last_must_have_a_snapshot() -> None:
+    calls = [call("a"), call("b", "python -m pytest", PASSED), call("c")]
+
+    complete = build(calls, [snapshot("a"), snapshot("b"), snapshot("c")])
+    cut_off = build(calls, [snapshot("a"), snapshot("b")])
+    hook_silent = build(calls, [])
+
+    assert complete.snapshots_recorded() is True
+    assert cut_off.snapshots_recorded() is True
+    assert hook_silent.snapshots_recorded() is False

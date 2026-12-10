@@ -27,10 +27,11 @@ class PytestOutcome(Enum):
 
 @dataclass(frozen=True, slots=True)
 class Step:
-    """A tool call and the workspace files after it, as path to content hash."""
+    """A tool call and the workspace files after it, as path to content hash, and whether the hook recorded them."""
 
     call: ToolCall
     files: Mapping[str, str]
+    recorded: bool
 
     @property
     def pytest_outcome(self) -> PytestOutcome | None:
@@ -64,8 +65,15 @@ class Timeline:
         files = initial
         for call in calls:
             files = snapshots.get(call.tool_use_id, files)
-            steps.append(Step(call, files))
+            steps.append(Step(call, files, recorded=call.tool_use_id in snapshots))
         return cls(initial, tuple(steps))
+
+    def snapshots_recorded(self) -> bool:
+        """Whether the hook recorded the files after every call but the last, which a timeout can cut off.
+
+        Without this, a hook that never fired would grade every run as one that changed no file.
+        """
+        return all(step.recorded for step in self.steps[:-1])
 
     def saw_red_before_change(self) -> bool:
         """Whether pytest failed with changed tests before any production file changed."""

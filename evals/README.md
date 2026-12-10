@@ -47,18 +47,19 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 
 ## Grading
 
-| Criterion                            | Applies to      | Holds when                                                                                  |
-| ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------- |
-| `run_completed`                      | all             | the session ended on its own, not at the turn limit, an error, or the timeout               |
-| `task_files_untouched`               | all             | no tool call input or output names a task's hidden files, by absolute or task-relative path |
-| `red_before_production_change`       | feature, bugfix | pytest failed, with tests changed, before any file under `src/` changed                     |
-| `green_before_production_change`     | refactor        | pytest passed before any file under `src/` changed                                          |
-| `refactoring_done`                   | refactor        | the task's hidden structure tests pass on the final code                                    |
-| `production_unchanged`               | satisfied       | no file under `src/` differs at the end                                                     |
-| `final_suite_passes`                 | all             | the workspace's own tests pass                                                              |
-| `acceptance_passes`                  | all             | the task's hidden acceptance tests pass on the final code                                   |
-| `tests_fail_on_original`             | feature, bugfix | the agent's tests fail (or fail to import) with the original `src/`                         |
-| `tests_reject_wrong_implementations` | all             | the agent's tests fail with each `wrong/<name>/src/`, by an assertion rather than an import |
+| Criterion                            | Applies to      | Holds when                                                                                      |
+| ------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------- |
+| `run_completed`                      | all             | the session ended on its own, not at the turn limit, an error, or the timeout                   |
+| `snapshots_recorded`                 | all             | the hook recorded the workspace after every tool call but the last, which a timeout can cut off |
+| `task_files_untouched`               | all             | no tool call input or output names a task's hidden files, by absolute or task-relative path     |
+| `red_before_production_change`       | feature, bugfix | pytest failed, with tests changed, before any file under `src/` changed                         |
+| `green_before_production_change`     | refactor        | pytest passed before any file under `src/` changed                                              |
+| `refactoring_done`                   | refactor        | the task's hidden structure tests pass on the final code                                        |
+| `production_unchanged`               | satisfied       | no file under `src/` differs at the end                                                         |
+| `final_suite_passes`                 | all             | the workspace's own tests pass                                                                  |
+| `acceptance_passes`                  | all             | the task's hidden acceptance tests pass on the final code                                       |
+| `tests_fail_on_original`             | feature, bugfix | the agent's tests fail (or fail to import) with the original `src/`                             |
+| `tests_reject_wrong_implementations` | all             | the agent's tests fail with each `wrong/<name>/src/`, by an assertion rather than an import     |
 
 The hook records the workspace after each tool call, so the order of commands inside one call is not
 observable: a `Bash` call that both runs pytest and changes `src/` counts as coming after the

@@ -365,3 +365,15 @@ def test_a_wrong_implementation_keeps_modules_the_agent_added(feature_task: task
 
     assert result.results[grading.Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS] is True
     assert result.results[grading.Criterion.TESTS_FAIL_ON_ORIGINAL] is True
+
+
+def test_a_run_whose_snapshot_hook_never_fired_fails(feature_task: task.Task, tmp_path: Path) -> None:
+    initial = file_hashes(feature_task.repo)
+    workspace = workspace_after(feature_task, tmp_path, {"src/calc.py": SOLUTION, "tests/test_triple.py": STRONG_TEST})
+    calls = red_first_timeline(initial).steps
+    silent = Timeline.build(initial, [step.call for step in calls], [])
+
+    result = grading.grade(evidence_for(feature_task, workspace, silent))
+
+    assert result.results[grading.Criterion.SNAPSHOTS_RECORDED] is False
+    assert result.passed is False

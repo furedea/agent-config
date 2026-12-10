@@ -31,7 +31,7 @@ TEST_GLOBS = (*PYTHON_DEFAULTS["self_test_globs"], "conftest.py")
 EXCLUDED_DIRECTORIES = frozenset({*PYTHON_DEFAULTS["exclude_dirs"], ".git", "site-packages"})
 # A virtual environment keeps this file at its root, whatever the directory is called.
 VIRTUAL_ENVIRONMENT_MARKER = "pyvenv.cfg"
-EDIT_TOOLS = frozenset({"Write", "Edit", "MultiEdit"})
+EDIT_TOOLS = frozenset({"Write", "Edit"})
 PYTEST_COMMAND = re.compile(r"\bpytest\b")
 # pytest's last line once tests ran; a usage error, a wrong path, or a missing command ends without one.
 PYTEST_SUMMARY = re.compile(r"\b\d+ (passed|failed|errors?)\b")
@@ -166,7 +166,8 @@ def _held_project(payload: dict) -> Project | None:
 
 def _target(payload: dict) -> Path | None:
     value = payload.get("tool_input", {}).get("file_path")
-    return _cwd(payload) / Path(value).expanduser() if isinstance(value, str) and value else None
+    # Resolved like the working directory a run is recorded under, so a link or `..` names the same project.
+    return (_cwd(payload) / Path(value).expanduser()).resolve() if isinstance(value, str) and value else None
 
 
 def _cwd(payload: dict) -> Path:

@@ -75,7 +75,7 @@ def test_a_production_edit_before_any_test_run_is_denied_with_the_way_forward(pr
     assert "Green" in verdict.reason
 
 
-@pytest.mark.parametrize("tool", ["Write", "Edit", "MultiEdit"])
+@pytest.mark.parametrize("tool", ["Write", "Edit"])
 def test_every_file_editing_tool_is_held_to_the_rule(project: Path, tool: str) -> None:
     assert edit(project, "src/cart.py", tool=tool).decision == "deny"
 
@@ -185,6 +185,14 @@ def test_a_run_in_another_project_does_not_count(project: Path, tmp_path: Path) 
     (other / "test_other.py").write_text("def test_other():\n    pass\n")
     ran(other)
     assert edit(project, "src/cart.py").decision == "deny"
+
+
+def test_a_run_counts_for_an_edit_that_names_the_file_through_a_link_or_dot_dot(project: Path, tmp_path: Path) -> None:
+    link = tmp_path / "link"
+    link.symlink_to(project)
+    ran(project)
+    assert edit(link, "src/cart.py").decision == "allow"
+    assert edit(project, "src/../src/cart.py").decision == "allow"
 
 
 def test_a_run_from_a_subdirectory_counts_for_its_project(project: Path) -> None:

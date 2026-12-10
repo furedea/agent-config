@@ -53,6 +53,9 @@ at most twice per session.
     in a large repository the agent has to choose the related tests to keep that run short.
 - Bad, because production code edited through Bash (`sed -i`, a redirection) is not held, and a test runner other
     than pytest (`just test`, `make test`) does not count as a run.
+- Bad, because the recorder reads only the Bash call's command line, output, and working directory: a command that
+    names pytest and prints a summary counts as a run, a `cd` inside the command records the session's directory
+    instead, and tests changed later in the same call count as seen. The guard nudges the order; it does not prove it.
 - Bad, because a run that passed after a test change is accepted, so a new test that does not fail still reaches the
     implementation; whether it should fail is the agent's judgment.
 

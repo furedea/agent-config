@@ -150,6 +150,16 @@ def test_tests_inside_an_excluded_directory_do_not_count(project: Path) -> None:
     assert edit(project, "src/cart.py").decision == "allow"
 
 
+@pytest.mark.parametrize("environment", ["venv", "env", ".nox/py315"])
+def test_tests_inside_a_virtual_environment_do_not_count(project: Path, environment: str) -> None:
+    ran(project)
+    packages = project / environment / "lib/python3.15/site-packages/somepackage"
+    packages.mkdir(parents=True)
+    (project / environment / "pyvenv.cfg").write_text("home = /usr/bin\n")
+    (packages / "test_vendored.py").write_text("def test_vendored():\n    pass\n")
+    assert edit(project, "src/cart.py").decision == "allow"
+
+
 @pytest.mark.parametrize(
     "command,output",
     [

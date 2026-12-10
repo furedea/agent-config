@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from enum import StrEnum
@@ -27,7 +28,9 @@ from hook_decision import Verdict
 
 PYTHON_DEFAULTS = json.loads((ROOT / "rules/related_test_defaults.json").read_text())["python"]
 TEST_GLOBS = (*PYTHON_DEFAULTS["self_test_globs"], "conftest.py")
-EXCLUDED_DIRECTORIES = frozenset({*PYTHON_DEFAULTS["exclude_dirs"], ".git"})
+EXCLUDED_DIRECTORIES = frozenset({*PYTHON_DEFAULTS["exclude_dirs"], ".git", "site-packages"})
+# A virtual environment keeps this file at its root, whatever the directory is called.
+VIRTUAL_ENVIRONMENT_MARKER = "pyvenv.cfg"
 EDIT_TOOLS = frozenset({"Write", "Edit", "MultiEdit"})
 PYTEST_COMMAND = re.compile(r"\bpytest\b")
 # pytest's last line once tests ran; a usage error, a wrong path, or a missing command ends without one.
@@ -69,7 +72,7 @@ class Project:
     def _test_files(self) -> list[Path]:
         files = []
         for directory, subdirectories, names in os.walk(self.root):
-            subdirectories[:] = [name for name in subdirectories if name not in EXCLUDED_DIRECTORIES]
+            subdirectories[:] = [name for name in subdirectories if not _is_excluded(Path(directory, name))]
             files.extend(Path(directory, name) for name in names if is_test_file(name))
         return files
 
@@ -125,10 +128,15 @@ def record(payload: dict) -> None:
     state = _state_file(payload)
     seen = _seen_tests(state) | {str(project.root): project.tests()}
     state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    temporary = state.with_suffix(".tmp")
-    temporary.write_text(json.dumps(seen))
-    temporary.replace(state)
+    # A unique name per writer, so two Bash calls that finish together never move each other's file.
+    with tempfile.NamedTemporaryFile("w", dir=state.parent, suffix=".tmp", delete=False) as temporary:
+        temporary.write(json.dumps(seen))
+    Path(temporary.name).replace(state)
     _prune(state.parent)
+
+
+def _is_excluded(directory: Path) -> bool:
+    return directory.name in EXCLUDED_DIRECTORIES or (directory / VIRTUAL_ENVIRONMENT_MARKER).exists()
 
 
 def _command(arguments: list[str]) -> Command | None:
@@ -191,8 +199,16 @@ def _seen_tests(state: Path) -> dict[str, str]:
 def _prune(directory: Path) -> None:
     cutoff = time.time() - RETENTION_SECONDS
     for path in directory.glob("*.json"):
-        if path.stat().st_mtime < cutoff:
+        if _modified(path) < cutoff:
             path.unlink(missing_ok=True)
+
+
+def _modified(path: Path) -> float:
+    """When the file last changed; another session's prune may have removed it, which counts as now."""
+    try:
+        return path.stat().st_mtime
+    except FileNotFoundError:
+        return time.time()
 
 
 if __name__ == "__main__":

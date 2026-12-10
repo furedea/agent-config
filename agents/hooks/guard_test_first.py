@@ -1,0 +1,176 @@
+#!/usr/bin/env -S python3 -IB
+"""Hold a production edit until a test run has seen the current tests.
+
+TSDD wants a new test seen failing (Red) before the code that makes it pass, and a passing suite (Green) before a
+refactoring. Either way some run must have seen the tests as they are now, so a Write or Edit of a Python module in a
+project with tests is denied when this session has not run pytest there since the tests last changed. Which outcome
+the run had is the agent's to read. `record` runs after each Bash call and remembers, per session and project, the
+tests a pytest run saw, by their content; `pre` runs before an edit. Production code edited through Bash is not held.
+"""
+
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "lib"))
+
+import hook_decision
+from hook_decision import Verdict
+
+PYTHON_DEFAULTS = json.loads((ROOT / "rules/related_test_defaults.json").read_text())["python"]
+TEST_GLOBS = (*PYTHON_DEFAULTS["self_test_globs"], "conftest.py")
+EXCLUDED_DIRECTORIES = frozenset({*PYTHON_DEFAULTS["exclude_dirs"], ".git"})
+EDIT_TOOLS = frozenset({"Write", "Edit", "MultiEdit"})
+PYTEST_COMMAND = re.compile(r"\bpytest\b")
+# pytest's last line once tests ran; a usage error, a wrong path, or a missing command ends without one.
+PYTEST_SUMMARY = re.compile(r"\b\d+ (passed|failed|errors?)\b")
+RETENTION_SECONDS = 7 * 24 * 60 * 60
+
+NO_RUN = "Run the tests before changing production code: no pytest run in this session has seen the current tests."
+TESTS_CHANGED = "Run the tests before changing production code: the tests changed after the last pytest run."
+WAY_FORWARD = (
+    " After writing a new test, run it and see it fail for the expected reason (Red) before implementing;"
+    " before a refactoring, run the suite and see it pass (Green). Running only the related tests is enough,"
+    " for example `python -m pytest tests/test_module.py`."
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Project:
+    """A Git working tree whose Python tests decide whether its production code may change."""
+
+    root: Path
+
+    @classmethod
+    def containing(cls, path: Path) -> Project | None:
+        """The nearest enclosing directory with a `.git` entry, or None outside any repository."""
+        return next((cls(directory) for directory in (path, *path.parents) if (directory / ".git").exists()), None)
+
+    def tests(self) -> str:
+        """A digest of every test file's path and content; empty when the project has none."""
+        digest = hashlib.sha256()
+        found = False
+        for path in sorted(self._test_files()):
+            found = True
+            digest.update(str(path.relative_to(self.root)).encode() + b"\0")
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+        return digest.hexdigest() if found else ""
+
+    def _test_files(self) -> list[Path]:
+        files = []
+        for directory, subdirectories, names in os.walk(self.root):
+            subdirectories[:] = [name for name in subdirectories if name not in EXCLUDED_DIRECTORIES]
+            files.extend(Path(directory, name) for name in names if is_test_file(name))
+        return files
+
+
+def main(arguments: list[str]) -> int:
+    """`pre` answers a PreToolUse payload from stdin; `record` remembers a PostToolUse Bash payload."""
+    command = arguments[0] if len(arguments) == 1 else ""
+    if command not in {"pre", "record"}:
+        print("usage: guard_test_first.py <pre|record>", file=sys.stderr)
+        return 2
+    payload = json.loads(sys.stdin.read() or "{}")
+    if command == "record":
+        record(payload)
+        return 0
+    return hook_decision.emit(decide(payload))
+
+
+def decide(payload: dict) -> Verdict:
+    """Deny an edit of a Python module in a project with tests unless a pytest run has seen its current tests."""
+    project = _held_project(payload)
+    tests = project.tests() if project is not None else ""
+    if project is None or not tests:
+        return hook_decision.ALLOW
+    seen = _seen_tests(_state_file(payload)).get(str(project.root))
+    if seen == tests:
+        return hook_decision.ALLOW
+    return hook_decision.deny((NO_RUN if seen is None else TESTS_CHANGED) + WAY_FORWARD, "test run before change")
+
+
+def record(payload: dict) -> None:
+    """Remember the tests a pytest run that reported results saw, for the session and the project it ran in."""
+    command = payload.get("tool_input", {}).get("command", "")
+    if payload.get("tool_name") != "Bash" or not PYTEST_COMMAND.search(str(command)):
+        return
+    if not PYTEST_SUMMARY.search(_output(payload)):
+        return
+    project = Project.containing(_cwd(payload))
+    if project is None:
+        return
+    state = _state_file(payload)
+    seen = _seen_tests(state) | {str(project.root): project.tests()}
+    state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    temporary = state.with_suffix(".tmp")
+    temporary.write_text(json.dumps(seen))
+    temporary.replace(state)
+    _prune(state.parent)
+
+
+def is_test_file(name: str) -> bool:
+    """Whether a file name is one pytest collects or configures tests from."""
+    return any(fnmatch.fnmatch(name, pattern) for pattern in TEST_GLOBS)
+
+
+def is_production_file(name: str) -> bool:
+    """Whether a file name holds Python code other than tests."""
+    return name.endswith(".py") and not is_test_file(name)
+
+
+def _held_project(payload: dict) -> Project | None:
+    """The project of the production file an edit tool targets; None for any other call."""
+    target = _target(payload)
+    if payload.get("tool_name") not in EDIT_TOOLS or target is None or not is_production_file(target.name):
+        return None
+    return Project.containing(target.parent)
+
+
+def _target(payload: dict) -> Path | None:
+    value = payload.get("tool_input", {}).get("file_path")
+    return _cwd(payload) / Path(value).expanduser() if isinstance(value, str) and value else None
+
+
+def _cwd(payload: dict) -> Path:
+    value = payload.get("cwd")
+    return Path(value).resolve() if isinstance(value, str) and value else Path.cwd()
+
+
+def _output(payload: dict) -> str:
+    """The text a Bash call printed: `tool_response` after a zero exit status, `error` after any other."""
+    response = payload.get("tool_response")
+    parts = [response.get(key) for key in ("stdout", "stderr")] if isinstance(response, dict) else [response]
+    parts.append(payload.get("error"))
+    return "\n".join(part for part in parts if isinstance(part, str))
+
+
+def _state_file(payload: dict) -> Path:
+    base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    session = hashlib.sha256(str(payload.get("session_id", "")).encode()).hexdigest()[:32]
+    return base / "agent-harness/test-first" / f"{session}.json"
+
+
+def _seen_tests(state: Path) -> dict[str, str]:
+    try:
+        value = json.loads(state.read_text())
+    except OSError, ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _prune(directory: Path) -> None:
+    cutoff = time.time() - RETENTION_SECONDS
+    for path in directory.glob("*.json"):
+        if path.stat().st_mtime < cutoff:
+            path.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

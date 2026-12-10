@@ -98,14 +98,18 @@ def test_the_overlaps_between_allow_prefixes_and_forbidden_rules_are_the_reviewe
     assert (found - REVIEWED, REVIEWED - found) == (set(), set())
 
 
-@pytest.mark.stateful
+# Overlaps are found for each prefix and each rule on its own, so the two checks below compute only the part that
+# changes instead of the whole set again.
 def test_a_widened_allow_prefix_changes_the_overlaps() -> None:
-    assert overlap_keys([*ALLOW, ("git",)], FORBIDDEN) != REVIEWED
+    assert not overlap_keys([("git",)], FORBIDDEN) <= REVIEWED
 
 
 @pytest.mark.stateful
 def test_a_deleted_forbidden_rule_changes_the_overlaps() -> None:
-    assert overlap_keys(ALLOW, FORBIDDEN[1:]) != REVIEWED
+    deleted = next(index for index, rule in enumerate(FORBIDDEN) if rule["patterns"] == [FIND])
+    lost = {pattern for _, pattern in overlap_keys(ALLOW, [FORBIDDEN[deleted]])}
+    remaining = {pattern for rule in FORBIDDEN[:deleted] + FORBIDDEN[deleted + 1 :] for pattern in rule["patterns"]}
+    assert lost - remaining
 
 
 def test_an_allowed_wrapper_overlaps_the_scoped_rule_of_the_command_it_runs() -> None:

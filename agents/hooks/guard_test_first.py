@@ -70,7 +70,7 @@ class Project:
         for path in sorted(self._test_files()):
             found = True
             digest.update(str(path.relative_to(self.root)).encode() + b"\0")
-            digest.update(hashlib.sha256(path.read_bytes()).digest())
+            digest.update(_content_digest(path))
         return digest.hexdigest() if found else ""
 
     def _test_files(self) -> list[Path]:
@@ -128,6 +128,14 @@ def record(payload: dict) -> None:
 
 def _is_excluded(directory: Path) -> bool:
     return directory.name in EXCLUDED_DIRECTORIES or (directory / VIRTUAL_ENVIRONMENT_MARKER).exists()
+
+
+def _content_digest(path: Path) -> bytes:
+    """The digest of a file's content; a dangling link or unreadable file is empty, so it never fails the guard."""
+    try:
+        return hashlib.sha256(path.read_bytes()).digest()
+    except OSError:
+        return b""
 
 
 def _ran_pytest(payload: dict) -> bool:

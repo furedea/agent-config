@@ -143,6 +143,13 @@ def test_a_file_outside_any_git_project_is_not_held(tmp_path: Path, monkeypatch:
     assert edit(tmp_path / "loose", "script.py").decision == "allow"
 
 
+def test_a_test_file_that_cannot_be_read_does_not_block_the_project(project: Path) -> None:
+    (project / "tests/test_gone.py").symlink_to(project / "tests/missing.py")
+    assert edit(project, "src/cart.py").decision == "deny"
+    ran(project)
+    assert edit(project, "src/cart.py").decision == "allow"
+
+
 def test_tests_inside_an_excluded_directory_do_not_count(project: Path) -> None:
     ran(project)
     (project / ".venv/lib").mkdir(parents=True)

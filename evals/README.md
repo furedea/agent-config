@@ -20,6 +20,9 @@ uv run --frozen python -m evals.report /tmp/tsdd-eval/results.jsonl
     each selected task. The first line printed is the number of runs that will start.
 - `--skill DIR` installs another version of the skill (default `agents/skills/tsdd`); `--no-skill`
     installs none, for an ablation arm.
+- `--test-first-guard` runs [`guard_test_first.py`](../agents/hooks/guard_test_first.py) in the child, as a
+    PreToolUse hook on Write and Edit and a recorder after each Bash call, with its state in the run
+    directory; each record lists the guards it ran with under `guards`.
 - `--output` must be outside this checkout.
 - `--model` and `--effort` default to the model, pinned to a version, and the effort level of
     `agents/claude/settings.json`; the baseline below uses `--model claude-sonnet-5-5`. Each record
@@ -63,7 +66,8 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 
 The hook records the workspace after each tool call, so the order of commands inside one call is not
 observable: a `Bash` call that both runs pytest and changes `src/` counts as coming after the
-change. The child runs as the same user as the runner, so it could read a task's hidden tests or
+change. A call that never ran, because Claude Code rejected its input (`<tool_use_error>`) or a
+PreToolUse hook refused it, needs no snapshot. The child runs as the same user as the runner, so it could read a task's hidden tests or
 solution; `task_files_untouched` detects that rather than preventing it, and the runner refuses an
 `--output` inside this checkout, where relative paths would hide it. The acceptance tests run on the
 final `src/` alone, under the fixture's `pytest.ini`, so a configuration or conftest file the agent
@@ -71,7 +75,7 @@ added cannot skip them. Every pytest run of agent code gets the same environment
 session, without the GitHub tokens and SSH access above.
 
 A run passes when every criterion of its task kind holds. Accuracy is the fraction of runs that
-pass. The report adds the mean, sample standard deviation, and range of turns, input tokens
+pass. The report adds the mean, median, sample standard deviation, and range of turns, input tokens
 (including cached input), output tokens, wall time, and the estimated list-price cost, and counts
 the runs that loaded a skill through the `Skill` tool; each record lists those skills. Loading the
 skill is not a criterion: an agent may follow TSDD from the global instructions alone.
@@ -105,6 +109,37 @@ Haiku was not run.
     times. This is a correlation over different tasks, not a controlled comparison.
 - One run moves val accuracy by 1/24, about 4 percentage points; the adoption floor of
     0.9 × A* on val is 0.9 × 0.292 = 0.263, i.e. at least 7 of 24 val runs.
+
+## Phase 2: raising accuracy
+
+Diagnosed on the train transcripts of A* only; each candidate was accepted on val. Measured on
+2026-12-10 (UTC) with Claude Code 2.1.337, `--model claude-sonnet-5-5 --effort medium`,
+`--max-turns 60`, 3 runs per task with the repetitions interleaved. The control reruns val without
+the guard on the same commit, because the skill gained the pure-test rule after A*; the control and
+candidate 1 ran at the same time.
+
+| arm                          | val passed | per repetition | median turns (range) | median input tokens | median output tokens | median time |  cost | records                                                                |
+| ---------------------------- | ---------: | -------------- | -------------------- | ------------------: | -------------------: | ----------: | ----: | ---------------------------------------------------------------------- |
+| A* (skill as of `642acf3`)   |       7/24 | 3, 2, 2        | 6.5 (3–8)            |              57,090 |                1,655 |      12.8 s | $1.44 | [a_star](tsdd/results/a_star_claude_sonnet_5_5_train_val.jsonl)        |
+| control (no guard)           |       8/24 | 3, 3, 2        | 7.0 (3–10)           |              57,918 |                1,430 |      13.0 s | $1.43 | [candidate_0](tsdd/results/candidate_0_control_val.jsonl)              |
+| 1: test-first guard          |      13/24 | 6, 3, 4        | 7.5 (4–10)           |              72,799 |                1,714 |      15.1 s | $1.65 | [candidate_1](tsdd/results/candidate_1_test_first_guard_val.jsonl)     |
+| 2: guard + `tsdd` skill text |      19/24 | 6, 7, 6        | 7.0 (4–10)           |              88,895 |                1,594 |      14.4 s | $1.83 | [candidate_2](tsdd/results/candidate_2_guard_and_skill_text_val.jsonl) |
+
+- Candidate 1 is the guard of
+    [ADR-0043](../docs/adr/0043_hold_production_edits_until_a_test_run_has_seen_the_current_tests.md). It denied one
+    edit in 10 of 24 runs. Red failures fell from 9 to 4; in the two of those inspected, one Bash call
+    wrote the test, ran pytest, and wrote the code, which neither the guard nor the grader can order.
+- Candidate 2 widens the skill description to features, bug fixes, refactorings, and requests the
+    code may already satisfy, and adds "Before the first production edit": a test per requirement that
+    a plausible wrong implementation would fail, characterization tests and Green before a refactoring,
+    and a pinning test for a request already satisfied. Runs that loaded the skill rose from 10 to 21
+    of 24; tests that let a wrong implementation pass fell from 9 to 4 runs.
+- Both candidates were adopted: val rose well above A*, and median turns stayed within half a turn.
+    Input tokens rose by about half, mostly from loading the skill.
+- Two grading bugs surfaced and were fixed test-first: a call refused by a PreToolUse hook, and an
+    Edit rejected by Claude Code's input check, each failed `snapshots_recorded` although nothing ran.
+    Regrading every A* and candidate record changed no verdict except that one guarded run (still a
+    failure for another criterion); the candidate records above are regraded.
 
 ## Tasks
 

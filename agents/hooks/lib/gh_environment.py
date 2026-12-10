@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 import gh_repository
@@ -108,24 +109,34 @@ def _is_plain_less_environment() -> bool:
 
 
 def _override_problem() -> str:
-    """Why the environment may run code in place of the checked shell, git, or ssh, or an empty string.
-
-    GIT_SSH_COMMAND may be only plain ssh or the sandbox runtime's own value, whose ssh PATH finds and the
-    stand-in check covers; any option could name another program, such as a ProxyCommand.
-    """
-    if any(os.environ.get(name) for name in STARTUP_FILE_VARIABLES):
-        return "the environment names a startup file the shell sources first, which may redefine gh or git"
-    # bash runs an inherited function by name, or as command_not_found_handle for any missing program.
-    if any(key.startswith("BASH_FUNC_") for key in os.environ):
-        return "the environment carries shell functions bash may run on this line"
-    ssh_command = os.environ.get("GIT_SSH_COMMAND", "ssh")
-    if any(os.environ.get(name) for name in GIT_OVERRIDE_VARIABLES) or ssh_command not in {"ssh", SANDBOX_SSH_COMMAND}:
-        return "the environment tells git to run another program than the checked ssh"
+    """Why the environment may run code in place of the checked shell, git, or ssh, or an empty string."""
+    if problem := variable_override_problem(os.environ):
+        return problem
     if problem := _gh_config_problem():
         return problem
     transports = git_output("config", "--get-regexp", TRANSPORT_SETTINGS)
     if transports is None or transports.strip():
         return "git configuration rewrites URLs or names a transport program git may run"
+    return ""
+
+
+def variable_override_problem(environment: Mapping[str, str]) -> str:
+    """Why the variables may make the shell, git, or ssh run other code, or an empty string.
+
+    GIT_SSH_COMMAND may be only plain ssh or the sandbox runtime's own value, whose ssh PATH finds and the
+    stand-in check covers; any option could name another program, such as a ProxyCommand.
+    """
+    if any(environment.get(name) for name in STARTUP_FILE_VARIABLES):
+        return "the environment names a startup file the shell sources first, which may redefine gh or git"
+    # bash runs an inherited function by name, or as command_not_found_handle for any missing program.
+    if any(key.startswith("BASH_FUNC_") for key in environment):
+        return "the environment carries shell functions bash may run on this line"
+    ssh_command = environment.get("GIT_SSH_COMMAND", "ssh")
+    if any(environment.get(name) for name in GIT_OVERRIDE_VARIABLES) or ssh_command not in {
+        "ssh",
+        SANDBOX_SSH_COMMAND,
+    }:
+        return "the environment tells git to run another program than the checked ssh"
     return ""
 
 
@@ -208,9 +219,9 @@ def clone_may_run_code() -> bool:
     helpers = _git_settings(CREDENTIAL_HELPERS)
     if settings is None or helpers is None:
         return True
-    if not all(_is_trusted_helper(value) for _, value in helpers):
+    if not all(is_trusted_helper(value) for _, value in helpers):
         return True
-    return not all(_is_installed_checkout_program(f"{key} {value}") for key, value in settings)
+    return not all(is_installed_checkout_program(f"{key} {value}") for key, value in settings)
 
 
 def _git_settings(pattern: str) -> list[tuple[str, str]] | None:
@@ -224,7 +235,7 @@ def _git_settings(pattern: str) -> list[tuple[str, str]] | None:
     return [(key, value) for key, _, value in records]
 
 
-def _is_trusted_helper(value: str) -> bool:
+def is_trusted_helper(value: str) -> bool:
     """Whether a credential helper runs only a locked helper program with no arguments the shell could read.
 
     git runs a helper through the shell, so a `!` snippet, shell syntax, or a program such as sh with
@@ -255,7 +266,7 @@ def _is_trusted_helper(value: str) -> bool:
     return is_system_program(next((str(path) for path in bundled if path.exists()), f"git-credential-{program}"))
 
 
-def _is_installed_checkout_program(setting: str) -> bool:
+def is_installed_checkout_program(setting: str) -> bool:
     """Whether a checkout setting runs nothing, or is git-lfs's own filter, installed outside the agent roots."""
     if BOOLEAN_FSMONITOR.fullmatch(setting):
         return True

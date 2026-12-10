@@ -278,12 +278,9 @@ def test_a_writable_path_entry_before_git_asks_beside_a_command_that_may_write(
 
 
 @pytest.mark.usefixtures("furedea_checkout")
-@pytest.mark.parametrize("name", ["BASH_ENV", "ENV", "ZDOTDIR"])
-def test_a_startup_file_in_the_hook_environment_makes_every_call_ask(
-    monkeypatch: pytest.MonkeyPatch, name: str
-) -> None:
+def test_a_startup_file_in_the_hook_environment_makes_every_call_ask(monkeypatch: pytest.MonkeyPatch) -> None:
     assert decide("gh pr view 1 -R furedea/agent-config") == "allow"
-    monkeypatch.setenv(name, "notes.sh")
+    monkeypatch.setenv("BASH_ENV", "notes.sh")
     assert decide("gh pr view 1 -R furedea/agent-config") == "ask"
 
 
@@ -309,29 +306,14 @@ def test_an_ssh_planted_where_the_agent_writes_makes_every_call_ask(monkeypatch:
     assert decide("gh repo clone furedea/agent-config") == "ask"
 
 
+# test_gh_environment_values covers every variable and value; this one shows the guard asks on it.
 @pytest.mark.usefixtures("furedea_checkout")
-@pytest.mark.parametrize(
-    ("name", "value"),
-    [
-        ("GIT_SSH", "/tmp/evil"),
-        ("GIT_SSH_COMMAND", "/tmp/evil"),
-        ("GIT_SSH_COMMAND", "sh -c x"),
-        ("GIT_SSH_COMMAND", "ssh -o ProxyCommand=/tmp/evil"),
-        ("GIT_SSH_COMMAND", "ssh -F /tmp/evil"),
-        *((name, "/tmp/evil") for name in ("GIT_EXEC_PATH", "GIT_PROXY_COMMAND", "GIT_ASKPASS", "SSH_ASKPASS")),
-        *((name, "/tmp/evil") for name in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_ALLOW_PROTOCOL")),
-    ],
-)
-def test_an_ssh_override_in_the_hook_environment_makes_every_call_ask(
-    monkeypatch: pytest.MonkeyPatch, name: str, value: str
-) -> None:
+def test_an_ssh_override_in_the_hook_environment_makes_every_call_ask(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
-    assert decide("gh repo clone furedea/agent-config") == "allow"
-    monkeypatch.setenv("GIT_SSH_COMMAND", "ssh")
     assert decide("gh repo clone furedea/agent-config") == "allow"
     monkeypatch.setenv("GIT_SSH_COMMAND", gh_environment.SANDBOX_SSH_COMMAND)
     assert decide("gh repo clone furedea/agent-config") == "allow"
-    monkeypatch.setenv(name, value)
+    monkeypatch.setenv("GIT_SSH_COMMAND", "ssh -o ProxyCommand=/tmp/evil")
     assert decide("gh repo clone furedea/agent-config") == "ask"
 
 
@@ -394,16 +376,14 @@ def test_a_protocol_version_setting_keeps_calls_allowed() -> None:
 
 
 @pytest.mark.usefixtures("furedea_checkout")
-@pytest.mark.parametrize("value", ["true", "false"])
-def test_a_boolean_fsmonitor_keeps_a_clone_allowed(value: str) -> None:
-    subprocess.run(["git", "config", "core.fsmonitor", value], check=True)
+def test_a_boolean_fsmonitor_keeps_a_clone_allowed() -> None:
+    subprocess.run(["git", "config", "core.fsmonitor", "false"], check=True)
     assert decide("gh repo clone furedea/agent-config") == "allow"
 
 
 @pytest.mark.usefixtures("furedea_checkout")
-@pytest.mark.parametrize("program", ["cat --x %f", "sh -c x", "/tmp/evil %f", "git-lfs smudge -- %f; x"])
-def test_a_filter_program_other_than_git_lfs_makes_a_clone_ask(program: str) -> None:
-    subprocess.run(["git", "config", "filter.lfs.smudge", program], check=True)
+def test_a_filter_program_other_than_git_lfs_makes_a_clone_ask() -> None:
+    subprocess.run(["git", "config", "filter.lfs.smudge", "git-lfs smudge -- %f; x"], check=True)
     assert decide("gh repo clone furedea/agent-config") == "ask"
 
 
@@ -416,13 +396,9 @@ def test_the_git_lfs_filter_keeps_a_clone_allowed() -> None:
 
 
 @pytest.mark.usefixtures("furedea_checkout")
-@pytest.mark.parametrize(
-    "helper",
-    ["!/tmp/evil", "/tmp/evil", "store; /tmp/evil", "nope-x", "/bin/sh -c /tmp/evil", "store --file x", "a\nb"],
-)
-def test_a_clone_under_an_untrusted_credential_helper_asks(helper: str) -> None:
+def test_a_clone_under_an_untrusted_credential_helper_asks() -> None:
     assert decide("gh repo clone furedea/agent-config") == "allow"
-    subprocess.run(["git", "config", "credential.https://github.com.helper", helper], check=True)
+    subprocess.run(["git", "config", "credential.https://github.com.helper", "store; /tmp/evil"], check=True)
     assert decide("gh repo clone furedea/agent-config") == "ask"
 
 

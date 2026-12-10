@@ -7,6 +7,11 @@ from typing import Any, Self
 
 SUCCESS = "success"
 ERROR_RESULT = "error_result"
+SKILL_TOOL = "Skill"
+# Event and content-block types of the stream-json protocol.
+TOOL_USE = ("assistant", "tool_use")
+TOOL_RESULT = ("user", "tool_result")
+RESULT_EVENT = "result"
 INPUT_TOKEN_FIELDS = ("inputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")
 
 
@@ -60,7 +65,7 @@ class Transcript:
     @property
     def invoked_skills(self) -> tuple[str, ...]:
         """The skills the run loaded through the Skill tool, in first-call order."""
-        names = (str(call.tool_input.get("skill", "")) for call in self.calls if call.name == "Skill")
+        names = (str(call.tool_input.get("skill", "")) for call in self.calls if call.name == SKILL_TOOL)
         return tuple(dict.fromkeys(names))
 
     @classmethod
@@ -70,9 +75,9 @@ class Transcript:
         results: dict[str, dict[str, Any]] = {}
         final: Mapping[str, Any] = {}
         for event in _events(lines):
-            uses.extend(_blocks(event, "assistant", "tool_use"))
-            results.update((block["tool_use_id"], block) for block in _blocks(event, "user", "tool_result"))
-            if event.get("type") == "result":
+            uses.extend(_blocks(event, *TOOL_USE))
+            results.update((block["tool_use_id"], block) for block in _blocks(event, *TOOL_RESULT))
+            if event.get("type") == RESULT_EVENT:
                 final = event
         calls = tuple(_call(use, results.get(use["id"], {})) for use in uses)
         usage = Usage.from_result(final) if final else None

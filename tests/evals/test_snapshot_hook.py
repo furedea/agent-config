@@ -6,7 +6,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from tests.runtime import REPO_ROOT
+
+# Each test runs the hook as its own process.
+pytestmark = pytest.mark.stateful
 
 HOOK = REPO_ROOT / "evals/snapshot_hook.py"
 

@@ -4,25 +4,29 @@ pytest keeps only the last `-m`, so a check that adds its own would run the test
 """
 
 import configparser
+import os
 import shlex
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
 
 MARKER_OPTION = "-m"
 ADDOPTS = "addopts"
+# pytest appends these options after the configuration's addopts.
+ENVIRONMENT_OPTIONS = "PYTEST_ADDOPTS"
 # The section or table pytest reads in pytest.toml, pytest.ini, tox.ini, and under `tool` in pyproject.toml.
 PYTEST_SECTION = "pytest"
 
 
 def combined(root: Path, selector: str) -> str:
     """The project's marker expression and the selector, both required; the selector alone when there is none."""
-    project = configured(root)
+    project = configured(root, os.environ)
     return f"({project}) and ({selector})" if project else selector
 
 
-def configured(root: Path) -> str:
-    """The last `-m` of the addopts in the configuration pytest would read in root, or an empty string."""
-    arguments = _addopts(root)
+def configured(root: Path, environment: Mapping[str, str]) -> str:
+    """The last `-m` pytest would take from root's configuration and then PYTEST_ADDOPTS, or an empty string."""
+    arguments = [*_addopts(root), *_split(environment.get(ENVIRONMENT_OPTIONS, ""))]
     expression = ""
     for index, argument in enumerate(arguments):
         if argument == MARKER_OPTION and index + 1 < len(arguments):
@@ -66,10 +70,15 @@ def _toml_addopts(path: Path, keys: tuple[str, ...]) -> list[str] | None:
     value = options.get(ADDOPTS, []) if isinstance(options, dict) else []
     if not isinstance(value, str):
         return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+    return _split(value)
+
+
+def _split(options: str) -> list[str]:
+    """Options as pytest splits them; none when they cannot be split, since pytest would refuse them anyway."""
     try:
-        return shlex.split(value)
+        return shlex.split(options)
     except ValueError:
-        return []  # pytest would refuse this addopts; no expression to keep
+        return []
 
 
 def _ini_addopts(path: Path, section: str) -> list[str] | None:

@@ -38,7 +38,7 @@ contract enforced, Stop can run the pure tests on every broad change without rea
     that requests it before any fixture runs. The markers `integration`, `host`, and `needs_jev_lint` already declare
     a process or the machine's state, so they imply `stateful`.
 - The Stop selection is part of the shared hooks, so it applies to every Python project: a project without the
-    marker has only pure tests and keeps running its full suite, and a `-m` in the project's `addopts` is kept by
+    marker has only pure tests and keeps running its full suite, and a `-m` in the project's `addopts` or `PYTEST_ADDOPTS` is kept by
     joining it with `and`. CI runs every test.
 
 ### Consequences

@@ -27,19 +27,19 @@ def test_the_project_marker_expression_is_read_from_its_pytest_configuration(
     tmp_path: Path, name: str, text: str
 ) -> None:
     (tmp_path / name).write_text(text)
-    assert options.configured(tmp_path) == "not slow"
+    assert options.configured(tmp_path, {}) == "not slow"
 
 
 def test_the_last_marker_option_wins_as_in_pytest(tmp_path: Path) -> None:
     (tmp_path / "pytest.ini").write_text("[pytest]\naddopts = -m slow -m 'not slow'\n")
-    assert options.configured(tmp_path) == "not slow"
+    assert options.configured(tmp_path, {}) == "not slow"
 
 
 @pytest.mark.parametrize("chosen", ["pytest.toml", "pytest.ini"])
 def test_the_first_configuration_file_pytest_would_read_decides(tmp_path: Path, chosen: str) -> None:
     (tmp_path / chosen).write_text("")
     (tmp_path / "pyproject.toml").write_text('[tool.pytest.ini_options]\naddopts = "-m slow"\n')
-    assert options.configured(tmp_path) == ""
+    assert options.configured(tmp_path, {}) == ""
 
 
 @pytest.mark.parametrize(
@@ -53,10 +53,26 @@ def test_the_first_configuration_file_pytest_would_read_decides(tmp_path: Path, 
 )
 def test_a_project_without_a_marker_expression_has_none(tmp_path: Path, text: str) -> None:
     (tmp_path / "pyproject.toml").write_text(text)
-    assert options.configured(tmp_path) == ""
+    assert options.configured(tmp_path, {}) == ""
 
 
 def test_the_selector_is_combined_with_the_project_expression(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\naddopts = \"-m 'not slow or fast'\"\n")
     assert options.combined(tmp_path, "not stateful") == "(not slow or fast) and (not stateful)"
     assert options.combined(tmp_path / "missing", "not stateful") == "not stateful"
+
+
+@pytest.mark.parametrize(
+    ("config", "environment", "expected"),
+    [
+        pytest.param("", "-m 'not integration'", "not integration", id="only the environment"),
+        pytest.param("-m slow", "-q -m 'not integration'", "not integration", id="the environment comes last"),
+        pytest.param("-m slow", "-q", "slow", id="the environment without a marker option"),
+        pytest.param("-m slow", "-m 'unbalanced", "slow", id="an environment pytest cannot split"),
+    ],
+)
+def test_pytest_addopts_is_read_after_the_configuration(
+    tmp_path: Path, config: str, environment: str, expected: str
+) -> None:
+    (tmp_path / "pytest.ini").write_text(f"[pytest]\naddopts = {config}\n")
+    assert options.configured(tmp_path, {"PYTEST_ADDOPTS": environment}) == expected

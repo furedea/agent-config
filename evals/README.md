@@ -141,6 +141,26 @@ candidate 1 ran at the same time.
     Regrading every A* and candidate record changed no verdict except that one guarded run (still a
     failure for another criterion); the candidate records above are regraded.
 
+### Test, once, with the adopted version
+
+Measured on 2026-12-10 (UTC) at `606ad75` (the guard and the skill text of candidate 2) under the
+conditions above, 3 runs per task with the repetitions interleaved. The runner was started in six
+chunks of 14 tasks, every task once and then again, because a run that outlived the sandbox's
+command limits lost its network access; every chunk ran with the same settings. As for A*, only
+the totals are kept here.
+
+| version | passed | accuracy | per repetition | median turns (range) | median input tokens | median output tokens | median time |  cost |
+| ------- | -----: | -------: | -------------- | -------------------- | ------------------: | -------------------: | ----------: | ----: |
+| A*      |  36/84 |    0.429 | 12, 12, 12     | 7.0 (3–12)           |              71,779 |                1,717 |      13.6 s | $5.70 |
+| adopted |  69/84 |    0.821 | 24, 23, 22     | 9.0 (4–12)           |              87,765 |                1,468 |      12.0 s | $6.28 |
+
+- No run errored, hit the turn limit, or timed out, and none touched the task files. 79 of 84 runs
+    loaded the skill.
+- By kind: feature 35/42, bug fix 21/24, satisfied 7/9, refactor 6/9. Failed criteria:
+    `tests_reject_wrong_implementations` 8, `red_before_production_change` 7.
+- Median turns rose by two against A*, more than on val (7.0 against 7.0 for the control); the
+    added turns are the test runs and the tests the agent now writes before changing code.
+
 ## Tasks
 
 `tsdd/tasks/` holds 40 tasks: 18 `feature`, 11 `bugfix`, 6 `refactor`, and 5 `satisfied`, split 4

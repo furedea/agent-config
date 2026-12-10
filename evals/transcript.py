@@ -14,8 +14,9 @@ TOOL_USE = ("assistant", "tool_use")
 TOOL_RESULT = ("user", "tool_result")
 RESULT_EVENT = "result"
 INPUT_TOKEN_FIELDS = ("inputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")
-# The result Claude Code returns in place of running a tool when a PreToolUse hook exits with status 2.
-HOOK_REFUSAL = re.compile(r"PreToolUse:\w+ hook error: ")
+# The results Claude Code returns in place of running a tool: its own input check failed, or a PreToolUse hook exited
+# with status 2.
+NOT_RUN = re.compile(r"<tool_use_error>|PreToolUse:\w+ hook error: ")
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,9 +30,12 @@ class ToolCall:
     output: str
 
     @property
-    def refused_by_hook(self) -> bool:
-        """Whether a PreToolUse hook refused the call, so the tool never ran and no PostToolUse hook fired."""
-        return self.is_error and HOOK_REFUSAL.match(self.output) is not None
+    def never_ran(self) -> bool:
+        """Whether the tool never ran: Claude Code rejected its input, or a PreToolUse hook refused it.
+
+        No PostToolUse hook fires for such a call.
+        """
+        return self.is_error and NOT_RUN.match(self.output) is not None
 
 
 @dataclass(frozen=True, slots=True)

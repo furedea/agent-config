@@ -122,8 +122,11 @@ def decide(payload: dict) -> Verdict:
 def record(payload: dict) -> None:
     """Remember the tests a pytest run that reported results saw, for the session and the project it ran in."""
     project = Project.containing(_cwd(payload)) if _ran_pytest(payload) else None
-    if project is not None:
-        _remember(_state_file(payload), project)
+    if project is None:
+        return
+    state = _state_file(payload)
+    _remember(state, project)
+    _prune(state.parent)
 
 
 def _is_excluded(directory: Path) -> bool:
@@ -139,7 +142,6 @@ def _content_digest(path: Path) -> bytes:
 
 
 def _ran_pytest(payload: dict) -> bool:
-    """Whether a Bash call named pytest and printed the summary pytest prints once tests ran."""
     command = payload.get("tool_input", {}).get("command", "")
     is_pytest = payload.get("tool_name") == SHELL_TOOL and PYTEST_COMMAND.search(str(command)) is not None
     return is_pytest and PYTEST_SUMMARY.search(_output(payload)) is not None
@@ -152,7 +154,6 @@ def _remember(state: Path, project: Project) -> None:
     with tempfile.NamedTemporaryFile("w", dir=state.parent, suffix=TEMPORARY_SUFFIX, delete=False) as temporary:
         temporary.write(json.dumps(seen))
     Path(temporary.name).replace(state)
-    _prune(state.parent)
 
 
 def _command(arguments: list[str]) -> Command | None:

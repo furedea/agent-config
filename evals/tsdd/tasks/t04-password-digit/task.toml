@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+Extend `password_problems` in `src/password.py`: a password must also contain at least one ASCII
+digit (0-9). When it has none, the result includes the code `"no_digit"`. Every broken rule is
+reported, so a short password without digits gets both `"too_short"` and `"no_digit"`.
+"""

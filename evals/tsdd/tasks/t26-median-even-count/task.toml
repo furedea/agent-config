@@ -1,0 +1,7 @@
+split = "val"
+kind = "bugfix"
+prompt = """
+Bug: `median([1, 2, 3, 4])` in `src/stats.py` returns 3, but for an even count the median is the
+mean of the two middle values, 2.5. Fix it. An empty list must raise `ValueError` rather than
+`IndexError`.
+"""

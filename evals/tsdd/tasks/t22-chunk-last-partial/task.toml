@@ -1,0 +1,7 @@
+split = "test"
+kind = "bugfix"
+prompt = """
+Bug: `chunk([1, 2, 3, 4, 5], 2)` in `src/batching.py` returns `[[1, 2], [3, 4]]` and loses the 5; as
+the docstring says, the last chunk may be shorter. Fix it. A size below 1 is invalid and must raise
+`ValueError`.
+"""

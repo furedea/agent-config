@@ -14,6 +14,7 @@ instructions, skills, hooks, and permission rules that render into `~/.claude` a
 | ----------------------------- | ------------------------------------------------------------------- |
 | `agents/`                     | Harness source (source layout version 1)                            |
 | `tests/`                      | pytest and Bats specifications for the source                       |
+| `evals/`                      | Deterministic skill evals run through `claude -p`                   |
 | `scripts/bootstrap_server.sh` | Installs the harness on servers without Nix                         |
 | `docs/DESIGN.md`              | Development cycle, verification, and hook decisions                 |
 | `docs/adr/`                   | Decisions about the source                                          |

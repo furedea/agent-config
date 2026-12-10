@@ -1,0 +1,93 @@
+"""The report gives accuracy and the spread of each efficiency metric per split, and which criteria failed."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from evals import report
+
+
+def record(task: str, *, passed: bool, turns: int, split: str = "val", failed: tuple[str, ...] = ()) -> dict:
+    criteria = {"run_completed": True, "acceptance_passes": True} | dict.fromkeys(failed, False)
+    usage = {
+        "turns": turns,
+        "input_tokens": turns * 1000,
+        "output_tokens": turns * 10,
+        "duration_ms": turns * 2000,
+        "cost_usd": turns / 10,
+    }
+    return {
+        "task": task,
+        "split": split,
+        "kind": "feature",
+        "attempt": 1,
+        "passed": passed,
+        "criteria": criteria,
+        "outcome": "success",
+        "usage": usage,
+    }
+
+
+def test_accuracy_and_metric_spread_are_computed_per_split() -> None:
+    records = [
+        record("t01", passed=True, turns=10),
+        record("t02", passed=False, turns=20, failed=("acceptance_passes",)),
+        record("t03", passed=True, turns=30),
+        record("t04", passed=False, turns=7, split="train", failed=("run_completed",)),
+    ]
+
+    summaries = report.summarize(records)
+
+    val = summaries["val"]
+    assert (val.runs, val.passed) == (3, 2)
+    assert val.accuracy == pytest.approx(2 / 3)
+    assert val.metrics["turns"].mean == pytest.approx(20)
+    assert val.metrics["turns"].stdev == pytest.approx(10)
+    assert (val.metrics["turns"].low, val.metrics["turns"].high) == (10, 30)
+    assert val.metrics["duration_s"].mean == pytest.approx(40)
+    assert val.failures == {"acceptance_passes": 1}
+    assert summaries["train"].failures == {"run_completed": 1}
+
+
+def test_a_run_without_usage_counts_toward_accuracy_but_not_the_metrics() -> None:
+    cut_off = record("t02", passed=False, turns=0) | {"usage": None}
+
+    summary = report.summarize([record("t01", passed=True, turns=10), cut_off])["val"]
+
+    assert (summary.runs, summary.passed) == (2, 1)
+    assert summary.metrics["turns"].count == 1
+    assert summary.metrics["turns"].stdev == 0
+
+
+def test_the_command_prints_a_table_per_split_from_a_results_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results = tmp_path / "results.jsonl"
+    cheap = record("t01", passed=True, turns=10)
+    cheap["usage"]["cost_usd"] = 0.123
+    results.write_text(json.dumps(cheap) + "\n")
+
+    assert report.main([str(results)]) == 0
+
+    printed = capsys.readouterr().out
+    assert "val" in printed
+    assert "1/1" in printed
+    assert "0.123" in printed
+
+
+def test_the_runs_that_loaded_a_skill_are_counted() -> None:
+    loaded = record("t01", passed=True, turns=10) | {"invoked_skills": ["tsdd"]}
+    skipped = record("t02", passed=True, turns=10) | {"invoked_skills": []}
+
+    assert report.summarize([loaded, skipped, record("t03", passed=True, turns=1)])["val"].skill_loaded == 1
+
+
+def test_the_report_names_the_models_the_runs_used(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    results = tmp_path / "results.jsonl"
+    runs = [record("t01", passed=True, turns=1) | {"model": "claude-sonnet-5-5", "effort": "medium"}]
+    results.write_text("".join(json.dumps(item) + "\n" for item in runs))
+
+    report.main([str(results)])
+
+    assert "claude-sonnet-5-5 (effort medium)" in capsys.readouterr().out

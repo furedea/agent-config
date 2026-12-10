@@ -1,0 +1,7 @@
+split = "test"
+kind = "satisfied"
+prompt = """
+Check that `BoundedQueue.push` in `src/bounded_queue.py` raises `QueueFull` when the queue already
+holds `capacity` items, and that a full queue accepts a push again after a `pop`. Fix the code if it
+does not behave that way.
+"""

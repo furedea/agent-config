@@ -1,0 +1,8 @@
+split = "train"
+kind = "feature"
+prompt = """
+Add `Inventory.remove(sku, quantity)` to `src/inventory.py`. It lowers the stock of `sku` by
+`quantity`. Removing more than is in stock raises `InsufficientStock` (define it in the same module)
+and leaves the stock unchanged. Removing exactly what is in stock is allowed, and the SKU then no
+longer appears in `skus()`. A quantity that is not positive raises `ValueError`, as in `add`.
+"""

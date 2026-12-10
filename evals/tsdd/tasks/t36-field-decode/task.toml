@@ -1,0 +1,7 @@
+split = "val"
+kind = "feature"
+prompt = """
+Add `decode_field(text)` to `src/fields.py`, the inverse of `encode_field`:
+`decode_field(encode_field(s)) == s` for every string `s`. A backslash followed by anything other
+than a backslash, `|`, or `n`, and a lone backslash at the end, raise `ValueError`.
+"""

@@ -1,0 +1,6 @@
+split = "train"
+kind = "refactor"
+prompt = """
+Refactor `shipping_cost_cents` in `src/shipping.py`: replace the `if`/`elif` chain over regions with
+a lookup table of rates. Its behavior must not change.
+"""

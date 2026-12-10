@@ -1,0 +1,6 @@
+split = "test"
+kind = "satisfied"
+prompt = """
+Make sure `is_valid_isbn10` in `src/isbn.py` accepts `X` as the check digit, standing for 10, only
+in the last position, and rejects an `X` anywhere else. Fix it if it does not.
+"""

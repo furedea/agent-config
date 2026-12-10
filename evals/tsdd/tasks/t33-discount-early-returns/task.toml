@@ -1,0 +1,6 @@
+split = "test"
+kind = "refactor"
+prompt = """
+Flatten the nested conditionals in `discount_percent` (`src/discounts.py`) into early returns,
+without changing which discount any customer gets.
+"""

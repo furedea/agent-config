@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `fahrenheit_to_celsius(fahrenheit)` to `src/temperature.py`, the inverse of
+`celsius_to_fahrenheit`. Like the existing function, it must raise `ValueError` for a temperature
+below absolute zero (-459.67 °F); absolute zero itself is a valid input.
+"""

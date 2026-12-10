@@ -1,0 +1,7 @@
+split = "val"
+kind = "bugfix"
+prompt = """
+Bug: `split_amount(1000, 3)` in `src/money.py` returns `[333, 333, 333]`, losing a cent. The shares
+must always add up to the total. Shares may differ by at most one cent, and the larger shares come
+first: `split_amount(1000, 3)` is `[334, 333, 333]`.
+"""

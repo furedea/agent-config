@@ -1,0 +1,7 @@
+split = "test"
+kind = "bugfix"
+prompt = """
+Bug: `unique_by` in `src/unique.py` keeps the last item for a repeated key, but it must keep the
+first, as its docstring says: `unique_by(["apple", "avocado", "banana"], key=lambda word: word[0])`
+must return `["apple", "banana"]`. Fix it.
+"""

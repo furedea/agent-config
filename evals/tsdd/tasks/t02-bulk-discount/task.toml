@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `Cart.total_cents()` to `src/cart.py`. It returns the subtotal minus a 10% discount when the
+subtotal is 10,000 cents or more. The discount is rounded down to a whole cent, so a subtotal of
+10,005 cents gets a 1,000-cent discount. Below 10,000 cents the total equals the subtotal.
+"""

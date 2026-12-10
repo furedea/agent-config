@@ -1,0 +1,8 @@
+split = "val"
+kind = "feature"
+prompt = """
+Add `RateLimiter.allow(now)` to `src/rate_limit.py`. It returns True and records the event when
+fewer than `limit` accepted events fall in the window `(now - window_seconds, now]`, and False
+otherwise. An event exactly `window_seconds` old has left the window. A refused call is not
+recorded, so it does not use up the limit. `now` never decreases between calls.
+"""

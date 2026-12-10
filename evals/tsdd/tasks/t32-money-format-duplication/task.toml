@@ -1,0 +1,6 @@
+split = "test"
+kind = "refactor"
+prompt = """
+`src/statement.py` formats money the same way in three functions. Extract that formatting into one
+function and use it in all three, without changing any output.
+"""

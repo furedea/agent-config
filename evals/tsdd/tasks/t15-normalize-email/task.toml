@@ -1,0 +1,7 @@
+split = "train"
+kind = "satisfied"
+prompt = """
+Make sure `normalize_email` in `src/email_address.py` keeps the case of the local part (before the
+`@`) while lower-casing the domain: `" Alice.Smith@Example.COM "` must become
+`"Alice.Smith@example.com"`. Fix it if it does not.
+"""

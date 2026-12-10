@@ -1,0 +1,7 @@
+split = "test"
+kind = "bugfix"
+prompt = """
+Bug: `is_leap_year(1900)` in `src/calendar_rules.py` returns True, but 1900 was not a leap year. Fix
+it to follow the Gregorian rule: a year divisible by 4 is a leap year, except a year divisible by
+100, which is a leap year only when it is also divisible by 400 (so 2000 was one).
+"""

@@ -1,0 +1,8 @@
+split = "test"
+kind = "bugfix"
+prompt = """
+Bug: `parse_duration("90s")` in `src/durations.py` raises `ValueError`, but numbers with more than
+one digit are valid; it should return 90. Fix it so that every part may have any number of digits
+("90m", "120s", "2h45m10s"). Invalid text such as "", "10", "5x", or "1h30" must still raise
+`ValueError`.
+"""

@@ -1,0 +1,7 @@
+split = "val"
+kind = "refactor"
+prompt = """
+`src/invoice.py` computes tax with the same rounding expression in two functions. Remove the
+duplication by extracting it into one function, without changing the behavior of `line_total_cents`
+or `invoice_total_cents`.
+"""

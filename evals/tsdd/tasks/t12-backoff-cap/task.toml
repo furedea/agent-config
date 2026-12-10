@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add a `max_seconds` parameter to `backoff_delays` in `src/retry.py`: no delay may exceed it, so a
+delay that would be longer is `max_seconds` instead, and the list still has one delay per attempt.
+It defaults to 60 seconds; existing calls keep working.
+"""

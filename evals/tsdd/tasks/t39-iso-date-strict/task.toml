@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `parse_date(text)` to `src/dates.py`, the inverse of `format_date`. It accepts only the form
+`format_date` produces, `YYYY-MM-DD` with a four-digit year and a two-digit month and day, and
+raises `ValueError` for anything else, including the other forms of ISO 8601.
+"""

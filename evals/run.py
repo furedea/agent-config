@@ -9,12 +9,10 @@ file snapshots, workspace, and record under `<output>/runs/<task>/<attempt>/`.
 """
 
 import argparse
-import contextlib
 import json
 import os
 import shlex
 import shutil
-import signal
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -23,7 +21,7 @@ from pathlib import Path
 from typing import Self
 
 from evals.grading import RunEvidence, grade
-from evals.isolation import isolated_environment
+from evals.isolation import isolated_environment, stop_group
 from evals.snapshot_hook import file_hashes
 from evals.task import Split, Task, load_tasks
 from evals.timeline import Timeline
@@ -242,13 +240,7 @@ def _run_child(task: Task, directory: RunDirectory, settings: ChildSettings) -> 
         except subprocess.TimeoutExpired:
             err.write(f"\nkilled after {settings.timeout_seconds} s\n")
         finally:
-            _stop_group(session)
-
-
-def _stop_group(session: subprocess.Popen[bytes]) -> None:
-    with contextlib.suppress(ProcessLookupError):
-        os.killpg(session.pid, signal.SIGKILL)
-    session.wait()
+            stop_group(session)
 
 
 def _selected_tasks(options: argparse.Namespace) -> list[Task]:

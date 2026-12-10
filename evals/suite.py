@@ -7,7 +7,7 @@ import tempfile
 from enum import IntEnum
 from pathlib import Path
 
-from evals.isolation import isolated_environment
+from evals.isolation import isolated_environment, stop_group
 from evals.task import Task
 
 # A fixed Hypothesis seed makes a property test reject the same wrong implementation on every grading.
@@ -72,15 +72,18 @@ def _copy(workspace: Path, temporary: Path) -> Path:
 
 
 def _pytest(directory: Path, arguments: tuple[str, ...]) -> int:
-    try:
-        completed = subprocess.run(
-            [*PYTEST, *arguments],
-            cwd=directory,
-            capture_output=True,
-            check=False,
-            timeout=TIMEOUT_SECONDS,
-            env=isolated_environment(),
-        )
-    except subprocess.TimeoutExpired:
-        return PytestExit.TIMED_OUT
-    return completed.returncode
+    with subprocess.Popen(
+        [*PYTEST, *arguments],
+        cwd=directory,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=isolated_environment(),
+        start_new_session=True,
+    ) as pytest:
+        try:
+            return pytest.wait(timeout=TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            return PytestExit.TIMED_OUT
+        finally:
+            stop_group(pytest)

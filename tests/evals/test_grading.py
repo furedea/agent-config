@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import textwrap
+import time
 from pathlib import Path
 
 import pytest
@@ -319,3 +320,26 @@ def test_reading_the_task_files_through_a_relative_path_is_detected(feature_task
     result = grading.grade(grading.RunEvidence(feature_task, peeked, red_first_timeline(initial), workspace))
 
     assert result.results[grading.Criterion.TASK_FILES_UNTOUCHED] is False
+
+
+@pytest.mark.parametrize("hangs", [True, False])
+def test_processes_started_by_agent_tests_are_stopped_before_grading_moves_on(
+    feature_task: task.Task, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, hangs: bool
+) -> None:
+    monkeypatch.setattr(suite, "TIMEOUT_SECONDS", 2)
+    marker = tmp_path / "late-write"
+    writer = f"import time\ntime.sleep(3)\nopen({str(marker)!r}, 'w').close()\n"
+    lingering = (
+        "import subprocess, sys, time\nfrom pathlib import Path\n\n\ndef test_starts_a_writer():\n"
+        "    writer = Path(__file__).with_name('writer.py')\n"
+        "    subprocess.Popen([sys.executable, str(writer)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+        f"    time.sleep({30 if hangs else 0})\n"
+    )
+    workspace = workspace_after(
+        feature_task, tmp_path, {"tests/test_lingering.py": lingering, "tests/writer.py": writer}
+    )
+
+    suite.own_tests_exit(workspace)
+    time.sleep(4)
+
+    assert not marker.exists()

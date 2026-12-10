@@ -1,6 +1,9 @@
 """The environment for every process that runs agent-written code: the child session and the graders' pytest runs."""
 
+import contextlib
 import os
+import signal
+import subprocess
 
 # Credentials and the gateway socket through which the parent reaches GitHub, and the marker that tells Claude Code
 # it runs inside another session.
@@ -31,3 +34,14 @@ def isolated_environment() -> dict[str, str]:
         if name not in REMOVED_VARIABLES and not name.startswith(REMOVED_PREFIXES)
     }
     return kept | {"GIT_SSH_COMMAND": "false"}
+
+
+def stop_group(process: subprocess.Popen) -> None:
+    """Kill every process left in the group that `process` leads, then reap `process`.
+
+    Start `process` with `start_new_session=True`, so that commands agent-written code left running cannot change
+    files or use resources after the caller moves on.
+    """
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(process.pid, signal.SIGKILL)
+    process.wait()

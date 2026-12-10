@@ -32,6 +32,10 @@ EXCLUDED_DIRECTORIES = frozenset({*PYTHON_DEFAULTS["exclude_dirs"], ".git", "sit
 # A virtual environment keeps this file at its root, whatever the directory is called.
 VIRTUAL_ENVIRONMENT_MARKER = "pyvenv.cfg"
 EDIT_TOOLS = frozenset({"Write", "Edit"})
+SHELL_TOOL = "Bash"
+# Where Claude Code puts a Bash call's output after a zero exit status; any other status puts it under `error`.
+OUTPUT_FIELDS = ("stdout", "stderr")
+TEMPORARY_SUFFIX = ".tmp"
 PYTEST_COMMAND = re.compile(r"\bpytest\b")
 # pytest's last line once tests ran; a usage error, a wrong path, or a missing command ends without one.
 PYTEST_SUMMARY = re.compile(r"\b\d+ (passed|failed|errors?)\b")
@@ -117,26 +121,30 @@ def decide(payload: dict) -> Verdict:
 
 def record(payload: dict) -> None:
     """Remember the tests a pytest run that reported results saw, for the session and the project it ran in."""
-    command = payload.get("tool_input", {}).get("command", "")
-    if payload.get("tool_name") != "Bash" or not PYTEST_COMMAND.search(str(command)):
-        return
-    if not PYTEST_SUMMARY.search(_output(payload)):
-        return
-    project = Project.containing(_cwd(payload))
-    if project is None:
-        return
-    state = _state_file(payload)
-    seen = _seen_tests(state) | {str(project.root): project.tests()}
-    state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    # A unique name per writer, so two Bash calls that finish together never move each other's file.
-    with tempfile.NamedTemporaryFile("w", dir=state.parent, suffix=".tmp", delete=False) as temporary:
-        temporary.write(json.dumps(seen))
-    Path(temporary.name).replace(state)
-    _prune(state.parent)
+    project = Project.containing(_cwd(payload)) if _ran_pytest(payload) else None
+    if project is not None:
+        _remember(_state_file(payload), project)
 
 
 def _is_excluded(directory: Path) -> bool:
     return directory.name in EXCLUDED_DIRECTORIES or (directory / VIRTUAL_ENVIRONMENT_MARKER).exists()
+
+
+def _ran_pytest(payload: dict) -> bool:
+    """Whether a Bash call named pytest and printed the summary pytest prints once tests ran."""
+    command = payload.get("tool_input", {}).get("command", "")
+    is_pytest = payload.get("tool_name") == SHELL_TOOL and PYTEST_COMMAND.search(str(command)) is not None
+    return is_pytest and PYTEST_SUMMARY.search(_output(payload)) is not None
+
+
+def _remember(state: Path, project: Project) -> None:
+    seen = _seen_tests(state) | {str(project.root): project.tests()}
+    state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    # A unique name per writer, so two Bash calls that finish together never move each other's file.
+    with tempfile.NamedTemporaryFile("w", dir=state.parent, suffix=TEMPORARY_SUFFIX, delete=False) as temporary:
+        temporary.write(json.dumps(seen))
+    Path(temporary.name).replace(state)
+    _prune(state.parent)
 
 
 def _command(arguments: list[str]) -> Command | None:
@@ -176,9 +184,9 @@ def _cwd(payload: dict) -> Path:
 
 
 def _output(payload: dict) -> str:
-    """The text a Bash call printed: `tool_response` after a zero exit status, `error` after any other."""
+    """The text a Bash call printed."""
     response = payload.get("tool_response")
-    parts = [response.get(key) for key in ("stdout", "stderr")] if isinstance(response, dict) else [response]
+    parts = [response.get(key) for key in OUTPUT_FIELDS] if isinstance(response, dict) else [response]
     parts.append(payload.get("error"))
     return "\n".join(part for part in parts if isinstance(part, str))
 

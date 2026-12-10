@@ -6,7 +6,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import textwrap
 from collections.abc import Callable
 from pathlib import Path
@@ -15,7 +14,7 @@ import pytest
 
 from tests.host_marker import reject_misplaced_host_tests
 from tests.mutation_names import PathNamedFinder, is_mutmut_run
-from tests.pure_test_guard import PureContract, PureTestGuard, imply_stateful
+from tests.pure_test_guard import PureContract, PureTestGuard, imply_stateful, writable_roots
 from tests.runtime import REPO_ROOT, CliRunner, StubWriter
 
 if is_mutmut_run():
@@ -33,8 +32,7 @@ STATEFUL_MARKERS = ("integration", "host", "needs_jev_lint")
 
 def pytest_configure(config: pytest.Config) -> None:
     """Hold every test without the `stateful` marker to the pure contract."""
-    roots = (Path(tempfile.gettempdir()), *([Path(config.option.basetemp)] if config.option.basetemp else []))
-    contract = PureContract(PURE_TEST_BUDGET_SECONDS, roots, STATEFUL_FIXTURES)
+    contract = PureContract(PURE_TEST_BUDGET_SECONDS, writable_roots(config.option.basetemp), STATEFUL_FIXTURES)
     config.pluginmanager.register(PureTestGuard(contract), "pure_test_guard")
 
 

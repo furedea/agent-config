@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.pure_test_guard import _OBSERVER, PureContract
+from tests.pure_test_guard import _OBSERVER, PureContract, writable_roots
 
 pytest_plugins = ["pytester"]
 
@@ -149,6 +149,16 @@ def test_an_outer_watch_keeps_observing_after_an_equal_inner_one_ends(tmp_path: 
         with pytest.raises(pytest.fail.Exception):
             _OBSERVER._dispatch("os.remove", ("/outside-the-temporary-directory/file", -1))
     assert outer.breaches
+
+
+def test_a_relative_basetemp_is_fixed_where_the_session_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    roots = writable_roots("relative-basetemp")
+    monkeypatch.chdir(tmp_path.parent)
+    assert (tmp_path / "relative-basetemp").resolve() in roots
+    assert all(root.is_absolute() for root in roots)
 
 
 def test_a_body_over_the_budget_breaks_the_contract() -> None:

@@ -11,6 +11,7 @@ tests/host with an interpreter that carries nothing else.
 import fcntl
 import os
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Generator, Iterable
@@ -160,6 +161,15 @@ def program(event: str, arguments: tuple[object, ...]) -> str:
     if isinstance(command, list | tuple) and command:
         command = command[0]
     return f": {os.fsdecode(command)}" if isinstance(command, str | bytes | os.PathLike) else ""
+
+
+def writable_roots(basetemp: str | None) -> tuple[Path, ...]:
+    """The system temporary directory and pytest's --basetemp, fixed as absolute paths when the session starts.
+
+    A relative --basetemp would otherwise be resolved against whatever directory a test has changed into.
+    """
+    roots = (tempfile.gettempdir(), *([basetemp] if basetemp else []))
+    return tuple(Path(root).resolve() for root in roots)
 
 
 def imply_stateful(items: Iterable[pytest.Item], markers: Iterable[str]) -> None:

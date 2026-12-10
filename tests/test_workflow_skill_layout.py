@@ -70,18 +70,20 @@ def test_skill_names_skip_hidden_directories(tmp_path: Path) -> None:
     assert skill_names(tmp_path) == ["tsdd"]
 
 
-@pytest.mark.parametrize("skill", SKILL_NAMES)
-def test_skill_frontmatter_names_its_directory_and_describes_it(skill: str) -> None:
-    frontmatter = _frontmatter((SKILLS / skill / "SKILL.md").read_text())
+def test_every_skill_frontmatter_names_its_directory_and_describes_it() -> None:
+    mismatched = []
+    for skill in SKILL_NAMES:
+        frontmatter = _frontmatter((SKILLS / skill / "SKILL.md").read_text())
+        if frontmatter.get("name") != skill or not frontmatter.get("description"):
+            mismatched.append(skill)
 
-    assert frontmatter.get("name") == skill
-    assert frontmatter.get("description")
+    assert mismatched == []
 
 
-@pytest.mark.parametrize("skill", SKILL_NAMES)
-def test_skill_relative_links_resolve_to_existing_files_and_headings(skill: str) -> None:
+def test_every_skill_relative_link_resolves_to_an_existing_file_and_heading() -> None:
     broken_links = [
         (str(path.relative_to(SKILLS)), destination)
+        for skill in SKILL_NAMES
         for path, destination in _relative_links(SKILLS / skill)
         if not _link_resolves(path, destination)
     ]
@@ -89,17 +91,21 @@ def test_skill_relative_links_resolve_to_existing_files_and_headings(skill: str)
     assert broken_links == []
 
 
-@pytest.mark.parametrize("skill", SKILL_NAMES)
-def test_skill_handoff_links_name_existing_skills(skill: str) -> None:
-    missing_skills = sorted(target for target in _linked_skills(SKILLS / skill) if target not in SKILL_NAMES)
+def test_every_skill_handoff_link_names_an_existing_skill() -> None:
+    missing_skills = sorted(
+        (skill, target)
+        for skill in SKILL_NAMES
+        for target in _linked_skills(SKILLS / skill)
+        if target not in SKILL_NAMES
+    )
 
     assert missing_skills == []
 
 
-@pytest.mark.parametrize("skill", SKILL_NAMES)
-def test_skill_handoff_targets_allow_model_invocation(skill: str) -> None:
+def test_every_skill_handoff_target_allows_model_invocation() -> None:
     disabled_targets = sorted(
-        target
+        (skill, target)
+        for skill in SKILL_NAMES
         for target in _handoff_targets(SKILLS / skill)
         if target != skill and _is_model_invocation_disabled(target)
     )

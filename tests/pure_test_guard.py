@@ -175,9 +175,12 @@ def is_stateful(item: pytest.Item) -> bool:
     return item.get_closest_marker(MARKER) is not None
 
 
-@dataclass(slots=True)
+@dataclass(slots=True, eq=False)
 class _Watch:
-    """The breaches seen while one phase of one unmarked test runs."""
+    """The breaches seen while one phase of one unmarked test runs.
+
+    Compared by identity: nested sessions hold watches with equal contracts, and leaving one must not remove another.
+    """
 
     contract: PureContract
     breaches: list[str] = field(default_factory=list)

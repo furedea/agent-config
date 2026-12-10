@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.pure_test_guard import PureContract
+from tests.pure_test_guard import _OBSERVER, PureContract
 
 pytest_plugins = ["pytester"]
 
@@ -139,6 +139,16 @@ def test_a_change_through_a_file_descriptor_is_judged_by_its_file(
     finally:
         os.close(outside)
         os.close(inside)
+
+
+def test_an_outer_watch_keeps_observing_after_an_equal_inner_one_ends(tmp_path: Path) -> None:
+    contract = PureContract(budget_seconds=1.0, writable_roots=(tmp_path,), stateful_fixtures=frozenset())
+    with _OBSERVER.watching(contract) as outer:
+        with _OBSERVER.watching(contract):
+            pass
+        with pytest.raises(pytest.fail.Exception):
+            _OBSERVER._dispatch("os.remove", ("/outside-the-temporary-directory/file", -1))
+    assert outer.breaches
 
 
 def test_a_body_over_the_budget_breaks_the_contract() -> None:

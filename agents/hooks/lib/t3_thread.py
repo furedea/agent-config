@@ -1,6 +1,6 @@
 """Judge `t3 thread` calls, which run outside the sandbox and hand work to another agent.
 
-A lane starts only on an explicitly named Claude or Codex instance: without `--provider` T3 uses
+A lane starts only on an explicitly named Claude or Pi instance: without `--provider` T3 uses
 the project's default, which may be Antigravity, and Antigravity must never be driven by another
 agent on a subscription. Every other form must keep to the documented options so that no word can
 change the data directory, the provider, or the target unseen. Whether a send targets a thread
@@ -17,9 +17,9 @@ import shell_syntax
 from hook_decision import Verdict
 
 PROGRAM = "t3"
-PROVIDERS = frozenset({"claudeAgent"})
+PROVIDERS = frozenset({"claudeAgent", "pi"})
 PROVIDER_REASON = (
-    "BLOCKED: a T3 thread must name its provider instance: --provider claudeAgent, "
+    "BLOCKED: a T3 thread must name its provider instance: --provider claudeAgent or --provider pi, "
     "with --model. Without it T3 uses the project default, which may be Antigravity, and no other "
     "agent may drive Antigravity.\n\nCommand: {preview}\n\n" + hook_decision.REVIEW_HINT
 )
@@ -174,9 +174,9 @@ def _form_problem(call: ThreadCall | Unreadable | None) -> str:
 
 def _start_problem(call: ThreadCall) -> str:
     if not (call.values("--provider") and call.values("--model")):
-        return "a thread start needs --provider claudeAgent together with --model"
+        return "a thread start needs --provider claudeAgent or pi together with --model"
     if not set(call.values("--provider")) <= PROVIDERS:
-        return "a thread start may name only the claudeAgent provider instance"
+        return "a thread start may name only the claudeAgent or pi provider instance"
     model_options = call.values(MODEL_OPTION)
     if not all(MODEL_OPTION_PATTERN.fullmatch(entry) for entry in model_options):
         return "a model option must be one literal id=value word"

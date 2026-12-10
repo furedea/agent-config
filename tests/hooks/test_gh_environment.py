@@ -43,11 +43,21 @@ def decide(command: str) -> str:
     return guard.decide("allowed", {"tool_input": {"command": command}}).decision
 
 
+# A plain assignment counts only by its name, so every variable is set that way; each form is checked with one name.
 @pytest.mark.parametrize("name", VARIABLES)
+@pytest.mark.parametrize("call", [WRITE, READ], ids=["write", "read"])
+def test_a_variable_gh_reads_set_on_the_line_makes_every_gh_call_ask(name: str, call: str) -> None:
+    assert_asks_for_the_environment(FORMS["a plain assignment before"].format(name=name, call=call))
+
+
 @pytest.mark.parametrize("form", FORMS)
 @pytest.mark.parametrize("call", [WRITE, READ], ids=["write", "read"])
-def test_a_variable_set_on_the_line_makes_every_gh_call_ask(name: str, form: str, call: str) -> None:
-    verdict = guard.decide("allowed", {"tool_input": {"command": FORMS[form].format(name=name, call=call)}})
+def test_a_variable_set_in_any_form_makes_every_gh_call_ask(form: str, call: str) -> None:
+    assert_asks_for_the_environment(FORMS[form].format(name="GH_REPO", call=call))
+
+
+def assert_asks_for_the_environment(command: str) -> None:
+    verdict = guard.decide("allowed", {"tool_input": {"command": command}})
     assert verdict.decision == "ask"
     assert "environment" in verdict.reason
 

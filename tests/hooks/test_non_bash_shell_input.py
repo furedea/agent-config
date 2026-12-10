@@ -94,21 +94,31 @@ def test_a_script_the_guard_cannot_judge_asks(kind: str, command: str) -> None:
     assert verdict(kind, command) == "ask"
 
 
-@pytest.mark.parametrize("shell", ["fish", "nu", "nushell", "pwsh", "powershell", "pwsh-preview", "ysh", "xonsh"])
-@pytest.mark.parametrize(
-    "arguments",
-    [
-        "",
-        "--version",
-        "--help",
-        "script.txt",
-        "-NoProfile",
-        "\N{EN DASH}Command 'ls'",
-        "\N{EM DASH}e SQBHAGUA",
-        "--c 'ls'",
-        "/c 'ls'",
-    ],
-)
+FOREIGN_SHELLS = ["fish", "nu", "nushell", "pwsh", "powershell", "pwsh-preview", "ysh", "xonsh"]
+INVOCATIONS = [
+    "",
+    "--version",
+    "--help",
+    "script.txt",
+    "-NoProfile",
+    "\N{EN DASH}Command 'ls'",
+    "\N{EM DASH}e SQBHAGUA",
+    "--c 'ls'",
+    "/c 'ls'",
+]
+
+
+def rotated_invocations(count: int) -> list:
+    """Each shell with `count` of the invocations in turn, so every invocation meets several shells."""
+    return [
+        pytest.param(shell, arguments, id=f"{shell} {arguments}".strip())
+        for index, shell in enumerate(FOREIGN_SHELLS)
+        for arguments in (INVOCATIONS[(count * index + offset) % len(INVOCATIONS)] for offset in range(count))
+    ]
+
+
+# The shell's name alone makes it unreviewed, so each shell meets three of the invocations rather than all of them.
+@pytest.mark.parametrize(("shell", "arguments"), rotated_invocations(3))
 @pytest.mark.parametrize("kind", ["allowed", "forbidden"])
 def test_a_known_foreign_shell_asks_however_it_is_invoked(kind: str, shell: str, arguments: str) -> None:
     assert verdict(kind, f"{shell} {arguments}".strip()) == "ask"

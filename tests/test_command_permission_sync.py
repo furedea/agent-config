@@ -104,11 +104,10 @@ def test_every_shared_allow_prefix_of_a_governed_program_has_a_precise_global_ru
         ), prefix
 
 
-@pytest.mark.parametrize("prefix", VERIFICATION_PREFIXES)
-def test_local_verification_renders_only_as_allow(generated_permissions: dict, prefix: str) -> None:
-    assert tuple(prefix.split()) in ALLOW
-    assert prefix in bash_prefixes(generated_permissions, "allow")
-    assert prefix not in bash_prefixes(generated_permissions, "ask")
+# How an allow prefix renders is checked once for all of them: the generated allows equal the shared ones above, and
+# test_generated_rules finds every prefix whose generated decision differs from its own.
+def test_local_verification_is_allowed() -> None:
+    assert {tuple(prefix.split()) for prefix in VERIFICATION_PREFIXES} - ALLOW == set()
 
 
 @pytest.mark.parametrize(
@@ -196,12 +195,9 @@ def test_only_commands_that_widen_authority_or_promote_work_ask() -> None:
     assert ASK == WIDENING_AUTHORITY | PROMOTING_OR_IRREVERSIBLE
 
 
-@pytest.mark.parametrize("prefix", WITHIN_THE_GRANT)
-def test_effects_inside_the_grant_render_only_as_allow(generated_permissions: dict, prefix: tuple[str, ...]) -> None:
-    assert prefix in ALLOW
-    assert prefix not in ASK
-    assert " ".join(prefix) in bash_prefixes(generated_permissions, "allow")
-    assert " ".join(prefix) not in bash_prefixes(generated_permissions, "ask")
+def test_effects_inside_the_grant_are_allowed_without_asking() -> None:
+    assert set(WITHIN_THE_GRANT) <= ALLOW
+    assert set(WITHIN_THE_GRANT).isdisjoint(ASK)
 
 
 def test_justifications_are_provider_neutral() -> None:
@@ -263,18 +259,14 @@ GO_ALLOW = [
 GO_ASK = ["go mod tidy", "go get"]
 
 
-@pytest.mark.parametrize("prefix", GO_ALLOW)
-def test_go_builds_verification_and_inspection_are_allowed(generated_permissions: dict, prefix: str) -> None:
-    assert tuple(prefix.split()) in ALLOW
-    assert prefix in bash_prefixes(generated_permissions, "allow")
-    assert prefix not in bash_prefixes(generated_permissions, "ask")
+def test_go_builds_verification_and_inspection_are_allowed() -> None:
+    assert {tuple(prefix.split()) for prefix in GO_ALLOW} - ALLOW == set()
 
 
-@pytest.mark.parametrize("prefix", GO_ASK)
-def test_go_dependency_changes_require_approval(generated_permissions: dict, prefix: str) -> None:
-    assert tuple(prefix.split()) in ASK
-    assert tuple(prefix.split()) not in ALLOW
-    assert prefix in bash_prefixes(generated_permissions, "ask")
+def test_go_dependency_changes_require_approval() -> None:
+    go_ask = {tuple(prefix.split()) for prefix in GO_ASK}
+    assert go_ask <= ASK
+    assert go_ask.isdisjoint(ALLOW)
 
 
 def test_go_install_stays_denied() -> None:

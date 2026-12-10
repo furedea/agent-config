@@ -46,18 +46,25 @@ def test_a_blocking_rule_without_a_note_is_recognized(rule: str, expected: bool)
     assert blocks_without_fix(rule) is expected
 
 
-@pytest.mark.parametrize("rule_file", RULE_FILES, ids=lambda path: path.stem)
-def test_rule_file_is_named_after_its_id(rule_file: Path) -> None:
-    assert ID_PATTERN.findall(rule_file.read_text()) == [rule_file.stem]
+def test_every_rule_file_is_named_after_its_id() -> None:
+    misnamed = [path.stem for path in RULE_FILES if ID_PATTERN.findall(path.read_text()) != [path.stem]]
+
+    assert misnamed == []
 
 
-@pytest.mark.parametrize("rule_file", SNIPPET_RULE_FILES, ids=lambda path: path.stem)
-def test_rule_has_at_least_one_valid_and_one_invalid_case(rule_file: Path) -> None:
+def test_every_rule_has_at_least_one_valid_and_one_invalid_case() -> None:
+    assert [path.stem for path in SNIPPET_RULE_FILES if not has_valid_and_invalid_cases(path)] == []
+
+
+def has_valid_and_invalid_cases(rule_file: Path) -> bool:
     case_file = CASE_DIRECTORY / rule_file.name
-
-    assert case_file.is_file()
-    assert ID_PATTERN.findall(case_file.read_text()) == [rule_file.stem]
-    assert set(CASE_SECTION_PATTERN.findall(case_file.read_text())) == {"valid", "invalid"}
+    if not case_file.is_file():
+        return False
+    text = case_file.read_text()
+    return ID_PATTERN.findall(text) == [rule_file.stem] and set(CASE_SECTION_PATTERN.findall(text)) == {
+        "valid",
+        "invalid",
+    }
 
 
 def test_every_case_file_belongs_to_a_rule() -> None:
@@ -192,6 +199,5 @@ def test_a_file_name_that_looks_like_an_option_is_scanned_as_a_path(
     assert option_like.read_text() == "package a\n"
 
 
-@pytest.mark.parametrize("rule_file", RULE_FILES, ids=lambda path: path.stem)
-def test_blocking_rule_states_its_fix_in_a_note(rule_file: Path) -> None:
-    assert not blocks_without_fix(rule_file.read_text())
+def test_every_blocking_rule_states_its_fix_in_a_note() -> None:
+    assert [path.stem for path in RULE_FILES if blocks_without_fix(path.read_text())] == []

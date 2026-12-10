@@ -1,9 +1,11 @@
 """Shared process, disposable-project, and agent-harness fixtures for repository tests."""
 
+import hashlib
 import json
 import math
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import textwrap
@@ -57,8 +59,14 @@ def require_command(item: pytest.Item, marker: str, command: str, requirement: s
     pytest.skip(reason)
 
 
+@pytest.fixture(scope="session")
+def program_cache(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One copy of each fake program's text for the whole run; see `cached_program`."""
+    return tmp_path_factory.mktemp("programs")
+
+
 @pytest.fixture
-def executable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> StubWriter:
+def executable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, program_cache: Path) -> StubWriter:
     """Install explicit process-boundary fakes on an isolated PATH."""
     directory = tmp_path / "bin"
     directory.mkdir(exist_ok=True)
@@ -66,11 +74,28 @@ def executable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> StubWriter:
 
     def write(name: str, source: str) -> Path:
         path = directory / name
-        path.write_text(f"#!{sys.executable} -I\n" + textwrap.dedent(source))
-        path.chmod(0o700)
+        path.unlink(missing_ok=True)
+        os.link(cached_program(program_cache, f"#!{sys.executable} -I\n" + textwrap.dedent(source)), path)
         return path
 
     return write
+
+
+def cached_program(cache: Path, text: str) -> Path:
+    """An executable file holding `text`, shared by every fake with that text through hard links.
+
+    macOS checks a file the first time it is run, which costs a new fake 50-200 ms and a file run before about
+    10 ms. A test that changes its fake in place, such as a chmod, leaves a cached file that no longer matches, so
+    that file is replaced rather than handed to the next test.
+    """
+    path = cache / hashlib.sha256(text.encode()).hexdigest()
+    if path.exists() and stat.S_IMODE(path.stat().st_mode) == 0o700 and path.read_text() == text:
+        return path
+    staged = path.with_suffix(".new")
+    staged.write_text(text)
+    staged.chmod(0o700)
+    staged.replace(path)
+    return path
 
 
 @pytest.fixture

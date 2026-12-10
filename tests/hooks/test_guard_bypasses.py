@@ -1,6 +1,7 @@
 """The command guard judges the program behind every wrapper, shell, and option spelling it knows."""
 
 import pytest
+from tests.hooks.command_wrappers import WRAPPERS
 from tests.runtime import load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
@@ -56,27 +57,8 @@ def test_unknown_options_of_added_wrappers_are_left_to_the_user(command: str) ->
     assert verdict("forbidden", command) == "ask"
 
 
-@pytest.mark.parametrize(
-    "wrapper",
-    [
-        "nohup",
-        "env A=1",
-        "timeout 5",
-        "stdbuf -o0",
-        "setsid",
-        "unbuffer",
-        "ionice -c3",
-        "busybox",
-        "nice -n 5",
-        "sudo",
-        "doas",
-        "taskset 1",
-        "chrt -i 0",
-        "flock /tmp/l",
-        "watch -x",
-        "xargs",
-    ],
-)
+# gh and docker are judged by their own rules, and a deny prefix behind a wrapper reaches the allowed hook, which asks.
+@pytest.mark.parametrize("wrapper", WRAPPERS)
 @pytest.mark.parametrize("program", ["gh pr merge 76 --merge", "docker run alpine", "rm -r build"])
 def test_ask_prefixes_apply_behind_wrappers(wrapper: str, program: str) -> None:
     assert verdict("allowed", f"{wrapper} {program}") == "ask"

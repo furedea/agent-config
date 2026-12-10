@@ -12,13 +12,23 @@ from tests.runtime import StubWriter
 
 FAKE_TOKEN = "ops_FAKE_TOKEN_FOR_TESTS_ONLY"
 ENVIRONMENT_ID = "abcdefghijklmnopqrstuvwxyz"
+CONTROL_POINTER = ".fake-control"
+
+# Each fake reads where its control files are from CONTROL_POINTER beside it, so every test runs the same fake text.
+LOCATE = """
+import os
+CONTROL = open(os.path.join(os.path.dirname(sys.argv[0]), @POINTER@)).read()
+def control(name):
+    return os.path.join(CONTROL, name)
+"""
 
 SECURITY = """
 import json, sys
+@LOCATE@
 service = sys.argv[sys.argv.index("-s") + 1]
-with open(@CALLS@, "a") as stream:
+with open(control("calls.jsonl"), "a") as stream:
     stream.write(json.dumps({"program": "security", "argv": sys.argv[1:]}) + "\\n")
-items = json.load(open(@KEYCHAIN@))
+items = json.load(open(control("keychain.json")))
 if service not in items:
     sys.exit(44)
 print(items[service])
@@ -26,7 +36,8 @@ print(items[service])
 
 OP = """
 import json, os, sys
-with open(@CALLS@, "a") as stream:
+@LOCATE@
+with open(control("calls.jsonl"), "a") as stream:
     stream.write(json.dumps({
         "program": "op",
         "argv": sys.argv[1:],
@@ -40,8 +51,9 @@ os.execvp(child[0], child)
 
 JEV_LINT = """
 import json, os, sys
+@LOCATE@
 dry_run = "--dry-run" in sys.argv
-with open(@CALLS@, "a") as stream:
+with open(control("calls.jsonl"), "a") as stream:
     stream.write(json.dumps({
         "program": "jev-lint",
         "argv": sys.argv[1:],
@@ -51,14 +63,14 @@ with open(@CALLS@, "a") as stream:
         "path": os.environ.get("PATH"),
         "has_token": os.environ.get("OP_SERVICE_ACCOUNT_TOKEN") == @TOKEN@,
     }) + "\\n")
-behavior = json.load(open(@BEHAVIOR@))
+behavior = json.load(open(control("behavior.json")))
 if dry_run:
     paths = ",".join(sys.argv[sys.argv.index("-c") + 2:])
-    plans = json.load(open(@PLANS@))
-    print(json.dumps(plans[paths]) if paths in plans else open(@PLAN@).read())
+    plans = json.load(open(control("plans.json")))
+    print(json.dumps(plans[paths]) if paths in plans else open(control("plan.json")).read())
     sys.exit(0)
 print(@TOKEN@, file=sys.stderr)
-print(open(@REPORT@).read())
+print(open(control("report.json")).read())
 sys.exit(behavior.get("exit", 0))
 """
 
@@ -67,10 +79,11 @@ sys.exit(behavior.get("exit", 0))
 # `timeout_status` ends the model run and `plan_timeout_status` the planning dry runs, so each stage is tested alone.
 TIMEOUT = """
 import json, os, subprocess, sys
-with open(@CALLS@, "a") as stream:
+@LOCATE@
+with open(control("calls.jsonl"), "a") as stream:
     stream.write(json.dumps({"program": "timeout", "argv": sys.argv[1:]}) + "\\n")
 stage = "plan_timeout_status" if "--dry-run" in sys.argv else "timeout_status"
-status = json.load(open(@BEHAVIOR@)).get(stage)
+status = json.load(open(control("behavior.json"))).get(stage)
 if status is not None and status < 0:
     os.kill(os.getpid(), -status)
 if status is not None:
@@ -168,18 +181,11 @@ def _fill(template: str, values: dict[str, str]) -> str:
 def install_tools(executable: StubWriter, directory: Path) -> Tools:
     """Write the four fakes and give them a healthy default: a one-subject plan, one finding."""
     directory.mkdir(exist_ok=True)
-    values = {
-        "@CALLS@": repr(str(directory / "calls.jsonl")),
-        "@KEYCHAIN@": repr(str(directory / "keychain.json")),
-        "@PLAN@": repr(str(directory / "plan.json")),
-        "@PLANS@": repr(str(directory / "plans.json")),
-        "@REPORT@": repr(str(directory / "report.json")),
-        "@BEHAVIOR@": repr(str(directory / "behavior.json")),
-        "@TOKEN@": repr(FAKE_TOKEN),
-    }
+    values = {"@LOCATE@": LOCATE.replace("@POINTER@", repr(CONTROL_POINTER)), "@TOKEN@": repr(FAKE_TOKEN)}
     for name, template in (("security", SECURITY), ("op", OP), ("jev-lint", JEV_LINT)):
         executable(name, _fill(template, values))
     tools = Tools(directory, executable("timeout", _fill(TIMEOUT, values)))
+    (tools.timeout.parent / CONTROL_POINTER).write_text(str(directory))
     tools.keychain(
         **{
             "agent-model-rules-op-token": FAKE_TOKEN,

@@ -10,6 +10,8 @@ from pathlib import Path
 
 MARKER_OPTION = "-m"
 ADDOPTS = "addopts"
+# The section or table pytest reads in pytest.toml, pytest.ini, tox.ini, and under `tool` in pyproject.toml.
+PYTEST_SECTION = "pytest"
 
 
 def combined(root: Path, selector: str) -> str:
@@ -37,13 +39,13 @@ def _addopts(root: Path) -> list[str]:
     """
     for name in ("pytest.toml", ".pytest.toml"):
         if (root / name).is_file():
-            return _toml_addopts(root / name, ("pytest",)) or []
+            return _toml_addopts(root / name, (PYTEST_SECTION,)) or []
     for name in ("pytest.ini", ".pytest.ini"):
         if (root / name).is_file():
-            return _ini_addopts(root / name, "pytest") or []
+            return _ini_addopts(root / name, PYTEST_SECTION) or []
     for found in (
-        _toml_addopts(root / "pyproject.toml", ("tool", "pytest")),
-        _ini_addopts(root / "tox.ini", "pytest"),
+        _toml_addopts(root / "pyproject.toml", ("tool", PYTEST_SECTION)),
+        _ini_addopts(root / "tox.ini", PYTEST_SECTION),
     ):
         if found is not None:
             return found

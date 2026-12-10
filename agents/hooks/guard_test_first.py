@@ -16,6 +16,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -32,6 +33,8 @@ PYTEST_COMMAND = re.compile(r"\bpytest\b")
 # pytest's last line once tests ran; a usage error, a wrong path, or a missing command ends without one.
 PYTEST_SUMMARY = re.compile(r"\b\d+ (passed|failed|errors?)\b")
 RETENTION_SECONDS = 7 * 24 * 60 * 60
+STATE_DIRECTORY = Path("agent-harness/test-first")
+DEFAULT_STATE_HOME = Path(".local/state")
 
 NO_RUN = "Run the tests before changing production code: no pytest run in this session has seen the current tests."
 TESTS_CHANGED = "Run the tests before changing production code: the tests changed after the last pytest run."
@@ -71,17 +74,30 @@ class Project:
         return files
 
 
+class Command(StrEnum):
+    """What the hook was started for: judging an edit before it runs, or remembering a finished Bash call."""
+
+    PRE = "pre"
+    RECORD = "record"
+
+
 def main(arguments: list[str]) -> int:
     """`pre` answers a PreToolUse payload from stdin; `record` remembers a PostToolUse Bash payload."""
-    command = arguments[0] if len(arguments) == 1 else ""
-    if command not in {"pre", "record"}:
-        print("usage: guard_test_first.py <pre|record>", file=sys.stderr)
+    command = _command(arguments)
+    if command is None:
+        print(f"usage: guard_test_first.py <{'|'.join(Command)}>", file=sys.stderr)
         return 2
-    payload = json.loads(sys.stdin.read() or "{}")
-    if command == "record":
-        record(payload)
-        return 0
-    return hook_decision.emit(decide(payload))
+    return run(command, json.loads(sys.stdin.read() or "{}"))
+
+
+def run(command: Command, payload: dict) -> int:
+    """Carry out one hook command on its payload and return the hook exit status."""
+    match command:
+        case Command.PRE:
+            return hook_decision.emit(decide(payload))
+        case Command.RECORD:
+            record(payload)
+            return 0
 
 
 def decide(payload: dict) -> Verdict:
@@ -113,6 +129,13 @@ def record(payload: dict) -> None:
     temporary.write_text(json.dumps(seen))
     temporary.replace(state)
     _prune(state.parent)
+
+
+def _command(arguments: list[str]) -> Command | None:
+    try:
+        return Command(arguments[0]) if len(arguments) == 1 else None
+    except ValueError:
+        return None
 
 
 def is_test_file(name: str) -> bool:
@@ -152,9 +175,9 @@ def _output(payload: dict) -> str:
 
 
 def _state_file(payload: dict) -> Path:
-    base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / DEFAULT_STATE_HOME)
     session = hashlib.sha256(str(payload.get("session_id", "")).encode()).hexdigest()[:32]
-    return base / "agent-harness/test-first" / f"{session}.json"
+    return base / STATE_DIRECTORY / f"{session}.json"
 
 
 def _seen_tests(state: Path) -> dict[str, str]:

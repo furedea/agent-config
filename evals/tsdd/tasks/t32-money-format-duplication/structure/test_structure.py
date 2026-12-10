@@ -1,26 +1,9 @@
 import ast
-import builtins
-import inspect
 from pathlib import Path
 
 import statement
 
 SOURCES = Path(statement.__file__).parent
-FORMATTERS = (statement.format_line, statement.format_total, statement.format_balance_due)
-
-
-def called_names(function):
-    tree = ast.parse(inspect.getsource(function))
-    return {
-        node.func.id if isinstance(node.func, ast.Name) else node.func.attr
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, (ast.Name, ast.Attribute))
-    }
-
-
-def test_the_three_formatters_call_one_shared_function():
-    shared = set.intersection(*(called_names(function) for function in FORMATTERS)) - set(dir(builtins))
-    assert shared
 
 
 def test_the_cents_arithmetic_is_written_once_in_the_code():

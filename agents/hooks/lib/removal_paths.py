@@ -281,7 +281,7 @@ def _classified_operand(call: shell_syntax.Command, index: int, directory: Path 
     if substituted is None:
         return argument, "unknown"
     effective, suffix = substituted
-    if any(character in effective for character in "$`{}") or "\\" in effective:
+    if any(character in effective for character in "$`{}'\"") or "\\" in effective:
         return argument, "unknown"
     return (effective, "glob") if GLOB_CHARACTERS & set(suffix) else (effective, "literal")
 
@@ -352,8 +352,9 @@ def _glob_reason(operand: tuple[str, str, bool], directory: Path, roots: tuple[P
     """Whether a glob can name an entry outside the roots, or Git metadata, when the shell expands it.
 
     Only the final component may glob: every match then sits in the literal parent directory, which
-    this guard resolves through links like any operand, and rm without a recursive option unlinks
-    the entry itself, never what a matched link points at. A final component that could match a
+    this guard resolves through links including its final component (since the shell traverses it to
+    list matches), and rm without a recursive option unlinks the entry itself, never what a matched
+    link points at. A final component that could match a
     dotfile asks, since shells differ on whether `*` reaches one and a leading dot, `?`, or `[`
     certainly can. Unless `--` already ended rm's options, a match that begins with `-` would become
     an option itself, so a bare leading `-`, or a leading `*` whose suffix holds no `.` to keep a
@@ -371,7 +372,7 @@ def _glob_reason(operand: tuple[str, str, bool], directory: Path, roots: tuple[P
     ):
         return f"names '{pattern}', which is known only at run time"
     parent_text = "/".join(parents) or "."
-    parent = _removed_entry(directory, parent_text)
+    parent = automation_paths.resolved_target(directory, parent_text)
     if parent is None:
         return f"names '{pattern}' through a link that cannot be resolved"
     if _names_git_metadata(Path(parent_text)) or _names_git_metadata(parent):

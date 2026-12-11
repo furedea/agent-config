@@ -49,17 +49,12 @@ ARGUMENTS = {
 
 
 def read(payload: dict) -> dict:
-    """Give an Antigravity camelCase payload the shared shape.
-
-    `cwd` is the agent's when the payload names it; a payload with no usable workspace falls back to the hook
-    process's directory instead of registering no session at all. Registration still fails closed there when
-    that directory is not a Git worktree.
-    """
+    """Give an Antigravity camelCase payload the shared shape; `cwd` is the agent's, not the hook process's."""
     call = payload.get("toolCall")
     call = call if isinstance(call, dict) else {}
     result = {
         "session_id": payload.get("conversationId") or "",
-        "cwd": payload.get("cwd") or first_workspace(payload) or str(Path.cwd()),
+        "cwd": payload.get("cwd") or first_workspace(payload),
         "hook_event_name": payload.get("hookEventName") or "",
         "prompt": payload.get("lastUserInput") or "",
         "stop_hook_active": bool(payload.get("continuationActive") or payload.get("continuation_active")),

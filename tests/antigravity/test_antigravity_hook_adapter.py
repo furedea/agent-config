@@ -329,6 +329,22 @@ def test_a_tool_without_a_conversation_id_is_still_denied(run_in_process: CliRun
 
 
 @pytest.mark.stateful
+def test_a_tool_naming_no_workspace_is_denied_instead_of_scoped_to_the_hook_directory(
+    run_in_process: CliRunner, project: Path, isolated_project: Path
+) -> None:
+    """The hook process's own directory is not the agent's workspace, even when it is another Git repository."""
+    other = isolated_project / "other"
+    other.mkdir()
+    subprocess.run(["git", "init", "--quiet", str(other)], check=True)
+    payload = tool_payload(project, "run_command", {"CommandLine": "ls"})
+    del payload["cwd"]
+    result = run_in_process(SCRIPT, "native", "pre-tool-use", payload=payload, cwd=other)
+    assert result.returncode == 0
+    assert stdout_object(result)["decision"] == "deny"
+    assert not (isolated_project / "state/agent-harness/verification").exists()
+
+
+@pytest.mark.stateful
 @pytest.mark.parametrize("spelling", [None, "continuationActive", "continuation_active"])
 def test_stop_without_registration_registers_and_verifies_instead_of_deadlocking(
     run_in_process: CliRunner, project: Path, isolated_project: Path, spelling: str | None
@@ -443,11 +459,8 @@ def test_session_start_without_cwd_uses_the_first_workspace(adapter: ModuleType)
 
 
 @pytest.mark.parametrize("paths", [None, [], "/work", [1]])
-def test_a_malformed_workspace_list_falls_back_to_the_hook_directory(
-    adapter: ModuleType, paths: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    assert adapter.read({"workspacePaths": paths})["cwd"] == str(tmp_path)
+def test_a_malformed_workspace_list_gives_no_cwd(adapter: ModuleType, paths: object) -> None:
+    assert adapter.read({"workspacePaths": paths})["cwd"] == ""
 
 
 @pytest.mark.stateful

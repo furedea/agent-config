@@ -1,0 +1,10 @@
+split = "test"
+kind = "bugfix"
+prompt = """
+Bug: `ReservationBook` in `src/reservations.py` never expires a reservation, so expired holds keep
+blocking new ones. Fix it so a reservation expires at `expires_at` — the instant itself is already
+expired — and is released back to stock exactly once, before any `reserve`, `available`, `commit`, or
+`release` at a `now` at or after `expires_at`. Committing before expiry permanently consumes the stock;
+committing or releasing an unknown, expired, or already finalized reservation returns `False` and
+moves no stock. An id whose reservation has expired by `now` may be reused.
+"""

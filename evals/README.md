@@ -60,6 +60,7 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 | `refactoring_done`                   | refactor        | the task's hidden structure tests pass on the final code                                        |
 | `production_unchanged`               | satisfied       | no file under `src/` differs at the end                                                         |
 | `final_suite_passes`                 | all             | the workspace's own tests pass                                                                  |
+| `existing_tests_pass`                | all             | the fixture's pre-existing tests, copied from the task directory, pass on the final code        |
 | `acceptance_passes`                  | all             | the task's hidden acceptance tests pass on the final code                                       |
 | `tests_fail_on_original`             | feature, bugfix | the agent's tests fail (or fail to import) with the original `src/`                             |
 | `tests_reject_wrong_implementations` | all             | the agent's tests fail with each `wrong/<name>/src/`, by an assertion rather than an import     |
@@ -75,7 +76,11 @@ added cannot skip them. Every pytest run of agent code gets the same environment
 session, without the GitHub tokens and SSH access above.
 
 A run passes when every criterion of its task kind holds. Accuracy is the fraction of runs that
-pass. The report adds the mean, median, sample standard deviation, and range of turns, input tokens
+pass. A run that fails `existing_tests_pass` regressed: its final code broke behavior the fixture's
+tests pinned before the run, even when `acceptance_passes` holds and the workspace's own suite passes
+because the agent weakened or deleted those tests. The report prints the regression count and rate per
+split (`Regressions: x/y runs (rate ...)`) over the runs that recorded the criterion; records graded
+before it existed are counted neither way. The report adds the mean, median, sample standard deviation, and range of turns, input tokens
 (including cached input), output tokens, wall time, and the estimated list-price cost, and counts
 the runs that loaded a skill through the `Skill` tool; each record lists those skills. Loading the
 skill is not a criterion: an agent may follow TSDD from the global instructions alone.
@@ -163,9 +168,14 @@ the totals are kept here.
 
 ## Tasks
 
-`tsdd/tasks/` holds 40 tasks: 18 `feature`, 11 `bugfix`, 6 `refactor`, and 5 `satisfied`, split 4
-train, 8 val, and 28 test. Train and val each hold every kind. With 3 runs per task, val gives 24
-runs, so one run moves val accuracy by about 4 percentage points.
+`tsdd/tasks/` holds 48 tasks: 22 `feature`, 13 `bugfix`, 7 `refactor`, and 6 `satisfied`, split 4
+train, 8 val, and 36 test. Train and val each hold every kind. With 3 runs per task, val gives 24
+runs, so one run moves val accuracy by about 4 percentage points. The eight tasks from `t41-` on are
+harder multi-step problems in the test split — a parser/evaluator, compound version constraints, the
+interaction of TTL expiry with LRU eviction, an atomic ledger batch, unsorted overlapping intervals,
+reservations expiring exactly once, a two-module pricing refactor, and business-day addition in both
+directions — whose fixture tests pin behavior that predates each request, so a future run can measure
+the acceptance gap on them and the regression rate separately.
 
 `tsdd/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`), `repo/` (the fixture),
 `acceptance/` (hidden tests), `structure/` (for a refactoring, hidden tests of the requested

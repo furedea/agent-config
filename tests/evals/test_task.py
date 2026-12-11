@@ -27,6 +27,7 @@ def test_a_task_takes_its_name_from_its_directory_and_lists_its_wrong_implementa
         "Fix it.",
     )
     assert [path.name for path in loaded.wrong_implementations] == ["comma-only", "unescaped-quote"]
+    assert loaded.existing_tests == loaded.repo / "tests"
 
 
 @pytest.mark.parametrize(

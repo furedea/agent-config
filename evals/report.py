@@ -43,18 +43,30 @@ class Spread:
 
 @dataclass(frozen=True, slots=True)
 class SplitSummary:
-    """One split's runs: passes, runs that loaded a skill, each metric's spread, and each criterion's failures."""
+    """One split's runs: passes, runs that loaded a skill, each metric's spread, and each criterion's failures.
+
+    `regressions` counts only runs whose record carries the `existing_tests_pass` criterion (or the
+    `existing_tests_pass` / `regression` fields a run record writes), out of `regression_runs` such runs;
+    records graded before that criterion existed are counted neither way, so old files summarize as before.
+    """
 
     runs: int
     passed: int
     skill_loaded: int
     metrics: Mapping[str, Spread]
     failures: Mapping[str, int]
+    regressions: int = 0
+    regression_runs: int = 0
 
     @property
     def accuracy(self) -> float:
         """The fraction of runs that passed."""
         return self.passed / self.runs if self.runs else 0
+
+    @property
+    def regression_rate(self) -> float:
+        """The fraction of runs that recorded a regression, or 0 when no run recorded one either way."""
+        return self.regressions / self.regression_runs if self.regression_runs else 0
 
     @classmethod
     def of(cls, records: Sequence[Mapping[str, Any]]) -> Self:
@@ -64,13 +76,28 @@ class SplitSummary:
             name: Spread.of([usage[field] * scale for usage in usages]) for name, (field, scale) in METRICS.items()
         }
         failures = Counter(criterion for item in records for criterion, holds in item["criteria"].items() if not holds)
+        outcomes = [_regression(item) for item in records]
         return cls(
             runs=len(records),
             passed=sum(item["passed"] for item in records),
             skill_loaded=sum(bool(item.get("invoked_skills")) for item in records),
             metrics=metrics,
             failures=dict(failures),
+            regressions=sum(outcome is True for outcome in outcomes),
+            regression_runs=sum(outcome is not None for outcome in outcomes),
         )
+
+
+def _regression(record: Mapping[str, Any]) -> bool | None:
+    """Whether a record regressed: True or False when it recorded `existing_tests_pass` either way, else None."""
+    if isinstance(record.get("regression"), bool):
+        return record["regression"]
+    if isinstance(record.get("existing_tests_pass"), bool):
+        return not record["existing_tests_pass"]
+    criteria = record.get("criteria")
+    if isinstance(criteria, Mapping) and isinstance(criteria.get("existing_tests_pass"), bool):
+        return not criteria["existing_tests_pass"]
+    return None
 
 
 def summarize(records: Iterable[Mapping[str, Any]]) -> dict[str, SplitSummary]:
@@ -103,11 +130,15 @@ def _conditions(item: Mapping[str, Any]) -> str:
 
 
 def _split_section(split: str, summary: SplitSummary) -> str:
+    regression_line = (
+        f"Regressions: {summary.regressions}/{summary.regression_runs} runs (rate {summary.regression_rate:.3f})"
+    )
     rows = [
         f"## {split}: {summary.passed}/{summary.runs} passed (accuracy {summary.accuracy:.3f})",
         "",
         f"Runs that loaded a skill: {summary.skill_loaded}/{summary.runs}",
         "",
+        *([regression_line, ""] if summary.regression_runs else []),
         "| metric | n | mean | median | sd | min | max |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
         *(_metric_row(name, spread) for name, spread in summary.metrics.items()),

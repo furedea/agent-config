@@ -77,6 +77,50 @@ def test_the_command_prints_a_table_per_split_from_a_results_file(
     assert "0.123" in printed
 
 
+def test_regressions_are_counted_per_split_from_the_criterion_or_the_top_level_fields() -> None:
+    clean = record("t01", passed=True, turns=10) | {
+        "criteria": {"run_completed": True, "acceptance_passes": True, "existing_tests_pass": True},
+        "existing_tests_pass": True,
+        "regression": False,
+    }
+    regressed = record("t02", passed=False, turns=20) | {
+        "criteria": {"run_completed": True, "acceptance_passes": True, "existing_tests_pass": False},
+        "existing_tests_pass": False,
+        "regression": True,
+    }
+    legacy_criterion_only = record("t03", passed=False, turns=30) | {
+        "criteria": {"run_completed": True, "acceptance_passes": True, "existing_tests_pass": False}
+    }
+    # A record graded before existing_tests_pass existed carries neither field and is not counted either way.
+    old = record("t04", passed=True, turns=40)
+
+    summary = report.summarize([clean, regressed, legacy_criterion_only, old])["val"]
+
+    assert (summary.regressions, summary.regression_runs) == (2, 3)
+    assert summary.regression_rate == pytest.approx(2 / 3)
+
+
+def test_the_report_prints_the_regression_rate_only_when_a_run_recorded_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    regressed = record("t01", passed=False, turns=10) | {
+        "criteria": {"run_completed": True, "acceptance_passes": True, "existing_tests_pass": False},
+        "regression": True,
+    }
+    clean = record("t02", passed=True, turns=10) | {
+        "criteria": {"run_completed": True, "acceptance_passes": True, "existing_tests_pass": True},
+        "regression": False,
+    }
+    results = tmp_path / "results.jsonl"
+    results.write_text(
+        "".join(json.dumps(item) + "\n" for item in (regressed, clean, record("t03", passed=True, turns=10)))
+    )
+
+    report.main([str(results)])
+
+    assert "Regressions: 1/2 runs (rate 0.500)" in capsys.readouterr().out
+
+
 def test_the_runs_that_loaded_a_skill_are_counted() -> None:
     loaded = record("t01", passed=True, turns=10) | {"invoked_skills": ["tsdd"]}
     skipped = record("t02", passed=True, turns=10) | {"invoked_skills": []}

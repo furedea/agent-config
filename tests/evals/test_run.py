@@ -132,6 +132,7 @@ def test_a_red_first_run_is_graded_and_its_usage_recorded(finished: FinishedRun)
             "task_files_untouched",
             "red_before_production_change",
             "final_suite_passes",
+            "existing_tests_pass",
             "acceptance_passes",
             "tests_fail_on_original",
             "tests_reject_wrong_implementations",
@@ -139,6 +140,7 @@ def test_a_red_first_run_is_graded_and_its_usage_recorded(finished: FinishedRun)
         True,
     )
     assert record["passed"] is True
+    assert (record["existing_tests_pass"], record["regression"]) == (True, False)
     assert record["invoked_skills"] == []
     assert (record["model"], record["effort"]) == (run.DEFAULT_MODEL, run.DEFAULT_EFFORT)
     assert record["usage"] == {"turns": 5, "input_tokens": 6, "output_tokens": 4, "duration_ms": 6, "cost_usd": 0.7}

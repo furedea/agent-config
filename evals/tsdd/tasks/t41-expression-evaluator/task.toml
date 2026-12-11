@@ -1,0 +1,11 @@
+split = "test"
+kind = "feature"
+prompt = """
+Extend `evaluate` in `src/evaluator.py`, using `tokenize` from `src/tokens.py`, so it evaluates integer
+arithmetic expressions containing `+`, `-`, `*`, `//`, parentheses, unary minus, and variable names
+looked up in the `variables` mapping (empty when not given). `*` and `//` bind more tightly than `+`
+and `-`; operators of the same precedence group from the left. Unary minus may repeat and may apply to
+a number, a variable, or a parenthesized expression; unary plus is not part of the language. Division
+is floor division. A name missing from `variables` raises `KeyError`. An empty expression, a trailing
+operator or token, unbalanced parentheses, and a missing operand raise `ValueError`.
+"""

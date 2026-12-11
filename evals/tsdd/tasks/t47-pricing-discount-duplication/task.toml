@@ -1,0 +1,10 @@
+split = "test"
+kind = "refactor"
+prompt = """
+`src/pricing.py` and `src/invoicing.py` each compute a discount and then tax with the same two
+roundings. Remove the duplication by extracting the discount-and-tax calculation into one shared
+function that both use, without changing the behavior of `line_total_cents` or
+`invoice_total_cents`: the discount is rounded half up to a whole cent on the net amount and
+deducted, then the tax is rounded half up on the discounted amount. An invoice still applies the
+calculation once to the sum of its lines, not per line.
+"""

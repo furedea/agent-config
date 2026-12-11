@@ -159,7 +159,7 @@ def test_adapter_lint_budget_grows_with_the_patched_files_under_its_provider(
         ),
         (
             gate.check_selection.Invocation(
-                "pytest", "pure suite", ("uv", "run", "pytest", "-m", "(slow) and (not stateful)")
+                "pytest", "pure suite", ("uv", "run", "pytest", "-m(not stateful_slow) and (not stateful)")
             ),
             "pure_tests",
         ),
@@ -167,7 +167,15 @@ def test_adapter_lint_budget_grows_with_the_patched_files_under_its_provider(
             gate.check_selection.Invocation(
                 "pytest",
                 "stateful tests of 1 files",
-                ("uv", "run", "pytest", "-m", "(slow) and (stateful)", "tests/test_source.py"),
+                ("uv", "run", "pytest", "-m", "(not stateful_slow) and (stateful)", "tests/test_source.py"),
+            ),
+            "stateful_tests",
+        ),
+        (
+            gate.check_selection.Invocation(
+                "pytest",
+                "stateful tests of 1 files",
+                ("uv", "run", "pytest", "-m", "(not stateful and not slow) and (stateful)", "tests/test_source.py"),
             ),
             "stateful_tests",
         ),
@@ -239,6 +247,21 @@ def test_stop_records_the_model_rules_wait_as_its_own_phase(
     # A Stop that reuses verification writes no row, as before, even though the model rules run again.
     gate.stop(verification_record)
     assert len(timed_rows()) == 1
+
+
+@pytest.mark.stateful
+def test_a_model_rules_error_still_records_the_verification_row_without_the_model_phase(
+    verification_record: session_store.SessionRecord, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def advise(_record: session_store.SessionRecord, **_options: object) -> gate.model_rules_gate.Advice:
+        raise RuntimeError("model rules unavailable")
+
+    monkeypatch.setattr(gate.model_rules_gate, "advise", advise)
+    (verification_record.root / "source.py").write_text("task edit")
+    with pytest.raises(RuntimeError, match="model rules unavailable"):
+        gate.stop(verification_record)
+    [row] = timed_rows()
+    assert set(row["phases"]) == {"tests"}
 
 
 @pytest.mark.stateful

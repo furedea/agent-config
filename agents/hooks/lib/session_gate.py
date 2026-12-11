@@ -14,7 +14,6 @@ import check_selection
 import model_rules_gate
 from check_execution import Status, execute
 from feedback_budget import Timing
-from pytest_marker_expression import MARKER_OPTION
 from session_snapshot import Snapshot, capture
 from session_store import SessionRecord, StateError, prune
 
@@ -99,10 +98,15 @@ def stop(record: SessionRecord, *, stop_hook_active: bool = False) -> dict[str, 
         return result
     left = STOP_TIMEOUT_SECONDS - STOP_MARGIN_SECONDS - (time.monotonic() - started)
     model_started = time.monotonic()
-    with record.lock(unbounded=True):
-        advice = model_rules_gate.advise(
-            record, stop_hook_active=stop_hook_active, budget_seconds=min(model_rules_gate.BUDGET_SECONDS, left)
-        )
+    try:
+        with record.lock(unbounded=True):
+            advice = model_rules_gate.advise(
+                record, stop_hook_active=stop_hook_active, budget_seconds=min(model_rules_gate.BUDGET_SECONDS, left)
+            )
+    except BaseException:
+        # The row is the evidence that verification ran; a model rules failure must not erase it.
+        _record_outcome(record, outcome)
+        raise
     _record_outcome(record, outcome, model_seconds=time.monotonic() - model_started)
     if advice.blocking:
         reason = [text for text in (result.get("systemMessage"), advice.reason) if text]
@@ -293,27 +297,20 @@ def _record_outcome(record: SessionRecord, outcome: _GateOutcome, model_seconds:
 
 
 def _phase_name(invocation: check_selection.Invocation) -> str:
-    """Name the phase an executed check belongs to, splitting the pytest suites by the marker they ran with.
+    """Name the phase an executed check belongs to, by the scope selection already gave it.
 
-    Everything else verification ran, selected pytest files included, is the one `tests` phase: its invocations do
-    not split a pure suite from stateful tests, so no finer name would be true of what ran.
+    `python_plan` names its invocations for what they run ("pure suite", "stateful tests of ..."), so the scope is
+    the record of the selection itself. The marker expression is not: it embeds the project's own `-m`, whose text
+    can name the other suite without running it, as in `(not stateful_slow) and (stateful)`.
+
+    Everything else verification ran is the one `tests` phase: those invocations do not split a pure suite from
+    stateful tests, so no finer name would be true of what ran.
     """
-    if invocation.label == "pytest":
-        marker = _marker_expression(invocation.arguments)
-        if marker is not None and "not stateful" in marker:
-            return PURE_TESTS_PHASE
-        if marker is not None and "stateful" in marker:
-            return STATEFUL_TESTS_PHASE
+    if invocation.scope == check_selection.PURE_SUITE_SCOPE:
+        return PURE_TESTS_PHASE
+    if invocation.scope.startswith("stateful tests of"):
+        return STATEFUL_TESTS_PHASE
     return TESTS_PHASE
-
-
-def _marker_expression(arguments: tuple[str, ...]) -> str | None:
-    """Return the marker expression of the last `-m` option, mirroring how pytest keeps only the last one."""
-    expression: str | None = None
-    for index, argument in enumerate(arguments):
-        if argument == MARKER_OPTION and index + 1 < len(arguments):
-            expression = arguments[index + 1]
-    return expression
 
 
 def _save_skip(record: SessionRecord, state: dict, reason: str) -> dict[str, str]:

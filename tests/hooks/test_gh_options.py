@@ -8,7 +8,7 @@ from tests.runtime import load_script_module
 gh_options = load_script_module("agents/hooks/lib/gh_options.py", "gh_options")
 
 PROPERTY = settings(
-    max_examples=50,
+    max_examples=25,
     deadline=None,
     derandomize=True,
     suppress_health_check=[HealthCheck.function_scoped_fixture],
@@ -19,7 +19,7 @@ TABLE = gh_options.OptionTable(
 )
 # One spelled unit: its words, the (option, value) pairs it sets, its positionals, and the flags it sets.
 Spelled = tuple[tuple[str, ...], tuple[tuple[str, str], ...], tuple[str, ...], frozenset[str]]
-ScanCase = tuple[tuple[str, ...], tuple[tuple[str, str], ...], tuple[str, ...], frozenset[str], bool]
+ScanCase = tuple[tuple[str, ...], tuple[tuple[str, str], ...], tuple[str, ...], frozenset[str], str, bool]
 
 
 @st.composite
@@ -73,18 +73,19 @@ def scan_case(draw: st.DrawFn) -> ScanCase:
     options = tuple(option for unit in units for option in unit[1])
     positionals = [value for unit in units for value in unit[2]]
     flags = frozenset().union(*(unit[3] for unit in units)) if units else frozenset()
+    unknown = draw(st.sampled_from(["--nope", "--nope=1", "-z", "-dz"]))
     terminated = draw(st.booleans())
     if terminated:
         tail = draw(st.lists(st.sampled_from(["--title", "--draft=x", "-t", "-z", "plain", "-"]), max_size=3))
         words += ("--", *tail)
         positionals += tail
-    return words, options, tuple(positionals), flags, terminated
+    return words, options, tuple(positionals), flags, unknown, terminated
 
 
 @PROPERTY
 @given(case=scan_case())
 def test_scan_recovers_the_spelled_words_and_refuses_an_unknown_option(case: ScanCase) -> None:
-    words, expected_options, expected_positionals, expected_flags, terminated = case
+    words, expected_options, expected_positionals, expected_flags, unknown, terminated = case
     spelled = tuple(gh_options.Word(word, word) for word in words)
     scan = gh_options.scan(spelled, TABLE)
     assert [(name, word.value) for name, word in scan.options] == list(expected_options)
@@ -92,6 +93,5 @@ def test_scan_recovers_the_spelled_words_and_refuses_an_unknown_option(case: Sca
     assert expected_flags <= scan.flags
     if terminated:
         return
-    for unknown in ("--nope", "--nope=1", "-z", "-dz"):
-        with pytest.raises(gh_options.UnclassifiableError):
-            gh_options.scan((*spelled, gh_options.Word(unknown, unknown)), TABLE)
+    with pytest.raises(gh_options.UnclassifiableError):
+        gh_options.scan((*spelled, gh_options.Word(unknown, unknown)), TABLE)

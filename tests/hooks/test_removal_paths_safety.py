@@ -73,6 +73,46 @@ def test_a_quoted_leading_equals_filename_is_allowed(git_project: Path) -> None:
     assert judged(git_project, "rm '=victim'") == "allow"
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm $HOME/{../../victim,x}",
+        "rm $HOME/{.git/config,x}",
+        "rm $HOME/.g*/config",
+    ],
+)
+def test_a_home_spelling_whose_suffix_spreads_or_globs_in_a_parent_asks(
+    git_project: Path, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    monkeypatch.setenv("HOME", str(git_project))
+    assert judged(git_project, command) == "ask"
+    assert judged(git_project, "rm $HOME/*.log") == "allow"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm -- *(e:id:)",
+        "rm *(.)",
+        "rm @(a|b)",
+    ],
+)
+def test_a_glob_with_shell_specific_syntax_asks(git_project: Path, command: str) -> None:
+    assert judged(git_project, command) == "ask"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm -- *[[:alpha:]]",
+        "rm -- *[=a=].txt",
+        "rm -- *[.a.].txt",
+    ],
+)
+def test_a_glob_with_a_posix_character_class_asks(git_project: Path, command: str) -> None:
+    assert judged(git_project, command) == "ask"
+
+
 def test_unquoted_home_cleanup_call_asks_when_home_has_glob_characters(
     git_project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

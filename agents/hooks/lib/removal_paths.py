@@ -45,6 +45,9 @@ PWD_SPELLING = re.compile(r"(?:\$PWD|\$\{PWD\})(/.*)?", re.DOTALL)
 # Characters that make an unquoted expansion split into several words or glob at run time.
 SPLIT_RISK = re.compile(r"[\s*?\[\]{}`$~]")
 GLOB_CHARACTERS = frozenset("*?[")
+# Shell-specific glob syntax (extended globs, negation, alternation, ...) and POSIX character
+# classes can match names a plain glob reading cannot foresee, dotfiles included, so they ask.
+GLOB_SYNTAX = re.compile(r"[()|<>^#~]|\[:|\[=|\[\.")
 # System temporary roots other programs and users share; only a session's own directory below one counts.
 SHARED_TEMPORARY_ROOTS = frozenset(
     Path(path).resolve() for path in ("/tmp", "/private/tmp", "/var/tmp", "/private/var/tmp", "/dev/shm")
@@ -316,7 +319,7 @@ def _split(call: shell_syntax.Command, directory: Path | None) -> tuple[list[str
     The kind is "literal" for a word resolved beforehand, "glob" for a word whose only expansion
     is a glob in its final component, and "unknown" for a word known only at run time. A word that
     brace expansion or splitting can spread into several counts as known only at run time, except a
-    plain $HOME spelling the parser already resolved.
+    tilde, $HOME, or $PWD spelling, whose substituted suffix is judged instead.
     """
     options: list[str] = []
     operands: list[tuple[str, str, bool]] = []
@@ -342,23 +345,18 @@ def _classified_operand(call: shell_syntax.Command, index: int, directory: Path 
     dynamic, spreading = call.dynamic[index], call.spreading[index]
     if not dynamic and not spreading:
         return argument, "literal"
-    if not dynamic and spreading:
-        # A plain unquoted $HOME spelling, resolved by the parser against this process's home.
-        return (argument, "literal") if _is_home_spelling(source, argument) else (argument, "unknown")
+    # Every other word is judged on its substituted spelling, a plain unquoted $HOME included, so a
+    # suffix that braces, quotes, escapes, or globs in a parent component asks instead of passing
+    # as the literal path the parser decoded.
     substituted = _substituted_operand(source, directory)
     if substituted is None:
         return argument, "unknown"
     effective, suffix = substituted
     if any(character in effective for character in "$`{}'\"") or "\\" in effective:
         return argument, "unknown"
-    return (effective, "glob") if GLOB_CHARACTERS & set(suffix) else (effective, "literal")
-
-
-def _is_home_spelling(source: str, argument: str) -> bool:
-    """A plain $HOME spelling of a path the parser resolved, under a home that cannot split it."""
-    home = str(Path.home())
-    match = HOME_SPELLING.fullmatch(source)
-    return match is not None and argument == home + (match.group(1) or "") and not SPLIT_RISK.search(home)
+    if GLOB_CHARACTERS & set(suffix):
+        return (argument, "unknown") if GLOB_SYNTAX.search(suffix) else (effective, "glob")
+    return effective, "literal"
 
 
 def _substituted_operand(source: str, directory: Path | None) -> tuple[str, str] | None:

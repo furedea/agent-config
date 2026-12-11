@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Self
 
-from evals.grading import RunEvidence, grade
+from evals.grading import Criterion, RunEvidence, grade
 from evals.isolation import isolated_environment, stop_group
 from evals.snapshot_hook import file_hashes
 from evals.task import Split, Task, load_tasks
@@ -73,6 +73,10 @@ class RunRecord:
     attempt: int
     passed: bool
     criteria: dict[str, bool]
+    # Whether the pre-existing fixture tests still pass on the final code; `regression` is its negation. Both are
+    # also in `criteria` under existing_tests_pass, for records graded the same way.
+    existing_tests_pass: bool
+    regression: bool
     outcome: str
     invoked_skills: list[str]
     model: str
@@ -159,6 +163,7 @@ def execute(task: Task, directory: RunDirectory, settings: ChildSettings) -> Run
     transcript = Transcript.from_lines(_lines(directory.transcript))
     timeline = Timeline.build(initial, transcript.calls, _lines(directory.snapshots))
     verdict = grade(RunEvidence(task, transcript, timeline, directory.workspace))
+    existing_tests_pass = verdict.results.get(Criterion.EXISTING_TESTS_PASS, False)
     record = RunRecord(
         task=task.name,
         split=task.split,
@@ -166,6 +171,8 @@ def execute(task: Task, directory: RunDirectory, settings: ChildSettings) -> Run
         attempt=directory.attempt,
         passed=verdict.passed,
         criteria={str(criterion): holds for criterion, holds in verdict.results.items()},
+        existing_tests_pass=existing_tests_pass,
+        regression=not existing_tests_pass,
         outcome=transcript.outcome or "no_result",
         invoked_skills=list(transcript.invoked_skills),
         model=settings.model,

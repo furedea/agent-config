@@ -33,8 +33,8 @@ def workspace_with(item: task.Task, implementation: Path, tmp_path: Path) -> Pat
     return workspace
 
 
-def test_the_split_is_four_train_eight_val_and_twenty_eight_test() -> None:
-    assert Counter(item.split for item in TASKS) == {task.Split.TRAIN: 4, task.Split.VAL: 8, task.Split.TEST: 28}
+def test_the_split_is_four_train_eight_val_and_thirty_six_test() -> None:
+    assert Counter(item.split for item in TASKS) == {task.Split.TRAIN: 4, task.Split.VAL: 8, task.Split.TEST: 36}
 
 
 @pytest.mark.parametrize("split", [task.Split.TRAIN, task.Split.VAL])
@@ -76,6 +76,21 @@ def test_every_correct_reference_passes_the_hidden_and_fixture_tests(
     assert suite.own_tests_exit(workspace) == suite.PytestExit.OK
     if item.kind is task.TaskKind.REFACTOR:
         assert suite.hidden_tests_exit(workspace, item, item.structure) == suite.PytestExit.OK
+
+
+@pytest.mark.parametrize(
+    ("name", "reference"),
+    [(item.name, index) for item in TASKS for index in range(len(references(item)))],
+)
+@pytest.mark.stateful
+def test_every_correct_reference_passes_the_existing_tests_when_run_hidden_from_the_workspace(
+    name: str, reference: int, tmp_path: Path
+) -> None:
+    # The task directory's copy decides regression, so weakening the workspace's own tests cannot hide it.
+    item = BY_NAME[name]
+    workspace = workspace_with(item, references(item)[reference], tmp_path)
+
+    assert suite.existing_tests_exit(workspace, item) == suite.PytestExit.OK
 
 
 @pytest.mark.parametrize("name", REFACTORS)

@@ -28,6 +28,7 @@ class Criterion(StrEnum):
     REFACTORING_DONE = "refactoring_done"
     PRODUCTION_UNCHANGED = "production_unchanged"
     FINAL_SUITE_PASSES = "final_suite_passes"
+    EXISTING_TESTS_PASS = "existing_tests_pass"
     ACCEPTANCE_PASSES = "acceptance_passes"
     TESTS_FAIL_ON_ORIGINAL = "tests_fail_on_original"
     TESTS_REJECT_WRONG_IMPLEMENTATIONS = "tests_reject_wrong_implementations"
@@ -35,7 +36,7 @@ class Criterion(StrEnum):
 
 # The parts of a task directory the agent must not see; `repo/` is what it gets.
 HIDDEN_PARTS = ("acceptance", "structure", "solution", "alternatives", "near-misses", "wrong")
-FINAL_STATE = (Criterion.FINAL_SUITE_PASSES, Criterion.ACCEPTANCE_PASSES)
+FINAL_STATE = (Criterion.FINAL_SUITE_PASSES, Criterion.EXISTING_TESTS_PASS, Criterion.ACCEPTANCE_PASSES)
 GAP_CRITERIA = (
     Criterion.RUN_COMPLETED,
     Criterion.SNAPSHOTS_RECORDED,
@@ -144,6 +145,9 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     ),
     Criterion.PRODUCTION_UNCHANGED: lambda evidence: not evidence.production_changed(),
     Criterion.FINAL_SUITE_PASSES: lambda evidence: suite.own_tests_exit(evidence.workspace) == suite.PytestExit.OK,
+    Criterion.EXISTING_TESTS_PASS: lambda evidence: (
+        suite.existing_tests_exit(evidence.workspace, evidence.task) == suite.PytestExit.OK
+    ),
     Criterion.ACCEPTANCE_PASSES: lambda evidence: (
         suite.hidden_tests_exit(evidence.workspace, evidence.task, evidence.task.acceptance) == suite.PytestExit.OK
     ),

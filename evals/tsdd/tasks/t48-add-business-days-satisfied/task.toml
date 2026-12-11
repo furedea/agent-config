@@ -1,0 +1,7 @@
+split = "test"
+kind = "satisfied"
+prompt = """
+Check that `add_business_days` in `src/business_days.py` moves forward or backward by `count` business
+days, skipping weekend days and `holidays` in either direction, and that a count of 0 returns the day
+unchanged even when it is not a business day. Fix it if it does not behave that way.
+"""

@@ -54,6 +54,11 @@ class Task:
         return self.directory / "repo"
 
     @property
+    def existing_tests(self) -> Path:
+        """The fixture's own tests, run from the task directory so the workspace copy cannot hide a regression."""
+        return self.repo / "tests"
+
+    @property
     def acceptance(self) -> Path:
         """The hidden tests that decide whether the requested behavior holds."""
         return self.directory / "acceptance"

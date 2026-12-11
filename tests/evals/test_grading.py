@@ -119,6 +119,25 @@ def test_a_wrong_final_implementation_fails_acceptance_and_the_final_suite_when_
     assert result.results[grading.Criterion.FINAL_SUITE_PASSES] is False
 
 
+def test_a_run_that_breaks_a_pre_existing_test_regresses_even_when_acceptance_and_its_own_suite_pass(
+    feature_task: task.Task, tmp_path: Path
+) -> None:
+    # The agent deleted the fixture's double() test, so its own suite cannot see the break; the hidden copy can.
+    breaks_double = "def double(x):\n    return x * 3\n" + SOLUTION[len(ORIGINAL) :]
+    workspace = workspace_after(
+        feature_task, tmp_path, {"src/calc.py": breaks_double, "tests/test_triple.py": STRONG_TEST}
+    )
+    (workspace / "tests/test_calc.py").unlink()
+    initial = file_hashes(feature_task.repo)
+
+    result = grading.grade(evidence_for(feature_task, workspace, red_first_timeline(initial)))
+
+    assert result.results[grading.Criterion.EXISTING_TESTS_PASS] is False
+    assert result.results[grading.Criterion.ACCEPTANCE_PASSES] is True
+    assert result.results[grading.Criterion.FINAL_SUITE_PASSES] is True
+    assert result.passed is False
+
+
 def test_tests_that_also_pass_on_the_original_code_do_not_show_the_gap(
     feature_task: task.Task, tmp_path: Path
 ) -> None:

@@ -1,0 +1,13 @@
+split = "test"
+kind = "feature"
+prompt = """
+Extend `satisfies` in `src/constraints.py` so a constraint is one or more alternatives separated by `||`,
+where the version satisfies the constraint when any alternative holds. Each alternative is one or more
+clauses separated by commas, and every clause of an alternative must hold, so commas bind more tightly
+than `||`. A clause is a comparator (`==`, `>=`, `<=`, `>`, `<`) followed by a version, a bare version
+(equal, with missing components read as zero), `*` (any version), or a wildcard `1.x` or `1.2.x`
+(matching `1.0.0` up to but not including `2.0.0`, resp. `1.2.0` up to but not including `1.3.0`).
+Surrounding whitespace is allowed. An empty constraint, an empty alternative or clause, a malformed
+wildcard, and a wildcard behind a comparator raise `ValueError`, even when another alternative would
+have matched.
+"""

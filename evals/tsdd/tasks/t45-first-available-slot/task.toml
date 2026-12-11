@@ -1,0 +1,10 @@
+split = "test"
+kind = "bugfix"
+prompt = """
+Bug: `first_available` in `src/scheduling.py` can return a slot that overlaps a busy interval when the
+busy intervals are not sorted or overlap each other. Fix it so it returns the earliest start at or after
+`start` whose half-open slot `[slot, slot + duration)` overlaps no busy interval and ends at or before
+`window_end`, or `None` when no such slot fits. Busy intervals may be unsorted, overlapping or nested,
+and may begin before `start` or end after `window_end`. Touching a busy interval or `window_end` is
+allowed.
+"""

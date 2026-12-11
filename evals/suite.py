@@ -48,6 +48,17 @@ def own_tests_exit(
         return _pytest(copy, ())
 
 
+def existing_tests_exit(workspace: Path, task: Task) -> int:
+    """Run the task's pre-existing fixture tests against the workspace's `src/`, from the task directory's copies.
+
+    The workspace's copies decide nothing here, so deleting or weakening a fixture test cannot hide a regression
+    in behavior that predates the run, separately from whether the new requirement holds.
+    """
+    if not task.existing_tests.is_dir():
+        return PytestExit.INTERRUPTED
+    return hidden_tests_exit(workspace, task, task.existing_tests)
+
+
 def _substitute(copy: Path, implementation: Path, substitution: Substitution) -> None:
     if substitution is Substitution.REPLACE:
         shutil.rmtree(copy / "src", ignore_errors=True)

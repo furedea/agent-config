@@ -1,0 +1,12 @@
+split = "test"
+kind = "feature"
+prompt = """
+Extend `Cache` in `src/ttl_cache.py` with absolute expiry: `put(key, value, now=None, ttl=None)` and
+`get(key, now=None)`. An entry written with a `ttl` expires at `now + ttl`, and the expiry instant
+itself is already expired. Giving a `ttl` without a `now`, or a `ttl` of zero or less, raises
+`ValueError` and leaves the cache unchanged. `get` with a `now` removes and misses an expired entry,
+refreshes the recency of a live entry, and never extends its expiry; `get` without a `now` keeps the
+current behavior. `put` with a `now` first removes every entry expired at that `now`, before updating
+a key or evicting for capacity. Updating a key replaces its value and expiry (`ttl=None` clears the
+expiry), refreshes its recency, and evicts nothing. `ttl=None` never expires.
+"""

@@ -1,0 +1,11 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `Ledger.apply_batch(operations)` in `src/ledger.py`. Each operation is a tuple: `("deposit", account_id, amount)`,
+`("withdraw", account_id, amount)`, or `("transfer", source_id, destination_id, amount)`. Operations apply in
+order, so a later operation sees the results of earlier ones. The batch is all-or-nothing: if any operation fails,
+every balance is left exactly as it was before the batch, and the failure propagates — `KeyError` for an unknown
+account, `ValueError` for an unknown or malformed operation, a non-positive amount, a frozen account, or
+insufficient funds. An empty batch changes nothing. A transfer to the same account follows the same rules as any
+transfer and leaves the balance unchanged when it succeeds.
+"""

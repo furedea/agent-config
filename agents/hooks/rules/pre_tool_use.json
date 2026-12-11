@@ -46,6 +46,9 @@
           },
           {
             "command": "\"$HOME/.claude/hooks/guard_suppression.py\""
+          },
+          {
+            "command": "\"$HOME/.claude/hooks/guard_test_first.py\" pre"
           }
         ]
       }

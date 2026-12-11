@@ -57,6 +57,7 @@ PREK_HOME = "~/.local/state/agent-harness/prek"
 "~/.local/state/agent-harness/model-rules" = "read"
 "~/.local/state/agent-harness/trusted-owners" = "read"
 "~/.local/state/agent-harness/audit" = "read"
+"~/.local/state/agent-harness/test-first" = "read"
 # The gh configuration the host mints for agents, as in Claude's denyWrite: the gh guard trusts it
 # only because no agent can write it, even from a workspace or temporary directory inside it.
 "~/.config/agent-harness/gh" = "read"

@@ -43,6 +43,26 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "command": "\"$HOME/.claude/hooks/guard_test_first.py\" record",
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "command": "\"$HOME/.claude/hooks/guard_test_first.py\" record",
+            "type": "command"
+          }
+        ]
       }
     ],
     "Stop": [

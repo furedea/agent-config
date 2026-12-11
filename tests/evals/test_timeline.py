@@ -176,3 +176,30 @@ def test_every_call_but_the_last_must_have_a_snapshot() -> None:
     assert complete.snapshots_recorded() is True
     assert cut_off.snapshots_recorded() is True
     assert hook_silent.snapshots_recorded() is False
+
+
+def test_a_call_a_pretooluse_hook_refused_needs_no_snapshot_because_it_never_ran() -> None:
+    refused = call("b", output="PreToolUse:Edit hook error: [guard pre]: Run the tests first.", is_error=True)
+    calls = [call("a"), refused, call("c"), call("d")]
+
+    steps = build(calls, [snapshot("a"), snapshot("c")])
+
+    assert steps.snapshots_recorded() is True
+
+
+def test_a_call_claude_code_rejected_before_running_it_needs_no_snapshot() -> None:
+    rejected = call(
+        "b",
+        output="<tool_use_error>Found 2 matches of the string to replace, but replace_all is false.</tool_use_error>",
+        is_error=True,
+    )
+    calls = [call("a"), rejected, call("c"), call("d")]
+
+    assert build(calls, [snapshot("a"), snapshot("c")]).snapshots_recorded() is True
+
+
+def test_a_failed_call_that_ran_still_needs_a_snapshot() -> None:
+    failed = call("b", output="String to replace not found in file.", is_error=True)
+    calls = [call("a"), failed, call("c")]
+
+    assert build(calls, [snapshot("a"), snapshot("c")]).snapshots_recorded() is False

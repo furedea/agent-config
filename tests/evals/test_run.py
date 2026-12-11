@@ -238,3 +238,37 @@ def test_an_output_directory_inside_the_repository_is_refused() -> None:
         run.main(["--task", "t03-page-count", "--output", str(REPO_ROOT / "evals/out"), "--claude", "false"])
 
     assert not (REPO_ROOT / "evals/out").exists()
+
+
+def child_hooks(finished: FinishedRun) -> dict:
+    argv = finished.stub["argv"]
+    return json.loads(argv[argv.index("--settings") + 1])["hooks"]
+
+
+@pytest.mark.stateful
+def test_the_test_first_guard_runs_in_the_child_only_when_asked(tmp_path: Path) -> None:
+    guarded = run_stub(tmp_path / "guarded", "--task", "t01-triple", "--test-first-guard")
+    hooks = child_hooks(guarded)
+    guard = REPO_ROOT / "agents/hooks/guard_test_first.py"
+    state = guarded.output / "runs/t01-triple/1/guard-state"
+
+    [pre] = hooks["PreToolUse"]
+    assert pre["matcher"] == "Write|Edit"
+    assert [hook["command"] for hook in pre["hooks"]] == [f"XDG_STATE_HOME={state} {sys.executable} -I {guard} pre"]
+    for event in ("PostToolUse", "PostToolUseFailure"):
+        recorders = [group for group in hooks[event] if group["matcher"] == "Bash"]
+        assert [hook["command"] for group in recorders for hook in group["hooks"]] == [
+            f"XDG_STATE_HOME={state} {sys.executable} -I {guard} record"
+        ]
+    record = json.loads((guarded.output / "results.jsonl").read_text())
+    assert record["guards"] == ["test-first"]
+
+
+@pytest.mark.stateful
+def test_without_the_guard_the_child_has_only_the_snapshot_hook(finished: FinishedRun) -> None:
+    hooks = child_hooks(finished)
+
+    assert "PreToolUse" not in hooks
+    assert [group["matcher"] for group in hooks["PostToolUse"]] == ["*"]
+    record = json.loads((finished.output / "results.jsonl").read_text().splitlines()[0])
+    assert record["guards"] == []

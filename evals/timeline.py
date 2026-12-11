@@ -71,9 +71,12 @@ class Timeline:
     def snapshots_recorded(self) -> bool:
         """Whether the hook recorded the files after every call but the last, which a timeout can cut off.
 
+        A call that never ran, because Claude Code rejected its input or a PreToolUse hook refused it, has no snapshot
+        and keeps the prior state.
+
         Without this, a hook that never fired would grade every run as one that changed no file.
         """
-        return all(step.recorded for step in self.steps[:-1])
+        return all(step.recorded or step.call.never_ran for step in self.steps[:-1])
 
     def saw_red_before_change(self) -> bool:
         """Whether pytest failed with changed tests before any production file changed."""

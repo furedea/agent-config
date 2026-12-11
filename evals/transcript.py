@@ -1,6 +1,7 @@
 """Read a `claude -p --output-format stream-json` transcript into tool calls and the run's usage."""
 
 import json
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Self
@@ -13,6 +14,9 @@ TOOL_USE = ("assistant", "tool_use")
 TOOL_RESULT = ("user", "tool_result")
 RESULT_EVENT = "result"
 INPUT_TOKEN_FIELDS = ("inputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")
+# The results Claude Code returns in place of running a tool: its own input check failed, or a PreToolUse hook exited
+# with status 2.
+NOT_RUN = re.compile(r"<tool_use_error>|PreToolUse:\w+ hook error: ")
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +28,14 @@ class ToolCall:
     tool_input: Mapping[str, Any]
     is_error: bool
     output: str
+
+    @property
+    def never_ran(self) -> bool:
+        """Whether the tool never ran: Claude Code rejected its input, or a PreToolUse hook refused it.
+
+        No PostToolUse hook fires for such a call.
+        """
+        return self.is_error and NOT_RUN.match(self.output) is not None
 
 
 @dataclass(frozen=True, slots=True)

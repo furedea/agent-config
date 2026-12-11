@@ -72,7 +72,7 @@ def objection(payload: dict, command: str, commands: tuple[shell_syntax.Command,
         )
     directory = automation_paths.working_directory(payload)
     roots = _writable_roots(directory) if directory is not None else ()
-    if shell_inspection.changes_variables(command) or _has_unjudged_expansion(commands, directory):
+    if shell_inspection.changes_variables(command) or _has_unjudged_expansion(command, commands, directory):
         return hook_decision.ask(
             f"Needs review: rm runs beside a variable change or an expansion, which can change PATH and so the "
             f"program it runs."
@@ -145,15 +145,73 @@ def _session_temporary_roots() -> tuple[Path, ...]:
     )
 
 
-def _has_unjudged_expansion(commands: tuple[shell_syntax.Command, ...], directory: Path | None) -> bool:
-    """Whether a word expands at run time in a place this guard cannot resolve beforehand.
+def _has_unjudged_expansion(command: str, commands: tuple[shell_syntax.Command, ...], directory: Path | None) -> bool:
+    """Whether any text expands at run time in a place this guard cannot resolve beforehand.
 
-    An rm operand may still expand when the parser resolves it beforehand (a tilde or $HOME) or when
-    its expansion stays inside the judgeable forms: a $PWD or home spelling followed by a literal
-    path, or a glob in its final component. Expansions in assignments, redirection targets, options,
-    program names, and every other segment ask, as they did when any expansion at all asked.
+    Keeps the whole-command `literal_words.has_literal_words` check, relaxing only the exact source
+    spans of judged rm operand words (a tilde, $HOME, or $PWD spelling, or a final-component glob).
+    Expansions outside CallExpr (such as `[[ ... ]]`, `for`, `case`, heredocs), zsh `=name` words,
+    assignments, redirection targets, options, program names, and companion words all still ask.
     """
-    return any(_item_has_unjudged_expansion(item, directory) for item in commands)
+    if literal_words.has_literal_words(command):
+        return False
+    if any(_item_has_unjudged_expansion(item, directory) for item in commands):
+        return True
+    return not literal_words.has_literal_words(_mask_judged_rm_operands(command, commands, directory))
+
+
+def _mask_judged_rm_operands(command: str, commands: tuple[shell_syntax.Command, ...], directory: Path | None) -> str:
+    """Replace only the exact source spans of judged rm operands with a safe placeholder."""
+    try:
+        tree = shell_syntax.syntax_tree(command)
+    except shell_syntax.UnsupportedSyntaxError:
+        return command
+    calls = [c for item in commands if (c := command_policy.canonical(item)).arguments[0] == PROGRAM]
+    judged = [
+        (c.words, frozenset(i for i in _operand_indexes(c) if _classified_operand(c, i, directory)[1] != "unknown"))
+        for c in calls
+    ]
+    data = command.encode()
+    spans = [
+        span
+        for node in shell_syntax.nodes(tree)
+        if node.get("Type") == "CallExpr"
+        for span in _call_operand_spans(node.get("Args", []), data, judged)
+    ]
+    return _replace_spans(data, spans) if spans else command
+
+
+def _call_operand_spans(
+    args: list[dict],
+    data: bytes,
+    judged: list[tuple[tuple[str, ...], frozenset[int]]],
+) -> list[tuple[int, int]]:
+    sources = tuple(data[arg["Pos"]["Offset"] : arg["End"]["Offset"]].decode() for arg in args)
+    matched = next(
+        (
+            (words, indexes)
+            for words, indexes in judged
+            if len(sources) >= len(words) and sources[-len(words) :] == words
+        ),
+        None,
+    )
+    if matched is None:
+        return []
+    words, indexes = matched
+    base = len(sources) - len(words)
+    return [(args[base + index]["Pos"]["Offset"], args[base + index]["End"]["Offset"]) for index in indexes]
+
+
+def _replace_spans(data: bytes, spans: list[tuple[int, int]]) -> str:
+    kept: list[bytes] = []
+    cursor = 0
+    for begin, end in sorted(set(spans)):
+        if begin < cursor:
+            continue
+        kept.extend((data[cursor:begin], b"x"))
+        cursor = end
+    kept.append(data[cursor:])
+    return b"".join(kept).decode()
 
 
 def _item_has_unjudged_expansion(item: shell_syntax.Command, directory: Path | None) -> bool:
@@ -279,6 +337,8 @@ def _split(call: shell_syntax.Command, directory: Path | None) -> tuple[list[str
 def _classified_operand(call: shell_syntax.Command, index: int, directory: Path | None) -> tuple[str, str]:
     """An operand as the path it names, and whether that path is literal, a glob, or unknown."""
     source, argument = call.words[index], call.arguments[index]
+    if source.startswith("="):
+        return argument, "unknown"
     dynamic, spreading = call.dynamic[index], call.spreading[index]
     if not dynamic and not spreading:
         return argument, "literal"

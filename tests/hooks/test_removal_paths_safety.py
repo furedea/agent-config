@@ -58,10 +58,19 @@ def test_a_glob_under_a_symlink_to_git_metadata_asks(git_project: Path) -> None:
         "rm /*.txt",
         "printf %n PATH; rm scratch.txt",
         "printf -- '%1$n' PATH && rm scratch.txt",
+        "[[ -n ${PATH:=/tmp/x} ]]; rm scratch.txt",
+        "for i in ${PATH:=/tmp/x}; do echo; done; rm scratch.txt",
+        "case ${PATH:=/tmp/x} in *) ;; esac; rm scratch.txt",
+        "echo <<EOF\n${PATH:=/tmp/x}\nEOF\nrm scratch.txt",
+        "rm =victim",
     ],
 )
 def test_a_partially_quoted_expansion_or_glob_asks(git_project: Path, command: str) -> None:
     assert judged(git_project, command) == "ask"
+
+
+def test_a_quoted_leading_equals_filename_is_allowed(git_project: Path) -> None:
+    assert judged(git_project, "rm '=victim'") == "allow"
 
 
 def test_unquoted_home_cleanup_call_asks_when_home_has_glob_characters(

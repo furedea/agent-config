@@ -17,6 +17,7 @@
   },
   "permissions": {
     "defaultMode": "auto",
+    "disableBypassPermissionsMode": "disable",
     "ask": [
       "Bash(dangerouslyDisableSandbox:true)"
     ],

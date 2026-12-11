@@ -14,6 +14,7 @@ import check_selection
 import model_rules_gate
 from check_execution import Status, execute
 from feedback_budget import Timing
+from pytest_marker_expression import MARKER_OPTION
 from session_snapshot import Snapshot, capture
 from session_store import SessionRecord, StateError, prune
 
@@ -22,6 +23,11 @@ GATE_BUDGET_SECONDS = 540
 # The Stop timeout in agents/hooks.json, and what is kept back from it for lock waits and output.
 STOP_TIMEOUT_SECONDS = 600
 STOP_MARGIN_SECONDS = 20
+# The phase names a Stop timing row breaks its wait into; `model_lint` is measured in `stop`, after verification.
+PURE_TESTS_PHASE = "pure_tests"
+STATEFUL_TESTS_PHASE = "stateful_tests"
+TESTS_PHASE = "tests"
+MODEL_LINT_PHASE = "model_lint"
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +70,15 @@ class VerificationRun:
         return _notification(f"Verification unresolved · invalid test configuration\n{error}", block=not repeated)
 
 
+@dataclass(frozen=True, slots=True)
+class _GateOutcome:
+    """One gate pass and, when it executed checks, the timing its audit row records."""
+
+    result: dict[str, str]
+    timing: Timing | None
+    session_id: object
+
+
 def stop(record: SessionRecord, *, stop_hook_active: bool = False) -> dict[str, str]:
     """Verify at Stop, then run the model rules unless verification blocks first.
 
@@ -71,16 +86,24 @@ def stop(record: SessionRecord, *, stop_hook_active: bool = False) -> dict[str, 
     inputs never block again. `stop_hook_active` means the agent already continued because of a Stop block, so
     findings are reported without blocking again. The model rules get only the time the hook has left, so that
     verification and model rules together stay inside the provider's Stop timeout.
+
+    The pass writes at most one timing row, under the same condition as before (verification executed checks): its
+    `seconds` stays the verification wait measured during the pass, and its `phases` break that wait down and add
+    this Stop's model rules wait as `model_lint`, so the model rules' share of the Stop is readable from the row.
     """
     started = time.monotonic()
-    result = gate(record)
+    outcome = _run_gate(record)
+    result = outcome.result
     if result.get("decision") == "block":
+        _record_outcome(record, outcome)
         return result
     left = STOP_TIMEOUT_SECONDS - STOP_MARGIN_SECONDS - (time.monotonic() - started)
+    model_started = time.monotonic()
     with record.lock(unbounded=True):
         advice = model_rules_gate.advise(
             record, stop_hook_active=stop_hook_active, budget_seconds=min(model_rules_gate.BUDGET_SECONDS, left)
         )
+    _record_outcome(record, outcome, model_seconds=time.monotonic() - model_started)
     if advice.blocking:
         reason = [text for text in (result.get("systemMessage"), advice.reason) if text]
         return {"decision": "block", "reason": "\n".join(reason)}
@@ -90,33 +113,45 @@ def stop(record: SessionRecord, *, stop_hook_active: bool = False) -> dict[str, 
 
 def gate(record: SessionRecord, *, force: bool = False) -> dict[str, str]:
     """Serialize Stop and verify calls so concurrent delivery cannot run a check twice."""
+    outcome = _run_gate(record, force=force)
+    _record_outcome(record, outcome)
+    return outcome.result
+
+
+def _run_gate(record: SessionRecord, *, force: bool = False) -> _GateOutcome:
+    """Run one gate pass under its lock without writing its timing row; the caller decides what the row carries."""
     with record.lock(unbounded=True):
         record.touch()
-        result = _verify(record, force=force)
+        outcome = _verify(record, force=force)
     prune()
-    return result
+    return outcome
 
 
-def _verify(record: SessionRecord, *, force: bool) -> dict[str, str]:
+def _verify(record: SessionRecord, *, force: bool) -> _GateOutcome:
     started = time.monotonic()
     current = capture(record.root)
     state = record.results()
+    session_id = state.get("session_id")
     run = VerificationRun(record, state, force, started)
     try:
         invocations, skip_reason = selected_checks(record, current, state)
     except (OSError, ValueError, TypeError) as error:
-        return run.configuration_failure(current.digest, str(error))
+        return _GateOutcome(run.configuration_failure(current.digest, str(error)), None, session_id)
     if not invocations:
-        return _save_skip(record, state, skip_reason)
+        return _GateOutcome(_save_skip(record, state, skip_reason), None, session_id)
     receipts: dict[str, dict] = {}
+    phases: dict[str, float] = {}
     lines: list[str] = []
     failed = new_failure = executed = passed = missing = False
     inputs = verification_inputs(current)
     for invocation in invocations:
+        check_started = time.monotonic()
         check_id, receipt, failed_now = run.current_receipt(inputs, invocation)
         if failed_now is not None:
             executed = True
             new_failure |= failed_now
+            phase = _phase_name(invocation)
+            phases[phase] = phases.get(phase, 0.0) + (time.monotonic() - check_started)
         receipts[check_id] = receipt
         passed |= receipt["status"] == Status.PASSED
         failed |= Status(receipt["status"]).failing
@@ -124,30 +159,36 @@ def _verify(record: SessionRecord, *, force: bool) -> dict[str, str]:
         lines.append(receipt["summary"])
         if log := receipt.get("log"):
             lines.append(f"Details: {log}" if Path(log).is_file() else "Details: unavailable (expired)")
-    if executed:
-        _record_duration(record, state, time.monotonic() - started)
+    timing = Timing.stop(time.monotonic() - started, phases) if executed else None
     if capture(record.root).digest != current.digest or verification_inputs(current) != inputs:
         state["checks"] = {}
         record.save_results(state)
-        return {
-            "decision": "block",
-            "reason": "Verification unresolved · inputs changed during verification; retry required",
-        }
+        return _GateOutcome(
+            {
+                "decision": "block",
+                "reason": "Verification unresolved · inputs changed during verification; retry required",
+            },
+            timing,
+            session_id,
+        )
     state.update(checks=receipts, revalidate_all=False)
     state.pop("configuration_failure", None)
     record.save_results(state)
     if failed:
         message = "Verification failed" if new_failure else "Verification unresolved · unchanged; not rerun"
-        return _notification("\n".join([message, *lines]), block=new_failure)
+        return _GateOutcome(_notification("\n".join([message, *lines]), block=new_failure), timing, session_id)
     if missing:
-        return {"systemMessage": "\n".join(["Verification unavailable · a required tool was not found", *lines])}
+        unavailable = {
+            "systemMessage": "\n".join(["Verification unavailable · a required tool was not found", *lines])
+        }
+        return _GateOutcome(unavailable, timing, session_id)
     outcome = "passed" if passed else "skipped"
     message = (
         f"Verification {outcome} · total {time.monotonic() - started:.1f}s"
         if executed
         else f"Verification reused · {outcome} · unchanged"
     )
-    return {"systemMessage": "\n".join([message, *lines])}
+    return _GateOutcome({"systemMessage": "\n".join([message, *lines])}, timing, session_id)
 
 
 def selected_checks(
@@ -236,9 +277,43 @@ def _current_status(rows: list[dict]) -> str:
     return "passed" if any(row["status"] == Status.PASSED for row in rows) else "skipped"
 
 
-def _record_duration(record: SessionRecord, state: dict, seconds: float) -> None:
-    payload = {"session_id": state.get("session_id"), "cwd": str(record.root)}
-    audit_log.timed(Timing.stop(seconds), payload, record.provider)
+def _record_outcome(record: SessionRecord, outcome: _GateOutcome, model_seconds: float | None = None) -> None:
+    """Write the one timing row of a pass that executed checks, adding the model rules wait when this Stop ran them.
+
+    `seconds` keeps the verification wait measured during the pass; the model rules wait is recorded only as the
+    `model_lint` phase beside it, so the row's total fields keep the meaning they had before phases existed.
+    """
+    if outcome.timing is None:
+        return
+    phases = dict(outcome.timing.phases)
+    if model_seconds is not None:
+        phases[MODEL_LINT_PHASE] = phases.get(MODEL_LINT_PHASE, 0.0) + model_seconds
+    timing = Timing.stop(outcome.timing.seconds, phases)
+    audit_log.timed(timing, {"session_id": outcome.session_id, "cwd": str(record.root)}, record.provider)
+
+
+def _phase_name(invocation: check_selection.Invocation) -> str:
+    """Name the phase an executed check belongs to, splitting the pytest suites by the marker they ran with.
+
+    Everything else verification ran, selected pytest files included, is the one `tests` phase: its invocations do
+    not split a pure suite from stateful tests, so no finer name would be true of what ran.
+    """
+    if invocation.label == "pytest":
+        marker = _marker_expression(invocation.arguments)
+        if marker is not None and "not stateful" in marker:
+            return PURE_TESTS_PHASE
+        if marker is not None and "stateful" in marker:
+            return STATEFUL_TESTS_PHASE
+    return TESTS_PHASE
+
+
+def _marker_expression(arguments: tuple[str, ...]) -> str | None:
+    """Return the marker expression of the last `-m` option, mirroring how pytest keeps only the last one."""
+    expression: str | None = None
+    for index, argument in enumerate(arguments):
+        if argument == MARKER_OPTION and index + 1 < len(arguments):
+            expression = arguments[index + 1]
+    return expression
 
 
 def _save_skip(record: SessionRecord, state: dict, reason: str) -> dict[str, str]:

@@ -7,6 +7,7 @@ Hook durations are measured against the budgets of ADR-0040.
 
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -26,6 +27,7 @@ LOG_LIMIT_BYTES = 1024 * 1024
 TOTAL_LOG_LIMIT_BYTES = 100 * LOG_LIMIT_BYTES
 CLEANUP_INTERVAL_SECONDS = 60 * 60
 MAX_TARGETS = 32
+MAX_PHASES = 32
 MAX_TARGET_LENGTH = 256
 KNOWN_PROVIDERS = frozenset({"antigravity", "claude", "codex", "devin", "dsh", "hermes", "pi"})
 CLI_PROVIDERS = frozenset({"claude", "codex", "devin", "hermes", "pi"})
@@ -310,8 +312,25 @@ def _refusal(event: str, status: str, refusal: Refusal) -> None:
     append_record(entry, cwd=_cwd(context))
 
 
+def _phases(values: tuple[tuple[str, float], ...]) -> dict[str, float]:
+    """Keep only finite, non-negative phase durations, under the same safe labels as every other audit field."""
+    phases: dict[str, float] = {}
+    for name, seconds in values:
+        label = _label(name, "")
+        if not label or not isinstance(seconds, (int, float)) or not math.isfinite(seconds) or seconds < 0:
+            continue
+        if label not in phases and len(phases) >= MAX_PHASES:
+            continue
+        phases[label] = phases.get(label, 0.0) + round(float(seconds), 3)
+    return phases
+
+
 def timed(timing: Timing, payload: dict, provider: str | None = None) -> None:
-    """Record how long a hook made the agent wait and whether that was over its budget; never block on failure."""
+    """Record how long a hook made the agent wait and whether that was over its budget; never block on failure.
+
+    A timing carrying phases adds them as a breakdown beside the total; every earlier field keeps its meaning, so a
+    row without phases is exactly the row written before phases existed.
+    """
     try:
         entry = record(payload, provider)
         cwd = _cwd(payload)
@@ -326,6 +345,8 @@ def timed(timing: Timing, payload: dict, provider: str | None = None) -> None:
         seconds=round(timing.seconds, 3),
         budget_seconds=timing.budget_seconds,
     )
+    if phases := _phases(timing.phases):
+        entry["phases"] = phases
     append_record(entry, cwd=cwd)
 
 

@@ -267,6 +267,12 @@ def test_claude_code_tools_cannot_read_the_codex_login() -> None:
     assert "Read(~/.codex/auth.json)" in permissions["deny"]
 
 
+def test_bypass_permissions_mode_is_disabled_so_full_access_falls_back_to_auto() -> None:
+    permissions = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["permissions"]
+    assert permissions["disableBypassPermissionsMode"] == "disable"
+    assert permissions["defaultMode"] == "auto"
+
+
 def test_browser_and_desktop_automation_run_outside_the_sandbox() -> None:
     sandbox = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]
     assert {"agent-browser *", "agent-desktop *"} <= set(sandbox["excludedCommands"])

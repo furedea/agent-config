@@ -283,6 +283,9 @@ def _is_pinned_call(item: shell_syntax.Command, path: str) -> bool:
 CLEANUP_SCRIPT = "cleanup_worktrees.py"
 CLEANUP_ARGUMENTS = ((), ("--dry-run",))
 PYTHON_INTERPRETER = re.compile(r"python(?:3(?:\.[0-9]+)?)?")
+# The isolated-mode spellings of the script's own `python3 -IB` shebang: -I implies -E and -s, so
+# neither PYTHON* variables (such as PYTHONPATH) nor the user site-packages can inject startup code.
+PYTHON_ISOLATED_FLAGS = ("-I", "-IB")
 # An unquoted $HOME form the parser has already resolved against this process's home directory.
 HOME_WORD = re.compile(r"(?:\$HOME|\$\{HOME\})(/[^\s$`~*?\[\]{}]*)?")
 # Characters that make an unquoted $HOME expansion split into several words or glob at run time.
@@ -307,7 +310,8 @@ def cleanup_objection(command: str, commands: tuple[shell_syntax.Command, ...]) 
     if _is_documented_cleanup_call(command, commands):
         return hook_decision.ALLOW
     return hook_decision.ask(
-        "Needs review: run cleanup_worktrees.py as one bare call or with --dry-run only, optionally through python3.",
+        "Needs review: run cleanup_worktrees.py as one bare call or with --dry-run only, "
+        "optionally through python3 -I or python3 -IB.",
         CLEANUP_SCRIPT,
     )
 
@@ -322,9 +326,11 @@ def _names_cleanup(arguments: tuple[str, ...]) -> bool:
 
 
 def _is_documented_cleanup_call(command: str, commands: tuple[shell_syntax.Command, ...]) -> bool:
-    """One bare call of the installed script, optionally through a system python3, with no other argument.
+    """One bare call of the installed script, optionally through a system python3 run with -I or -IB.
 
-    The parser has already resolved a tilde, a quoted path, and a plain $HOME against this process's
+    The isolated flag keeps a plain python3 from honoring PYTHON* variables and the user
+    site-packages, which could inject startup code, as the script's own `-IB` shebang does. The
+    parser has already resolved a tilde, a quoted path, and a plain $HOME against this process's
     home directory, and the shell resolves them the same way, so those spellings judge by the path they
     name. Every other word must be literal: an option, a wrapper, an assignment, a redirection, another
     statement, or a run-time value asks.
@@ -347,16 +353,18 @@ def _is_documented_cleanup_call(command: str, commands: tuple[shell_syntax.Comma
 
 
 def _cleanup_head(item: shell_syntax.Command) -> int | None:
-    """Where the script argument sits: after a bare call, or after a python3 interpreter."""
+    """Where the script argument sits: after a bare call, or after a python3 interpreter and its isolated flag."""
     script = str(Path.home() / ".claude/hooks" / CLEANUP_SCRIPT)
     if item.arguments[0] == script:
         return 1
     if (
-        len(item.arguments) > 1
-        and item.arguments[1] == script
+        len(item.arguments) > 2
+        and item.arguments[1] in PYTHON_ISOLATED_FLAGS
+        and item.words[1] == item.arguments[1]
+        and item.arguments[2] == script
         and _is_python_interpreter(item.arguments[0], item.words[0])
     ):
-        return 2
+        return 3
     return None
 
 

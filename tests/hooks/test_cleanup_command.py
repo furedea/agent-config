@@ -1,4 +1,4 @@
-"""Cleanup may run unreviewed only as one of its documented calls: bare, or through python3."""
+"""Cleanup may run unreviewed only as one of its documented calls: bare, or through an isolated python3."""
 
 from pathlib import Path
 
@@ -45,12 +45,12 @@ def test_cleanup_quoted_tilde_paths_require_review(quote: str, suffix: str) -> N
         "$HOME/.claude/hooks/cleanup_worktrees.py",
         "${HOME}/.claude/hooks/cleanup_worktrees.py --dry-run",
         '"$HOME/.claude/hooks/cleanup_worktrees.py"',
-        f"python3 {HOME_CLEANUP}",
-        f"python3 {HOME_CLEANUP} --dry-run",
-        "python3 ~/.claude/hooks/cleanup_worktrees.py --dry-run",
-        "python3 $HOME/.claude/hooks/cleanup_worktrees.py",
-        f"python {HOME_CLEANUP}",
-        f"python3  {HOME_CLEANUP}\t--dry-run",
+        f"python3 -I {HOME_CLEANUP}",
+        f"python3 -IB {HOME_CLEANUP} --dry-run",
+        "python3 -I ~/.claude/hooks/cleanup_worktrees.py --dry-run",
+        "python3 -IB $HOME/.claude/hooks/cleanup_worktrees.py",
+        f"python -I {HOME_CLEANUP}",
+        f"python3 -IB  {HOME_CLEANUP}\t--dry-run",
         f"  {HOME_CLEANUP}  ",
     ],
 )
@@ -62,8 +62,8 @@ def test_cleanup_absolute_system_python_runs_unprompted() -> None:
     python = Path("/usr/bin/python3")
     if not python.is_file():
         pytest.skip("/usr/bin/python3 is not installed here")
-    assert guard.decide("allowed", {"tool_input": {"command": f"{python} {HOME_CLEANUP}"}}).decision == "allow"
-    command = f"{python} {HOME_CLEANUP} --dry-run"
+    assert guard.decide("allowed", {"tool_input": {"command": f"{python} -I {HOME_CLEANUP}"}}).decision == "allow"
+    command = f"{python} -IB {HOME_CLEANUP} --dry-run"
     assert guard.decide("allowed", {"tool_input": {"command": command}}).decision == "allow"
 
 
@@ -71,13 +71,13 @@ def test_cleanup_python3_from_a_session_writable_directory_requires_review(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     use_own_program(tmp_path / "bin", monkeypatch, "python3")
-    command = f"python3 {HOME_CLEANUP}"
+    command = f"python3 -I {HOME_CLEANUP}"
     assert guard.decide("allowed", {"tool_input": {"command": command}}).decision == "ask"
 
 
 def test_cleanup_python3_under_a_loader_override_requires_review(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LD_PRELOAD", "/tmp/evil.so")
-    command = f"python3 {HOME_CLEANUP}"
+    command = f"python3 -I {HOME_CLEANUP}"
     assert guard.decide("allowed", {"tool_input": {"command": command}}).decision == "ask"
 
 
@@ -102,7 +102,10 @@ def test_cleanup_python3_under_a_loader_override_requires_review(monkeypatch: py
         "X=1 {path}",
         "env {path}",
         "command {path}",
-        "python3 -I {path}",
+        "python3 {path}",
+        "python3 -B {path}",
+        "python3 -E -s {path}",
+        "python3 '-I' {path}",
         "python3 -m cleanup_worktrees",
         "python3 {path} session-start",
         "'python3' {path}",
@@ -123,7 +126,7 @@ def test_cleanup_other_arguments_and_shell_shapes_require_review(path: str, shap
         "'$HOME/.claude/hooks/cleanup_worktrees.py'",
         '"~/.claude/hooks/cleanup_worktrees.py"',
         "~nosuchuser/.claude/hooks/cleanup_worktrees.py",
-        "python3 '/tmp/cleanup_worktrees.py'",
+        "python3 -I '/tmp/cleanup_worktrees.py'",
     ],
 )
 def test_cleanup_other_program_paths_require_review(command: str) -> None:
@@ -148,16 +151,34 @@ def test_cleanup_wrapped_calls_require_review(path: str, wrapper: str, suffix: s
 
 @pytest.mark.parametrize("path", CLEANUP_PATHS)
 @pytest.mark.parametrize("wrapper", ["python", "python3", "python3.13"])
+@pytest.mark.parametrize("flag", ["-I", "-IB"])
 @pytest.mark.parametrize("suffix", ["", " --dry-run"])
-def test_cleanup_python_calls_run_unprompted(path: str, wrapper: str, suffix: str) -> None:
-    command = f"{wrapper} {path}{suffix}"
+def test_cleanup_isolated_python_calls_run_unprompted(path: str, wrapper: str, flag: str, suffix: str) -> None:
+    command = f"{wrapper} {flag} {path}{suffix}"
     assert guard.decide("allowed", {"tool_input": {"command": command}}).decision == "allow"
 
 
 @pytest.mark.parametrize("path", CLEANUP_PATHS)
 @pytest.mark.parametrize("wrapper", ["python", "python3", "python3.13"])
+@pytest.mark.parametrize("suffix", ["", " --dry-run"])
+def test_cleanup_plain_python_calls_require_review(path: str, wrapper: str, suffix: str) -> None:
+    command = f"{wrapper} {path}{suffix}"
+    assert guard.decide("allowed", {"tool_input": {"command": command}}).decision == "ask"
+
+
+def test_cleanup_isolated_python_calls_ignore_a_poisoned_pythonpath(monkeypatch: pytest.MonkeyPatch) -> None:
+    """-I/-IB make the child ignore PYTHON* variables, so a poisoned PYTHONPATH cannot inject code."""
+    monkeypatch.setenv("PYTHONPATH", "/tmp/evil-pythonpath")
+    monkeypatch.setenv("PYTHONSTARTUP", "/tmp/evil-pythonstartup.py")
+    for flag in ("-I", "-IB"):
+        command = f"python3 {flag} {HOME_CLEANUP}"
+        assert guard.decide("allowed", {"tool_input": {"command": command}}).decision == "allow"
+
+
+@pytest.mark.parametrize("path", CLEANUP_PATHS)
+@pytest.mark.parametrize("wrapper", ["python", "python3", "python3.13"])
 def test_cleanup_python_calls_with_other_arguments_require_review(path: str, wrapper: str) -> None:
-    command = f"{wrapper} {path} --force"
+    command = f"{wrapper} -I {path} --force"
     assert guard.decide("allowed", {"tool_input": {"command": command}}).decision == "ask"
 
 
@@ -170,7 +191,7 @@ def test_cleanup_expanded_path_uses_the_runtime_home_literally(
     for form in (
         "~/.claude/hooks/cleanup_worktrees.py",
         '"$HOME/.claude/hooks/cleanup_worktrees.py"',
-        "python3 ~/.claude/hooks/cleanup_worktrees.py --dry-run",
+        "python3 -I ~/.claude/hooks/cleanup_worktrees.py --dry-run",
     ):
         assert guard.decide("allowed", {"tool_input": {"command": form}}).decision == "allow"
     assert (

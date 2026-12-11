@@ -20,6 +20,13 @@ hooks. A missing or invalid registration is explicitly denied at PreToolUse;
 disabled hooks, hook startup failures, and provider-level timeouts remain subject
 to native behavior. The scripts do not infer task completion from model prose.
 
+One detail differs for Antigravity sessions driven over ACP, as in T3 Code side chats: such a session can
+reach PreToolUse or Stop without a SessionStart delivery, and an ephemeral side session has no restart that
+reruns one. It therefore resumes lazily at its first tool or Stop event when no registration exists, which
+marks full revalidation exactly as a resumed or forked session with no predecessor record does, so no edit is
+absorbed into a fresh baseline. An existing but unreadable registration still fails closed, and the other
+providers keep deny-on-missing at PreToolUse.
+
 A launcher-owned worktree baseline, written before the provider starts, was the earlier approach. It was dropped
 because a custom launcher costs maintenance and is restricted by each provider's CLI, and native lifecycle hooks capture
 the same baseline before any agent tool runs. What the launcher design set stays: a successful receipt is reusable only for

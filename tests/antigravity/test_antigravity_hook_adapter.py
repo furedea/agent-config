@@ -302,13 +302,80 @@ def test_session_start_asks_nothing_and_reports_the_verification_record(
 
 
 @pytest.mark.stateful
+def test_first_tool_registers_a_session_that_never_sent_session_start(
+    run_in_process: CliRunner, project: Path, isolated_project: Path
+) -> None:
+    """A session whose SessionStart never arrived registers as a resume (full revalidation) at its first tool."""
+    payload = tool_payload(project, "run_command", {"CommandLine": "ls"})
+    result = run_in_process(SCRIPT, "native", "pre-tool-use", payload=payload)
+    assert result.returncode == 0
+    assert stdout_object(result) == {"decision": "allow"}
+    [record] = (isolated_project / "state/agent-harness/verification").rglob("results.json")
+    saved = json.loads(record.read_text())
+    assert saved["session_id"] == CONVERSATION
+    assert saved["revalidate_all"] is True
+
+
+@pytest.mark.stateful
+def test_a_tool_without_a_conversation_id_is_still_denied(run_in_process: CliRunner, project: Path) -> None:
+    payload = tool_payload(project, "run_command", {"CommandLine": "ls"}) | {"conversationId": ""}
+    result = run_in_process(SCRIPT, "native", "pre-tool-use", payload=payload)
+    assert result.returncode == 0
+    assert stdout_object(result)["decision"] == "deny"
+
+
+@pytest.mark.stateful
+def test_a_tool_naming_no_workspace_is_denied_instead_of_scoped_to_the_hook_directory(
+    run_in_process: CliRunner, project: Path, isolated_project: Path
+) -> None:
+    """The hook process's own directory is not the agent's workspace, even when it is another Git repository."""
+    other = isolated_project / "other"
+    other.mkdir()
+    subprocess.run(["git", "init", "--quiet", str(other)], check=True)
+    payload = tool_payload(project, "run_command", {"CommandLine": "ls"}) | {"cwd": ""}
+    result = run_in_process(SCRIPT, "native", "pre-tool-use", payload=payload, cwd=other)
+    assert result.returncode == 0
+    assert stdout_object(result)["decision"] == "deny"
+    assert not (isolated_project / "state/agent-harness/verification").exists()
+
+
+@pytest.mark.stateful
+@pytest.mark.parametrize("spelling", [None, "continuationActive", "continuation_active"])
+def test_stop_without_registration_registers_and_verifies_instead_of_deadlocking(
+    run_in_process: CliRunner, project: Path, isolated_project: Path, spelling: str | None
+) -> None:
+    """An ephemeral side session that never sent SessionStart resumes at Stop instead of deadlocking."""
+    payload = {"conversationId": CONVERSATION, "cwd": str(project), "hookEventName": "Stop", "executionNum": 1}
+    if spelling:
+        payload[spelling] = True
+    result = run_in_process(SCRIPT, "native", "stop", payload=payload)
+    assert result.returncode == 0
+    assert stdout_object(result).get("decision") is None
+    [record] = (isolated_project / "state/agent-harness/verification").rglob("results.json")
+    assert json.loads(record.read_text())["session_id"] == CONVERSATION
+
+
+@pytest.mark.stateful
+def test_stop_without_a_conversation_id_still_blocks(run_in_process: CliRunner, project: Path) -> None:
+    payload = {"conversationId": "", "cwd": str(project), "hookEventName": "Stop", "executionNum": 1}
+    result = run_in_process(SCRIPT, "native", "stop", payload=payload)
+    assert result.returncode == 0
+    assert stdout_object(result)["decision"] == "continue"
+
+
+@pytest.mark.stateful
 @pytest.mark.parametrize(
     "spelling,decision", [(None, "continue"), ("continuationActive", None), ("continuation_active", None)]
 )
 def test_stop_continues_once_then_lets_the_agent_stop(
-    run_in_process: CliRunner, project: Path, spelling: str | None, decision: str | None
+    run_in_process: CliRunner, project: Path, isolated_project: Path, spelling: str | None, decision: str | None
 ) -> None:
-    """An unresolved verification continues the agent; a continuation already under way must not loop."""
+    """A registered session with unresolved verification continues once, then lets the agent stop."""
+    start = {"conversationId": CONVERSATION, "cwd": str(project), "hookEventName": "SessionStart"}
+    assert run_in_process(SCRIPT, "native", "session-start", payload=start).returncode == 0
+    [record] = (isolated_project / "state/agent-harness/verification").rglob("results.json")
+    saved = json.loads(record.read_text())
+    record.write_text(json.dumps(saved | {"checks": []}))
     payload = {"conversationId": CONVERSATION, "cwd": str(project), "hookEventName": "Stop", "executionNum": 1}
     if spelling:
         payload[spelling] = True

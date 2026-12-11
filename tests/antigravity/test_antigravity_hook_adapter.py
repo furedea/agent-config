@@ -305,11 +305,7 @@ def test_session_start_asks_nothing_and_reports_the_verification_record(
 def test_first_tool_registers_a_session_that_never_sent_session_start(
     run_in_process: CliRunner, project: Path, isolated_project: Path
 ) -> None:
-    """A session whose SessionStart never arrived registers as a resume before its first tool runs.
-
-    The resume marks full revalidation, so edits made before the registration existed are verified at Stop
-    instead of being absorbed into the baseline; a missing registration must not deny every tool forever.
-    """
+    """A session whose SessionStart never arrived registers as a resume (full revalidation) at its first tool."""
     payload = tool_payload(project, "run_command", {"CommandLine": "ls"})
     result = run_in_process(SCRIPT, "native", "pre-tool-use", payload=payload)
     assert result.returncode == 0
@@ -336,8 +332,7 @@ def test_a_tool_naming_no_workspace_is_denied_instead_of_scoped_to_the_hook_dire
     other = isolated_project / "other"
     other.mkdir()
     subprocess.run(["git", "init", "--quiet", str(other)], check=True)
-    payload = tool_payload(project, "run_command", {"CommandLine": "ls"})
-    del payload["cwd"]
+    payload = tool_payload(project, "run_command", {"CommandLine": "ls"}) | {"cwd": ""}
     result = run_in_process(SCRIPT, "native", "pre-tool-use", payload=payload, cwd=other)
     assert result.returncode == 0
     assert stdout_object(result)["decision"] == "deny"
@@ -349,11 +344,7 @@ def test_a_tool_naming_no_workspace_is_denied_instead_of_scoped_to_the_hook_dire
 def test_stop_without_registration_registers_and_verifies_instead_of_deadlocking(
     run_in_process: CliRunner, project: Path, isolated_project: Path, spelling: str | None
 ) -> None:
-    """An ephemeral side session that never sent SessionStart registers as a resume at Stop and is verified.
-
-    Restarting or resuming cannot fix a session that has no SessionStart to rerun, so the unregistered Stop
-    must not block forever; the resume's full revalidation keeps the gate fail-closed for earlier edits.
-    """
+    """An ephemeral side session that never sent SessionStart resumes at Stop instead of deadlocking."""
     payload = {"conversationId": CONVERSATION, "cwd": str(project), "hookEventName": "Stop", "executionNum": 1}
     if spelling:
         payload[spelling] = True
@@ -370,6 +361,27 @@ def test_stop_without_a_conversation_id_still_blocks(run_in_process: CliRunner, 
     result = run_in_process(SCRIPT, "native", "stop", payload=payload)
     assert result.returncode == 0
     assert stdout_object(result)["decision"] == "continue"
+
+
+@pytest.mark.stateful
+@pytest.mark.parametrize(
+    "spelling,decision", [(None, "continue"), ("continuationActive", None), ("continuation_active", None)]
+)
+def test_stop_continues_once_then_lets_the_agent_stop(
+    run_in_process: CliRunner, project: Path, isolated_project: Path, spelling: str | None, decision: str | None
+) -> None:
+    """A registered session with unresolved verification continues once, then lets the agent stop."""
+    start = {"conversationId": CONVERSATION, "cwd": str(project), "hookEventName": "SessionStart"}
+    assert run_in_process(SCRIPT, "native", "session-start", payload=start).returncode == 0
+    [record] = (isolated_project / "state/agent-harness/verification").rglob("results.json")
+    saved = json.loads(record.read_text())
+    record.write_text(json.dumps(saved | {"checks": []}))
+    payload = {"conversationId": CONVERSATION, "cwd": str(project), "hookEventName": "Stop", "executionNum": 1}
+    if spelling:
+        payload[spelling] = True
+    result = run_in_process(SCRIPT, "native", "stop", payload=payload)
+    assert result.returncode == 0
+    assert stdout_object(result).get("decision") == decision
 
 
 @pytest.mark.stateful

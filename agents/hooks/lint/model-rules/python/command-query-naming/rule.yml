@@ -6,9 +6,13 @@ kind: noul
 subject: node
 # The function plus the same file's imports and enclosing declarations; no other file is sent.
 state: local
-# Cutoff 0.78: jev-lint's fitted midpoint on this folder's fixtures (8 violations, 8 conforming cases, 3 passes,
-# means), where the loudest conforming case scored 0.58 and the quietest violation 0.92 (baseline.json, 2026-11-18).
-threshold: 0.78
+# Cutoff 0.66: jev-lint's fitted midpoint on this folder's fixtures (8 violations, 8 conforming cases, 3 passes,
+# means), where the loudest conforming case scored 0.39 and the quietest violation 0.91 (baseline.json, 2026-12-11).
+threshold: 0.66
+inconclusive: >-
+  Blind: the conforming cases score at most 0.39 and the violations at least 0.91, both a quarter of the scale or more
+  from the cutoff, so this corpus cannot see the rule drift. The hard conforming case written for it still answered
+  far below the cutoff; a boundary case needs real code that reviewers argue over, and none has been found yet.
 axis: file
 severity: warning
 rule:
@@ -16,15 +20,11 @@ rule:
     - kind: function_definition
     - has: { field: name, pattern: $NAME }
 ask: >-
-  The name of this function presents it as a query or as a command, and its body is the other one, or both.
+  Name promises a query (pure read) or command (effect) that the body contradicts.
 criteria:
   "true": >-
-    A reader of the name alone would expect a pure lookup (get, find, is, has, count, compute, to) and the body also
-    changes state outside its own locals, such as writing a file, mutating an argument, a global or a field, or sending a
-    request; or the name promises an effect (set, save, update, delete, run, send) and the body only computes and
-    returns a value that the caller needs, with no effect performed.
+    Query-named (get/find/is/has/count/compute/to) body mutates beyond locals (file, argument, global, field, request);
+    or command-named (set/save/update/delete/run/send) body only computes/returns, with no effect.
   "false": >-
-    A name makes a promise only through a verb that unambiguously says the function is a pure read or performs an
-    effect; any other verb promises neither, so the body cannot contradict it. Where a promise is made, a body that
-    keeps it is not a violation: a read may lazily initialize itself or write only its own cache, and an effect may
-    also return the result of that effect.
+    Only unambiguous read/effect verbs promise anything; other verbs promise neither. Keeping the promise is clean:
+    reads may lazily initialize or write only their own cache; commands may return their effect's result.

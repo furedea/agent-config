@@ -26,16 +26,25 @@ failures: a run after the last test change shows Red before an implementation, a
 Green, so the hook need not know which kind of change the agent is making.
 
 - `guard_test_first.py record` runs after every Claude Bash call (PostToolUse and PostToolUseFailure). When the command
-    names pytest and the output carries pytest's summary (`N passed`, `N failed`, `N error`), it stores a digest of the
-    project's test files (`test_*.py`, `*_test.py`, `conftest.py`, outside the excluded directories of
-    `related_test_defaults.json`) for the session and the project, the nearest directory with `.git`.
+    invokes pytest — as its command word, possibly through `python -m`, `uv run`, or an environment assignment — and
+    the output carries pytest's summary (`N passed`, `N failed`, `N error`), it stores a digest of the project's test
+    files (`test_*.py`, `*_test.py`, `conftest.py`, outside the excluded directories of `related_test_defaults.json`)
+    for the session and the project, the nearest directory with `.git`. A simple `cd <path>` chain (also after `;` or
+    in a subshell) before the invocation, or a path argument naming the tests, moves the recording to the directory
+    the run happened in; a cd target the shell would expand or glob, and a `cd` after the invocation, do not.
 - `guard_test_first.py pre` runs in the Claude PreToolUse chain for Write and Edit. It denies an edit of a `.py` file
-    that is not a test when the project has a test file and the stored digest is missing or differs from the current
-    one, and names what to run.
+    that is not a test when the project uses pytest, has a test file, and the stored digest is missing or differs from
+    the current one, and names what to run.
+- A project uses pytest when it shows pytest's own evidence: a `pytest.ini` or `conftest.py` outside the excluded
+    directories, a pytest import in a test file, or the word pytest in a root `pyproject.toml`, `setup.cfg`, `tox.ini`,
+    or `requirements*.txt`. A Python project with none of these — unittest, nox, tox, or `make test` projects among
+    them — is never held, so no edit waits forever for a pytest run it cannot use. The evidence is read from the files
+    as they are now: a project that runs pytest with none of these signs is simply not held, and a root config that
+    merely mentions pytest keeps a project held.
 - The digest compares contents, so a test changed through Bash counts as a change. The state lives in
     `${XDG_STATE_HOME:-~/.local/state}/agent-harness/test-first/<session>.json`, is written only by the hooks, and
     expires after seven days.
-- The first version covers Claude and pytest only.
+- The first version covers Claude and pytest projects only.
 
 Measured on val (8 tasks × 3 runs, `claude-sonnet-5-5`, effort medium, the skill as of this change), interleaved and
 run at the same time: with the guard 13/24 passed (6, 3, 4 per repetition), without it 8/24 (3, 3, 2). Median turns
@@ -51,11 +60,12 @@ at most twice per session.
 - Good, because a session that already runs its tests before editing never sees a denial.
 - Bad, because the first production edit of a session costs a test run and a turn even for a change no test covers;
     in a large repository the agent has to choose the related tests to keep that run short.
-- Bad, because production code edited through Bash (`sed -i`, a redirection) is not held, and a test runner other
-    than pytest (`just test`, `make test`) does not count as a run.
+- Bad, because production code edited through Bash (`sed -i`, a redirection) is not held, and in a pytest project a
+    test runner other than pytest (`just test`, `make test`) does not count as a run.
 - Bad, because the recorder reads only the Bash call's command line, output, and working directory: a command that
-    names pytest and prints a summary counts as a run, a `cd` inside the command records the session's directory
-    instead, and tests changed later in the same call count as seen. The guard nudges the order; it does not prove it.
+    invokes pytest and prints a summary counts as a run there, a complex shell construction (a variable or glob cd
+    target, a subshell the run leaves) records nothing or misses, and tests changed later in the same call count as
+    seen. The guard nudges the order; it does not prove it.
 - Bad, because a run that passed after a test change is accepted, so a new test that does not fail still reaches the
     implementation; whether it should fail is the agent's judgment.
 

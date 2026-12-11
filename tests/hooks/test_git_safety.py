@@ -1,10 +1,32 @@
 """Dangerous Git flags are evaluated as arguments, not substrings of shell text."""
 
 import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 from tests.runtime import load_script_module
 
 git = load_script_module("agents/hooks/lib/git_safety.py", "git_safety")
 syntax = load_script_module("agents/hooks/lib/shell_syntax.py", "shell_syntax")
+
+PROPERTY = settings(
+    max_examples=50,
+    deadline=None,
+    derandomize=True,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+BENIGN_UNITS = (
+    ("--reset-author",),
+    ("-q",),
+    ("HEAD",),
+    ("file.py",),
+    ("-m", "message"),
+    ("--message", "message"),
+    ("--author", "Dev <dev@example.invalid>"),
+    ("--date", "2026-01-01"),
+    ("--message=message",),
+    ("-mmessage",),
+)
+SKIPPING_SPELLINGS = ("--no-verify", "--no-v", "--no-ver", "--no-verif", "-n", "-qn", "-nq")
 
 
 @pytest.mark.parametrize(
@@ -319,6 +341,28 @@ def test_unknown_wrapper_options_are_not_silently_skipped() -> None:
 def test_sudo_directory_changes_need_review_since_they_are_not_tracked(command: str) -> None:
     with pytest.raises(syntax.UnsupportedSyntaxError):
         syntax.parse(command)
+
+
+def flattened(units: list[tuple[str, ...]]) -> tuple[str, ...]:
+    return tuple(argument for unit in units for argument in unit)
+
+
+@PROPERTY
+@given(
+    units=st.lists(st.sampled_from(BENIGN_UNITS), max_size=4),
+    spelling=st.sampled_from(SKIPPING_SPELLINGS),
+    option=st.sampled_from(["-m", "--message", "--author"]),
+    attached=st.booleans(),
+    position=st.integers(min_value=0, max_value=4),
+)
+def test_a_skipping_option_is_flagged_as_an_option_but_not_as_an_option_value(
+    units: list[tuple[str, ...]], spelling: str, option: str, attached: bool, position: int
+) -> None:
+    at = min(position, len(units))
+    inserted = (*flattened(units[:at]), spelling, *flattened(units[at:]))
+    assert git.hook_skipping_option("commit", inserted)
+    as_value = flattened(units) + ((f"-m{spelling}",) if attached else (option, spelling))
+    assert not git.hook_skipping_option("commit", as_value)
 
 
 @pytest.mark.parametrize(

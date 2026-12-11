@@ -1,11 +1,29 @@
 """Stop narrows pytest with `-m`, which replaces the project's own marker expression unless the two are combined."""
 
+import shlex
 from pathlib import Path
 
 import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 from tests.runtime import load_script_module
 
 options = load_script_module("agents/hooks/lib/pytest_marker_expression.py", "pytest_marker_expression")
+
+PROPERTY = settings(
+    max_examples=50,
+    deadline=None,
+    derandomize=True,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+EXPRESSIONS = st.lists(
+    st.sampled_from(["not", "and", "or", "slow", "fast", "integration", "stateful", "a", "b", "(", ")"]),
+    min_size=1,
+    max_size=4,
+).map(" ".join)
+# One marker unit: its arguments, and the expression it sets (None for an unrelated option).
+MarkerUnit = tuple[tuple[str, ...], str | None]
+MarkerCase = tuple[tuple[str, ...], tuple[str, ...], str]
 
 
 @pytest.mark.parametrize(
@@ -76,3 +94,40 @@ def test_pytest_addopts_is_read_after_the_configuration(
 ) -> None:
     (tmp_path / "pytest.ini").write_text(f"[pytest]\naddopts = {config}\n")
     assert options.configured(tmp_path, {"PYTEST_ADDOPTS": environment}) == expected
+
+
+@st.composite
+def marker_units(draw: st.DrawFn) -> MarkerUnit:
+    kind = draw(st.sampled_from(["separate", "attached", "other"]))
+    if kind == "separate":
+        expression = draw(st.one_of(st.just(""), EXPRESSIONS))
+        return ("-m", expression), expression
+    if kind == "attached":
+        expression = draw(EXPRESSIONS)
+        return (f"-m{expression}",), expression
+    other = draw(st.sampled_from([("-q",), ("--strict-markers",), ("--cov=tests",)]))
+    return other, None
+
+
+@st.composite
+def marker_cases(draw: st.DrawFn) -> MarkerCase:
+    config = draw(st.lists(marker_units(), max_size=4))
+    environment = draw(st.lists(marker_units(), max_size=4))
+    expected = ""
+    for _, expression in [*config, *environment]:
+        if expression is not None:
+            expected = expression
+    config_arguments = tuple(argument for unit in config for argument in unit[0])
+    environment_arguments = tuple(argument for unit in environment for argument in unit[0])
+    return config_arguments, environment_arguments, expected
+
+
+@PROPERTY
+@given(case=marker_cases())
+def test_the_last_marker_option_in_the_configuration_and_the_environment_wins(
+    tmp_path: Path, case: MarkerCase
+) -> None:
+    config, environment, expected = case
+    text = "[pytest]\naddopts = " + shlex.join(config) + "\n" if config else "[pytest]\n"
+    (tmp_path / "pytest.ini").write_text(text)
+    assert options.configured(tmp_path, {"PYTEST_ADDOPTS": shlex.join(environment)}) == expected

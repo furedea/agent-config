@@ -47,6 +47,21 @@ def judged(project: Path | None, command: str, kind: str = "allowed") -> str:
         "nohup rm scratch.txt",
         "/bin/rm scratch.txt",
         "command rm scratch.txt",
+        "ls && rm scratch.txt",
+        "rm scratch.txt && ls",
+        "rm scratch.txt; ls -la",
+        "printf done && rm scratch.txt",
+        "rm scratch.txt && printf done",
+        "rm $PWD/scratch.txt",
+        'rm "$PWD/scratch.txt"',
+        "rm ${PWD}/notes/old.md",
+        "rm *.txt",
+        "rm -f build/*.o",
+        "rm -f -- *.log",
+        "rm -- -*",
+        "rm ./*.txt",
+        "rm sub/*.o",
+        "rm sub/*",
     ],
 )
 def test_removing_files_inside_the_worktree_runs_unprompted(git_project: Path, command: str) -> None:
@@ -60,6 +75,69 @@ def test_removing_a_file_in_the_session_temporary_directory_runs_unprompted(
     session.mkdir()
     monkeypatch.setenv("CLAUDE_CODE_TMPDIR", str(session.parent))
     assert judged(git_project, f"rm -f {session.resolve()}/scratch.txt") == "allow"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm ~/scratch.txt",
+        "rm $HOME/scratch.txt",
+        'rm "$HOME/scratch.txt"',
+        "rm ${HOME}/scratch.txt",
+        "rm ~/build/*.o",
+        "rm $HOME/*.log",
+    ],
+)
+def test_removing_a_home_spelled_path_inside_the_worktree_runs_unprompted(
+    git_project: Path, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    monkeypatch.setenv("HOME", str(git_project))
+    assert judged(git_project, command) == "allow"
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["rm ~/../victim.txt", "rm $HOME/../../victim.txt", "rm ~zz/scratch.txt"],
+)
+def test_removing_a_home_spelled_path_outside_the_worktree_asks(
+    git_project: Path, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    monkeypatch.setenv("HOME", str(git_project))
+    assert judged(git_project, command) == "ask"
+
+
+def test_removing_with_an_absolute_glob_inside_the_worktree_runs_unprompted(git_project: Path) -> None:
+    assert judged(git_project, f"rm {git_project}/build/*.o") == "allow"
+    assert judged(git_project, f"rm {git_project.parent}/*.txt") == "ask"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm ../*.txt",
+        "rm .*",
+        "rm .g*",
+        "rm ?git",
+        "rm [.]git",
+        "rm */scratch.txt",
+        "rm **/*.txt",
+        "rm build/**",
+        "rm .git/*",
+        "rm sub/.git/*",
+        "rm *",
+        "rm -*",
+        "rm *git",
+        "rm *.git",
+        "rm -rf *.txt",
+    ],
+)
+def test_a_glob_that_can_leave_the_worktree_or_name_git_metadata_asks(git_project: Path, command: str) -> None:
+    assert judged(git_project, command) == "ask"
+
+
+def test_an_ls_from_a_directory_the_session_writes_asks(git_project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    use_own_program(git_project / ".venv" / "bin", monkeypatch, "ls")
+    assert judged(git_project, "ls && rm scratch.txt") == "ask"
 
 
 def test_removing_a_symlink_inside_the_worktree_removes_only_the_link(git_project: Path) -> None:
@@ -113,7 +191,9 @@ def test_removing_git_metadata_reached_through_a_link_asks(git_project: Path) ->
     [
         "rm $TARGET",
         'rm "$TMPDIR/scratch.txt"',
-        "rm *.txt",
+        "rm ${TARGET}/scratch.txt",
+        "rm $PWD/../victim.txt",
+        "rm ~zz/x",
         "rm $(cat list.txt)",
         "rm build/${NAME}.o",
         "ls | xargs rm",
@@ -159,7 +239,6 @@ def test_removal_after_a_directory_change_the_guard_cannot_follow_asks(git_proje
         "env PATH=. ls && rm scratch.txt",
         "BASH_ENV=x true && rm scratch.txt",
         "printf -v PATH evil && rm scratch.txt",
-        "ls && rm safe/.zshrc",
         "cat notes && rm scratch.txt",
     ],
 )

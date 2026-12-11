@@ -3,9 +3,12 @@
 Provider prefix rules see words, not paths, so this guard resolves each operand instead. Git cannot
 restore what rm deletes, so Git metadata, paths outside those roots, operands known only at run
 time, and recursive removal ask, and so does rm beside any program that is not a listed
-read-only one, since it may move the working directory or create a link before rm runs.
+read-only one, since it may move the working directory or create a link before rm runs. A tilde,
+$HOME, or $PWD spelling resolves beforehand, as does a glob whose literal parent directory lies
+inside those roots, so those run unprompted like the literal paths they name.
 """
 
+import fnmatch
 import os
 import re
 from pathlib import Path
@@ -26,12 +29,20 @@ RECURSIVE_LONG = "--recursive"
 GIT_DIRECTORY = ".git"
 # Programs that may share a command with rm: they neither move the working directory nor create
 # files, so rm's operands still name what they named when the guard resolved them. A wrapper here
-# runs its rm, which the guard judges as its own call. Each is a shell builtin named bare without an
-# assignment before it, so neither a path nor an inherited PATH can swap in another program.
-COMPANIONS = frozenset({"echo", "true", "false", "test", "[", "pwd"})
+# runs its rm, which the guard judges as its own call. The builtins are named bare without an
+# assignment before them, so neither a path nor an inherited PATH can swap in another program; ls
+# is external, so it counts only as a system program. printf counts only without its -v form, which
+# assigns a variable instead of writing to standard output.
+COMPANIONS = frozenset({"echo", "true", "false", "test", "[", "pwd", "printf", "ls"})
 WRAPPERS = frozenset({"command", "nohup", "nice", "time", "timeout", "stdbuf"})
-# Companions the shell runs itself; every other program, rm included, is found through PATH.
-BUILTINS = COMPANIONS | {"command"}
+# Companions the shell runs itself; every other program, rm and ls included, is found through PATH.
+BUILTINS = frozenset({"echo", "true", "false", "test", "[", "pwd", "printf", "command"})
+# A plain $HOME or $PWD spelling, optionally followed by a path suffix starting with a slash.
+HOME_SPELLING = re.compile(r"(?:\$HOME|\$\{HOME\})(/.*)?", re.DOTALL)
+PWD_SPELLING = re.compile(r"(?:\$PWD|\$\{PWD\})(/.*)?", re.DOTALL)
+# Characters that make an unquoted expansion split into several words or glob at run time.
+SPLIT_RISK = re.compile(r"[\s*?\[\]{}`$~]")
+GLOB_CHARACTERS = frozenset("*?[")
 # System temporary roots other programs and users share; only a session's own directory below one counts.
 SHARED_TEMPORARY_ROOTS = frozenset(
     Path(path).resolve() for path in ("/tmp", "/private/tmp", "/var/tmp", "/private/var/tmp", "/dev/shm")
@@ -57,15 +68,15 @@ def objection(payload: dict, command: str, commands: tuple[shell_syntax.Command,
             f"file a path names, so its operands cannot be resolved beforehand.\n\nCommand: {preview}",
             PROGRAM,
         )
-    if shell_inspection.changes_variables(command) or not literal_words.has_literal_words(command):
+    directory = automation_paths.working_directory(payload)
+    roots = _writable_roots(directory) if directory is not None else ()
+    if shell_inspection.changes_variables(command) or _has_unjudged_expansion(commands, directory):
         return hook_decision.ask(
             f"Needs review: rm runs beside a variable change or an expansion, which can change PATH and so the "
             f"program it runs."
             f"\n\nCommand: {preview}",
             PROGRAM,
         )
-    directory = automation_paths.working_directory(payload)
-    roots = _writable_roots(directory) if directory is not None else ()
     programs = [item.arguments[0] or "''" for item in commands if not _runs_a_system_program(item, roots)]
     if program := next(iter(programs), ""):
         return hook_decision.ask(
@@ -132,9 +143,54 @@ def _session_temporary_roots() -> tuple[Path, ...]:
     )
 
 
+def _has_unjudged_expansion(commands: tuple[shell_syntax.Command, ...], directory: Path | None) -> bool:
+    """Whether a word expands at run time in a place this guard cannot resolve beforehand.
+
+    An rm operand may still expand when the parser resolves it beforehand (a tilde or $HOME) or when
+    its expansion stays inside the judgeable forms: a $PWD or home spelling followed by a literal
+    path, or a glob in its final component. Expansions in assignments, redirection targets, options,
+    program names, and every other segment ask, as they did when any expansion at all asked.
+    """
+    return any(_item_has_unjudged_expansion(item, directory) for item in commands)
+
+
+def _item_has_unjudged_expansion(item: shell_syntax.Command, directory: Path | None) -> bool:
+    """Whether one segment expands at run time in a place the guard cannot resolve beforehand."""
+    if any(not literal_words.has_literal_words(target) for target in (*item.assignments, *item.redirections)):
+        return True
+    canonical = command_policy.canonical(item)
+    return any(_word_is_unjudged(canonical, index, directory) for index in range(len(canonical.arguments)))
+
+
+def _word_is_unjudged(call: shell_syntax.Command, index: int, directory: Path | None) -> bool:
+    """Whether one word expands at run time, other than in a judgeable rm operand form."""
+    if not call.dynamic[index] and not call.spreading[index]:
+        return False
+    operands = _operand_indexes(call) if call.arguments[0] == PROGRAM else frozenset()
+    if index in operands:
+        return _classified_operand(call, index, directory)[1] == "unknown"
+    return True
+
+
+def _operand_indexes(call: shell_syntax.Command) -> frozenset[int]:
+    """Operand word indexes of an rm call, mirroring `_split`: options before `--` are not operands."""
+    indexes: set[int] = set()
+    ended = False
+    for index in range(1, len(call.arguments)):
+        dynamic = call.dynamic[index] or call.spreading[index]
+        if not ended and call.arguments[index] == "--":
+            ended = True
+        elif not ended and not dynamic and call.arguments[index].startswith("-") and call.arguments[index] != "-":
+            continue
+        else:
+            indexes.add(index)
+    return frozenset(indexes)
+
+
 def _is_safe_companion(item: shell_syntax.Command) -> bool:
     """Whether the segment is rm itself, or a listed read-only program or wrapper named bare with no assignment."""
-    name = command_policy.canonical(item).arguments[0]
+    candidate = command_policy.canonical(item)
+    name = candidate.arguments[0]
     if name == PROGRAM:
         return True
     bare = (
@@ -142,7 +198,21 @@ def _is_safe_companion(item: shell_syntax.Command) -> bool:
         and item.arguments[0] == name
         and not shell_inspection.has_prefix_assignment(item.raw, name)
     )
-    return bare and name in COMPANIONS | WRAPPERS
+    if not bare or name not in COMPANIONS | WRAPPERS:
+        return False
+    return name != "printf" or not _printf_assigns(candidate.arguments)
+
+
+def _printf_assigns(arguments: tuple[str, ...]) -> bool:
+    """Whether printf's options before its format assign a variable (`-v`) instead of printing."""
+    for argument in arguments[1:]:
+        if argument == "--":
+            return False
+        if not argument.startswith("-") or argument == "-":
+            return False
+        if "v" in argument[1:]:
+            return True
+    return False
 
 
 def _runs_a_system_program(item: shell_syntax.Command, roots: tuple[Path, ...]) -> bool:
@@ -166,7 +236,7 @@ def _runs_a_system_program(item: shell_syntax.Command, roots: tuple[Path, ...]) 
 def _call_reason(call: shell_syntax.Command, directory: Path | None, roots: tuple[Path, ...]) -> str:
     if call.appends_input:
         return "takes more operands from xargs, which are known only at run time"
-    options, operands = _split(call)
+    options, operands = _split(call, directory)
     if any(_is_recursive(option) for option in options):
         return "removes directory trees, which Git cannot restore"
     if directory is None:
@@ -174,23 +244,86 @@ def _call_reason(call: shell_syntax.Command, directory: Path | None, roots: tupl
     return next((reason for operand in operands if (reason := _operand_reason(operand, directory, roots))), "")
 
 
-def _split(call: shell_syntax.Command) -> tuple[list[str], list[tuple[str, bool]]]:
-    """Options and (operand, known only at run time) pairs; every word after `--` is an operand.
+def _split(call: shell_syntax.Command, directory: Path | None) -> tuple[list[str], list[tuple[str, str, bool]]]:
+    """Options and (operand, kind) pairs; every word after `--` is an operand.
 
-    A word that brace expansion or splitting can spread into several counts as known only at run time.
+    The kind is "literal" for a word resolved beforehand, "glob" for a word whose only expansion
+    is a glob in its final component, and "unknown" for a word known only at run time. A word that
+    brace expansion or splitting can spread into several counts as known only at run time, except a
+    plain $HOME spelling the parser already resolved.
     """
     options: list[str] = []
-    operands: list[tuple[str, bool]] = []
+    operands: list[tuple[str, str, bool]] = []
     ended = False
-    for word, fixed_dynamic, spreading in zip(call.arguments[1:], call.dynamic[1:], call.spreading[1:], strict=True):
-        dynamic = fixed_dynamic or spreading
+    for index in range(1, len(call.arguments)):
+        word = call.arguments[index]
+        dynamic = call.dynamic[index] or call.spreading[index]
         if not ended and word == "--":
             ended = True
         elif not ended and not dynamic and word.startswith("-") and word != "-":
             options.append(word)
         else:
-            operands.append((word, dynamic))
+            classified = _classified_operand(call, index, directory)
+            operands.append((*classified, ended))
     return options, operands
+
+
+def _classified_operand(call: shell_syntax.Command, index: int, directory: Path | None) -> tuple[str, str]:
+    """An operand as the path it names, and whether that path is literal, a glob, or unknown."""
+    source, argument = call.words[index], call.arguments[index]
+    dynamic, spreading = call.dynamic[index], call.spreading[index]
+    if not dynamic and not spreading:
+        return argument, "literal"
+    if not dynamic and spreading:
+        # A plain unquoted $HOME spelling, resolved by the parser against this process's home.
+        return (argument, "literal") if _is_home_spelling(source, argument) else (argument, "unknown")
+    substituted = _substituted_operand(source, directory)
+    if substituted is None:
+        return argument, "unknown"
+    effective, suffix = substituted
+    if any(character in effective for character in "$`{}") or "\\" in effective:
+        return argument, "unknown"
+    return (effective, "glob") if GLOB_CHARACTERS & set(suffix) else (effective, "literal")
+
+
+def _is_home_spelling(source: str, argument: str) -> bool:
+    """A plain $HOME spelling of a path the parser resolved, under a home that cannot split it."""
+    home = str(Path.home())
+    match = HOME_SPELLING.fullmatch(source)
+    return match is not None and argument == home + (match.group(1) or "") and not SPLIT_RISK.search(home)
+
+
+def _substituted_operand(source: str, directory: Path | None) -> tuple[str, str] | None:
+    """Replace a leading tilde, $HOME, or $PWD spelling with the path it names, with its suffix.
+
+    One layer of surrounding quotes comes off, since a quoted expansion is still an expansion. A
+    base the shell could split or glob when unquoted, another user's tilde, and an unknown working
+    directory for $PWD resolve to nothing.
+    """
+    word, quoted = _unquoted(source)
+    home = str(Path.home())
+    if word == "~" or word.startswith("~/"):
+        if not quoted and SPLIT_RISK.search(home):
+            return None
+        return home + word[1:], word[1:]
+    if word.startswith("~"):
+        return None
+    for spelling, base in ((HOME_SPELLING, home), (PWD_SPELLING, None if directory is None else str(directory))):
+        match = spelling.fullmatch(word)
+        if match is None:
+            continue
+        if base is None or (not quoted and SPLIT_RISK.search(base)):
+            return None
+        suffix = match.group(1) or ""
+        return base + suffix, suffix
+    return word, word
+
+
+def _unquoted(word: str) -> tuple[str, bool]:
+    """The word without one layer of surrounding quotes, and whether that layer was there."""
+    if len(word) >= 2 and word[0] == word[-1] and word[0] in {"'", '"'} and word[0] not in word[1:-1]:
+        return word[1:-1], True
+    return word, False
 
 
 def _is_recursive(option: str) -> bool:
@@ -199,10 +332,12 @@ def _is_recursive(option: str) -> bool:
     return bool(RECURSIVE_SHORT & set(option[1:]))
 
 
-def _operand_reason(operand: tuple[str, bool], directory: Path, roots: tuple[Path, ...]) -> str:
-    word, dynamic = operand
-    if dynamic:
+def _operand_reason(operand: tuple[str, str, bool], directory: Path, roots: tuple[Path, ...]) -> str:
+    word, kind, _ = operand
+    if kind == "unknown":
         return f"names '{word}', which is known only at run time"
+    if kind == "glob":
+        return _glob_reason(operand, directory, roots)
     target = _removed_entry(directory, word)
     if target is None:
         return f"names '{word}' through a link that cannot be resolved"
@@ -211,6 +346,56 @@ def _operand_reason(operand: tuple[str, bool], directory: Path, roots: tuple[Pat
     if not any(target.is_relative_to(root) for root in roots):
         return f"deletes '{word}' outside the worktree and the session's temporary directories"
     return ""
+
+
+def _glob_reason(operand: tuple[str, str, bool], directory: Path, roots: tuple[Path, ...]) -> str:
+    """Whether a glob can name an entry outside the roots, or Git metadata, when the shell expands it.
+
+    Only the final component may glob: every match then sits in the literal parent directory, which
+    this guard resolves through links like any operand, and rm without a recursive option unlinks
+    the entry itself, never what a matched link points at. A final component that could match a
+    dotfile asks, since shells differ on whether `*` reaches one and a leading dot, `?`, or `[`
+    certainly can. Unless `--` already ended rm's options, a match that begins with `-` would become
+    an option itself, so a bare leading `-`, or a leading `*` whose suffix holds no `.` to keep a
+    match from being a bare option such as `-r`, asks.
+    """
+    pattern, _, after_terminator = operand
+    parts = pattern.split("/")
+    name, parents = parts[-1], parts[:-1]
+    if (
+        "**" in pattern
+        or name in {"", ".", ".."}
+        or name[0] in ".?["
+        or any(GLOB_CHARACTERS & set(part) for part in parents)
+        or (not after_terminator and _could_expand_to_an_option(parts))
+    ):
+        return f"names '{pattern}', which is known only at run time"
+    parent_text = "/".join(parents) or "."
+    parent = _removed_entry(directory, parent_text)
+    if parent is None:
+        return f"names '{pattern}' through a link that cannot be resolved"
+    if _names_git_metadata(Path(parent_text)) or _names_git_metadata(parent):
+        return f"deletes Git metadata at '{pattern}'"
+    # A match named .git is metadata only where a repository directory actually sits; companions in
+    # the same command cannot create one, so an absent entry cannot be matched as one.
+    if fnmatch.fnmatchcase(GIT_DIRECTORY, name.casefold()) and _is_git_entry(parent / GIT_DIRECTORY):
+        return f"deletes Git metadata at '{pattern}'"
+    if not any(parent.is_relative_to(root) for root in roots):
+        return f"deletes '{pattern}' outside the worktree and the session's temporary directories"
+    return ""
+
+
+def _could_expand_to_an_option(parts: list[str]) -> bool:
+    """Whether a match could be read by rm itself as an option rather than an operand.
+
+    Only a word with no directory prefix can begin with `-`; with one, every match begins with that
+    prefix. A leading `*` can match a leading `-`, and only a `.` in what follows keeps every match
+    from being a bare option token, since no other character it could hold is one rm accepts.
+    """
+    if len(parts) != 1:
+        return False
+    (only,) = parts
+    return only.startswith("-") or (only.startswith("*") and "." not in only.lstrip("*"))
 
 
 def _removed_entry(directory: Path, word: str) -> Path | None:

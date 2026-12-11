@@ -14,6 +14,7 @@ import hook_input
 import literal_words
 import shell_inspection
 import shell_syntax
+import system_programs
 from hook_decision import Verdict
 
 REQUEST_PROGRAMS = frozenset({"curl", "wget"})
@@ -279,27 +280,117 @@ def _is_pinned_call(item: shell_syntax.Command, path: str) -> bool:
     )
 
 
+CLEANUP_SCRIPT = "cleanup_worktrees.py"
+CLEANUP_ARGUMENTS = ((), ("--dry-run",))
+PYTHON_INTERPRETER = re.compile(r"python(?:3(?:\.[0-9]+)?)?")
+# An unquoted $HOME form the parser has already resolved against this process's home directory.
+HOME_WORD = re.compile(r"(?:\$HOME|\$\{HOME\})(/[^\s$`~*?\[\]{}]*)?")
+
+
 def cleanup_objection(command: str, commands: tuple[shell_syntax.Command, ...]) -> Verdict:
     """Match the entire cleanup call before segment parsing can hide a wrapper or shell operator."""
     cleanup = any(
-        Path(item.arguments[0]).name == "cleanup_worktrees.py"
+        Path(item.arguments[0]).name == CLEANUP_SCRIPT
         or (
             (
                 Path(item.arguments[0]).name.startswith("python")
                 or Path(item.arguments[0]).name in {"uv", "bash", "sh", "zsh"}
             )
-            and any(Path(argument).name == "cleanup_worktrees.py" for argument in item.arguments[1:])
+            and _names_cleanup(item.arguments)
         )
         for item in commands
     )
     if not cleanup:
         return hook_decision.ALLOW
-    pattern = re.escape(str(Path.home() / ".claude/hooks/cleanup_worktrees.py")) + r"( --dry-run)?"
-    if re.fullmatch(pattern, command):
+    if _is_documented_cleanup_call(command, commands):
         return hook_decision.ALLOW
     return hook_decision.ask(
-        "Needs review: run cleanup_worktrees.py as one bare call or with --dry-run only.", "cleanup_worktrees.py"
+        "Needs review: run cleanup_worktrees.py as one bare call or with --dry-run only, optionally through python3.",
+        CLEANUP_SCRIPT,
     )
+
+
+def _names_cleanup(arguments: tuple[str, ...]) -> bool:
+    """Whether an interpreter call names the cleanup script, or its module through `-m`."""
+    return any(
+        Path(argument).name == CLEANUP_SCRIPT
+        or (argument == "cleanup_worktrees" and index > 0 and arguments[index - 1] == "-m")
+        for index, argument in enumerate(arguments)
+    )
+
+
+def _is_documented_cleanup_call(command: str, commands: tuple[shell_syntax.Command, ...]) -> bool:
+    """One bare call of the installed script, optionally through a system python3, with no other argument.
+
+    The parser has already resolved a tilde, a quoted path, and a plain $HOME against this process's
+    home directory, and the shell resolves them the same way, so those spellings judge by the path they
+    name. Every other word must be literal: an option, a wrapper, an assignment, a redirection, another
+    statement, or a run-time value asks.
+    """
+    if len(commands) != 1 or "\n" in command or "\r" in command:
+        return False
+    item = commands[0]
+    try:
+        simple = shell_syntax.is_one_simple_command(command)
+    except shell_syntax.UnsupportedSyntaxError:
+        return False
+    if not simple or item.wrapper_depth or item.assignments or item.redirections or item.writes:
+        return False
+    if (head := _cleanup_head(item)) is None:
+        return False
+    arguments, words = item.arguments, item.words
+    if tuple(arguments[head:]) not in CLEANUP_ARGUMENTS or (arguments[head:] and words[head:] != ("--dry-run",)):
+        return False
+    return _words_are_literal(item, script_index=head - 1)
+
+
+def _cleanup_head(item: shell_syntax.Command) -> int | None:
+    """Where the script argument sits: after a bare call, or after a python3 interpreter."""
+    script = str(Path.home() / ".claude/hooks" / CLEANUP_SCRIPT)
+    if item.arguments[0] == script:
+        return 1
+    if (
+        len(item.arguments) > 1
+        and item.arguments[1] == script
+        and _is_python_interpreter(item.arguments[0], item.words[0])
+    ):
+        return 2
+    return None
+
+
+def _is_python_interpreter(word: str, source: str) -> bool:
+    """A literal python or python3.<minor> that resolves to a system program, never a session-written one."""
+    return (
+        source == word
+        and bool(PYTHON_INTERPRETER.fullmatch(Path(word).name))
+        and system_programs.is_system_program(word)
+    )
+
+
+def _words_are_literal(item: shell_syntax.Command, script_index: int) -> bool:
+    """No run-time word, except a plain $HOME spelling of the script path the parser already resolved."""
+    if any(
+        dynamic and not (index == script_index and word == argument)
+        for index, (word, argument, dynamic) in enumerate(zip(item.words, item.arguments, item.dynamic, strict=True))
+    ):
+        return False
+    home = str(Path.home())
+    return all(
+        not spreading
+        or (
+            index == script_index
+            and (word == item.arguments[index] or _is_home_word(word, item.arguments[index], home))
+        )
+        for index, (word, spreading) in enumerate(zip(item.words, item.spreading, strict=True))
+    )
+
+
+def _is_home_word(word: str, expanded: str, home: str) -> bool:
+    """An unquoted $HOME or ${HOME} spelling whose resolved path is exactly the installed script."""
+    match = HOME_WORD.fullmatch(word)
+    if match is None:
+        return False
+    return expanded == home + (match.group(1) or "")
 
 
 def companion_objection(command: str, commands: tuple[shell_syntax.Command, ...]) -> Verdict:

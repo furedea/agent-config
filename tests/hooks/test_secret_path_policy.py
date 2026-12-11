@@ -1,10 +1,47 @@
 """Secret path rules deny credential-shaped files without denying ordinary source code."""
 
+from pathlib import Path
+
 import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 from tests.runtime import REPO_ROOT, load_script_module
 
 policy = load_script_module("agents/hooks/lib/secret_path_policy.py", "secret_path_policy")
 RULES = policy.load(REPO_ROOT / "agents/hooks/rules/secret_path_policy.json")
+
+PROPERTY = settings(
+    max_examples=50,
+    deadline=None,
+    derandomize=True,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+SEGMENTS = st.one_of(
+    st.sampled_from(
+        [
+            ".aws",
+            ".ssh",
+            ".env",
+            ".env.local",
+            "credentials",
+            "credentials.json",
+            "id_rsa",
+            "id_ed25519",
+            "keys",
+            "deep",
+            "config",
+            "gh",
+            "hosts.yml",
+            "notes",
+            "notes.txt",
+            "server.key",
+            "client.pem",
+            "token",
+        ]
+    ),
+    st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789", min_size=1, max_size=8),
+)
+SUFFIXES = st.lists(SEGMENTS, min_size=2, max_size=4).map("/".join)
 
 
 @pytest.mark.parametrize(
@@ -140,3 +177,12 @@ def test_file_tools_cannot_replace_the_github_gateway_socket() -> None:
 
 def test_a_command_may_name_the_github_gateway_socket_it_connects_to() -> None:
     assert policy.blocked_rule("~/.local/state/agent-platform/run/github-gateway.sock", RULES) is None
+
+
+@PROPERTY
+@given(suffix=SUFFIXES)
+def test_every_home_spelling_of_a_path_is_judged_by_the_same_rule(suffix: str) -> None:
+    spellings = (f"~/{suffix}", f"$HOME/{suffix}", f"~other-user/{suffix}", f"{Path.home()}/{suffix}")
+    for editing in (False, True):
+        judged = [policy.blocked_rule(spelling, RULES, editing=editing) for spelling in spellings]
+        assert all(rule == judged[0] for rule in judged)

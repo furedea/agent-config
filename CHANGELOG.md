@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.1](https://github.com/furedea/agent-config/compare/v0.11.0...v0.11.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **hooks:** deny reading hyphenated oauth-token files ([#353](https://github.com/furedea/agent-config/issues/353)) ([8ef4267](https://github.com/furedea/agent-config/commit/8ef42678e74dab922543e7f4347b67172dcef063))
+* **hooks:** exempt non-pytest projects and record runs in their cd target ([#355](https://github.com/furedea/agent-config/issues/355)) ([efd62cc](https://github.com/furedea/agent-config/commit/efd62cc3616f5c47428968d3d57ab7a37bf277b7))
+
 ## [0.11.0](https://github.com/furedea/agent-config/compare/v0.10.0...v0.11.0) (2026-12-11)
 
 

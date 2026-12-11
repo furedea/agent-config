@@ -22,7 +22,7 @@ def system_rm(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Monk
     for name in ("BASH_ENV", "ENV"):
         monkeypatch.delenv(name, raising=False)
     directory = tmp_path_factory.mktemp("system") / "bin"
-    use_system_programs(directory, monkeypatch, "rm", "nohup", "nice", "timeout", "stdbuf")
+    use_system_programs(directory, monkeypatch, "rm", "nohup", "nice", "timeout", "stdbuf", "ls")
     trust_directory(directory, monkeypatch)
 
 

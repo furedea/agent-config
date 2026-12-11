@@ -1,5 +1,6 @@
 """Cleanup may run unreviewed only as one of its documented calls: bare, or through an isolated python3."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,10 @@ pytestmark = [pytest.mark.usefixtures("isolated_project"), pytest.mark.stateful]
 @pytest.fixture(autouse=True)
 def trusted_python(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
     """python and python3 resolve to trusted system programs, as on a deployed machine."""
+    for name in [name for name in os.environ if name.startswith(("LD_", "DYLD_", "BASH_FUNC_"))]:
+        monkeypatch.delenv(name)
+    for name in ("BASH_ENV", "ENV"):
+        monkeypatch.delenv(name, raising=False)
     directory = tmp_path_factory.mktemp("system-python") / "bin"
     use_system_programs(directory, monkeypatch, "python", "python3", "python3.13")
     trust_directory(directory, monkeypatch)

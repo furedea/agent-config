@@ -55,7 +55,18 @@ def test_a_glob_under_a_symlink_to_git_metadata_asks(git_project: Path) -> None:
         'rm "sub"/../../x/*.txt',
         'rm $PWD/".git"/HEAD',
         'rm $PWD/".."/outside/victim.txt',
+        "rm /*.txt",
+        "printf %n PATH; rm scratch.txt",
+        "printf -- '%1$n' PATH && rm scratch.txt",
     ],
 )
 def test_a_partially_quoted_expansion_or_glob_asks(git_project: Path, command: str) -> None:
     assert judged(git_project, command) == "ask"
+
+
+def test_unquoted_home_cleanup_call_asks_when_home_has_glob_characters(
+    git_project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", "/tmp/user[dev].x")
+    assert judged(git_project, "$HOME/.claude/hooks/cleanup_worktrees.py") == "ask"
+    assert judged(git_project, '"$HOME/.claude/hooks/cleanup_worktrees.py"') == "allow"

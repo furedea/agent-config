@@ -169,9 +169,13 @@ def test_cleanup_expanded_path_uses_the_runtime_home_literally(
     assert guard.decide("allowed", {"tool_input": {"command": command}}).decision == "allow"
     for form in (
         "~/.claude/hooks/cleanup_worktrees.py",
-        "$HOME/.claude/hooks/cleanup_worktrees.py",
+        '"$HOME/.claude/hooks/cleanup_worktrees.py"',
         "python3 ~/.claude/hooks/cleanup_worktrees.py --dry-run",
     ):
         assert guard.decide("allowed", {"tool_input": {"command": form}}).decision == "allow"
+    assert (
+        guard.decide("allowed", {"tool_input": {"command": "$HOME/.claude/hooks/cleanup_worktrees.py"}}).decision
+        == "ask"
+    )
     other_home = str(tmp_path / "userd-x/.claude/hooks/cleanup_worktrees.py")
     assert guard.decide("allowed", {"tool_input": {"command": other_home}}).decision == "ask"

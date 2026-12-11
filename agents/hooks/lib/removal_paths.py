@@ -37,6 +37,8 @@ COMPANIONS = frozenset({"echo", "true", "false", "test", "[", "pwd", "printf", "
 WRAPPERS = frozenset({"command", "nohup", "nice", "time", "timeout", "stdbuf"})
 # Companions the shell runs itself; every other program, rm and ls included, is found through PATH.
 BUILTINS = frozenset({"echo", "true", "false", "test", "[", "pwd", "printf", "command"})
+# A printf conversion specifier that assigns to a shell variable (e.g. %n, %1$n).
+PRINTF_ASSIGN_SPECIFIER = re.compile(r"%[^a-zA-Z%]*n")
 # A plain $HOME or $PWD spelling, optionally followed by a path suffix starting with a slash.
 HOME_SPELLING = re.compile(r"(?:\$HOME|\$\{HOME\})(/.*)?", re.DOTALL)
 PWD_SPELLING = re.compile(r"(?:\$PWD|\$\{PWD\})(/.*)?", re.DOTALL)
@@ -204,15 +206,21 @@ def _is_safe_companion(item: shell_syntax.Command) -> bool:
 
 
 def _printf_assigns(arguments: tuple[str, ...]) -> bool:
-    """Whether printf's options before its format assign a variable (`-v`) instead of printing."""
-    for argument in arguments[1:]:
+    """Whether printf assigns a variable, either through `-v` or a `%n` conversion in its format."""
+    format_index: int | None = None
+    for index in range(1, len(arguments)):
+        argument = arguments[index]
         if argument == "--":
-            return False
+            format_index = index + 1
+            break
         if not argument.startswith("-") or argument == "-":
-            return False
+            format_index = index
+            break
         if "v" in argument[1:]:
             return True
-    return False
+    if format_index is None or format_index >= len(arguments):
+        return False
+    return bool(PRINTF_ASSIGN_SPECIFIER.search(arguments[format_index].replace("%%", "")))
 
 
 def _runs_a_system_program(item: shell_syntax.Command, roots: tuple[Path, ...]) -> bool:
@@ -371,7 +379,12 @@ def _glob_reason(operand: tuple[str, str, bool], directory: Path, roots: tuple[P
         or (not after_terminator and _could_expand_to_an_option(parts))
     ):
         return f"names '{pattern}', which is known only at run time"
-    parent_text = "/".join(parents) or "."
+    if not parents:
+        parent_text = "."
+    elif parents == [""]:
+        parent_text = "/"
+    else:
+        parent_text = "/".join(parents)
     parent = automation_paths.resolved_target(directory, parent_text)
     if parent is None:
         return f"names '{pattern}' through a link that cannot be resolved"

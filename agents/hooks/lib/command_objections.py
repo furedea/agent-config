@@ -285,6 +285,8 @@ CLEANUP_ARGUMENTS = ((), ("--dry-run",))
 PYTHON_INTERPRETER = re.compile(r"python(?:3(?:\.[0-9]+)?)?")
 # An unquoted $HOME form the parser has already resolved against this process's home directory.
 HOME_WORD = re.compile(r"(?:\$HOME|\$\{HOME\})(/[^\s$`~*?\[\]{}]*)?")
+# Characters that make an unquoted $HOME expansion split into several words or glob at run time.
+HOME_SPLIT_RISK = re.compile(r"[\s*?\[\]{}`$~]")
 
 
 def cleanup_objection(command: str, commands: tuple[shell_syntax.Command, ...]) -> Verdict:
@@ -386,9 +388,9 @@ def _words_are_literal(item: shell_syntax.Command, script_index: int) -> bool:
 
 
 def _is_home_word(word: str, expanded: str, home: str) -> bool:
-    """An unquoted $HOME or ${HOME} spelling whose resolved path is exactly the installed script."""
+    """An unquoted $HOME or ${HOME} spelling whose resolved path is the installed script without splitting."""
     match = HOME_WORD.fullmatch(word)
-    if match is None:
+    if match is None or HOME_SPLIT_RISK.search(home):
         return False
     return expanded == home + (match.group(1) or "")
 

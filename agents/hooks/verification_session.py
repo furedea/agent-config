@@ -29,6 +29,12 @@ from session_store import (
 )
 
 EVENTS = ("session-start", "pre-tool-use", "post-tool-use", "stop", "session-end")
+# An Antigravity session driven over ACP, as in a T3 Code side chat, can reach tool and Stop events without a
+# SessionStart delivery, and an ephemeral side session cannot be restarted to rerun one. Such a session resumes
+# lazily at its first later event; resume() marks full revalidation, so edits no registration has seen are
+# verified at Stop instead of being absorbed into a fresh baseline. Other providers keep deny-on-missing.
+LAZY_RESUME_PROVIDERS = frozenset({"antigravity"})
+LAZY_RESUME_EVENTS = frozenset({"pre-tool-use", "post-tool-use", "stop"})
 
 
 def main() -> int:
@@ -71,7 +77,7 @@ def main() -> int:
 
 def dispatch(provider: str, event: str, payload: dict) -> dict[str, object]:
     """Route a native hook event to its lifecycle action and return the provider's JSON answer."""
-    record = _registered_record(provider, payload, starting=event == "session-start")
+    record = _registered_record(provider, payload, event)
     if event == "pre-tool-use":
         _check_scope(record, payload)
     elif event == "post-tool-use":
@@ -92,8 +98,14 @@ def dispatch(provider: str, event: str, payload: dict) -> dict[str, object]:
     return {}
 
 
-def _registered_record(provider: str, payload: dict, *, starting: bool = False) -> SessionRecord:
-    """Find the record registered for the payload's session, or create it when the session is starting."""
+def _registered_record(provider: str, payload: dict, event: str) -> SessionRecord:
+    """Find the record registered for the payload's session, or create it when the session is starting.
+
+    A missing record resumes instead of failing only for a lazy-resume provider at a tool or Stop event; a
+    record that exists but is unreadable still fails closed through `load`.
+    """
+    starting = event == "session-start"
+    resume_missing = provider in LAZY_RESUME_PROVIDERS and event in LAZY_RESUME_EVENTS
     cwd = payload.get("cwd")
     if not isinstance(cwd, str) or not Path(cwd).is_absolute():
         raise StateError("Missing absolute session working directory")
@@ -107,6 +119,8 @@ def _registered_record(provider: str, payload: dict, *, starting: bool = False) 
         start = register if payload.get("source") == "startup" else resume
         return start(root, provider, session)
     if not directory.exists():
+        if resume_missing:
+            return resume(root, provider, session)
         raise StateError("Missing verification registration; restart or resume to run SessionStart in this worktree")
     record = load(directory)
     if record.results().get("session_id") != session or record.provider != provider:

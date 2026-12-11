@@ -302,19 +302,58 @@ def test_session_start_asks_nothing_and_reports_the_verification_record(
 
 
 @pytest.mark.stateful
-@pytest.mark.parametrize(
-    "spelling,decision", [(None, "continue"), ("continuationActive", None), ("continuation_active", None)]
-)
-def test_stop_continues_once_then_lets_the_agent_stop(
-    run_in_process: CliRunner, project: Path, spelling: str | None, decision: str | None
+def test_first_tool_registers_a_session_that_never_sent_session_start(
+    run_in_process: CliRunner, project: Path, isolated_project: Path
 ) -> None:
-    """An unresolved verification continues the agent; a continuation already under way must not loop."""
+    """A session whose SessionStart never arrived registers as a resume before its first tool runs.
+
+    The resume marks full revalidation, so edits made before the registration existed are verified at Stop
+    instead of being absorbed into the baseline; a missing registration must not deny every tool forever.
+    """
+    payload = tool_payload(project, "run_command", {"CommandLine": "ls"})
+    result = run_in_process(SCRIPT, "native", "pre-tool-use", payload=payload)
+    assert result.returncode == 0
+    assert stdout_object(result) == {"decision": "allow"}
+    [record] = (isolated_project / "state/agent-harness/verification").rglob("results.json")
+    saved = json.loads(record.read_text())
+    assert saved["session_id"] == CONVERSATION
+    assert saved["revalidate_all"] is True
+
+
+@pytest.mark.stateful
+def test_a_tool_without_a_conversation_id_is_still_denied(run_in_process: CliRunner, project: Path) -> None:
+    payload = tool_payload(project, "run_command", {"CommandLine": "ls"}) | {"conversationId": ""}
+    result = run_in_process(SCRIPT, "native", "pre-tool-use", payload=payload)
+    assert result.returncode == 0
+    assert stdout_object(result)["decision"] == "deny"
+
+
+@pytest.mark.stateful
+@pytest.mark.parametrize("spelling", [None, "continuationActive", "continuation_active"])
+def test_stop_without_registration_registers_and_verifies_instead_of_deadlocking(
+    run_in_process: CliRunner, project: Path, isolated_project: Path, spelling: str | None
+) -> None:
+    """An ephemeral side session that never sent SessionStart registers as a resume at Stop and is verified.
+
+    Restarting or resuming cannot fix a session that has no SessionStart to rerun, so the unregistered Stop
+    must not block forever; the resume's full revalidation keeps the gate fail-closed for earlier edits.
+    """
     payload = {"conversationId": CONVERSATION, "cwd": str(project), "hookEventName": "Stop", "executionNum": 1}
     if spelling:
         payload[spelling] = True
     result = run_in_process(SCRIPT, "native", "stop", payload=payload)
     assert result.returncode == 0
-    assert stdout_object(result).get("decision") == decision
+    assert stdout_object(result).get("decision") is None
+    [record] = (isolated_project / "state/agent-harness/verification").rglob("results.json")
+    assert json.loads(record.read_text())["session_id"] == CONVERSATION
+
+
+@pytest.mark.stateful
+def test_stop_without_a_conversation_id_still_blocks(run_in_process: CliRunner, project: Path) -> None:
+    payload = {"conversationId": "", "cwd": str(project), "hookEventName": "Stop", "executionNum": 1}
+    result = run_in_process(SCRIPT, "native", "stop", payload=payload)
+    assert result.returncode == 0
+    assert stdout_object(result)["decision"] == "continue"
 
 
 @pytest.mark.stateful
@@ -404,8 +443,11 @@ def test_session_start_without_cwd_uses_the_first_workspace(adapter: ModuleType)
 
 
 @pytest.mark.parametrize("paths", [None, [], "/work", [1]])
-def test_a_malformed_workspace_list_gives_no_cwd(adapter: ModuleType, paths: object) -> None:
-    assert adapter.read({"workspacePaths": paths})["cwd"] == ""
+def test_a_malformed_workspace_list_falls_back_to_the_hook_directory(
+    adapter: ModuleType, paths: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert adapter.read({"workspacePaths": paths})["cwd"] == str(tmp_path)
 
 
 @pytest.mark.stateful

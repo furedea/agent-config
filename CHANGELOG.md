@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.11.0](https://github.com/furedea/agent-config/compare/v0.10.0...v0.11.0) (2026-12-11)
+
+
+### Features
+
+* **antigravity:** let gh read the GitHub API through the sandbox proxy ([#328](https://github.com/furedea/agent-config/issues/328)) ([0baf7ad](https://github.com/furedea/agent-config/commit/0baf7ad6ba2732e99b61851c976b8a1903a9fc28))
+* format with treefmt-config and run git hooks with prek ([#342](https://github.com/furedea/agent-config/issues/342)) ([36be6ad](https://github.com/furedea/agent-config/commit/36be6adcc621e020ca88d20b396dfc0fbd5fbb49))
+* **hooks:** budget each feedback layer and record PostToolUse and Stop durations ([#339](https://github.com/furedea/agent-config/issues/339)) ([008583d](https://github.com/furedea/agent-config/commit/008583dce8985b838969ebd276e3abc4bcf3e50e))
+* **hooks:** hold unmarked tests to a pure contract and run them first at Stop ([#343](https://github.com/furedea/agent-config/issues/343)) ([56f7d17](https://github.com/furedea/agent-config/commit/56f7d17d2defafe36a7df49d01f48b997429b650))
+* **nix:** run the tests that check this machine as a host-tests package ([#333](https://github.com/furedea/agent-config/issues/333)) ([3317fc1](https://github.com/furedea/agent-config/commit/3317fc129622ca567195241e5fb79c52d3a44cac))
+* raise tsdd eval accuracy with a test-first guard and sharper skill text ([#352](https://github.com/furedea/agent-config/issues/352)) ([e6e399e](https://github.com/furedea/agent-config/commit/e6e399e03792ed3c936c1d321c72452612a45b91))
+* **skills:** make mutation and property-based testing actually run ([#334](https://github.com/furedea/agent-config/issues/334)) ([1b9dc8e](https://github.com/furedea/agent-config/commit/1b9dc8e68bbdaee17033b943bfa35d20648e44d8))
+
+
+### Bug Fixes
+
+* **hooks:** describe the step-up workflow push and allow the T3 Pi provider ([#351](https://github.com/furedea/agent-config/issues/351)) ([1110b20](https://github.com/furedea/agent-config/commit/1110b20dfa15b61adca0ef6670b10ae00d68d7d8))
+* **hooks:** stop the gh guard asking for variables and prefixes gh does not read ([#340](https://github.com/furedea/agent-config/issues/340)) ([6f40810](https://github.com/furedea/agent-config/commit/6f408105de214f06a7887b6b0a230ae87bec61e0))
+* **settings:** deny the MCP server and thread handoff tools of T3 Code 0.1.14 ([#330](https://github.com/furedea/agent-config/issues/330)) ([100097b](https://github.com/furedea/agent-config/commit/100097bc1d2c0a7f099e4d5d5dcc6bf6db59ba59))
+* **tests:** mark the eval tests that start a process stateful ([#345](https://github.com/furedea/agent-config/issues/345)) ([86eaaf8](https://github.com/furedea/agent-config/commit/86eaaf87daf09eb8eb17c3ae181b5f925e9ac1ca)), closes [#337](https://github.com/furedea/agent-config/issues/337)
+
 ## [0.10.0](https://github.com/furedea/agent-config/compare/v0.9.0...v0.10.0) (2026-12-08)
 
 

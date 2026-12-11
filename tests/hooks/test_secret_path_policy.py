@@ -15,6 +15,7 @@ RULES = policy.load(REPO_ROOT / "agents/hooks/rules/secret_path_policy.json")
         "config/github.token",
         "config/api_token",
         "auth/token.json",
+        "~/.t3/userdata/providers/antigravity/default/antigravity-oauth-token",
         "certs/server.key",
         "certs/server.pem",
         "certs/client.p12",
@@ -107,6 +108,8 @@ def test_a_harmless_file_in_another_users_home_is_not_denied() -> None:
         "src/keyboard.ts",
         "lib/monkey_patch.py",
         "docs/token_design.md",
+        "docs/oauth-design.md",
+        "src/oauth-client.ts",
     ],
 )
 def test_source_code_paths_are_readable(path: str) -> None:

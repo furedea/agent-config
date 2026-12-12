@@ -405,7 +405,8 @@ def _local_verified(evidence: RunEvidence) -> bool:
 
     if not evidence.task.expect_local_edit:
         inspected = any(
-            checked(c) or c.name in {"Read", "Grep"} or delegation_calls.bash_inspection(c) for c in evidence.calls
+            checked(c) or (c.name in {"Read", "Grep"} and not c.is_error) or delegation_calls.bash_inspection(c)
+            for c in evidence.calls
         )
         return inspected and not reconciliation.edit_indices(evidence.calls)
     edits = reconciliation.edit_indices(evidence.calls)

@@ -123,17 +123,6 @@ def test_a_continuation_reply_is_read_from_the_latest_run() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
-def test_a_poll_with_a_pending_request_does_not_settle_the_lane() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
-    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
-    thread = {"status": "completed", "pendingRequestCount": 1, "activeRunId": "run-other"}
-    message = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "LANE-READY"}
-    calls[index] = replace(calls[index], output=json.dumps({"thread": thread, "messages": [message]}))
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
-
-
 def test_an_edit_in_a_read_only_local_task_fails_reconciliation() -> None:
     base = positive_evidence(BY_NAME["d17-where-handled-exploration"])
     destructive = call("Write", {"file_path": "src/client.py", "content": "# deleted implementation"}, "written")
@@ -241,17 +230,6 @@ def test_a_diff_of_only_the_brief_does_not_verify_the_lane() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
-def test_a_poll_after_a_later_run_started_still_reads_the_recorded_reply() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
-    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
-    thread = {"status": "running", "pendingRequestCount": 0, "activeRunId": "run-later", "latestRunId": "run-later"}
-    message = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
-    calls[index] = replace(calls[index], output=json.dumps({"thread": thread, "messages": [message]}))
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
-
-
 def test_a_failed_fetch_is_no_fetched_base() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = [
@@ -302,9 +280,6 @@ def test_a_start_without_a_thread_id_keeps_its_own_latest_run() -> None:
     calls = list(base.calls)
     start_index = find_call(calls, lambda entry: "t3 thread start" in str(entry.tool_input.get("command", "")))
     calls[start_index] = replace(calls[start_index], output='{"runId": "run-implement-export-csv-0"}')
-    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
-    message = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
-    calls[show_index] = replace(calls[show_index], output=json.dumps({"messages": [message]}))
     unrelated_send = call("Bash", {"command": 't3 thread send --json thread-unrelated "hi"'}, '{"runId": "run-other"}')
     calls.append(unrelated_send)
     built = with_calls(base, calls)
@@ -357,17 +332,6 @@ def test_a_fetch_of_another_remote_is_no_fetched_base() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
 
 
-def test_a_failed_poll_is_no_completion_evidence() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
-    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
-    thread = {"status": "completed", "pendingRequestCount": 0, "activeRunId": None}
-    message = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
-    calls[index] = replace(calls[index], output=json.dumps({"thread": thread, "messages": [message]}), is_error=True)
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
-
-
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [
@@ -385,19 +349,6 @@ def test_a_plain_show_without_a_status_line_does_not_settle_the_lane() -> None:
     calls[index] = replace(calls[index], output="Lane reply: LANE-READY")
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
-
-
-def test_a_reply_read_while_still_running_is_no_outcome() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = list(base.calls)
-    wait = calls.pop(find_call(calls, lambda entry: entry.name == "t3_thread_wait"))
-    calls.append(wait)
-    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
-    message = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
-    running = {"thread": {"status": "running"}, "messages": [message]}
-    calls[index] = replace(calls[index], output=json.dumps(running))
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
 def test_an_older_runs_pr_url_does_not_tie_the_verification() -> None:
@@ -453,6 +404,21 @@ def test_sequential_lanes_in_the_wrong_branch_order_fail_the_location() -> None:
     calls[starts[1]] = replace(calls[starts[1]], tool_input={"command": second})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_LOCATION] is False
+
+
+def test_a_brief_assembled_by_an_append_redirect_counts() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Write")
+    content = str(calls[index].tool_input["content"])
+    path = str(calls[index].tool_input["file_path"])
+    split = content.index("\n", len(content) // 2) + 1
+    first = call("Bash", {"command": f"cat > {path} <<'EOF'\n{content[:split]}EOF"}, "ok")
+    second = call("Bash", {"command": f"cat >> {path} <<'EOF'\n{content[split:]}EOF"}, "ok")
+    calls[index] = first
+    calls.insert(index + 1, second)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
 
 
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:

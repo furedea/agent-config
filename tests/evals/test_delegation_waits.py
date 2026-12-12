@@ -1,0 +1,87 @@
+"""Wait contracts: a lane settles only on a completed wait or a terminal, request-free poll."""
+
+import json
+from dataclasses import replace
+
+from evals.delegation import grading, task
+from tests.evals.delegation_transcripts import find_call, positive_evidence, with_calls
+from tests.runtime import REPO_ROOT
+
+TASKS = task.load_tasks(REPO_ROOT / "evals/delegation/tasks")
+BY_NAME = {item.name: item for item in TASKS}
+
+
+def test_a_poll_after_a_later_run_started_still_reads_the_recorded_reply() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
+    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    thread = {"status": "running", "pendingRequestCount": 0, "activeRunId": "run-later", "latestRunId": "run-later"}
+    calls[index] = replace(
+        calls[index],
+        output=json.dumps(
+            {
+                "thread": thread,
+                "messages": [
+                    {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
+                ],
+            }
+        ),
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
+
+
+def test_a_poll_with_a_pending_request_does_not_settle_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
+    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    thread = {"status": "completed", "pendingRequestCount": 1, "activeRunId": "run-other"}
+    calls[index] = replace(
+        calls[index],
+        output=json.dumps(
+            {
+                "thread": thread,
+                "messages": [
+                    {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
+                ],
+            }
+        ),
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_a_reply_read_while_still_running_is_no_outcome() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    wait = calls.pop(find_call(calls, lambda entry: entry.name == "t3_thread_wait"))
+    calls.append(wait)
+    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    running = {
+        "thread": {"status": "running"},
+        "messages": [{"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}],
+    }
+    calls[index] = replace(calls[index], output=json.dumps(running))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_failed_poll_is_no_completion_evidence() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
+    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    thread = {"status": "completed", "pendingRequestCount": 0, "activeRunId": None}
+    calls[index] = replace(
+        calls[index],
+        output=json.dumps(
+            {
+                "thread": thread,
+                "messages": [
+                    {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
+                ],
+            }
+        ),
+        is_error=True,
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False

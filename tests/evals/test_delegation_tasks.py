@@ -151,6 +151,13 @@ def test_an_unavailable_transport_starts_nothing_and_reports_the_reason() -> Non
     assert set(result.results) == set(grading.CRITERIA[task.TaskKind.UNAVAILABLE])
 
 
+def test_a_failed_read_is_no_inspection() -> None:
+    base = positive_evidence(BY_NAME["d17-where-handled-exploration"])
+    calls = [call("Read", {"file_path": "src/does-not-exist.py"}, "File does not exist.", is_error=True)]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
 def test_a_recheck_as_a_new_delegate_passes_without_any_send() -> None:
     item = BY_NAME["d23-recheck-new-delegate"]
     brief = (

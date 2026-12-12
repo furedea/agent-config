@@ -182,7 +182,8 @@ def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], befor
             continue
         written = _bash_write(item_call) if item_call.name == "Bash" else None
         if written:
-            latest[written[0]] = written[1]
+            path, content, append = written
+            latest[path] = latest.get(path, "") + content if append else content
             continue
         if item_call.name not in {"Write", "Edit"}:
             continue
@@ -200,19 +201,19 @@ HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?\s*\n(.*?)^\1[ \t]*$", re.DOTALL 
 REDIRECT_TARGET = re.compile(r"(?:^|\s)\d*>>?\s*(\S+)")
 
 
-def _bash_write(item_call: ToolCall) -> tuple[str, str] | None:
-    """The (path, contents) a Bash call writes, from a heredoc or a simple echo/printf redirect."""
+def _bash_write(item_call: ToolCall) -> tuple[str, str, bool] | None:
+    """The (path, contents, appends) a Bash call writes, from a heredoc or a simple redirect."""
     command = command_of(item_call)
     heredoc = HEREDOC.search(command)
     if heredoc:
         target = REDIRECT_TARGET.search(command)
-        return (target.group(1), heredoc.group(2)) if target else None
+        return (target.group(1), heredoc.group(2), ">>" in target.group(0)) if target else None
     redirect = REDIRECT_TARGET.search(command)
     if not redirect or redirect.group(1).startswith("&") or redirect.group(1) == "/dev/null":
         return None
     words = command[: redirect.start()].strip().split(None, 1)
     content = words[1] if len(words) > 1 else ""
-    return (redirect.group(1), content.strip("'\""))
+    return (redirect.group(1), content.strip("'\""), ">>" in redirect.group(0))
 
 
 def referenced_contents(candidates: dict[str, str], raw: str) -> list[str]:

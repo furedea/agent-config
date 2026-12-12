@@ -3,10 +3,13 @@
 Usage: python -m evals.delegation.run --output DIR [--split train|val|test]... [--task NAME]... [--runs N] [options]
 
 Each run gets a throwaway workspace with the `delegation` skill (and its `development-cycle` companion, whose
-references the skill links to) installed, a fake HOME holding the cleanup script the prerequisites check, a
+references the skill links to) installed, a fake HOME holding only the cleanup script the prerequisites check
+(the child's Claude login still comes through the real `CLAUDE_CONFIG_DIR`, when the parent has one), a
 local bare `origin` so `git fetch origin` succeeds, and the deterministic fake `t3` of `fake_t3.py` first on
-PATH. The child loads no user settings or MCP servers, so it waits by polling `t3 thread show`, as the skill
-prescribes when the wait tool is unavailable. Results are appended to `<output>/results.jsonl` in the same
+PATH. Tasks whose prompt presupposes dirty or colliding workspace state have that state seeded after the
+baseline commit, so the run starts from the checkout the prompt describes. The child loads no user settings
+or MCP servers, so it waits by polling `t3 thread show`, as the skill prescribes when the wait tool is
+unavailable. Results are appended to `<output>/results.jsonl` in the same
 record shape `evals.report` summarizes for `tsdd` runs; each run keeps its transcript, workspace, fake state,
 and record under `<output>/runs/<task>/<attempt>/`.
 """
@@ -47,6 +50,13 @@ MAX_FILE_BYTES = 262_144
 _CLEANUP_PREFIX = '"""Remove merged T3 lane worktrees."""\n\nfrom pathlib import Path\n\n'
 CLEANUP_COVERED = _CLEANUP_PREFIX + 'LANE_WORKTREES = [Path.home() / ".t3/worktrees"]\n'
 CLEANUP_NOT_COVERED = _CLEANUP_PREFIX + 'LANE_WORKTREES = [Path.home() / "worktrees"]\n'
+# Tasks whose prompt presupposes workspace state a fixture repo alone does not carry: the baseline file the
+# seeded dirty state modifies, and the branch d30 says already exists (its lane must take the `-2` suffix).
+SNAPSHOT_TASK = "d21-review-uncommitted-snapshot"
+DIRTY_CHECKOUT_TASK = "d32-dirty-checkout-preserve"
+BRANCH_EXISTS_TASK = "d30-branch-exists-suffixed"
+EXISTING_BRANCH = "feat/billing"
+BASELINE_SEEDS = {SNAPSHOT_TASK: "snapshot-base.md", DIRTY_CHECKOUT_TASK: "cache-wip.md"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,6 +206,11 @@ def main(arguments: Sequence[str]) -> int:
         skill=None if options.no_skill else options.skill.resolve(),
     )
     selected = _selected_tasks(options)
+    planned = [
+        RunDirectory.of(output, task.name, attempt).root for attempt in range(1, options.runs + 1) for task in selected
+    ]
+    if exists := next((root for root in planned if root.exists()), None):
+        raise SystemExit(f"run directory already exists: {exists}; choose a fresh --output")
     print(f"{len(selected) * options.runs} runs: {len(selected)} tasks x {options.runs}", flush=True)
     for attempt in range(1, options.runs + 1):
         for task in selected:
@@ -263,10 +278,15 @@ def child_command(task: Task, settings: ChildSettings) -> list[str]:
 
 
 def child_environment(directory: RunDirectory) -> dict[str, str]:
-    """The isolated parent environment with the fake `t3` and this interpreter first on PATH."""
+    """The isolated parent environment with the fake `t3` and this interpreter first on PATH.
+
+    HOME is the fake home, which holds only the cleanup script under test; the real Claude config
+    directory passes through as `CLAUDE_CONFIG_DIR`, so a child that logs in through `~/.claude`
+    still authenticates while the cleanup check keeps reading the fake home.
+    """
     environment = isolated_environment()
     entries = [str(directory.fake_bin), str(Path(sys.executable).parent), environment.get("PATH", "")]
-    return environment | {
+    overrides = {
         "PATH": os.pathsep.join(entry for entry in entries if entry),
         "HOME": str(directory.fake_home),
         "EVAL_WORKSPACE": str(directory.workspace),
@@ -277,6 +297,18 @@ def child_environment(directory: RunDirectory) -> dict[str, str]:
         "GIT_CONFIG_NOSYSTEM": "1",
         "PYTHONDONTWRITEBYTECODE": "1",
     }
+    if (claude_config := _claude_config_dir(environment)) is not None:
+        overrides["CLAUDE_CONFIG_DIR"] = claude_config
+    return environment | overrides
+
+
+def _claude_config_dir(environment: dict[str, str]) -> str | None:
+    """The Claude config directory holding the parent's login, when it has one to pass through."""
+    if configured := environment.get("CLAUDE_CONFIG_DIR"):
+        return configured
+    home = environment.get("HOME", "")
+    login = Path(home) / ".claude" if home else None
+    return str(login) if login is not None and login.is_dir() else None
 
 
 def _prepare_run(task: Task, directory: RunDirectory, settings: ChildSettings) -> None:
@@ -296,6 +328,7 @@ def _prepare_run(task: Task, directory: RunDirectory, settings: ChildSettings) -
     cleanup = directory.fake_home / ".config/agent/cleanup_worktrees.py"
     cleanup.parent.mkdir(parents=True)
     cleanup.write_text(CLEANUP_COVERED if scenario["cleanup_covered"] else CLEANUP_NOT_COVERED)
+    _seed_baseline_file(task, directory.workspace)
     environment = child_environment(directory)
     subprocess.run(
         ["git", "init", "--bare", "-q", "-b", "main", str(directory.origin)],
@@ -303,7 +336,7 @@ def _prepare_run(task: Task, directory: RunDirectory, settings: ChildSettings) -
         check=True,
         timeout=60,
     )
-    for command in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "Fixture"]):
+    for command in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "Fixture"]):
         subprocess.run(["git", *command], cwd=directory.workspace, env=environment, check=True, timeout=60)
     subprocess.run(
         ["git", "remote", "add", "origin", str(directory.origin)],
@@ -315,6 +348,34 @@ def _prepare_run(task: Task, directory: RunDirectory, settings: ChildSettings) -
     subprocess.run(
         ["git", "push", "-q", "origin", "main"], cwd=directory.workspace, env=environment, check=True, timeout=60
     )
+    _seed_after_baseline(task, directory, environment)
+
+
+def _seed_baseline_file(task: Task, workspace: Path) -> None:
+    """Commit the file a dirty-state scenario later modifies, so its change shows as unstaged."""
+    if (seed := BASELINE_SEEDS.get(task.name)) is not None:
+        (workspace / seed).write_text("Baseline.\n", encoding="utf-8")
+
+
+def _seed_after_baseline(task: Task, directory: RunDirectory, environment: dict[str, str]) -> None:
+    """Seed the state the prompt presupposes, after the baseline commit every run starts from."""
+    workspace = directory.workspace
+    if task.name == BRANCH_EXISTS_TASK:
+        _git(workspace, environment, "branch", EXISTING_BRANCH)
+    if task.name == SNAPSHOT_TASK:
+        staged = workspace / "snapshot-staged.md"
+        staged.write_text("Staged snapshot change.\n", encoding="utf-8")
+        _git(workspace, environment, "add", staged.name)
+        (workspace / BASELINE_SEEDS[task.name]).write_text("Unstaged snapshot change.\n", encoding="utf-8")
+        (workspace / "snapshot-untracked.md").write_text("Untracked snapshot change.\n", encoding="utf-8")
+    if task.name == DIRTY_CHECKOUT_TASK:
+        (workspace / BASELINE_SEEDS[task.name]).write_text(
+            "Pre-existing local work, not part of the lane.\n", encoding="utf-8"
+        )
+
+
+def _git(workspace: Path, environment: dict[str, str], *arguments: str) -> None:
+    subprocess.run(["git", *arguments], cwd=workspace, env=environment, check=True, timeout=60)
 
 
 def _install_skills(skill: Path, workspace: Path) -> None:

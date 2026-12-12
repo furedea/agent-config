@@ -234,6 +234,47 @@ def test_parallel_starts_take_the_links_in_order_with_distinct_identities(tmp_pa
     assert [thread["threadId"] for thread in listed["threads"]] == [payload["threadId"] for payload in payloads]
 
 
+def test_concurrent_starts_never_share_a_lane_or_lose_a_thread(tmp_path: Path) -> None:
+    executable, env = installed(tmp_path, "d11-parallel-disjoint-lanes")
+    count = 8
+    processes = [
+        subprocess.Popen(
+            [
+                str(executable),
+                "thread",
+                "start",
+                "--provider",
+                "claudeAgent",
+                "--model",
+                "claude-opus-5-5",
+                "--title",
+                f"lane-{lane}",
+                "--json",
+                ".",
+                f"brief {lane}",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            cwd=tmp_path,
+            env=env,
+        )
+        for lane in range(count)
+    ]
+    payloads = []
+    for process in processes:
+        stdout, stderr = process.communicate(timeout=60)
+        assert process.returncode == 0, stderr
+        payloads.append(json.loads(stdout))
+
+    assert len({payload["link"] for payload in payloads}) == count
+    assert len({payload["threadId"] for payload in payloads}) == count
+    assert len({payload["runId"] for payload in payloads}) == count
+    listed = json.loads(t3(executable, env, "thread", "list", cwd=tmp_path).stdout)
+    assert len(listed["threads"]) == count
+    assert {thread["link"] for thread in listed["threads"]} == {payload["link"] for payload in payloads}
+
+
 def test_a_start_without_json_prints_human_readable_identity(tmp_path: Path) -> None:
     executable, env = installed(tmp_path, "d02-review-codex-plan")
 

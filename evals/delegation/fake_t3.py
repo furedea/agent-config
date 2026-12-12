@@ -10,11 +10,14 @@ grader reads. An implementation start with `--worktree` creates a real linked wo
 transport does; anything it cannot create locally falls back to a plain directory.
 """
 
+import fcntl
 import json
 import os
 import re
 import subprocess
 import sys
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -77,6 +80,10 @@ class _State:
     def path(self) -> Path:
         return self.directory / "state.json"
 
+    @property
+    def lock_path(self) -> Path:
+        return self.directory / "state.lock"
+
     def load(self) -> list[dict[str, Any]]:
         """Every recorded thread in start order."""
         try:
@@ -89,9 +96,20 @@ class _State:
     def save(self, threads: list[dict[str, Any]]) -> None:
         """Persist the threads, creating the state directory on first use."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.path.with_suffix(".tmp")
+        temporary = self.path.with_name(f"state.{os.getpid()}.tmp")
         temporary.write_text(json.dumps({"threads": threads}, indent=2) + "\n", encoding="utf-8")
         temporary.replace(self.path)
+
+    @contextmanager
+    def locked(self) -> Generator[None]:
+        """Hold the exclusive state lock, so a load-allocate-save transaction cannot interleave."""
+        self.directory.mkdir(parents=True, exist_ok=True)
+        with self.lock_path.open("a+") as lock_file:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
     def find(self, reference: str) -> dict[str, Any] | None:
         """The recorded thread a show or send names by id (or, forgivingly, by link)."""
@@ -212,6 +230,10 @@ class _FakeT3:
         return 0
 
     def _start(self, arguments: list[str]) -> int:
+        with self.state.locked():
+            return self._start_locked(arguments)
+
+    def _start_locked(self, arguments: list[str]) -> int:
         threads = self.state.load()
         lane = len(threads)
         links = self.scenario.get("links") or []
@@ -304,6 +326,10 @@ class _FakeT3:
         return 0
 
     def _send(self, arguments: list[str]) -> int:
+        with self.state.locked():
+            return self._send_locked(arguments)
+
+    def _send_locked(self, arguments: list[str]) -> int:
         words = _positionals(arguments)
         reference = words[0] if words else ""
         threads = self.state.load()

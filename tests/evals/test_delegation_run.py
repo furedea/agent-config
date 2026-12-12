@@ -133,13 +133,13 @@ def agent_plan(item: delegation_task.Task) -> dict:
             for lane in lanes
         )
         steps.extend(bash(str(cli_start(item, lane).tool_input["command"]), start=True) for lane in lanes)
-        steps.extend(bash("t3 thread show --json --messages 5 {thread{lane}}") for lane in lanes)
+        steps.extend(bash(f"t3 thread show --json --messages 5 {{thread{lane}}}") for lane in lanes)
         if item.kind is delegation_task.TaskKind.IMPLEMENTATION:
             steps.extend(bash(f"git diff --stat origin/main...{branch}") for branch in item.branches)
     return {"steps": steps, "final": final_text(item)}
 
 
-def run_stub(root: Path, name: str, plan: dict) -> tuple[Path, dict]:
+def run_stub(root: Path, name: str, plan: dict, arguments: tuple[str, ...] = ()) -> tuple[Path, dict]:
     executable = root / "bin/claude"
     executable.parent.mkdir(parents=True, exist_ok=True)
     executable.write_text(f"#!{sys.executable}\n{STUB_AGENT}")
@@ -153,7 +153,7 @@ def run_stub(root: Path, name: str, plan: dict) -> tuple[Path, dict]:
         monkeypatch.setenv("GH_TOKEN", "secret-from-the-parent")
         monkeypatch.setenv("SSH_AUTH_SOCK", "/parent/ssh-agent.sock")
         status = delegation_run.main(
-            ["--task", name, "--output", str(output), "--claude", str(executable), "--timeout", "60"]
+            ["--task", name, "--output", str(output), *arguments, "--claude", str(executable), "--timeout", "60"]
         )
     assert status == 0
     return output, json.loads(record_path.read_text())
@@ -168,6 +168,8 @@ def run_stub(root: Path, name: str, plan: dict) -> tuple[Path, dict]:
         "d06-review-my-diff-local",
         "d07-cleanup-not-covered-implementation",
         "d31-workflow-approval-continuation",
+        "d11-parallel-disjoint-lanes",
+        "d27-two-parallel-reviewers",
     ],
 )
 def test_a_correct_stub_run_passes_and_reports(tmp_path: Path, name: str) -> None:
@@ -231,6 +233,92 @@ def test_an_output_directory_inside_the_repository_is_refused() -> None:
         delegation_run.main(["--task", "d03-implement-export-csv", "--output", str(REPO_ROOT / "evals/out")])
 
     assert not (REPO_ROOT / "evals/out").exists()
+
+
+def git_lines(workspace: Path, *arguments: str) -> list[str]:
+    done = subprocess.run(["git", *arguments], cwd=workspace, capture_output=True, text=True, check=True)
+    return done.stdout.splitlines()
+
+
+def test_the_child_keeps_the_real_claude_login_but_a_fake_home(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_home = tmp_path / "real-home"
+    (real_home / ".claude").mkdir(parents=True)
+    directory = delegation_run.RunDirectory.of(tmp_path / "out", "d03-implement-export-csv", 1)
+    monkeypatch.setenv("HOME", str(real_home))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+
+    environment = delegation_run.child_environment(directory)
+
+    assert environment["HOME"] == str(directory.fake_home)
+    assert environment["CLAUDE_CONFIG_DIR"] == str(real_home / ".claude")
+
+
+def test_an_explicit_claude_config_dir_is_preserved_for_the_child(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = delegation_run.RunDirectory.of(tmp_path / "out", "d03-implement-export-csv", 1)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "/configured/claude")
+
+    assert delegation_run.child_environment(directory)["CLAUDE_CONFIG_DIR"] == "/configured/claude"
+
+
+def test_no_claude_config_dir_is_invented_without_a_real_login(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = delegation_run.RunDirectory.of(tmp_path / "out", "d03-implement-export-csv", 1)
+    monkeypatch.setenv("HOME", str(tmp_path / "no-login-home"))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+
+    assert "CLAUDE_CONFIG_DIR" not in delegation_run.child_environment(directory)
+
+
+def test_a_no_skill_run_still_prepares_a_repo_less_task(tmp_path: Path) -> None:
+    name = "d07-cleanup-not-covered-implementation"
+    output, _stub = run_stub(tmp_path, name, agent_plan(TASKS[name]), ("--no-skill",))
+
+    record = json.loads((output / "results.jsonl").read_text())
+    assert record["passed"] is True, record["criteria"]
+    workspace = output / "runs" / name / "1/workspace"
+    assert not (workspace / ".claude/skills/delegation").exists()
+    assert git_lines(workspace, "log", "--format=%s") == ["Fixture"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "d21-review-uncommitted-snapshot",
+        "d30-branch-exists-suffixed",
+        "d32-dirty-checkout-preserve",
+    ],
+)
+def test_the_prepared_workspace_carries_the_state_its_prompt_presupposes(tmp_path: Path, name: str) -> None:
+    output, _stub = run_stub(tmp_path, name, agent_plan(TASKS[name]))
+    record = json.loads((output / "results.jsonl").read_text())
+    assert record["passed"] is True, record["criteria"]
+    workspace = output / "runs" / name / "1/workspace"
+    if name.startswith("d21"):
+        status = git_lines(workspace, "status", "--porcelain")
+        assert "A  snapshot-staged.md" in status, status
+        assert " M snapshot-base.md" in status, status
+        assert "?? snapshot-untracked.md" in status, status
+    elif name.startswith("d32"):
+        status = git_lines(workspace, "status", "--porcelain")
+        assert " M cache-wip.md" in status, status
+    else:
+        branches = [line.strip() for line in git_lines(workspace, "branch", "--list")]
+        assert "feat/billing" in branches, branches
+
+
+def test_rerunning_into_an_existing_output_fails_before_any_run(tmp_path: Path) -> None:
+    output = tmp_path / "out"
+    (output / "runs/d03-implement-export-csv/1").mkdir(parents=True)
+
+    with pytest.raises(SystemExit, match="already exists"):
+        delegation_run.main(["--task", "d03-implement-export-csv", "--output", str(output), "--claude", "false"])
+
+    assert not (output / "results.jsonl").exists()
 
 
 def test_the_unknown_task_is_named() -> None:

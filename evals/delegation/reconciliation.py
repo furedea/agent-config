@@ -53,6 +53,8 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...],
     ]
 
     def hits(text: str) -> bool:
+        if "lane-blocked" in text.casefold() and "lane-blocked" not in markers:
+            return False  # a reply that ends blocked does not certify readiness it merely mentions
         return any(p.search(text) if p else m in text.casefold() for m, p in zip(markers, patterns, strict=True))
 
     indices = [start.index] if start.waited and hits(calls[start.index].output) else []
@@ -82,24 +84,26 @@ def _latest_run(calls: tuple[ToolCall, ...], start: Start) -> tuple[int, str]:
     candidates += [
         (i, _wait_run_id(c.output)) for i, c in enumerate(calls) if _is_lane_wait(c, start) and _wait_run_id(c.output)
     ]
-    return max(candidates)
+    latest = candidates[0]
+    for index, run in sorted(candidates):
+        if run != latest[1]:
+            latest = (index, run)
+    return latest
 
 
 def _is_lane_wait(item_call: ToolCall, start: Start) -> bool:
-    return (
-        bool(start.thread_id)
-        and not item_call.is_error
-        and short_name(item_call.name) == "t3_thread_wait"
+    waited = (
+        short_name(item_call.name) == "t3_thread_wait"
         and str(item_call.tool_input.get("threadId", "")) == start.thread_id
     )
+    return bool(start.thread_id) and not item_call.is_error and waited
 
 
 def _wait_run_id(output: str) -> str:
-    """The run id a wait result names (a restarted run's continuation), or ""."""
     try:
         data = json.loads(output)
     except json.JSONDecodeError:
-        return ""
+        data = None
     return str(data.get("runId", "")) if isinstance(data, dict) else ""
 
 
@@ -123,7 +127,6 @@ def _reply_texts(output: str, run_id: str, brief_texts: tuple[str, ...] = ()) ->
 
 
 def _without_brief_lines(output: str, brief_texts: tuple[str, ...]) -> str:
-    """Plain-text output with lines echoes of a brief removed (the brief asked for the marker)."""
     brief_lines = {line.strip() for brief in brief_texts for line in brief.splitlines()}
     kept = [line for line in output.splitlines() if line.strip() and line.strip() not in brief_lines]
     return "\n".join(kept)
@@ -165,7 +168,6 @@ def lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
 
 
 def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
-    """The PR urls the latest applicable run's own replies named."""
     return tuple({url for text in lane_reply_texts(calls, start) for url in PR_URL.findall(text)})
 
 

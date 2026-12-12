@@ -402,6 +402,30 @@ def test_git_show_head_is_no_local_verification() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
+def test_a_reply_rejecting_readiness_is_no_ready_outcome() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    reply = (
+        "Status: completed\nPR #42 exists but I cannot report LANE-READY because required checks failed.\nLANE-BLOCKED"
+    )
+    calls[index] = replace(calls[index], output=reply)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_redundant_wait_for_the_same_run_keeps_its_reply() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    repeat = call(
+        "t3_thread_wait",
+        {"threadId": "thread-implement-export-csv-0", "runId": "run-implement-export-csv-0", "timeoutMs": 45000},
+        '{"status": "completed", "timedOut": false, "runId": "run-implement-export-csv-0"}',
+    )
+    repeated = with_calls(base, [*base.calls, repeat])
+
+    assert grading.grade(repeated).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

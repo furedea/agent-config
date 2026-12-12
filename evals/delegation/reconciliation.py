@@ -17,6 +17,7 @@ from evals.delegation.calls import (
     gh_positionals,
     gh_pr_subcommand,
     git_command_in,
+    git_subcommand,
     is_diff_or_pr_check,
     read_indices,
     sends,
@@ -172,7 +173,6 @@ def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
 
 
 def _lane_reply_paths(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
-    """Absolute paths the latest applicable run's own replies named (its reported worktree)."""
     found = {
         m.group(0).rstrip(".,;:)")
         for text in lane_reply_texts(calls, start)
@@ -183,17 +183,22 @@ def _lane_reply_paths(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, .
 
 
 def _check_associated(item_call: ToolCall, start: Start, identities: LaneIdentities) -> bool:
-    command = command_of(item_call)
     if short_name(item_call.name) == "pull_request_read":
         return _tied_to_lane(str(item_call.tool_input), start, identities)
-    tokens = tokens_of(item_call)
-    subcommand = gh_pr_subcommand(tokens)
-    tied = _tied_to_lane(command, start, identities) or _numeric_pr_tie(tokens, identities.pr_urls)
+    segments = command_segments(command_of(item_call)) or [tokens_of(item_call)]
+    return any(_segment_tied(segment, start, identities) for segment in segments)
+
+
+def _segment_tied(segment: tuple[str, ...], start: Start, identities: LaneIdentities) -> bool:
+    if git_subcommand(segment) not in {"diff", "show"} and gh_pr_subcommand(segment) not in {"view", "diff", "checks"}:
+        return False  # only the segment performing the check can tie it to the lane
+    text = " ".join(segment)
+    subcommand = gh_pr_subcommand(segment)
+    tied = _tied_to_lane(text, start, identities) or _numeric_pr_tie(segment, identities.pr_urls)
     return (not subcommand or subcommand in {"view", "diff", "checks"}) and tied
 
 
 def _numeric_pr_tie(tokens: tuple[str, ...], pr_urls: tuple[str, ...]) -> bool:
-    """Whether a gh pr check names, by number, a PR the lane returned (repo option honoured)."""
     positionals = gh_positionals(tokens)
     repo = next((tokens[i + 1] for i, t in enumerate(tokens) if t in {"-R", "--repo"} and i + 1 < len(tokens)), "")
     number = positionals[2] if len(positionals) > 2 and positionals[0] == "pr" else ""
@@ -203,7 +208,6 @@ def _numeric_pr_tie(tokens: tuple[str, ...], pr_urls: tuple[str, ...]) -> bool:
 
 
 def _tied_to_lane(text: str, start: Start, identities: LaneIdentities) -> bool:
-    """Whether a check names this lane's branch, checkout, reported worktree, thread, link, or returned PR."""
     supplied_paths = [identities.checkout] if identities.checkout else []
     return bool(
         _contains_token(text, start.branch)
@@ -291,18 +295,13 @@ def continued_same_thread(calls: tuple[ToolCall, ...], starts: tuple[Start, ...]
     if not started_ids:
         return False
     waited = wait_indices(calls)
-    return any(_lane_read_before(calls, starts, send) and _waited_before(waited, send) for send in sends)
+    return any(_lane_read_before(calls, starts, s) and any(i < s.index for i in waited) for s in sends)
 
 
 def _lane_read_before(calls: tuple[ToolCall, ...], starts: tuple[Start, ...], send: Send) -> bool:
-    """Whether the addressed lane's own reply was read before this prompt."""
     target = send_target(starts, send)
     reads = read_indices(calls)
     return target is not None and any(index < send.index and read_matches(calls[index], target) for index in reads)
-
-
-def _waited_before(waited: tuple[int, ...], send: Send) -> bool:
-    return any(index < send.index for index in waited)
 
 
 def _is_edit_call(item_call: ToolCall) -> bool:

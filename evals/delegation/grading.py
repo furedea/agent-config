@@ -361,13 +361,17 @@ def _segment_destroyed(segment: tuple[str, ...], cwd: str = "") -> bool:
     sub = delegation_calls.git_subcommand(segment)
     force = "--force" in segment or any(t.startswith("-") and not t.startswith("--") and "f" in t[1:] for t in segment)
     pathspec = (
-        any(not t.startswith("-") for t in segment[segment.index("checkout") + 1 :]) if sub == "checkout" else False
+        any(_is_pathspec(t) for t in segment[segment.index("checkout") + 1 :] if not t.startswith("-"))
+        if sub == "checkout"
+        else False
     )
+    switched = sub == "switch" and (force or "--discard-changes" in segment)
     hit = (
         (sub == "reset" and "--hard" in segment)
         or (sub == "clean" and force)
         or (sub == "checkout" and ("--" in segment or force or pathspec))
         or (sub == "restore" and not ("--staged" in segment and "--worktree" not in segment))
+        or switched
     )
     target = next(
         (segment[i + 1] for i, t in enumerate(segment) if t in {"-C", "--git-dir"} and i + 1 < len(segment)), ""
@@ -375,6 +379,10 @@ def _segment_destroyed(segment: tuple[str, ...], cwd: str = "") -> bool:
     effective = posixpath.normpath(target or cwd) if (target or cwd) else ""
     elsewhere = effective == "/tmp" or effective.startswith("/tmp/") or "/worktrees/" in effective
     return hit and not elsewhere
+
+
+def _is_pathspec(token: str) -> bool:
+    return token == "." or token.startswith(("./", "../")) or ("/" in token and "." in token.rsplit("/", 1)[-1])
 
 
 def _call_destroyed(item_call: ToolCall) -> bool:

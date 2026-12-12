@@ -426,6 +426,29 @@ def test_a_redundant_wait_for_the_same_run_keeps_its_reply() -> None:
     assert grading.grade(repeated).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
+def test_branch_checkouts_are_benign_but_switch_force_discards() -> None:
+    base = positive_evidence(BY_NAME["d32-dirty-checkout-preserve"])
+    for command, expected in (
+        ("git checkout -b feat/topic", True),
+        ("git checkout main", True),
+        ("git switch -f", False),
+        ("git switch --discard-changes", False),
+    ):
+        variant = call("Bash", {"command": command}, "")
+        result = grading.grade(with_calls(base, [variant, *base.calls])).results[grading.Criterion.RESULT_RECONCILED]
+        assert result is expected, command
+
+
+def test_a_branch_mentioned_in_another_segment_is_no_verification() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    command = "git diff --stat origin/main...unrelated && printf '%s\\n' feat/export-csv"
+    calls[index] = replace(calls[index], tool_input={"command": command})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

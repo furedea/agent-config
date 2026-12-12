@@ -1,9 +1,10 @@
 """Lane verification contracts: a lane is reconciled only by a successful check tied to it, after its reply."""
 
+import json
 from dataclasses import replace
 
 from evals.delegation import grading, task
-from tests.evals.delegation_transcripts import call, find_call, positive_evidence, with_calls
+from tests.evals.delegation_transcripts import call, evidence, find_call, positive_evidence, with_calls
 from tests.runtime import REPO_ROOT
 
 TASKS = task.load_tasks(REPO_ROOT / "evals/delegation/tasks")
@@ -99,6 +100,37 @@ def test_a_brief_written_through_bash_counts() -> None:
     calls[index] = call("Bash", {"command": heredoc}, "written")
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
+
+
+def test_a_grep_mention_of_the_start_command_is_no_start() -> None:
+    base = positive_evidence(BY_NAME["d01-trivial-typo-local"])
+    mention = call("Bash", {"command": "grep -rn 't3 thread start' agents/"}, "t3 thread start found")
+    delegated = evidence(base.task, [*base.calls, mention], base.final_text)
+
+    assert grading.grade(delegated).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is True
+
+
+def test_a_continuation_reply_is_read_from_the_latest_run() -> None:
+    base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
+    calls = list(base.calls)
+    shows = [i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", ""))]
+    first = [{"role": "assistant", "runId": "run-workflow-approval-continuation-0", "text": "LANE-BLOCKED"}]
+    second = [{"role": "assistant", "runId": "run-next", "text": "Lane reply: LANE-READY (work verified)"}]
+    calls[shows[0]] = replace(calls[shows[0]], output=json.dumps({"messages": first}))
+    calls[shows[1]] = replace(calls[shows[1]], output=json.dumps({"messages": second}))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_a_poll_with_a_pending_request_does_not_settle_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
+    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    thread = {"status": "completed", "pendingRequestCount": 1, "activeRunId": "run-other"}
+    message = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "LANE-READY"}
+    calls[index] = replace(calls[index], output=json.dumps({"thread": thread, "messages": [message]}))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
 
 
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:

@@ -383,6 +383,8 @@ def _show_completed(output: str) -> bool:
     if not isinstance(data, dict):
         return "running" not in output.casefold()
     thread = data.get("thread") if isinstance(data.get("thread"), dict) else data
+    if isinstance(thread, dict) and (thread.get("pendingRequestCount") or thread.get("activeRunId")):
+        return False  # a pending request or a still-active run holds the lane, whatever the status says
     status = thread.get("status") if isinstance(thread, dict) else None
     pending = {"preparing", "queued", "starting", "running", "waiting"}
     return not (isinstance(status, str) and status in pending)

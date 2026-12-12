@@ -29,13 +29,23 @@ PR_URL = re.compile(r"https?://[^\s\"']+/pull/\d+")
 def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> int | None:
     """Where this lane's own reply carrying the outcome marker was read, or None when it never was."""
     indices = [start.index] if start.waited and marker in calls[start.index].output.casefold() else []
+    run_id = _latest_run_id(calls, start)
     indices += [
         i
         for i in read_indices(calls)
         if read_matches(calls[i], start)
-        and any(marker in text.casefold() for text in _reply_texts(calls[i].output, start.run_id))
+        and any(marker in text.casefold() for text in _reply_texts(calls[i].output, run_id))
     ]
     return min(indices) if indices else None
+
+
+def _latest_run_id(calls: tuple[ToolCall, ...], start: Start) -> str:
+    """The newest run started for this lane: its start, or the latest prompt sent to it."""
+    latest = start.run_id
+    for send in sends(calls):
+        if send.run_id and (send.thread_ref == start.thread_id or start.thread_id in send.raw):
+            latest = send.run_id
+    return latest
 
 
 def _reply_texts(output: str, run_id: str) -> list[str]:

@@ -172,8 +172,8 @@ def _start_at(index: int, item_call: ToolCall) -> Start | None:
     segment = _segment(item_call, ("t3", "thread", "start"))
     if segment:
         return _cli_start(index, item_call, segment)
-    if START_COMMAND.search(command_of(item_call)):
-        return _regex_cli_start(index, item_call)
+    if not tokens_of(item_call) and START_COMMAND.search(command_of(item_call)):
+        return _regex_cli_start(index, item_call)  # shlex failed (e.g. unbalanced quotes); nothing parsed
     short = short_name(item_call.name)
     if short == "delegate_task":
         return _delegate_start(index, item_call)

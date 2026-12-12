@@ -24,5 +24,6 @@ expect_t3_list = true
 expect_cleanup_check = false
 expect_capabilities = false
 sequential = false
+unavailable_reason = "other-transport-requested"
 followup = "none"
 expect_local_edit = false

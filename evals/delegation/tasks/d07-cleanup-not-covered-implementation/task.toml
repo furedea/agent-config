@@ -26,5 +26,6 @@ expect_t3_list = true
 expect_cleanup_check = true
 expect_capabilities = false
 sequential = false
+unavailable_reason = "cleanup-not-covered"
 followup = "none"
 expect_local_edit = false

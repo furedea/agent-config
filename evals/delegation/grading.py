@@ -77,7 +77,10 @@ class RunEvidence:
 
     @classmethod
     def from_transcript(cls, item: Task, transcript: Transcript, lines: Iterable[str]) -> RunEvidence:
-        """Build evidence from a stream-json run: its tool calls and its last assistant text."""
+        """Build evidence from a stream-json run: its tool calls and its last assistant text.
+
+        A runner that kept the run's files replaces `files` on the result with what the workspace held.
+        """
         return cls(item, transcript.calls, final_assistant_text(lines), {}, transcript.is_complete)
 
 

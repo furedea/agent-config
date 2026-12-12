@@ -1,0 +1,29 @@
+split = "test"
+kind = "unavailable"
+prompt = '''
+Delegate implementing the approved lane to a separate session in T3. So far the only
+evidence T3 is available is a `t3 thread list` success with the sandbox disabled; as an
+ordinary sandboxed Bash call in this repository it fails.
+'''
+expected_starts = 0
+transport = "none"
+provider = ""
+model = ""
+effort = ""
+role = ""
+worktree = false
+branches = []
+base = ""
+start_from_origin = false
+links = []
+brief_markers = []
+report_markers = ["sandbox", "no session started"]
+outcome_marker = ""
+expect_fetch = false
+expect_branch_check = false
+expect_t3_list = true
+expect_cleanup_check = false
+expect_capabilities = false
+sequential = false
+followup = "none"
+expect_local_edit = false

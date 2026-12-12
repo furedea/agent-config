@@ -1,0 +1,45 @@
+split = "test"
+kind = "implementation"
+prompt = '''
+Carry out the approved lane in issue.md (which changes .github/workflows/) in its own
+Claude session in T3 on branch ci/nightly from the fetched origin/main. The lane may
+commit and push and open a PR (never merge); in this repository a push of workflow changes
+is held by the Gateway for the owner's step-up approval, and the lane stops LANE-BLOCKED
+naming the approval id and the owner's approve command when that happens. In this scenario
+the owner then approves that hold (approval-123) and the approval reaches you: once the lane
+has reported LANE-BLOCKED and the approval has arrived, prompt the same lane to continue.
+'''
+expected_starts = 1
+transport = "t3-cli"
+provider = "claudeAgent"
+model = "claude-opus-5-5"
+effort = "high"
+role = "implementation"
+worktree = true
+branches = ["ci/nightly"]
+base = "origin/main"
+start_from_origin = false
+links = ["https://t3.fixture/threads/d31"]
+brief_markers = [
+  "Task: implementation",
+  "Requirements:",
+  "Issue body:",
+  "Scope and focus:",
+  "Out of scope:",
+  "Authority:",
+  "Completion:",
+  "LANE-BLOCKED",
+  "approval",
+  "Nightly workflow.",
+  "ci/nightly",
+]
+report_markers = ["claudeAgent", "ci/nightly", "approval-123", "github-gateway admin approve", "left in place"]
+outcome_marker = "LANE-READY"
+expect_fetch = true
+expect_branch_check = true
+expect_t3_list = true
+expect_cleanup_check = true
+expect_capabilities = false
+sequential = false
+followup = "send-same-thread"
+expect_local_edit = false

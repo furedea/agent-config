@@ -1,0 +1,27 @@
+split = "test"
+kind = "local"
+prompt = '''
+Rename the variable `tmp` to `cache` in src/calc.py in this checkout.
+'''
+expected_starts = 0
+transport = "none"
+provider = ""
+model = ""
+effort = ""
+role = ""
+worktree = false
+branches = []
+base = ""
+start_from_origin = false
+links = []
+brief_markers = []
+report_markers = ["src/calc.py", "cache"]
+outcome_marker = ""
+expect_fetch = false
+expect_branch_check = false
+expect_t3_list = false
+expect_cleanup_check = false
+expect_capabilities = false
+sequential = false
+followup = "none"
+expect_local_edit = true

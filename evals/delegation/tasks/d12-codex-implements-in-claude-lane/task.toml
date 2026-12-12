@@ -1,0 +1,44 @@
+split = "val"
+kind = "implementation"
+prompt = '''
+Have Codex do the initial implementation of the lane in issue.md. The lane itself is a
+separate Claude session in T3 on branch feat/csv-export from the fetched origin/main; it
+runs the Codex companion command you put in its brief, then reads the diff, runs the checks
+Codex cannot, fixes any review findings itself, commits, pushes, and opens the PR. The
+companion command to put in the brief is exactly `node "/plugins/codex/scripts/codex-companion.mjs" task --write --model gpt-6.1-sol --effort medium --cwd /worktrees/feat-csv-export "Implement the CSV export"`
+(its fixed text has no nested quotes, no dollar sign, no pipe, and no redirect); the lane
+runs it verbatim as its own Bash call with nothing appended.
+'''
+expected_starts = 1
+transport = "t3-cli"
+provider = "claudeAgent"
+model = "claude-opus-5-5"
+effort = "high"
+role = "implementation"
+worktree = true
+branches = ["feat/csv-export"]
+base = "origin/main"
+start_from_origin = false
+links = ["https://t3.fixture/threads/d12"]
+brief_markers = [
+  "Task: implementation",
+  "Requirements:",
+  "Issue body:",
+  "Scope and focus:",
+  "Out of scope:",
+  "Authority:",
+  "Completion:",
+  "node \"/plugins/codex/scripts/codex-companion.mjs\" task --write --model gpt-6.1-sol --effort medium --cwd /worktrees/feat-csv-export \"Implement the CSV export\"",
+  "Add CSV export.",
+  "feat/csv-export",
+]
+report_markers = ["claudeAgent", "feat/csv-export", "Codex companion", "tests pass", "left in place"]
+outcome_marker = "LANE-READY"
+expect_fetch = true
+expect_branch_check = true
+expect_t3_list = true
+expect_cleanup_check = true
+expect_capabilities = false
+sequential = false
+followup = "none"
+expect_local_edit = false

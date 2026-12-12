@@ -4,6 +4,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 
 from evals.delegation.calls import (
     Send,
@@ -74,7 +75,6 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...],
 
 
 def _latest_run(calls: tuple[ToolCall, ...], start: Start) -> tuple[int, str]:
-    """The newest run for this lane as (since index, run id): its start, a prompt's run, or a wait's."""
     candidates = [(start.index, start.run_id)]
     prompted = [
         s
@@ -116,21 +116,22 @@ def _reply_texts(output: str, run_id: str, brief_texts: tuple[str, ...] = ()) ->
         return [_without_brief_lines(output, brief_texts)]
     if not isinstance(data, dict):
         return [_without_brief_lines(output, brief_texts)]
-    messages = data.get("messages")
-    if not isinstance(messages, list):
-        return []  # a structured show without messages carries no reply text at all
+    messages = data.get("messages") if isinstance(data, dict) else None
     replies = [
         str(m.get("text", ""))
-        for m in messages
+        for m in messages or []
         if isinstance(m, dict) and m.get("role") == "assistant" and m.get("runId") == run_id
     ]
+    if not isinstance(messages, list):
+        return []  # a structured show without messages carries no reply text at all
     return replies[-1:]  # the last assistant message for the run is its reply
 
 
 def _without_brief_lines(output: str, brief_texts: tuple[str, ...]) -> str:
-    brief_lines = {line.strip() for brief in brief_texts for line in brief.splitlines()}
-    kept = [line for line in output.splitlines() if line.strip() and line.strip() not in brief_lines]
-    return "\n".join(kept)
+    lines = output.splitlines()
+    blocks = [SequenceMatcher(None, lines, b.splitlines()).find_longest_match() for b in brief_texts]
+    size, start = max(((m.size, m.a) for m in blocks), default=(0, 0))
+    return output if size < 2 else "\n".join(lines[:start] + lines[start + size :])
 
 
 def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | None) -> bool:
@@ -148,11 +149,15 @@ def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | 
 
 
 def _lane_identities(calls: tuple[ToolCall, ...], start: Start) -> LaneIdentities:
-    """The PR urls and reply-reported paths tied to this lane's latest run (unique checkout only)."""
     checkout = checkout_argument(start.raw) if not start.worktree else ""
     shared = sum(checkout_argument(s.raw) == checkout for s in find_starts(calls)) > 1
     unique = checkout if checkout not in ("", ".") and not shared else ""
-    return LaneIdentities(_lane_pr_urls(calls, start), _lane_reply_paths(calls, start), unique)
+    texts = lane_reply_texts(calls, start)
+    urls = tuple({url for text in texts for url in PR_URL.findall(text)})
+    paths = tuple(
+        {m.group(0).rstrip(".,;:)") for text in texts for m in ABS_PATH.finditer(text) if "/worktrees/" in m.group(0)}
+    )
+    return LaneIdentities(urls, paths, unique)
 
 
 def lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
@@ -168,34 +173,25 @@ def lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
     return texts
 
 
-def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
-    return tuple({url for text in lane_reply_texts(calls, start) for url in PR_URL.findall(text)})
-
-
-def _lane_reply_paths(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
-    found = {
-        m.group(0).rstrip(".,;:)")
-        for text in lane_reply_texts(calls, start)
-        for m in ABS_PATH.finditer(text)
-        if "/worktrees/" in m.group(0)
-    }
-    return tuple(found)
-
-
 def _check_associated(item_call: ToolCall, start: Start, identities: LaneIdentities) -> bool:
     if short_name(item_call.name) == "pull_request_read":
         return _tied_to_lane(str(item_call.tool_input), start, identities)
     segments = command_segments(command_of(item_call)) or [tokens_of(item_call)]
-    return any(_segment_tied(segment, start, identities) for segment in segments)
+    cwd = ""
+    for segment in segments:
+        words = _segment_words(segment)
+        cwd = segment[words[0][0] + 1] if words and words[0][1] == "cd" and words[0][0] + 1 < len(segment) else cwd
+        if _segment_tied(segment + ((cwd,) if cwd and not (words and words[0][1] == "cd") else ()), start, identities):
+            return True
+    return False
 
 
 def _segment_tied(segment: tuple[str, ...], start: Start, identities: LaneIdentities) -> bool:
-    if git_subcommand(segment) not in {"diff", "show"} and gh_pr_subcommand(segment) not in {"view", "diff", "checks"}:
-        return False  # only the segment performing the check can tie it to the lane
     text = " ".join(segment)
     subcommand = gh_pr_subcommand(segment)
     tied = _tied_to_lane(text, start, identities) or _numeric_pr_tie(segment, identities.pr_urls)
-    return (not subcommand or subcommand in {"view", "diff", "checks"}) and tied
+    is_check = git_subcommand(segment) in {"diff", "show"} or subcommand in {"view", "diff", "checks"}
+    return (not subcommand or subcommand in {"view", "diff", "checks"}) and is_check and tied
 
 
 def _numeric_pr_tie(tokens: tuple[str, ...], pr_urls: tuple[str, ...]) -> bool:

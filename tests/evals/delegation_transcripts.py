@@ -1,7 +1,7 @@
 """Synthetic correct transcripts for the delegation tasks, built from each task's stated expectations."""
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 from evals.delegation import grading, task
@@ -251,7 +251,7 @@ def with_calls(base: grading.RunEvidence, calls: list[ToolCall]) -> grading.RunE
     return evidence(base.task, calls, base.final_text, completed=base.completed)
 
 
-def find_call(calls: list[ToolCall], predicate: Callable[[ToolCall], bool]) -> int:
+def find_call(calls: Sequence[ToolCall], predicate: Callable[[ToolCall], bool]) -> int:
     return next(index for index, item_call in enumerate(calls) if predicate(item_call))
 
 

@@ -424,9 +424,20 @@ def continued_same_thread(calls: tuple[ToolCall, ...], starts: tuple[Start, ...]
 
 
 def _is_edit_call(item_call: ToolCall) -> bool:
-    """Whether a call edits a non-brief file, by an edit tool or through Bash."""
+    """Whether a successful call edits a non-brief file, by an edit tool or through Bash."""
+    if item_call.is_error:
+        return False
     path = str(item_call.tool_input.get("file_path", "")).casefold()
     return (item_call.name in {"Write", "Edit"} and "brief" not in path) or is_bash_edit(item_call)
+
+
+def referenced_contents(candidates: dict[str, str], raw: str) -> list[str]:
+    """The contents a start message references: by full path, else by an unambiguous basename."""
+    full = [content for path, content in candidates.items() if path and path in raw]
+    if full:
+        return full
+    by_name = [content for path, content in candidates.items() if path.rsplit("/", 1)[-1] in raw]
+    return by_name if len(by_name) == 1 else []
 
 
 def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:

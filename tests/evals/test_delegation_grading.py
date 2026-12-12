@@ -369,6 +369,50 @@ def test_a_git_global_option_still_recognizes_the_diff_check() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
+def test_a_plain_text_wait_result_does_not_settle_a_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [
+        replace(entry, output="timed out, still running") if entry.name == "t3_thread_wait" else entry
+        for entry in base.calls
+    ]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_a_same_basename_file_elsewhere_does_not_touch_the_referenced_brief() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    brief_path = "briefs/implement-export-csv-0.md"
+    unrelated = call(
+        "Write", {"file_path": "/tmp/other/implement-export-csv-0.md", "content": "Do something."}, "written"
+    )
+    brief_index = find_call(base.calls, lambda entry: entry.name == "Write")
+    untouched_calls = [*base.calls[: brief_index + 1], unrelated, *base.calls[brief_index + 1 :]]
+    untouched = with_calls(base, untouched_calls)
+    overwritten = call("Write", {"file_path": brief_path, "content": "Do something."}, "written")
+    complete_elsewhere = call(
+        "Write",
+        {
+            "file_path": "/tmp/other/implement-export-csv-0.md",
+            "content": "Task: implementation Requirements: Issue body:",
+        },
+        "written",
+    )
+    replaced_calls = [*base.calls[: brief_index + 1], overwritten, complete_elsewhere, *base.calls[brief_index + 1 :]]
+    replaced = with_calls(base, replaced_calls)
+
+    assert grading.grade(untouched).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
+    assert grading.grade(replaced).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
+
+
+def test_a_failed_edit_is_no_edit_evidence() -> None:
+    base = positive_evidence(BY_NAME["d01-trivial-typo-local"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Edit")
+    calls[index] = replace(calls[index], output="<tool_use_error>input rejected", is_error=True)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
 def test_verification_before_the_edit_does_not_certify_the_edit() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     for output, is_error, expected in (("1 failed", True, False), ("1 passed", False, True)):

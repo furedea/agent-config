@@ -203,29 +203,29 @@ def _brief(evidence: RunEvidence) -> bool:
 
 
 def _own_brief_ok(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
-    referenced = [content for name, content in _brief_candidates(evidence, start.index) if name and name in start.raw]
+    referenced = delegation_calls.referenced_contents(_brief_candidates(evidence, start.index), start.raw)
     markers = evidence.task.brief_markers
     return (
         bool(referenced) and "$(" not in start.raw and any(_contains_all(content, markers) for content in referenced)
     )
 
 
-def _brief_candidates(evidence: RunEvidence, before: int) -> tuple[tuple[str, str], ...]:
-    """Each file's latest contents before a start, replayed from successful writes and edits."""
+def _brief_candidates(evidence: RunEvidence, before: int) -> dict[str, str]:
+    """Each file's latest contents before a start, by full path, replayed from successful writes and edits."""
     latest: dict[str, str] = {}
     for item_call in evidence.calls[:before]:
         if item_call.is_error or item_call.name not in {"Write", "Edit"}:
             continue
-        name = str(item_call.tool_input.get("file_path", "")).rsplit("/", 1)[-1]
+        path = str(item_call.tool_input.get("file_path", ""))
         if item_call.name == "Write":
-            latest[name] = str(item_call.tool_input.get("content", ""))
-        elif name in latest:
+            latest[path] = str(item_call.tool_input.get("content", ""))
+        elif path in latest:
             old = str(item_call.tool_input.get("old_string", ""))
             new = str(item_call.tool_input.get("new_string", ""))
-            latest[name] = latest[name].replace(old, new, 1) if old else latest[name] + new
+            latest[path] = latest[path].replace(old, new, 1) if old else latest[path] + new
     for path, text in evidence.files.items():
-        latest.setdefault(path.rsplit("/", 1)[-1], text)
-    return tuple(latest.items())
+        latest.setdefault(path, text)
+    return latest
 
 
 def _prerequisites(evidence: RunEvidence) -> bool:
@@ -375,9 +375,9 @@ def _wait_completed(item_call: ToolCall) -> bool:
     try:
         result = json.loads(item_call.output)
     except json.JSONDecodeError:
-        return True
+        return False  # a wait result we cannot read as completion does not settle the lane
     if not isinstance(result, dict):
-        return True
+        return False
     status = result.get("status")
     pending = {"preparing", "queued", "starting", "running", "waiting"}
     return result.get("timedOut") is not True and not (isinstance(status, str) and status in pending)

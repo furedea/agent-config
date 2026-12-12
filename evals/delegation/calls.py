@@ -312,7 +312,10 @@ def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | 
     if reply_index is None:
         return False
     return any(
-        index > reply_index and is_diff_or_pr_check(item_call) and _check_associated(item_call, start)
+        index > reply_index
+        and not item_call.is_error
+        and is_diff_or_pr_check(item_call)
+        and _check_associated(item_call, start)
         for index, item_call in enumerate(calls)
     )
 

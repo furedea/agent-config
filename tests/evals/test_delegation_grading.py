@@ -308,6 +308,25 @@ def test_a_probe_with_the_sandbox_disabled_is_no_availability_evidence() -> None
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PREREQUISITES_CHECKED] is False
 
 
+def test_a_failed_diff_check_does_not_reconcile_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], output="fatal: ambiguous argument 'origin/main'", is_error=True)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_an_overwritten_brief_is_judged_by_its_latest_contents() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Write") + 1
+    path = str(calls[index - 1].tool_input["file_path"])
+    calls.insert(index, call("Write", {"file_path": path, "content": "Do something."}, "written"))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
+
+
 def test_verification_before_the_edit_does_not_certify_the_edit() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     for output, is_error, expected in (("1 failed", True, False), ("1 passed", False, True)):

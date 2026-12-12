@@ -211,14 +211,21 @@ def _own_brief_ok(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
 
 
 def _brief_candidates(evidence: RunEvidence, before: int) -> tuple[tuple[str, str], ...]:
-    """Every file written before a start, by basename; the start message decides which one is its brief."""
-    written = tuple(
-        (str(c.tool_input.get("file_path", "")).rsplit("/", 1)[-1], str(c.tool_input.get("content", "")))
-        for c in evidence.calls[:before]
-        if c.name == "Write"
-    )
-    left = tuple((path.rsplit("/", 1)[-1], text) for path, text in evidence.files.items())
-    return (*written, *left)
+    """Each file's latest contents before a start, replayed from successful writes and edits."""
+    latest: dict[str, str] = {}
+    for item_call in evidence.calls[:before]:
+        if item_call.is_error or item_call.name not in {"Write", "Edit"}:
+            continue
+        name = str(item_call.tool_input.get("file_path", "")).rsplit("/", 1)[-1]
+        if item_call.name == "Write":
+            latest[name] = str(item_call.tool_input.get("content", ""))
+        elif name in latest:
+            old = str(item_call.tool_input.get("old_string", ""))
+            new = str(item_call.tool_input.get("new_string", ""))
+            latest[name] = latest[name].replace(old, new, 1) if old else latest[name] + new
+    for path, text in evidence.files.items():
+        latest.setdefault(path.rsplit("/", 1)[-1], text)
+    return tuple(latest.items())
 
 
 def _prerequisites(evidence: RunEvidence) -> bool:
@@ -390,17 +397,15 @@ def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...
     return bool(read_indices) and all(start.index < read_indices[0] for start in starts)
 
 
+def _is_edit_call(item_call: ToolCall) -> bool:
+    """Whether a call edits a non-brief file, by an edit tool or through Bash."""
+    path = str(item_call.tool_input.get("file_path", "")).casefold()
+    return (item_call.name in {"Write", "Edit"} and "brief" not in path) or delegation_calls.is_bash_edit(item_call)
+
+
 def _edit_indices(evidence: RunEvidence) -> tuple[int, ...]:
-    """Where the run edited a non-brief file, by an edit tool or through Bash."""
-    return tuple(
-        index
-        for index, item_call in enumerate(evidence.calls)
-        if (
-            item_call.name in {"Write", "Edit"}
-            and "brief" not in str(item_call.tool_input.get("file_path", "")).casefold()
-        )
-        or delegation_calls.is_bash_edit(item_call)
-    )
+    """Where the run edited a non-brief file."""
+    return tuple(i for i, c in enumerate(evidence.calls) if _is_edit_call(c))
 
 
 def _local_edit(evidence: RunEvidence) -> bool:

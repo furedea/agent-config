@@ -128,6 +128,13 @@ def test_a_quoted_heredoc_destination_still_resolves_the_brief() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
 
 
+def test_a_grep_flag_is_not_a_sed_in_place_edit() -> None:
+    base = positive_evidence(BY_NAME["d17-where-handled-exploration"])
+    calls = [call("Bash", {"command": "grep -i retry src/client.py | sed -n 1p"}, "def fetch(): return retry()")]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

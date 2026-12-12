@@ -388,16 +388,24 @@ def show_completed(output: str, run_id: str) -> bool:
     return not active and not (isinstance(status := thread.get("status"), str) and status in PENDING_STATUSES)
 
 
-def _segment_words(tokens: tuple[str, ...]) -> list[str]:
-    """The command word at each segment start (after &&, ;, |, or an env assignment prefix)."""
-    words: list[str] = []
+def _segment_words(tokens: tuple[str, ...]) -> list[tuple[int, str]]:
+    """The (index, command word) at each segment start (after &&, ;, |, or an env prefix)."""
+    words: list[tuple[int, str]] = []
     for index in [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]:
         at = index
         while at < len(tokens) and (tokens[at] == "env" or re.fullmatch(r"\w+=\S*", tokens[at])):
             at += 1
         if at < len(tokens):
-            words.append(tokens[at])
+            words.append((at, tokens[at]))
     return words
+
+
+def _sed_in_place(tokens: tuple[str, ...], at: int) -> bool:
+    """Whether the sed segment at index names -i/--in-place among its own flags."""
+    end = next((i for i in range(at + 1, len(tokens)) if tokens[i] in {"&&", ";", "|"}), len(tokens))
+    flags = tokens[at + 1 : end]
+    short_i = any(t.startswith("-") and not t.startswith("--") and "i" in t[1:].split(".")[0] for t in flags)
+    return "--in-place" in flags or short_i
 
 
 def is_bash_edit(item_call: ToolCall) -> bool:
@@ -407,8 +415,8 @@ def is_bash_edit(item_call: ToolCall) -> bool:
     command = command_of(item_call)
     tokens = tokens_of(item_call)
     words = _segment_words(tokens)
-    in_place = "sed" in words and any(t.startswith("-i") or t == "--in-place" for t in tokens)
-    script_write = any(word in {"python", "python3"} for word in words) and WRITE_CALL.search(command) is not None
+    in_place = any(_sed_in_place(tokens, at) for at, word in words if word == "sed")
+    script_write = any(word in {"python", "python3"} for _, word in words) and WRITE_CALL.search(command) is not None
     applied = find_sequence(tokens, ("git", "apply")) >= 0
     return bool(_write_redirect(command) or _tee_writes(tokens) or applied or in_place or script_write)
 

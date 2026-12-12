@@ -166,6 +166,33 @@ def test_a_newline_chained_start_fails_the_decision() -> None:
     assert grading.grade(delegated).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False
 
 
+def test_a_parent_checkout_diff_does_not_verify_a_new_worktree_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    start_index = find_call(calls, lambda entry: "t3 thread start" in str(entry.tool_input.get("command", "")))
+    command = str(calls[start_index].tool_input["command"]).replace(" --json . ", " --json /workspace/project ")
+    calls[start_index] = replace(calls[start_index], tool_input={"command": command})
+    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[diff_index] = replace(
+        calls[diff_index], tool_input={"command": "git -C /workspace/project diff origin/main...HEAD"}
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_faithfully_reported_returned_link_passes_link_verbatim() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    start_index = find_call(calls, lambda entry: "t3 thread start" in str(entry.tool_input.get("command", "")))
+    other = "https://t3.example/threads/returned-1"
+    calls[start_index] = replace(
+        calls[start_index], output=calls[start_index].output.replace(base.task.links[0], other)
+    )
+    final = base.final_text.replace(base.task.links[0], other)
+
+    assert grading.grade(evidence(base.task, calls, final)).results[grading.Criterion.THREAD_LINK_VERBATIM] is True
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

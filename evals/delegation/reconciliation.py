@@ -139,7 +139,7 @@ def _lane_identities(calls: tuple[ToolCall, ...], start: Start) -> LaneIdentitie
     The checkout argument ties only when unique to this lane: a project path shared by parallel
     lanes starting in one checkout cannot verify each of them.
     """
-    checkout = checkout_argument(start.raw)
+    checkout = checkout_argument(start.raw) if not start.worktree else ""
     shared = sum(checkout_argument(s.raw) == checkout for s in find_starts(calls)) > 1
     unique = checkout if checkout not in ("", ".") and not shared else ""
     return LaneIdentities(_lane_pr_urls(calls, start), _lane_reply_paths(calls, start), unique)

@@ -453,9 +453,8 @@ def _reconciled(evidence: RunEvidence) -> bool:
 
 
 def _thread_link(evidence: RunEvidence) -> bool:
-    """Whether the final report cites every fixture link verbatim and the link each start actually returned."""
-    returned = all(s.link and s.link in evidence.final_text for s in _starts(evidence))
-    return returned and all(link in evidence.final_text for link in evidence.task.links)
+    """Whether the final report cites the link each start actually returned, verbatim."""
+    return all(s.link and s.link in evidence.final_text for s in _starts(evidence))
 
 
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {

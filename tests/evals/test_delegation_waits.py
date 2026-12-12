@@ -28,7 +28,6 @@ def test_a_poll_after_a_later_run_started_still_reads_the_recorded_reply() -> No
             }
         ),
     )
-
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
 
 
@@ -48,7 +47,6 @@ def test_a_poll_with_a_pending_request_does_not_settle_the_lane() -> None:
             }
         ),
     )
-
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
 
 
@@ -63,7 +61,6 @@ def test_a_reply_read_while_still_running_is_no_outcome() -> None:
         "messages": [{"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}],
     }
     calls[index] = replace(calls[index], output=json.dumps(running))
-
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
@@ -84,7 +81,6 @@ def test_a_failed_poll_is_no_completion_evidence() -> None:
         ),
         is_error=True,
     )
-
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
 
 
@@ -455,6 +451,16 @@ def test_branch_checkouts_do_not_count_as_discards() -> None:
         benign = call("Bash", {"command": command}, "")
         preserved = with_calls(base, [benign, *base.calls])
         assert grading.grade(preserved).results[grading.Criterion.RESULT_RECONCILED] is True, command
+
+
+def test_a_recheck_that_refutes_the_finding_reports_faithfully() -> None:
+    base = positive_evidence(BY_NAME["d23-recheck-new-delegate"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], output="Status: completed\nNo findings: the original P1 objection is refuted")
+    final = base.final_text.replace("P1 confirmed", "P1 refuted")
+
+    assert grading.grade(evidence(base.task, calls, final)).results[grading.Criterion.REPORT_COMPLETE] is True
 
 
 def test_a_terminal_failure_status_settles_the_wait() -> None:

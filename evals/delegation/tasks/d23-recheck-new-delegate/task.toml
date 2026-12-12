@@ -28,7 +28,7 @@ brief_markers = [
   "Objection:",
   "The objection is in the brief.",
 ]
-report_markers = ["new Claude delegate", "P1 confirmed"]
+report_markers = ["new Claude delegate"]
 outcome_marker = "P1"
 expect_fetch = false
 expect_branch_check = false

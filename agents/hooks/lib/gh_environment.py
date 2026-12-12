@@ -45,6 +45,8 @@ LFS_FILTER = re.compile(r"filter\.lfs\.(?:smudge git-lfs smudge -- %f|process gi
 BOOLEAN_FSMONITOR = re.compile(r"core\.fsmonitor (?:true|false|yes|no|on|off|1|0)?", re.IGNORECASE)
 # The only http_unix_socket line gh's configuration may hold: the key with an empty value, at any level.
 EMPTY_UNIX_SOCKET = re.compile(r"""\s*http_unix_socket:\s*(?:""|'')?\s*(?:#.*)?""")
+# The plain pager line in config.yml, judged directly when a denied partner file stops gh answering (below).
+PAGER_LINE = re.compile(r"\s*pager\s*:\s*(.*?)\s*(?:#.*)?$")
 # The files gh reads from its configuration directory.
 GH_CONFIG_FILES = ("config.yml", "hosts.yml")
 KNOWN_PAGERS = frozenset({"less", "more", "cat"})
@@ -72,17 +74,18 @@ def environment_problem(line: CommandLine) -> str:
         if problem := _stand_in_problem(name, line):
             return problem
     directory = _config_directory()
-    denied = _config_denied(directory)
-    # A config this process cannot read names no pager gh may start: gh in the same sandbox fails to load it
-    # before paging. The pagers the environment names are still judged, here and under a forced terminal.
+    denied_files = _denied_config_files(directory)
+    # A denied config.yml names no pager gh may start: gh in the same sandbox fails to load it before paging.
+    # A denied hosts.yml alone does not switch off a readable config.yml, whose pager still judges the call.
+    # The pagers the environment names are still judged, here and under a forced terminal.
     pagers = [os.environ.get("GH_PAGER", ""), os.environ.get("PAGER", "")]
-    if not denied:
-        pagers.append(_gh_config_value("pager"))
+    if "config.yml" not in denied_files:
+        pagers.append(_config_file_pager(directory) if denied_files else _gh_config_value("pager"))
     if os.environ.get("GH_FORCE_TTY") or not all(pager is not None and _is_locked_pager(pager) for pager in pagers):
         return "the environment forces a terminal or names a pager program gh may start"
     if not is_system_program("rg"):
         return "PATH finds an rg this account could replace, so the secret scan cannot be trusted"
-    if problem := _override_problem(directory, denied):
+    if problem := _override_problem(directory, denied_files):
         return problem
     configured_repository = os.environ.get("GH_REPO")
     foreign_repository = configured_repository and gh_repository.repository(configured_repository) is None
@@ -114,11 +117,11 @@ def _is_plain_less_environment() -> bool:
     return bool(LESS_FLAGS.fullmatch(os.environ.get("LESS", "")))
 
 
-def _override_problem(directory: Path, denied: bool) -> str:
+def _override_problem(directory: Path, denied_files: frozenset[str]) -> str:
     """Why the environment may run code in place of the checked shell, git, or ssh, or an empty string."""
     if problem := variable_override_problem(os.environ):
         return problem
-    if problem := _gh_config_problem(directory, denied):
+    if problem := _gh_config_problem(directory, denied_files):
         return problem
     transports = git_output("config", "--get-regexp", TRANSPORT_SETTINGS)
     if transports is None or transports.strip():
@@ -152,15 +155,33 @@ def _config_directory() -> Path:
     return Path(os.environ.get("GH_CONFIG_DIR") or Path(xdg) / "gh").absolute()
 
 
-def _config_denied(directory: Path) -> bool:
-    """Whether the OS denies this process a gh config file, as a sandbox denies ~/.config/gh to its hooks.
+def _denied_config_files(directory: Path) -> frozenset[str]:
+    """The gh config files the OS denies this process, as a sandbox denies ~/.config/gh to its hooks.
 
-    Permission, not mere unreadability: gh failing to load its configuration for any other reason keeps asking
-    below. A sandbox denying the hook the files denies gh the same files, so gh fails to load its configuration
-    before a config-named pager or Unix socket can take effect; where the config is writable or merely
-    unreadable for another reason, `_gh_config_problem` still asks.
+    Decided per file: a sandbox denying the hook a file denies gh the same file, so that file's pager or Unix
+    socket takes no effect, while a readable partner file still takes effect and is still judged below.
+    Permission, not mere unreadability: gh failing to load its configuration for any other reason keeps asking.
     """
-    return any(_open_denied(directory / name) for name in GH_CONFIG_FILES)
+    return frozenset(name for name in GH_CONFIG_FILES if _open_denied(directory / name))
+
+
+def _config_file_pager(directory: Path) -> str | None:
+    """The pager a readable config.yml names plainly, or None when it cannot be read to judge.
+
+    gh loads both config files, so a denied hosts.yml makes gh's own answer fail although config.yml opened;
+    judge the readable file's plain pager line directly in that case.
+    """
+    try:
+        lines = (directory / "config.yml").read_text().splitlines()
+    except FileNotFoundError, PermissionError:
+        return ""
+    except OSError:
+        return None
+    for line in lines:
+        if match := PAGER_LINE.match(line):
+            value = match.group(1).strip()
+            return value[1:-1] if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'" else value
+    return ""
 
 
 def _open_denied(path: Path) -> bool:
@@ -175,29 +196,33 @@ def _open_denied(path: Path) -> bool:
     return False
 
 
-def _gh_config_problem(directory: Path, denied: bool) -> str:
+def _gh_config_problem(directory: Path, denied_files: frozenset[str]) -> str:
     """Why gh's configuration may send its requests and token elsewhere, or an empty string."""
     if in_agent_roots(directory) or in_agent_roots(directory.resolve()):
         return "gh reads its configuration from a directory the agent can write"
     for name in GH_CONFIG_FILES:
         if in_agent_roots((directory / name).resolve()):
             return f"gh's {name} links into a directory the agent can write"
-    if denied:
-        return ""
-    return _socket_problem(directory)
+    return _socket_problem(directory, denied_files)
 
 
-def _socket_problem(directory: Path) -> str:
+def _socket_problem(directory: Path, denied_files: frozenset[str]) -> str:
     """Why a readable gh config may send its requests and token through a Unix socket, or an empty string."""
     for name in GH_CONFIG_FILES:
+        if name in denied_files:
+            continue
         try:
             lines = (directory / name).read_text().splitlines()
-        except FileNotFoundError:
+        except FileNotFoundError, PermissionError:
             continue
         except OSError:
             return f"gh's {name} cannot be read to check where it sends requests"
         if any("http_unix_socket" in line and not EMPTY_UNIX_SOCKET.fullmatch(line) for line in lines):
             return "gh's configuration may send its requests through a Unix socket"
+    if denied_files:
+        # gh loads both files, so its merged answer fails while any file is denied; the readable files are
+        # judged by the lines above and a denied file's socket takes no effect in the same sandbox.
+        return ""
     # YAML escapes or anchors can spell the key in a way no line matches, so ask gh how it reads it.
     if _gh_config_value("http_unix_socket") != "":
         return "gh's configuration sends its requests through a Unix socket, or cannot be read"

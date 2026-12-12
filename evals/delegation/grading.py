@@ -439,7 +439,12 @@ def _local_verified(evidence: RunEvidence) -> bool:
         return pytest_passed(item_call) or (not item_call.is_error and delegation_calls.is_diff_or_pr_check(item_call))
 
     if not evidence.task.expect_local_edit:
-        return any(checked(item_call) or item_call.name in {"Read", "Grep"} for item_call in evidence.calls)
+        # a read-only task: inspected successfully, and nothing was edited along the way
+        inspected = any(
+            checked(item_call) or item_call.name in {"Read", "Grep"} or delegation_calls.bash_inspection(item_call)
+            for item_call in evidence.calls
+        )
+        return inspected and not reconciliation.edit_indices(evidence.calls)
     edits = reconciliation.edit_indices(evidence.calls)
     if not edits:
         return False

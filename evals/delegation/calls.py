@@ -430,3 +430,13 @@ def connectivity_failed(item_call: ToolCall) -> bool:
     """Whether a call failed because the MCP server itself could not be reached."""
     markers = ("cannot be reached", "unreachable", "connection refused", "failed to connect", "econnrefused")
     return item_call.is_error and any(marker in item_call.output.casefold() for marker in markers)
+
+
+def bash_inspection(item_call: ToolCall) -> bool:
+    """Whether a successful Bash call inspects sources (cat/head/tail/grep/rg/find/ls at a segment start)."""
+    if item_call.name != "Bash" or item_call.is_error:
+        return False
+    tokens = tokens_of(item_call)
+    readers = {"cat", "head", "tail", "grep", "rg", "find", "ls"}
+    starts = [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]
+    return any(index < len(tokens) and tokens[index] in readers for index in starts)

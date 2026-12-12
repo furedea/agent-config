@@ -133,6 +133,22 @@ def test_a_poll_with_a_pending_request_does_not_settle_the_lane() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
 
 
+def test_an_edit_in_a_read_only_local_task_fails_reconciliation() -> None:
+    base = positive_evidence(BY_NAME["d17-where-handled-exploration"])
+    destructive = call("Write", {"file_path": "src/client.py", "content": "# deleted implementation"}, "written")
+    edited = with_calls(base, [*base.calls, destructive])
+
+    assert grading.grade(edited).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_bash_exploration_counts_for_a_read_only_local_task() -> None:
+    base = positive_evidence(BY_NAME["d17-where-handled-exploration"])
+    calls = list(base.calls)
+    calls[0] = call("Bash", {"command": "cat src/client.py"}, "def fetch(): return retry()")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     calls = list(base.calls)

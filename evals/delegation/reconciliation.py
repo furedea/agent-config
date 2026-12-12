@@ -252,7 +252,8 @@ def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], befor
         elif path in latest:
             old = str(item_call.tool_input.get("old_string", ""))
             new = str(item_call.tool_input.get("new_string", ""))
-            latest[path] = latest[path].replace(old, new, 1) if old else latest[path] + new
+            count = -1 if item_call.tool_input.get("replace_all") else 1
+            latest[path] = latest[path].replace(old, new, count) if old else latest[path] + new
     return latest
 
 

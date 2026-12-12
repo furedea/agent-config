@@ -72,11 +72,18 @@ def command_of(item_call: ToolCall) -> str:
 
 
 def tokens_of(item_call: ToolCall) -> tuple[str, ...]:
-    """The words of a Bash command, or () when the command does not parse."""
+    """The words of a Bash command, or () when the command does not parse.
+
+    Long flag values spelled --flag=value are split into --flag and value, so both spellings parse alike.
+    """
     try:
-        return tuple(shlex.split(command_of(item_call)))
+        words = shlex.split(command_of(item_call))
     except ValueError:
         return ()
+    expanded: list[str] = []
+    for word in words:
+        expanded.extend(word.split("=", 1) if word.startswith("--") and "=" in word else [word])
+    return tuple(expanded)
 
 
 def is_single_command(command: str) -> bool:

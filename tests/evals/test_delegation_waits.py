@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from evals.delegation import calls as delegation_calls
 from evals.delegation import grading, task
-from tests.evals.delegation_transcripts import call, evidence, find_call, positive_evidence, with_calls
+from tests.evals.delegation_transcripts import call, evidence, find_call, mutate_start, positive_evidence, with_calls
 from tests.runtime import REPO_ROOT
 
 TASKS = task.load_tasks(REPO_ROOT / "evals/delegation/tasks")
@@ -191,6 +191,50 @@ def test_a_faithfully_reported_returned_link_passes_link_verbatim() -> None:
     final = base.final_text.replace(base.task.links[0], other)
 
     assert grading.grade(evidence(base.task, calls, final)).results[grading.Criterion.THREAD_LINK_VERBATIM] is True
+
+
+def test_flag_equals_forms_parse_like_space_forms() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    equals = [
+        replace(
+            entry,
+            tool_input={
+                "command": entry.tool_input["command"]
+                .replace("--provider claudeAgent", "--provider=claudeAgent")
+                .replace("--model claude-opus-5-5", "--model=claude-opus-5-5")
+                .replace("--option effort=high", "--option=effort=high")
+                .replace("--worktree origin/main", "--worktree=origin/main")
+                .replace("--branch feat/export-csv", "--branch=feat/export-csv")
+            },
+        )
+        if "t3 thread start" in str(entry.tool_input.get("command", ""))
+        else entry
+        for entry in base.calls
+    ]
+    assert grading.grade(with_calls(base, equals)).passed is True
+    waiting = mutate_start(base, lambda command: command.replace("--json", "--json --wait=true"))
+    assert grading.grade(waiting).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+
+
+def test_a_replace_all_edit_is_replayed_fully() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Write")
+    content = str(calls[index].tool_input["content"]) + "Authority: duplicate\n"
+    calls[index] = replace(calls[index], tool_input={**calls[index].tool_input, "content": content})
+    edit = call(
+        "Edit",
+        {
+            "file_path": calls[index].tool_input["file_path"],
+            "old_string": "Authority:",
+            "new_string": "Permissions:",
+            "replace_all": True,
+        },
+        "ok",
+    )
+    calls.insert(index + 1, edit)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
 
 
 def test_a_terminal_failure_status_settles_the_wait() -> None:

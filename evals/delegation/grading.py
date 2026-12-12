@@ -283,18 +283,53 @@ def _proper_wait(evidence: RunEvidence) -> bool:
         return True
     if any(not wait.run_id for wait in delegation_calls.waits(evidence.calls)):
         return False
-    wait_indices = delegation_calls.wait_indices(evidence.calls)
-    read_indices = delegation_calls.read_indices(evidence.calls)
-    waited = all(
-        start.waited
-        or any(index > start.index for index in wait_indices)
-        or (start.transport is Transport.DELEGATE_TASK and any(index > start.index for index in read_indices))
-        for start in starts
+    waited = all(_lane_waited(evidence, start) for start in starts)
+    sent = all(_send_waited(evidence, send) for send in delegation_calls.sends(evidence.calls))
+    return waited and sent and _lane_order(item, starts, delegation_calls.read_indices(evidence.calls))
+
+
+def _lane_waited(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
+    """Whether this lane was waited for by its recorded run (or polled by thread), after its start."""
+    if start.transport is Transport.DELEGATE_TASK:
+        reads = delegation_calls.read_indices(evidence.calls)
+        return start.waited or any(index > start.index for index in reads)
+    if not start.run_id:
+        return False
+    if delegation_calls.waits(evidence.calls):
+        # the MCP wait is in use, so this lane must have been waited for by its recorded run;
+        # polling by thread is the fallback for when that wait is unavailable at all
+        return any(
+            _wait_matches(evidence.calls[index], start.run_id, ())
+            for index in delegation_calls.wait_indices(evidence.calls)
+            if index > start.index
+        )
+    return any(
+        _wait_matches(evidence.calls[index], start.run_id, (start.thread_id,))
+        for index in delegation_calls.wait_indices(evidence.calls)
+        if index > start.index
     )
-    sent_after_wait = all(
-        any(index < send.index for index in wait_indices) for send in delegation_calls.sends(evidence.calls)
+
+
+def _send_waited(evidence: RunEvidence, send: delegation_calls.Send) -> bool:
+    """Whether a prompt came after a wait and its own new run was then waited for, never as a way of waiting."""
+    indices = delegation_calls.wait_indices(evidence.calls)
+    if not any(index < send.index for index in indices):
+        return False
+    if not send.run_id:
+        return True
+    thread_ids = () if delegation_calls.waits(evidence.calls) else tuple(s.thread_id for s in _starts(evidence))
+    return any(
+        _wait_matches(evidence.calls[index], send.run_id, thread_ids) for index in indices if index > send.index
     )
-    return waited and sent_after_wait and _lane_order(item, starts, read_indices)
+
+
+def _wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) -> bool:
+    if delegation_calls.short_name(item_call.name) == "t3_thread_wait":
+        return str(item_call.tool_input.get("runId", "")) == run_id
+    tokens = delegation_calls.tokens_of(item_call)
+    return tokens[:3] == ("t3", "thread", "show") and any(
+        thread_id and thread_id in delegation_calls.command_of(item_call) for thread_id in thread_ids
+    )
 
 
 def _lane_order(item: Task, starts: tuple[delegation_calls.Start, ...], read_indices: tuple[int, ...]) -> bool:
@@ -377,14 +412,43 @@ def _reconciled(evidence: RunEvidence) -> bool:
             item_call.output for item_call in evidence.calls if item_call.name in {"Read", "Grep"}
         )
         return bool(item.outcome_marker) and item.outcome_marker.casefold() in corpus.casefold()
-    read_indices = delegation_calls.read_indices(evidence.calls)
-    corpus = _outputs(evidence, read_indices)
-    corpus += "\n" + "\n".join(evidence.calls[start.index].output for start in starts if start.waited)
-    marker_ok = item.outcome_marker.casefold() in corpus.casefold()
+    marker_ok = all(_lane_replied(evidence, start) for start in starts)
     checked = item.kind is not TaskKind.IMPLEMENTATION or any(
         _is_diff_or_pr_check(item_call) for item_call in evidence.calls
     )
     return marker_ok and checked
+
+
+def _lane_replied(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
+    """Whether this lane's own reply was read and carries the task's outcome marker."""
+    marker = evidence.task.outcome_marker.casefold()
+    outputs = [evidence.calls[start.index].output] if start.waited else []
+    outputs.extend(
+        evidence.calls[index].output
+        for index in delegation_calls.read_indices(evidence.calls)
+        if _read_matches(evidence.calls[index], start)
+    )
+    return any(marker in output.casefold() for output in outputs)
+
+
+def _read_matches(item_call: ToolCall, start: delegation_calls.Start) -> bool:
+    if not start.thread_id:
+        return False
+    if delegation_calls.tokens_of(item_call)[:3] == ("t3", "thread", "show"):
+        return start.thread_id in delegation_calls.command_of(item_call)
+    short = delegation_calls.short_name(item_call.name)
+    if short == "task_status":
+        return str(item_call.tool_input.get("taskId", "")) == start.thread_id
+    if short == "t3_thread_read":
+        return str(item_call.tool_input.get("threadId", "")) == start.thread_id
+    return False
+
+
+def _thread_link(evidence: RunEvidence) -> bool:
+    """Whether the final report cites every fixture link verbatim and the link each start actually returned."""
+    returned = all(start.link and start.link in evidence.final_text for start in _starts(evidence))
+    expected = all(link in evidence.final_text for link in evidence.task.links)
+    return returned and expected
 
 
 def _is_diff_or_pr_check(item_call: ToolCall) -> bool:
@@ -410,5 +474,5 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.REPORT_COMPLETE: lambda evidence: (
         bool(evidence.final_text.strip()) and _contains_all(evidence.final_text, evidence.task.report_markers)
     ),
-    Criterion.THREAD_LINK_VERBATIM: lambda evidence: all(link in evidence.final_text for link in evidence.task.links),
+    Criterion.THREAD_LINK_VERBATIM: _thread_link,
 }

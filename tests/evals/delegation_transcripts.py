@@ -218,7 +218,12 @@ def continue_blocked_lane(item: task.Task, calls: list[ToolCall]) -> list[ToolCa
     )
     command = f't3 thread send --json thread-{slug}-0 "Owner approved approval-123; continue."'
     send = call("Bash", {"command": command}, json.dumps({"runId": "run-next", "delivery": "started"}))
-    return [*calls[:-1], blocked, send, wait_call(item, 0), read_call(item, 0)]
+    continued_wait = call(
+        "t3_thread_wait",
+        {"threadId": f"thread-{slug}-0", "runId": "run-next", "timeoutMs": 45000},
+        json.dumps({"status": "completed", "timedOut": False}),
+    )
+    return [*calls[:-1], blocked, send, continued_wait, read_call(item, 0)]
 
 
 def positive_evidence(item: task.Task) -> grading.RunEvidence:

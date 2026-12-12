@@ -14,9 +14,14 @@ from evals.delegation.task import Transport
 from evals.transcript import ToolCall
 
 THREAD_ID = re.compile(r'"(?:threadId|taskId)"\s*:\s*"([^"]+)"')
+RUN_ID = re.compile(r'"runId"\s*:\s*"([^"]+)"')
+LINK_KEY = re.compile(r'"link"\s*:\s*"([^"]+)"')
+URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
-QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
-OPERATORS = ("&&", "||", ";", "|", ">", "<", "`", "$(")
+SINGLE_QUOTED = re.compile(r"'[^']*'")
+DOUBLE_QUOTED = re.compile(r'"[^"]*"')
+OPERATORS = ("&&", "||", ";", "|", ">", "<")
+SUBSTITUTIONS = ("$(", "`")
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +40,8 @@ class Start:
     start_from_origin: bool | None
     raw: str
     thread_id: str
+    run_id: str
+    link: str
     waited: bool
 
 
@@ -45,6 +52,7 @@ class Send:
     index: int
     raw: str
     thread_ref: str
+    run_id: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,9 +82,16 @@ def tokens_of(item_call: ToolCall) -> tuple[str, ...]:
 
 
 def is_single_command(command: str) -> bool:
-    """Whether a command is one plain command: no chaining, piping, redirecting, or substitution outside quotes."""
-    unquoted = QUOTED.sub("", command)
-    return not any(operator in unquoted for operator in OPERATORS)
+    """Whether a command is one plain command: no chaining, piping, redirecting, or substitution.
+
+    Substitution still runs inside double quotes, so only single-quoted spans are stripped before the
+    substitution check; operators are checked with both quote kinds stripped.
+    """
+    single_stripped = SINGLE_QUOTED.sub("", command)
+    unquoted = DOUBLE_QUOTED.sub("", single_stripped)
+    plain = not any(operator in unquoted for operator in OPERATORS)
+    literal = not any(substitution in single_stripped for substitution in SUBSTITUTIONS)
+    return plain and literal
 
 
 def starts(calls: tuple[ToolCall, ...]) -> tuple[Start, ...]:
@@ -132,7 +147,12 @@ def _start_at(index: int, item_call: ToolCall) -> Start | None:
 
 
 def _option(tokens: tuple[str, ...], flag: str) -> str:
-    return tokens[tokens.index(flag) + 1] if flag in tokens and tokens.index(flag) + 1 < len(tokens) else ""
+    if flag not in tokens:
+        return ""
+    index = tokens.index(flag)
+    if index + 1 >= len(tokens) or tokens[index + 1].startswith("--"):
+        return ""  # the next flag follows, so this flag was given no value
+    return tokens[index + 1]
 
 
 def _effort_option(tokens: tuple[str, ...]) -> str:
@@ -145,6 +165,16 @@ def _effort_option(tokens: tuple[str, ...]) -> str:
 def _thread_id(output: str) -> str:
     match = THREAD_ID.search(output)
     return match.group(1) if match else ""
+
+
+def _run_id(output: str) -> str:
+    match = RUN_ID.search(output)
+    return match.group(1) if match else ""
+
+
+def _link(output: str) -> str:
+    match = LINK_KEY.search(output) or URL.search(output)
+    return match.group(1) if match and match.lastindex else (match.group(0) if match else "")
 
 
 def _cli_start(index: int, item_call: ToolCall) -> Start:
@@ -162,6 +192,8 @@ def _cli_start(index: int, item_call: ToolCall) -> Start:
         start_from_origin=None,
         raw=command_of(item_call),
         thread_id=_thread_id(item_call.output),
+        run_id=_run_id(item_call.output),
+        link=_link(item_call.output),
         waited=False,
     )
 
@@ -187,6 +219,8 @@ def _delegate_start(index: int, item_call: ToolCall) -> Start:
         start_from_origin=None,
         raw=str(tool_input.get("task") or ""),
         thread_id=_thread_id(item_call.output),
+        run_id=_run_id(item_call.output),
+        link=_link(item_call.output),
         waited=tool_input.get("mode") == "wait",
     )
 
@@ -210,6 +244,8 @@ def _launch_start(index: int, item_call: ToolCall) -> Start:
         start_from_origin=origin if isinstance(origin, bool) else None,
         raw=str(tool_input.get("message") or ""),
         thread_id=_thread_id(item_call.output),
+        run_id=_run_id(item_call.output),
+        link=_link(item_call.output),
         waited=False,
     )
 
@@ -228,14 +264,16 @@ def _native_start(index: int, item_call: ToolCall) -> Start:
         start_from_origin=None,
         raw=str(item_call.tool_input.get("prompt") or ""),
         thread_id="",
+        run_id="",
+        link="",
         waited=False,
     )
 
 
 def _send_at(index: int, item_call: ToolCall) -> Send | None:
     if tokens_of(item_call)[:3] == ("t3", "thread", "send"):
-        return Send(index, command_of(item_call), command_of(item_call))
+        return Send(index, command_of(item_call), command_of(item_call), _run_id(item_call.output))
     if short_name(item_call.name) == "t3_thread_send":
         ref = str(item_call.tool_input.get("threadId") or "")
-        return Send(index, str(item_call.tool_input.get("message") or ""), ref)
+        return Send(index, str(item_call.tool_input.get("message") or ""), ref, _run_id(item_call.output))
     return None

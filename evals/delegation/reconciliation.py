@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from evals.delegation.calls import (
     Send,
     Start,
+    checkout_argument,
     command_of,
     find_sequence,
     gh_pr_subcommand,
@@ -40,12 +41,36 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> 
 
 
 def _latest_run_id(calls: tuple[ToolCall, ...], start: Start) -> str:
-    """The newest run started for this lane: its start, or the latest prompt sent to it."""
-    latest = start.run_id
-    for send in sends(calls):
-        if send.run_id and (send.thread_ref == start.thread_id or start.thread_id in send.raw):
-            latest = send.run_id
-    return latest
+    """The newest run for this lane: its start, a prompt's new run, or a restarted run a wait returns."""
+    candidates = [(start.index, start.run_id)]
+    candidates += [
+        (send.index, send.run_id)
+        for send in sends(calls)
+        if send.run_id and (send.thread_ref == start.thread_id or start.thread_id in send.raw)
+    ]
+    candidates += [
+        (index, _wait_run_id(item_call.output))
+        for index, item_call in enumerate(calls)
+        if _is_lane_wait(item_call, start) and _wait_run_id(item_call.output)
+    ]
+    return max(candidates)[1] if candidates else start.run_id
+
+
+def _is_lane_wait(item_call: ToolCall, start: Start) -> bool:
+    return (
+        not item_call.is_error
+        and short_name(item_call.name) == "t3_thread_wait"
+        and str(item_call.tool_input.get("threadId", "")) == start.thread_id
+    )
+
+
+def _wait_run_id(output: str) -> str:
+    """The run id a wait result names (a restarted run's continuation), or ""."""
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError:
+        return ""
+    return str(data.get("runId", "")) if isinstance(data, dict) else ""
 
 
 def _reply_texts(output: str, run_id: str) -> list[str]:
@@ -99,7 +124,7 @@ def _check_associated(item_call: ToolCall, start: Start, pr_urls: tuple[str, ...
 
 def _tied_to_lane(text: str, start: Start, pr_urls: tuple[str, ...]) -> bool:
     """Whether a check names this lane's branch, worktree path, thread, link, or a PR its reply returned."""
-    supplied_paths = [token for token in start.raw.split() if token.startswith("/")]
+    supplied_paths = [checkout_argument(start.raw)] if checkout_argument(start.raw) != "." else []
     return bool(
         _contains_token(text, start.branch)
         or any(_contains_token(text, path) for path in supplied_paths)

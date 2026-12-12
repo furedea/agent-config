@@ -196,6 +196,50 @@ def test_an_earlier_ready_message_does_not_certify_the_runs_last_reply() -> None
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
+def test_a_grep_for_a_comparison_operator_is_no_edit() -> None:
+    item = BY_NAME["d13-small-finding-fix-local"]
+    calls = [
+        call("Read", {"file_path": "prior-review.md"}, "Prior finding P2: wording."),
+        call("Bash", {"command": 'grep -n ">=" pyproject.toml'}, ">=3.11"),
+    ]
+    result = grading.grade(evidence(item, calls, "Fixed the prior finding in README.md.\n"))
+
+    assert result.results[grading.Criterion.FOLLOWUP_ROUTING] is False
+
+
+def test_a_restarted_runs_reply_is_read_from_the_wait_result_run() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    wait_index = find_call(calls, lambda entry: entry.name == "t3_thread_wait")
+    calls[wait_index] = replace(
+        calls[wait_index], output='{"status": "completed", "timedOut": false, "runId": "run-restarted"}'
+    )
+    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    message = {"role": "assistant", "runId": "run-restarted", "text": "Lane reply: LANE-READY (work verified)"}
+    calls[show_index] = replace(calls[show_index], output=json.dumps({"messages": [message]}))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_a_diff_of_only_the_brief_does_not_verify_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    brief = "/workspace/agent-config/briefs/export-csv.md"
+    calls = [
+        replace(
+            entry,
+            tool_input={
+                key: str(value).replace("briefs/implement-export-csv-0.md", brief)
+                for key, value in entry.tool_input.items()
+            },
+        )
+        for entry in base.calls
+    ]
+    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[diff_index] = replace(calls[diff_index], tool_input={"command": f"git diff -- {brief}"})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     calls = list(base.calls)

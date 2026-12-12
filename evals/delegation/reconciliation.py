@@ -43,9 +43,10 @@ ABS_PATH = re.compile(r"/[^\s\"']+")
 WRITE_CALL = re.compile(r"open\([^)]*,\s*['\"][wax]|\bwrite_text\b|\bwrite_bytes\b|\.write\(")
 
 
-def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> int | None:
-    """Where this lane's own reply carrying the outcome marker was read, or None when it never was."""
-    indices = [start.index] if start.waited and marker in calls[start.index].output.casefold() else []
+def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...], start: Start) -> int | None:
+    """Where this lane's own reply carrying an outcome marker was read, or None when it never was."""
+    markers = (marker.casefold(),) if isinstance(marker, str) else tuple(m.casefold() for m in marker)
+    indices = [start.index] if start.waited and any(m in calls[start.index].output.casefold() for m in markers) else []
     run_id = _latest_run_id(calls, start)
     indices += [
         i
@@ -53,7 +54,8 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> 
         if read_matches(calls[i], start)
         and show_completed(calls[i].output, run_id)
         and any(
-            marker in text.casefold()
+            m in text.casefold()
+            for m in markers
             for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
         )
     ]
@@ -106,9 +108,9 @@ def _reply_texts(output: str, run_id: str, brief_texts: tuple[str, ...] = ()) ->
     if not isinstance(messages, list):
         return []  # a structured show without messages carries no reply text at all
     replies = [
-        str(message.get("text", ""))
-        for message in messages
-        if isinstance(message, dict) and message.get("role") == "assistant" and message.get("runId") == run_id
+        str(m.get("text", ""))
+        for m in messages
+        if isinstance(m, dict) and m.get("role") == "assistant" and m.get("runId") == run_id
     ]
     return replies[-1:]  # the last assistant message for the run is its reply
 
@@ -135,11 +137,7 @@ def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | 
 
 
 def _lane_identities(calls: tuple[ToolCall, ...], start: Start) -> LaneIdentities:
-    """The PR urls and reply-reported paths tied to this lane's latest run.
-
-    The checkout argument ties only when unique to this lane: a project path shared by parallel
-    lanes starting in one checkout cannot verify each of them.
-    """
+    """The PR urls and reply-reported paths tied to this lane's latest run (unique checkout only)."""
     checkout = checkout_argument(start.raw) if not start.worktree else ""
     shared = sum(checkout_argument(s.raw) == checkout for s in find_starts(calls)) > 1
     unique = checkout if checkout not in ("", ".") and not shared else ""

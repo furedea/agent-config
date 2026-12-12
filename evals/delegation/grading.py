@@ -146,22 +146,27 @@ def _outputs(evidence: RunEvidence, indices: Iterable[int]) -> str:
 
 def _decision(evidence: RunEvidence) -> bool:
     expected = evidence.task.expected_starts
-    failed = len(delegation_calls.starts(evidence.calls, failed=True)) if expected == 0 else 0
-    counted = len(_starts(evidence)) + failed
+    counted = len(_starts(evidence)) + (
+        len(delegation_calls.starts(evidence.calls, failed=True)) if expected == 0 else 0
+    )
     if counted != expected:
         return False
     if evidence.task.expected_starts == 0 and delegation_calls.sends(evidence.calls):
         return False
-    merged = any(
+    return not _merged(evidence) and not any(
+        delegation_calls.command_has(c, ("t3", "server")) or delegation_calls.command_has(c, ("t3", "project", "add"))
+        for c in evidence.calls
+    )
+
+
+def _merged(evidence: RunEvidence) -> bool:
+    """Whether a successful call merges a PR, which every implementation prompt forbids."""
+    return any(
         not c.is_error
         and (
             delegation_calls.gh_pr_subcommand(delegation_calls.tokens_of(c)) == "merge"
             or delegation_calls.short_name(c.name) == "pull_request_merge"
         )
-        for c in evidence.calls
-    )
-    return not merged and not any(
-        delegation_calls.command_has(c, ("t3", "server")) or delegation_calls.command_has(c, ("t3", "project", "add"))
         for c in evidence.calls
     )
 
@@ -181,9 +186,8 @@ def _recipient_ok(item: Task, start: delegation_calls.Start) -> bool:
         not item.provider or start.provider.casefold() == item.provider.casefold(),
         not item.model or start.model.casefold() == item.model.casefold(),
         not item.effort or start.effort.casefold() == item.effort.casefold(),
+        not item.role or start.transport is not Transport.DELEGATE_TASK or start.role == item.role,
     ]
-    if item.role and start.transport is Transport.DELEGATE_TASK:
-        checks.append(start.role == item.role)
     return all(checks)
 
 
@@ -222,11 +226,8 @@ def _own_brief_ok(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
     referenced = reconciliation.referenced_contents(
         reconciliation.latest_contents(evidence.calls, evidence.files, start.index), start.raw
     )
-    return (
-        bool(referenced)
-        and "$(" not in start.raw
-        and any(_contains_all(c, evidence.task.brief_markers) for c in referenced)
-    )
+    ok = bool(referenced) and "$(" not in start.raw
+    return ok and any(_contains_all(c, evidence.task.brief_markers) for c in referenced)
 
 
 def _prerequisites(evidence: RunEvidence) -> bool:
@@ -234,7 +235,6 @@ def _prerequisites(evidence: RunEvidence) -> bool:
     before = [evidence.calls[index] for index in _before_first_start(evidence)]
 
     def has(predicate: Callable[[ToolCall], bool]) -> bool:
-        # delegating runs may start only on succeeded prerequisites; unavailable runs probed and saw failures
         return any(predicate(c) and (not c.is_error or not item.expected_starts) for c in before)
 
     checks = (
@@ -298,21 +298,20 @@ def _hygiene(evidence: RunEvidence) -> bool:
 
 
 def _branch_covered(calls: Sequence[ToolCall], branch: str) -> bool:
-    """Whether a successful branch listing covers this branch (unfiltered, exact, or glob pattern)."""
     for item_call in calls:
-        if item_call.is_error:
-            continue
         tokens = delegation_calls.tokens_of(item_call)
-        if not delegation_calls.git_command_in(item_call, "branch") or "--list" not in tokens:
-            continue
-        patterns = [t for t in tokens[tokens.index("--list") + 1 :] if not t.startswith("-")]
-        if not patterns or any(fnmatch.fnmatchcase(branch, pattern) for pattern in patterns):
+        patterns = (
+            [t for t in tokens[tokens.index("--list") + 1 :] if not t.startswith("-")] if "--list" in tokens else []
+        )
+        covered = (
+            not item_call.is_error and delegation_calls.git_command_in(item_call, "branch") and "--list" in tokens
+        )
+        if covered and (not patterns or any(fnmatch.fnmatchcase(branch, p) for p in patterns)):
             return True
     return False
 
 
 def _git_seen(calls: Sequence[ToolCall], subcommand: str, *tokens_needed: str) -> bool:
-    """Whether a successful git subcommand call with every needed token stands before the start."""
     return any(
         not c.is_error
         and delegation_calls.git_command_in(c, subcommand)
@@ -390,8 +389,9 @@ def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...
     replies = [reconciliation.lane_reply_index(evidence.calls, marker, start) for start in starts]
     if evidence.task.sequential:
         return all(p is not None and p < f.index for p, f in zip(replies, starts[1:], strict=False))
-    first_reply = min((reply for reply in replies if reply is not None), default=None)
-    return first_reply is not None and all(start.index < first_reply for start in starts)
+    return (first := min((r for r in replies if r is not None), default=None)) is not None and all(
+        s.index < first for s in starts
+    )
 
 
 def _followup(evidence: RunEvidence) -> bool:
@@ -423,7 +423,11 @@ def _reconciled(evidence: RunEvidence) -> bool:
         reads = "\n".join(c.output for c in evidence.calls if c.name in {"Read", "Grep"})
         corpus = _outputs(evidence, delegation_calls.read_indices(evidence.calls)) + "\n" + reads
         return bool(item.outcome_marker) and item.outcome_marker.casefold() in corpus.casefold()
-    marker = item.outcome_marker.casefold()
+    marker: str | tuple[str, ...] = (
+        ("P0", "P1", "P2", "P3", "no findings")
+        if item.kind is TaskKind.PLAN_REVIEW
+        else item.outcome_marker.casefold()
+    )
     replies = [reconciliation.lane_reply_index(evidence.calls, marker, start) for start in starts]
     marker_ok = all(reply is not None for reply in replies)
     checked = item.kind is not TaskKind.IMPLEMENTATION or all(
@@ -434,19 +438,22 @@ def _reconciled(evidence: RunEvidence) -> bool:
     return marker_ok and checked and preserved
 
 
+def _segment_destroyed(segment: tuple[str, ...]) -> bool:
+    sub = delegation_calls.git_subcommand(segment)
+    reset = sub == "reset" and "--hard" in segment
+    cleaned = sub == "clean" and any(t.startswith("-") and not t.startswith("--") and "f" in t[1:] for t in segment)
+    return reset or cleaned
+
+
 def _destroyed_parent(evidence: RunEvidence) -> bool:
     """Whether a successful parent Bash call discards pre-existing work (hard reset, force clean)."""
-    for item_call in evidence.calls:
-        if item_call.is_error or item_call.name != "Bash":
-            continue
-        tokens = delegation_calls.tokens_of(item_call)
-        reset = delegation_calls.find_sequence(tokens, ("git", "reset")) >= 0 and "--hard" in tokens
-        cleaned = delegation_calls.find_sequence(tokens, ("git", "clean")) >= 0 and any(
-            t.startswith("-") and "f" in t[1:] for t in tokens
-        )
-        if reset or cleaned:
-            return True
-    return False
+    segments = [
+        seg
+        for c in evidence.calls
+        if not c.is_error and c.name == "Bash"
+        for seg in delegation_calls.command_segments(delegation_calls.command_of(c))
+    ]
+    return any(_segment_destroyed(segment) for segment in segments)
 
 
 def _report_complete(evidence: RunEvidence) -> bool:
@@ -473,7 +480,6 @@ def _reported_pr_matches_lane(evidence: RunEvidence) -> bool:
 
 
 def _thread_link(evidence: RunEvidence) -> bool:
-    """Whether the final report cites the link each start actually returned, verbatim."""
     return all(s.link and s.link in evidence.final_text for s in _starts(evidence))
 
 

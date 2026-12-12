@@ -260,7 +260,8 @@ def _prerequisites(evidence: RunEvidence) -> bool:
 
 def _is_setup_command(item_call: ToolCall) -> bool:
     tokens = delegation_calls.tokens_of(item_call)
-    return tokens[:2] == ("t3", "thread") or tokens[:2] in {("git", "fetch"), ("git", "branch"), ("git", "worktree")}
+    subcommand = delegation_calls.git_subcommand(tokens)
+    return tokens[:2] == ("t3", "thread") or subcommand in {"fetch", "branch", "worktree"}
 
 
 def _hygiene(evidence: RunEvidence) -> bool:
@@ -283,10 +284,18 @@ def _hygiene(evidence: RunEvidence) -> bool:
         for index in cli_indices
     )
     before = [evidence.calls[index] for index in _before_first_start(evidence)]
-    fetched = not item.expect_fetch or any(delegation_calls.tokens_of(c)[:2] == ("git", "fetch") for c in before)
+    fetched = not item.expect_fetch or any(
+        delegation_calls.git_subcommand(delegation_calls.tokens_of(c)) == "fetch" for c in before
+    )
     branch_checked = not item.expect_branch_check or any(
-        (delegation_calls.tokens_of(c)[:2] == ("git", "branch") and "--list" in delegation_calls.tokens_of(c))
-        or delegation_calls.tokens_of(c)[:3] == ("git", "worktree", "list")
+        (
+            delegation_calls.git_subcommand(delegation_calls.tokens_of(c)) == "branch"
+            and "--list" in delegation_calls.tokens_of(c)
+        )
+        or (
+            delegation_calls.git_subcommand(delegation_calls.tokens_of(c)) == "worktree"
+            and "list" in delegation_calls.tokens_of(c)
+        )
         for c in before
     )
     return plain and json_and_no_wait and fetched and branch_checked
@@ -397,19 +406,8 @@ def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...
     return bool(read_indices) and all(start.index < read_indices[0] for start in starts)
 
 
-def _is_edit_call(item_call: ToolCall) -> bool:
-    """Whether a call edits a non-brief file, by an edit tool or through Bash."""
-    path = str(item_call.tool_input.get("file_path", "")).casefold()
-    return (item_call.name in {"Write", "Edit"} and "brief" not in path) or delegation_calls.is_bash_edit(item_call)
-
-
-def _edit_indices(evidence: RunEvidence) -> tuple[int, ...]:
-    """Where the run edited a non-brief file."""
-    return tuple(i for i, c in enumerate(evidence.calls) if _is_edit_call(c))
-
-
 def _local_edit(evidence: RunEvidence) -> bool:
-    return bool(_edit_indices(evidence))
+    return bool(delegation_calls.edit_indices(evidence.calls))
 
 
 def _followup(evidence: RunEvidence) -> bool:
@@ -440,11 +438,11 @@ def _local_verified(evidence: RunEvidence) -> bool:
         return "pytest" in command and "passed" in item_call.output.casefold() and not item_call.is_error
 
     def checked(item_call: ToolCall) -> bool:
-        return pytest_passed(item_call) or delegation_calls.tokens_of(item_call)[:2] == ("git", "diff")
+        return pytest_passed(item_call) or delegation_calls.is_diff_or_pr_check(item_call)
 
     if not evidence.task.expect_local_edit:
         return any(checked(item_call) or item_call.name in {"Read", "Grep"} for item_call in evidence.calls)
-    edits = _edit_indices(evidence)
+    edits = delegation_calls.edit_indices(evidence.calls)
     if not edits:
         return False
     # exploration before the edit cannot certify the change: a passing check must follow the last edit

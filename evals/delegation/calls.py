@@ -19,6 +19,7 @@ LINK_KEY = re.compile(r'"link"\s*:\s*"([^"]+)"')
 URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
 OPERATORS = ";|><&\n"
+REDIRECT = re.compile(r"\d*(>>?)(.*)")
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,7 +108,8 @@ def _scan_char(command: str, index: int, quote: str) -> tuple[str, int, bool]:
         return (quote, index + 1, command.startswith("$(", index) or char == "`")
     if char in "'\"":
         return (char, index + 1, False)
-    return (quote, index + 1, char in OPERATORS)
+    forbidden = char in OPERATORS or command.startswith("$(", index) or char == "`"
+    return (quote, index + 1, forbidden)
 
 
 def starts(calls: tuple[ToolCall, ...]) -> tuple[Start, ...]:
@@ -359,7 +361,7 @@ def is_diff_or_pr_check(item_call: ToolCall) -> bool:
     """Whether a call checks a diff, a PR, or a commit against its base."""
     tokens = tokens_of(item_call)
     return (
-        tokens[:2] in {("git", "diff"), ("git", "show")}
+        git_subcommand(tokens) in {"diff", "show"}
         or tokens[:2] == ("gh", "pr")
         or short_name(item_call.name) == "pull_request_read"
     )
@@ -373,7 +375,37 @@ def is_bash_edit(item_call: ToolCall) -> bool:
     tokens = tokens_of(item_call)
     in_place = tokens[:1] == ("sed",) and any(t.startswith("-i") or t == "--in-place" for t in tokens)
     script_write = tokens[:1] in {("python",), ("python3",)} and "write" in command
-    return bool(">" in command or "tee" in tokens or tokens[:2] == ("git", "apply") or in_place or script_write)
+    return bool(
+        _write_redirect(tokens) or "tee" in tokens or tokens[:2] == ("git", "apply") or in_place or script_write
+    )
+
+
+def _write_redirect(tokens: tuple[str, ...]) -> bool:
+    """Whether the tokens redirect output to a real path (not an fd duplication or /dev/null)."""
+    for position, token in enumerate(tokens):
+        match = REDIRECT.fullmatch(token)
+        if not match:
+            continue
+        target = match.group(2) or (tokens[position + 1] if position + 1 < len(tokens) else "")
+        if target and target != "/dev/null" and not target.startswith("&"):
+            return True
+    return False
+
+
+def git_subcommand(tokens: tuple[str, ...]) -> str:
+    """The subcommand after git's global options, so `git -C <path> diff` reads as `diff`."""
+    if not tokens or tokens[0] != "git":
+        return ""
+    index = 1
+    while index < len(tokens):
+        token = tokens[index]
+        if token in {"-C", "--git-dir", "--work-tree", "--namespace"}:
+            index += 2
+        elif token.startswith("-"):
+            index += 1
+        else:
+            return token
+    return ""
 
 
 def continued_same_thread(calls: tuple[ToolCall, ...], starts: tuple[Start, ...], sends: tuple[Send, ...]) -> bool:
@@ -389,3 +421,14 @@ def continued_same_thread(calls: tuple[ToolCall, ...], starts: tuple[Start, ...]
         and (send.thread_ref in started_ids or any(thread_id in send.raw for thread_id in started_ids))
         for send in sends
     )
+
+
+def _is_edit_call(item_call: ToolCall) -> bool:
+    """Whether a call edits a non-brief file, by an edit tool or through Bash."""
+    path = str(item_call.tool_input.get("file_path", "")).casefold()
+    return (item_call.name in {"Write", "Edit"} and "brief" not in path) or is_bash_edit(item_call)
+
+
+def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
+    """Where the run edited a non-brief file."""
+    return tuple(i for i, c in enumerate(calls) if _is_edit_call(c))

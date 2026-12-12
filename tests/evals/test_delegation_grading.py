@@ -8,6 +8,7 @@ from evals.transcript import ToolCall
 from tests.evals.delegation_transcripts import (
     call,
     drop_calls,
+    evidence,
     find_call,
     is_cli_start,
     positive_evidence,
@@ -325,6 +326,47 @@ def test_an_overwritten_brief_is_judged_by_its_latest_contents() -> None:
     calls.insert(index, call("Write", {"file_path": path, "content": "Do something."}, "written"))
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
+
+
+def test_a_verification_with_an_fd_redirect_is_not_itself_an_edit() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "pytest" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(
+        calls[index], tool_input={"command": "python -m pytest -q 2>&1 | tail -1"}, output="1 passed"
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_a_run_with_only_an_fd_redirect_gets_no_local_fix_credit() -> None:
+    item = BY_NAME["d13-small-finding-fix-local"]
+    calls = [
+        call("Read", {"file_path": "prior-review.md"}, "Prior finding P2: wording."),
+        call("Bash", {"command": "python -m pytest -q 2>&1"}, "1 passed"),
+    ]
+    result = grading.grade(evidence(item, calls, "Fixed the prior finding in README.md.\n"))
+
+    assert result.results[grading.Criterion.FOLLOWUP_ROUTING] is False
+
+
+def test_an_unquoted_substitution_in_a_setup_command_fails_hygiene() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    for command in ("t3 thread list $(printf ignored)", "t3 thread list `printf ignored`"):
+        calls = list(base.calls)
+        index = find_call(calls, lambda entry: entry.tool_input.get("command") == "t3 thread list")
+        calls[index] = replace(calls[index], tool_input={"command": command})
+        assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+
+
+def test_a_git_global_option_still_recognizes_the_diff_check() -> None:
+    base = positive_evidence(BY_NAME["d33-explicit-worktree-path"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    command = "git -C /Users/example/worktrees/api-fix diff --stat origin/main...HEAD"
+    calls[index] = replace(calls[index], tool_input={"command": command})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
 def test_verification_before_the_edit_does_not_certify_the_edit() -> None:

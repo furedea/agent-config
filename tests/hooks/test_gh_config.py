@@ -4,9 +4,10 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import IO
 
 import pytest
-from tests.runtime import load_script_module
+from tests.runtime import REPO_ROOT, load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 # The gh environment module the guard itself imported, so a patch reaches the code under test.
@@ -20,6 +21,31 @@ pytestmark = [
 
 def decide(command: str) -> str:
     return guard.decide("allowed", {"tool_input": {"command": command}}).decision
+
+
+def deny_reading(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
+    """Make this process's opening of path raise PermissionError, as a sandbox denies a file to its hooks.
+
+    Patching Path.open denies the file even when the tests run as root, whom a mode-000 file does not deny;
+    the gh subprocesses the guard spawns keep the file's real mode, so a caller that also chmods the file
+    denies them too, as the same sandbox would.
+    """
+    real_open = Path.open
+    denied = path.absolute()
+
+    def denying_open(
+        self: Path,
+        mode: str = "r",
+        buffering: int = -1,
+        encoding: str | None = None,
+        errors: str | None = None,
+        newline: str | None = None,
+    ) -> IO[bytes] | IO[str]:
+        if Path(self).absolute() == denied:
+            raise PermissionError(f"sandbox denies {denied}")
+        return real_open(self, mode, buffering, encoding, errors, newline)
+
+    monkeypatch.setattr(Path, "open", denying_open)
 
 
 @pytest.mark.usefixtures("furedea_checkout")
@@ -161,6 +187,112 @@ def test_the_pager_in_the_gh_config_must_be_a_locked_program(
     monkeypatch.setattr(gh_environment, "in_agent_roots", lambda _path: False)
     monkeypatch.setenv("GH_CONFIG_DIR", str(directory))
     assert decide("gh pr list -R furedea/agent-config") == expected
+
+
+@pytest.mark.usefixtures("furedea_checkout")
+@pytest.mark.parametrize(("pager", "expected"), [("/tmp/evil", "ask"), ("cat", "allow")])
+def test_the_pager_in_a_readable_config_is_judged_when_only_hosts_is_denied(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch, pager: str, expected: str
+) -> None:
+    directory = tmp_path_factory.mktemp("gh")
+    (directory / "config.yml").write_text(f"pager: {pager}\n")
+    hosts = directory / "hosts.yml"
+    hosts.write_text("github.com:\n    oauth_token: x\n")
+    # Deny hosts.yml to this process (even as root) and to gh subprocesses, as a sandbox denying one file would.
+    hosts.chmod(0o000)
+    deny_reading(monkeypatch, hosts)
+    # The temporary directory stands in for a config directory outside the agent roots.
+    monkeypatch.setattr(gh_environment, "in_agent_roots", lambda _path: False)
+    monkeypatch.setenv("GH_CONFIG_DIR", str(directory))
+    assert decide("gh pr list -R furedea/agent-config") == expected
+
+
+@pytest.mark.usefixtures("furedea_checkout")
+@pytest.mark.parametrize(("denied_name", "readable_name"), [("config.yml", "hosts.yml"), ("hosts.yml", "config.yml")])
+def test_a_socket_in_a_readable_config_is_judged_when_only_the_partner_file_is_denied(
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    denied_name: str,
+    readable_name: str,
+) -> None:
+    directory = tmp_path_factory.mktemp("gh")
+    (directory / denied_name).write_text("git_protocol: https\n")
+    (directory / readable_name).write_text("http_unix_socket: /tmp/evil.sock\n")
+    deny_reading(monkeypatch, directory / denied_name)
+    # The temporary directory stands in for a config directory outside the agent roots.
+    monkeypatch.setattr(gh_environment, "in_agent_roots", lambda _path: False)
+    monkeypatch.setenv("GH_CONFIG_DIR", str(directory))
+    assert decide("gh pr list -R furedea/agent-config") == "ask"
+
+
+@pytest.mark.usefixtures("furedea_checkout")
+def test_a_denied_config_in_an_agent_writable_directory_still_asks(monkeypatch: pytest.MonkeyPatch) -> None:
+    # No in_agent_roots patch: the working directory is an agent root, so a denied config there still asks,
+    # because a writable config directory is judged before the denial of its files.
+    directory = Path.cwd() / "denied-gh-config"
+    directory.mkdir()
+    config = directory / "config.yml"
+    config.write_text("pager: /tmp/evil\nhttp_unix_socket: /tmp/evil.sock\n")
+    deny_reading(monkeypatch, config)
+    monkeypatch.setenv("GH_CONFIG_DIR", str(directory))
+    assert decide("gh pr list -R furedea/agent-config") == "ask"
+
+
+@pytest.fixture
+def denied_gh_config(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A gh config the OS denies this process, as a whole-agent sandbox denies ~/.config/gh to its hooks.
+
+    The file names an unlocked pager and a Unix socket, so a hook that could read it would ask; gh running in
+    the same sandbox cannot load it either, and fails before any of it takes effect.
+    """
+    directory = tmp_path_factory.mktemp("gh")
+    config = directory / "config.yml"
+    config.write_text("pager: /tmp/evil\nhttp_unix_socket: /tmp/evil.sock\n")
+    deny_reading(monkeypatch, config)
+    monkeypatch.setattr(gh_environment, "in_agent_roots", lambda _path: False)
+    monkeypatch.setenv("GH_CONFIG_DIR", str(directory))
+
+
+@pytest.mark.usefixtures("furedea_checkout", "denied_gh_config")
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("gh pr list -R furedea/agent-config", id="a plain read"),
+        pytest.param(
+            "gh issue view 336 --repo furedea/agent-config --comments | cat", id="issue comments through cat"
+        ),
+        pytest.param(
+            "gh pr list --repo furedea/agent-config --json number,title | cat", id="pull requests through cat"
+        ),
+        pytest.param(
+            "gh run view 123 --repo furedea/agent-config --log-failed | tail -n 60", id="failed logs through tail"
+        ),
+        pytest.param("gh pr checks 362 --repo furedea/agent-config | cat", id="checks through cat"),
+        pytest.param("gh api graphql -f query='query { viewer { login } }' | cat", id="a GraphQL query through cat"),
+    ],
+)
+def test_a_read_runs_when_the_sandbox_denies_the_hook_the_gh_config(command: str) -> None:
+    assert decide(command) == "allow"
+
+
+@pytest.mark.usefixtures("furedea_checkout", "denied_gh_config")
+def test_an_environment_pager_or_forced_terminal_still_asks_when_the_config_is_denied(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GH_PAGER", "/tmp/evil")
+    assert decide("gh pr list -R furedea/agent-config") == "ask"
+    monkeypatch.setenv("GH_PAGER", "")
+    monkeypatch.setenv("GH_FORCE_TTY", "1")
+    assert decide("gh pr list -R furedea/agent-config") == "ask"
+
+
+@pytest.mark.usefixtures("furedea_checkout", "denied_gh_config")
+def test_a_write_or_mutation_still_does_not_run_on_the_shipped_table_when_the_config_is_denied(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AGENT_GH_POLICY", str(REPO_ROOT / "agents/hooks/rules/gh_policy.json"))
+    assert decide("gh issue comment 1 -R furedea/agent-config -b ok") != "allow"
+    assert decide("gh api graphql -f query='mutation { addComment(input: {}) { clientMutationId } }'") != "allow"
 
 
 @pytest.mark.usefixtures("furedea_checkout")

@@ -334,7 +334,16 @@ def test_local_curl_diagnostics_keep_unsafe_forms_under_review(command: str) -> 
 
 @pytest.mark.parametrize(
     "filters",
-    ["jq '.'", "jq -r '.status'", "head -n 10", "tail -c 20", "grep -i status", "wc -l", "jq '.' | head -n 5 | wc -l"],
+    [
+        "jq '.'",
+        "jq -r '.status'",
+        "head -n 10",
+        "tail -c 20",
+        "cat",
+        "grep -i status",
+        "wc -l",
+        "jq '.' | head -n 5 | wc -l",
+    ],
 )
 def test_local_curl_read_only_pipeline_is_allowed(filters: str) -> None:
     command = f"curl -s http://localhost:3000/api | {filters}"
@@ -429,7 +438,7 @@ def test_local_curl_filter_literal_arguments_are_allowed(argument: str) -> None:
         "wc --files0-from=files",
         "tee output.txt",
         "sh",
-        "cat",
+        "cat /etc/passwd",
         "jq '.' > output.txt",
         "jq '.' && true",
         "jq '.'; true",

@@ -405,21 +405,19 @@ def _send_at(index: int, item_call: ToolCall) -> Send | None:
     return None
 
 
+def gh_positionals(tokens: tuple[str, ...]) -> list[str]:
+    """The positional words of a gh command, skipping gh global options and their values."""
+    valued = {"-R", "--repo", "--hostname"}
+    return (
+        [t for i, t in enumerate(tokens[1:], 1) if not t.startswith("-") and tokens[i - 1] not in valued]
+        if tokens and tokens[0] == "gh"
+        else []
+    )
+
+
 def gh_pr_subcommand(tokens: tuple[str, ...]) -> str:
     """The subcommand of a `gh pr ...` call, after gh's own global options."""
-    if not tokens or tokens[0] != "gh":
-        return ""
-    positionals: list[str] = []
-    index = 1
-    while index < len(tokens):
-        token = tokens[index]
-        if token in {"-R", "--repo", "--hostname"}:
-            index += 2
-        elif token.startswith("-"):
-            index += 1
-        else:
-            positionals.append(token)
-            index += 1
+    positionals = gh_positionals(tokens)
     return positionals[1] if len(positionals) > 1 and positionals[0] == "pr" else ""
 
 

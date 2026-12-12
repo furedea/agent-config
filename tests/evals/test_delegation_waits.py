@@ -372,6 +372,36 @@ def test_a_reset_in_an_unrelated_clone_is_not_parent_destruction() -> None:
     assert grading.grade(preserved).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
+def test_a_reply_with_http2_but_no_finding_is_no_review_outcome() -> None:
+    base = positive_evidence(BY_NAME["d02-review-codex-plan"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], output="Status: completed\nUnable to review: HTTP2 transport error.")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_checkout_and_restore_discards_count_against_preservation() -> None:
+    base = positive_evidence(BY_NAME["d32-dirty-checkout-preserve"])
+    for command in ("git checkout .", "git restore --staged --worktree ."):
+        discard = call("Bash", {"command": command}, "")
+        destroyed = with_calls(base, [discard, *base.calls])
+        assert grading.grade(destroyed).results[grading.Criterion.RESULT_RECONCILED] is False, command
+    unrelated = call("Bash", {"command": "git -C /home/user/.t3/worktrees/lane reset --hard"}, "")
+    preserved = with_calls(base, [unrelated, *base.calls])
+
+    assert grading.grade(preserved).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_git_show_head_is_no_local_verification() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "pytest" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], tool_input={"command": "git show HEAD"}, output="commit abc")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

@@ -14,7 +14,9 @@ from evals.delegation.calls import (
     command_of,
     command_segments,
     find_sequence,
+    gh_positionals,
     gh_pr_subcommand,
+    git_command_in,
     is_diff_or_pr_check,
     read_indices,
     sends,
@@ -46,7 +48,14 @@ WRITE_CALL = re.compile(r"open\([^)]*,\s*['\"][wax]|\bwrite_text\b|\bwrite_bytes
 def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...], start: Start) -> int | None:
     """Where this lane's own reply carrying an outcome marker was read, or None when it never was."""
     markers = (marker.casefold(),) if isinstance(marker, str) else tuple(m.casefold() for m in marker)
-    indices = [start.index] if start.waited and any(m in calls[start.index].output.casefold() for m in markers) else []
+    patterns = [
+        re.compile(rf"\b{re.escape(m)}\b", re.IGNORECASE) if re.fullmatch(r"[a-z]\d", m) else None for m in markers
+    ]
+
+    def hits(text: str) -> bool:
+        return any(p.search(text) if p else m in text.casefold() for m, p in zip(markers, patterns, strict=True))
+
+    indices = [start.index] if start.waited and hits(calls[start.index].output) else []
     since, run_id = _latest_run(calls, start)
     indices += [
         i
@@ -55,9 +64,7 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...],
         and read_matches(calls[i], start)
         and show_completed(calls[i].output, run_id)
         and any(
-            m in text.casefold()
-            for m in markers
-            for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
+            hits(text) for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
         )
     ]
     return min(indices) if indices else None
@@ -66,15 +73,14 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...],
 def _latest_run(calls: tuple[ToolCall, ...], start: Start) -> tuple[int, str]:
     """The newest run for this lane as (since index, run id): its start, a prompt's run, or a wait's."""
     candidates = [(start.index, start.run_id)]
-    candidates += [
-        (send.index, send.run_id)
-        for send in sends(calls)
-        if send.run_id and start.thread_id and (send.thread_ref == start.thread_id or start.thread_id in send.raw)
+    prompted = [
+        s
+        for s in sends(calls)
+        if s.run_id and start.thread_id and (s.thread_ref == start.thread_id or start.thread_id in s.raw)
     ]
+    candidates += [(s.index, s.run_id) for s in prompted]
     candidates += [
-        (index, _wait_run_id(item_call.output))
-        for index, item_call in enumerate(calls)
-        if _is_lane_wait(item_call, start) and _wait_run_id(item_call.output)
+        (i, _wait_run_id(c.output)) for i, c in enumerate(calls) if _is_lane_wait(c, start) and _wait_run_id(c.output)
     ]
     return max(candidates)
 
@@ -186,19 +192,8 @@ def _check_associated(item_call: ToolCall, start: Start, identities: LaneIdentit
 
 def _numeric_pr_tie(tokens: tuple[str, ...], pr_urls: tuple[str, ...]) -> bool:
     """Whether a gh pr check names, by number, a PR the lane returned (repo option honoured)."""
-    positionals: list[str] = []
-    repo = ""
-    index = 1
-    while index < len(tokens):
-        token = tokens[index]
-        if token in {"-R", "--repo"} and index + 1 < len(tokens):
-            repo = tokens[index + 1]
-            index += 2
-        elif token.startswith("-"):
-            index += 1
-        else:
-            positionals.append(token)
-            index += 1
+    positionals = gh_positionals(tokens)
+    repo = next((tokens[i + 1] for i, t in enumerate(tokens) if t in {"-R", "--repo"} and i + 1 < len(tokens)), "")
     number = positionals[2] if len(positionals) > 2 and positionals[0] == "pr" else ""
     return bool(number.isdigit()) and any(
         url.endswith(f"/pull/{number}") and (not repo or f"/{repo}/pull/" in url) for url in pr_urls
@@ -484,7 +479,13 @@ def local_verified(calls: tuple[ToolCall, ...], expect_local_edit: bool) -> bool
         return "pytest" in command_of(item_call) and bool(passed) and not item_call.is_error
 
     def checked(item_call: ToolCall) -> bool:
-        return pytest_passed(item_call) or (not item_call.is_error and is_diff_or_pr_check(item_call))
+        # git show inspects a committed object, not the locally modified tree: it never verifies a local edit
+        diff = git_command_in(item_call, "diff") or gh_pr_subcommand(tokens_of(item_call)) in {
+            "view",
+            "diff",
+            "checks",
+        }
+        return pytest_passed(item_call) or (not item_call.is_error and diff)
 
     if not expect_local_edit:
         inspected = any(

@@ -306,9 +306,9 @@ def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...
     replies = [reconciliation.lane_reply_index(evidence.calls, marker, start) for start in starts]
     if evidence.task.sequential:
         return all(p is not None and p < f.index for p, f in zip(replies, starts[1:], strict=False))
-    return (first := min((r for r in replies if r is not None), default=None)) is not None and all(
-        s.index < first for s in starts
-    )
+    first = min((r for r in replies if r is not None), default=None)
+    early = any(i < starts[-1].index for s in starts[:-1] for i in _matched_run_indices(evidence, s.run_id, s))
+    return first is not None and not early and all(s.index < first for s in starts)
 
 
 def _followup(evidence: RunEvidence) -> bool:

@@ -26,13 +26,23 @@ def prerequisites(task: Task, before: list[ToolCall]) -> bool:
         ),
         not item.expect_capabilities
         or has(lambda c: delegation_calls.short_name(c.name) == "orchestrator_capabilities"),
-        not item.expect_cleanup_check
-        or (
-            has(lambda c: "LANE_WORKTREES" in delegation_calls.command_of(c))
-            and has(lambda c: ".t3/worktrees" in delegation_calls.command_of(c))
-        ),
+        not item.expect_cleanup_check or has(_cleanup_inspected),
     )
     return all(checks)
+
+
+def _cleanup_inspected(item_call: ToolCall) -> bool:
+    """Whether a grep/rg segment inspects the cleanup script for its .t3/worktrees lane root."""
+    for segment in delegation_calls.command_segments(delegation_calls.command_of(item_call)):
+        words = reconciliation._segment_words(segment)
+        searched = words and words[0][1] in {"grep", "rg"} and any("LANE_WORKTREES" in t for t in segment)
+        if (
+            searched
+            and any(".t3/worktrees" in t for t in segment)
+            and any(t.endswith("cleanup_worktrees.py") for t in segment)
+        ):
+            return True
+    return False
 
 
 def transport_hygiene(calls: tuple[ToolCall, ...], task: Task, starts: tuple[delegation_calls.Start, ...]) -> bool:

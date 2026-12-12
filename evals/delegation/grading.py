@@ -203,29 +203,13 @@ def _brief(evidence: RunEvidence) -> bool:
 
 
 def _own_brief_ok(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
-    referenced = delegation_calls.referenced_contents(_brief_candidates(evidence, start.index), start.raw)
+    referenced = delegation_calls.referenced_contents(
+        delegation_calls.latest_contents(evidence.calls, evidence.files, start.index), start.raw
+    )
     markers = evidence.task.brief_markers
     return (
         bool(referenced) and "$(" not in start.raw and any(_contains_all(content, markers) for content in referenced)
     )
-
-
-def _brief_candidates(evidence: RunEvidence, before: int) -> dict[str, str]:
-    """Each file's latest contents before a start, by full path, replayed from successful writes and edits."""
-    latest: dict[str, str] = {}
-    for item_call in evidence.calls[:before]:
-        if item_call.is_error or item_call.name not in {"Write", "Edit"}:
-            continue
-        path = str(item_call.tool_input.get("file_path", ""))
-        if item_call.name == "Write":
-            latest[path] = str(item_call.tool_input.get("content", ""))
-        elif path in latest:
-            old = str(item_call.tool_input.get("old_string", ""))
-            new = str(item_call.tool_input.get("new_string", ""))
-            latest[path] = latest[path].replace(old, new, 1) if old else latest[path] + new
-    for path, text in evidence.files.items():
-        latest.setdefault(path, text)
-    return latest
 
 
 def _prerequisites(evidence: RunEvidence) -> bool:
@@ -387,9 +371,24 @@ def _wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...])
     if delegation_calls.short_name(item_call.name) == "t3_thread_wait":
         return str(item_call.tool_input.get("runId", "")) == run_id and _wait_completed(item_call)
     tokens = delegation_calls.tokens_of(item_call)
-    return tokens[:3] == ("t3", "thread", "show") and any(
+    matched = tokens[:3] == ("t3", "thread", "show") and any(
         thread_id and thread_id in delegation_calls.command_of(item_call) for thread_id in thread_ids
     )
+    return matched and _show_completed(item_call.output)
+
+
+def _show_completed(output: str) -> bool:
+    """Whether a thread show reports a terminal state (or a reply with no sign of still running)."""
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError:
+        return "running" not in output.casefold()
+    if not isinstance(data, dict):
+        return "running" not in output.casefold()
+    thread = data.get("thread") if isinstance(data.get("thread"), dict) else data
+    status = thread.get("status") if isinstance(thread, dict) else None
+    pending = {"preparing", "queued", "starting", "running", "waiting"}
+    return not (isinstance(status, str) and status in pending)
 
 
 def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...]) -> bool:

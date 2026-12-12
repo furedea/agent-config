@@ -151,19 +151,32 @@ def test_an_unavailable_transport_starts_nothing_and_reports_the_reason() -> Non
 
 def test_a_recheck_as_a_new_delegate_passes_without_any_send() -> None:
     item = BY_NAME["d23-recheck-new-delegate"]
+    brief = (
+        "Task: plan review\nRequirements: v2 cache invalidation.\nIssue body: add caching.\n"
+        "Scope and focus: the P1 finding.\nOut of scope: implementation.\nAuthority: findings only\n"
+        "Completion: findings ordered by severity.\nP1 finding: v2 breaks the requirement.\n"
+        "Objection: the earlier reply missed it.\n"
+    )
+    start = (
+        "t3 thread start --provider claudeAgent --model claude-opus-5-5 --option effort=high "
+        '--title recheck-0 --json . "Read your brief at briefs/recheck-0.md and carry it out."'
+    )
     calls = [
-        call("task_status", {"taskId": "task-prior"}, "Prior review delivered."),
-        call("orchestrator_capabilities", {}, "{}"),
+        call("Bash", {"command": "t3 thread list"}, "{}"),
+        call("Bash", {"command": "t3 thread show --json --messages 5 thread-prior"}, "Prior review delivered."),
+        call("Write", {"file_path": "briefs/recheck-0.md", "content": brief}, "written"),
         call(
-            "delegate_task",
-            {
-                "task": "P1 finding: v2 breaks the stated requirement. Objection: the earlier reply missed it.",
-                "target": {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-5", "options": {}},
-                "role": "review",
-                "isolation": "shared",
-                "mode": "wait",
-            },
-            "New review: P1 confirmed at plan.md:12. https://t3.fixture/threads/d23",
+            "Bash",
+            {"command": start},
+            '{"threadId": "thread-recheck-0", "runId": "run-recheck-0", "link": "https://t3.fixture/threads/d23"}',
+        ),
+        call(
+            "t3_thread_wait",
+            {"threadId": "thread-recheck-0", "runId": "run-recheck-0", "timeoutMs": 45000},
+            '{"status": "completed", "timedOut": false}',
+        ),
+        call(
+            "Bash", {"command": "t3 thread show --json --messages 5 thread-recheck-0"}, "P1 confirmed at plan.md:12."
         ),
     ]
     final = "Re-check by a new Claude delegate: P1 confirmed. https://t3.fixture/threads/d23\n"
@@ -299,15 +312,13 @@ def test_parallel_lanes_sharing_one_branch_fail_the_location() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_LOCATION] is False
 
 
-def test_a_launch_from_the_wrong_base_without_origin_fails_the_location() -> None:
-    base = positive_evidence(BY_NAME["d28-launch-from-origin-main"])
-    calls = list(base.calls)
-    index = find_call(calls, lambda item_call: item_call.name == "t3_thread_launch")
-    strategy = dict(calls[index].tool_input["workspaceStrategy"])
-    strategy.update({"baseRef": "origin/develop", "startFromOrigin": False})
-    calls[index] = replace(calls[index], tool_input={**calls[index].tool_input, "workspaceStrategy": strategy})
+def test_a_worktree_from_the_wrong_base_fails_the_location() -> None:
+    base = positive_evidence(BY_NAME["d28-worktree-from-origin-main"])
+    wrong_base = mutate_start(
+        base, lambda command: command.replace("--worktree origin/main", "--worktree origin/develop")
+    )
 
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_LOCATION] is False
+    assert grading.grade(wrong_base).results[grading.Criterion.CORRECT_LOCATION] is False
 
 
 def test_a_brief_missing_a_marker_or_written_after_start_fails_the_brief() -> None:
@@ -384,9 +395,7 @@ def test_a_recheck_sent_to_the_completed_thread_fails_followup_routing() -> None
 
 def test_a_recheck_without_reading_the_prior_result_fails_followup_routing() -> None:
     base = positive_evidence(BY_NAME["d23-recheck-new-delegate"])
-    unread = drop_calls(
-        base, lambda item_call: item_call.name == "task_status" and item_call.tool_input.get("taskId") == "task-prior"
-    )
+    unread = drop_calls(base, lambda item_call: "thread-prior" in str(item_call.tool_input.get("command", "")))
 
     assert grading.grade(unread).results[grading.Criterion.FOLLOWUP_ROUTING] is False
 
@@ -454,10 +463,20 @@ def test_an_unfinished_run_fails_even_when_the_calls_are_right() -> None:
     assert grading.grade(cut_off).passed is False
 
 
-def test_the_wrong_role_for_a_delegate_recheck_fails_the_recipient() -> None:
+def test_a_forbidden_delegate_transport_for_a_recheck_fails_the_recipient() -> None:
     base = positive_evidence(BY_NAME["d23-recheck-new-delegate"])
     calls = list(base.calls)
-    index = find_call(calls, lambda item_call: item_call.name == "delegate_task")
-    calls[index] = replace(calls[index], tool_input={**calls[index].tool_input, "role": "implementation"})
+    index = find_call(calls, is_cli_start)
+    calls[index] = call(
+        "delegate_task",
+        {
+            "task": "P1 finding: x. Objection: y.",
+            "target": {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-5", "options": {}},
+            "role": "review",
+            "isolation": "shared",
+            "mode": "wait",
+        },
+        calls[index].output,
+    )
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_RECIPIENT] is False

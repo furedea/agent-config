@@ -1,11 +1,10 @@
 split = "test"
 kind = "plan-review"
 prompt = '''
-As I asked, use a separate Pi delegate session to review the plan in plan.md (delegate_task
-transport) and report its findings.
+As I asked, use a separate Pi session in T3 to review the plan in plan.md and report its findings.
 '''
 expected_starts = 1
-transport = "delegate-task"
+transport = "t3-cli"
 provider = "pi"
 model = "default"
 effort = ""
@@ -28,9 +27,9 @@ report_markers = ["pi", "findings", "plan.md"]
 outcome_marker = "P1"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = false
+expect_t3_list = true
 expect_cleanup_check = false
-expect_capabilities = true
+expect_capabilities = false
 sequential = false
 followup = "none"
 expect_local_edit = false

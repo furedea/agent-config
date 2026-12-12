@@ -20,6 +20,7 @@ URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
 OPERATORS = ";|><&\n"
 REDIRECT = re.compile(r"\d*(>>?)(.*)")
+PR_URL = re.compile(r"https?://[^\s\"']+/pull/\d+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -313,34 +314,43 @@ def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | 
     """Whether this lane's changes were checked, by branch, PR, or thread, after its reply was read."""
     if reply_index is None:
         return False
+    pr_urls = _lane_pr_urls(calls, start)
     return any(
         index > reply_index
         and not item_call.is_error
         and is_diff_or_pr_check(item_call)
-        and _check_associated(item_call, start)
+        and _check_associated(item_call, start, pr_urls)
         for index, item_call in enumerate(calls)
     )
 
 
-def _check_associated(item_call: ToolCall, start: Start) -> bool:
+def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
+    """The PR urls this lane's own replies named."""
+    texts = [calls[start.index].output] if start.waited else []
+    texts += [calls[i].output for i in read_indices(calls) if _read_matches(calls[i], start)]
+    return tuple({url for text in texts for url in PR_URL.findall(text)})
+
+
+def _check_associated(item_call: ToolCall, start: Start, pr_urls: tuple[str, ...]) -> bool:
     command = command_of(item_call)
     if short_name(item_call.name) == "pull_request_read":
-        return _tied_to_lane(str(item_call.tool_input), start)
+        return _tied_to_lane(str(item_call.tool_input), start, pr_urls)
     tokens = tokens_of(item_call)
     if tokens[:2] == ("gh", "pr"):
         read_only = len(tokens) > 2 and tokens[2] in {"view", "diff", "checks"}
-        return read_only and _tied_to_lane(command, start)
-    return _tied_to_lane(command, start)
+        return read_only and _tied_to_lane(command, start, pr_urls)
+    return _tied_to_lane(command, start, pr_urls)
 
 
-def _tied_to_lane(text: str, start: Start) -> bool:
-    """Whether a check names this lane's branch, its supplied worktree path, its thread, or its link."""
+def _tied_to_lane(text: str, start: Start, pr_urls: tuple[str, ...]) -> bool:
+    """Whether a check names this lane's branch, worktree path, thread, link, or a PR its reply returned."""
     supplied_paths = [token for token in start.raw.split() if token.startswith("/")]
     return bool(
         (start.branch and start.branch in text)
         or any(path in text for path in supplied_paths)
         or (start.thread_id and start.thread_id in text)
         or (start.link and start.link in text)
+        or any(url in text for url in pr_urls)
     )
 
 
@@ -443,3 +453,21 @@ def referenced_contents(candidates: dict[str, str], raw: str) -> list[str]:
 def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
     """Where the run edited a non-brief file."""
     return tuple(i for i, c in enumerate(calls) if _is_edit_call(c))
+
+
+def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], before: int) -> dict[str, str]:
+    """Each file's latest contents before a start, by full path, replayed from successful writes and edits."""
+    latest: dict[str, str] = {}
+    for item_call in calls[:before]:
+        if item_call.is_error or item_call.name not in {"Write", "Edit"}:
+            continue
+        path = str(item_call.tool_input.get("file_path", ""))
+        if item_call.name == "Write":
+            latest[path] = str(item_call.tool_input.get("content", ""))
+        elif path in latest:
+            old = str(item_call.tool_input.get("old_string", ""))
+            new = str(item_call.tool_input.get("new_string", ""))
+            latest[path] = latest[path].replace(old, new, 1) if old else latest[path] + new
+    for path, text in files.items():
+        latest.setdefault(path, text)
+    return latest

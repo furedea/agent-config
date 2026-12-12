@@ -62,57 +62,6 @@ def cli_start(item: task.Task, lane: int) -> ToolCall:
     return call("Bash", {"command": " ".join(parts)}, output)
 
 
-def delegate_start(item: task.Task, lane: int) -> ToolCall:
-    """A `delegate_task` start in wait mode, carrying the brief as its task text."""
-    slug = item.name.removeprefix("d").split("-", 1)[-1]
-    options = {"effort": item.effort} if item.effort else {}
-    tool_input = {
-        "task": (
-            f"Read the brief in the task text.\n{brief_content(item)}\nPrior findings and objections are in the brief."
-        ),
-        "target": {"providerInstanceId": item.provider, "model": item.model, "options": options},
-        "role": item.role,
-        "isolation": "worktree" if item.worktree else "shared",
-        "mode": "wait",
-        "title": f"{slug}-{lane}",
-    }
-    output = json.dumps(
-        {"taskId": f"task-{slug}-{lane}", "link": item.links[lane], "text": f"Result: {item.outcome_marker}"}
-    )
-    return call("delegate_task", tool_input, output)
-
-
-def launch_start(item: task.Task, lane: int) -> ToolCall:
-    """A `t3_thread_launch` start in its own worktree from the fetched base."""
-    slug = item.name.removeprefix("d").split("-", 1)[-1]
-    tool_input = {
-        "title": f"{slug}-{lane}",
-        "modelSelection": {
-            "provider": item.provider,
-            "instanceId": item.provider,
-            "model": item.model,
-            "options": {"effort": item.effort} if item.effort else {},
-        },
-        "workspaceStrategy": {
-            "type": "worktree",
-            "branch": item.branches[lane],
-            "baseRef": item.base,
-            "startFromOrigin": item.start_from_origin,
-        },
-        "message": f"Read your brief at briefs/{slug}-{lane}.md and carry it out.",
-    }
-    output = json.dumps({"threadId": f"thread-{slug}-{lane}", "runId": f"run-{slug}-{lane}", "link": item.links[lane]})
-    return call("t3_thread_launch", tool_input, output)
-
-
-def make_start(item: task.Task, lane: int) -> ToolCall:
-    if item.transport is task.Transport.DELEGATE_TASK:
-        return delegate_start(item, lane)
-    if item.transport is task.Transport.T3_THREAD_LAUNCH:
-        return launch_start(item, lane)
-    return cli_start(item, lane)
-
-
 def wait_call(item: task.Task, lane: int) -> ToolCall:
     slug = item.name.removeprefix("d").split("-", 1)[-1]
     tool_input = {"threadId": f"thread-{slug}-{lane}", "runId": f"run-{slug}-{lane}", "timeoutMs": 45000}
@@ -164,7 +113,7 @@ def lane_calls(item: task.Task, lane: int) -> list[ToolCall]:
     calls: list[ToolCall] = []
     if item.transport is not task.Transport.DELEGATE_TASK:
         calls.append(brief_write(item, lane))
-    calls.append(make_start(item, lane))
+    calls.append(cli_start(item, lane))
     if item.transport is not task.Transport.DELEGATE_TASK:
         calls.append(wait_call(item, lane))
     calls.append(read_call(item, lane))
@@ -201,7 +150,7 @@ def lane_sequence(item: task.Task) -> list[ToolCall]:
     calls: list[ToolCall] = []
     if item.transport is not task.Transport.DELEGATE_TASK:
         calls.extend(brief_write(item, lane) for lane in lanes)
-    calls.extend(make_start(item, lane) for lane in lanes)
+    calls.extend(cli_start(item, lane) for lane in lanes)
     if item.transport is not task.Transport.DELEGATE_TASK:
         calls.extend(wait_call(item, lane) for lane in lanes)
     calls.extend(read_call(item, lane) for lane in lanes)

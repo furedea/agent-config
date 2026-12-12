@@ -46,12 +46,53 @@ def test_a_second_lane_started_without_reading_its_own_brief_fails_the_brief() -
         assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
 
 
-def test_a_delegate_lane_missing_brief_markers_is_not_covered_by_another_lane() -> None:
+def test_a_second_lane_without_its_own_brief_reference_fails_the_brief() -> None:
     base = positive_evidence(BY_NAME["d23-recheck-new-delegate"])
-    incomplete = call("delegate_task", {"task": "P1 finding: only this marker", "mode": "wait"}, "P1")
+    incomplete = call(
+        "Bash",
+        {
+            "command": (
+                "t3 thread start --provider claudeAgent --model claude-opus-5-5 --option effort=high --json . "
+                '"Do something."'
+            )
+        },
+        '{"threadId": "thread-extra-0", "runId": "run-extra-0", "link": "https://t3.fixture/threads/extra"}',
+    )
     calls = [*base.calls, incomplete]
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
+
+
+def test_a_poll_that_still_reports_running_does_not_settle_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = drop_calls(base, lambda entry: entry.name == "t3_thread_wait")
+    calls = with_calls(
+        calls,
+        [
+            replace(entry, output='{"thread": {"status": "running"}, "messages": []}')
+            if "t3 thread show" in str(entry.tool_input.get("command", ""))
+            else entry
+            for entry in calls.calls
+        ],
+    )
+
+    assert grading.grade(calls).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_a_pr_url_from_the_lane_reply_ties_the_pr_check_to_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[show_index] = replace(
+        calls[show_index], output=calls[show_index].output + " PR https://github.com/furedea/agent-config/pull/42"
+    )
+    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[diff_index] = replace(
+        calls[diff_index],
+        tool_input={"command": "gh pr diff https://github.com/furedea/agent-config/pull/42"},
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
 def test_waiting_for_an_unrelated_run_fails_the_wait() -> None:

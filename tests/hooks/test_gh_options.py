@@ -24,9 +24,14 @@ ScanCase = tuple[tuple[str, ...], tuple[tuple[str, str], ...], tuple[str, ...], 
 
 @st.composite
 def values(draw: st.DrawFn) -> str:
-    """A value word whose first character is never `=` or `-`, so an attached short spelling keeps it whole."""
+    """A value word whose first character is never `=` or `-`, so an attached short spelling keeps it whole.
+
+    The tail is a list of sampled characters rather than `st.text`: materialising a text strategy builds
+    Hypothesis's full Unicode charmap on first draw when no cache exists yet, which alone can blow the
+    pure-test CPU budget on a fresh CI checkout. The set of tails drawn is the same either way.
+    """
     head = draw(st.sampled_from("abcxyz019._"))
-    tail = draw(st.text(alphabet="abcxyz019._=", max_size=7))
+    tail = draw(st.lists(st.sampled_from("abcxyz019._="), max_size=7).map("".join))
     return head + tail
 
 

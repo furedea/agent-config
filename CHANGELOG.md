@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.12.0](https://github.com/furedea/agent-config/compare/v0.11.1...v0.12.0) (2026-12-12)
+
+
+### Features
+
+* **claude:** disable bypassPermissions so T3 full-access stays in auto ([#358](https://github.com/furedea/agent-config/issues/358)) ([ed3fe16](https://github.com/furedea/agent-config/commit/ed3fe1661ee0f3b4e9627f0d66fbd8fdecd95098))
+* **hooks:** record per-phase Stop durations ([#361](https://github.com/furedea/agent-config/issues/361)) ([63a652d](https://github.com/furedea/agent-config/commit/63a652d479e05eac957f9704996f6cc296f66f4e))
+
+
+### Bug Fixes
+
+* **hooks:** let gh reads run when the sandbox denies its config ([#365](https://github.com/furedea/agent-config/issues/365)) ([4edbbd4](https://github.com/furedea/agent-config/commit/4edbbd4ca03c2ffa40f61d4ccabc1debc7c5a9ea))
+* **hooks:** resume antigravity sessions without SessionStart ([#357](https://github.com/furedea/agent-config/issues/357)) ([9a808b1](https://github.com/furedea/agent-config/commit/9a808b11081c73359317347fb7569457ec577b8c))
+* **hooks:** stop asking for documented cleanup calls and resolved rm paths ([#363](https://github.com/furedea/agent-config/issues/363)) ([3472833](https://github.com/furedea/agent-config/commit/34728334d209ab4d6f7411e43bc33c841c381b51))
+* **hooks:** stop asking for literal t3 thread forms ([#364](https://github.com/furedea/agent-config/issues/364)) ([e0b6d35](https://github.com/furedea/agent-config/commit/e0b6d35b0c294db4701f369a98081bcd1f9bd71e))
+
+
+### Performance Improvements
+
+* **lint:** shorten the python command-query-naming prompt ([#362](https://github.com/furedea/agent-config/issues/362)) ([4ff3b4d](https://github.com/furedea/agent-config/commit/4ff3b4d9325b75058f167c96ad18ccefb968f8fa)), closes [#336](https://github.com/furedea/agent-config/issues/336)
+
 ## [0.11.1](https://github.com/furedea/agent-config/compare/v0.11.0...v0.11.1) (2026-12-11)
 
 

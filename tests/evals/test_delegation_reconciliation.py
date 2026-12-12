@@ -12,14 +12,6 @@ TASKS = task.load_tasks(REPO_ROOT / "evals/delegation/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 
 
-def test_a_diff_before_the_lane_reply_does_not_reconcile_it() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = [entry for entry in base.calls if "git diff" not in str(entry.tool_input.get("command", ""))]
-    calls.insert(0, call("Bash", {"command": "git diff --stat origin/main...feat/export-csv"}, "parent diff"))
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
-
-
 def test_a_diff_for_another_lanes_branch_does_not_reconcile_this_lane() -> None:
     base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
     calls = list(base.calls)
@@ -35,15 +27,6 @@ def test_a_pr_check_without_a_lane_tie_does_not_reconcile_the_lane() -> None:
     calls = list(base.calls)
     diffs = [i for i, entry in enumerate(calls) if "git diff" in str(entry.tool_input.get("command", ""))]
     calls[diffs[1]] = replace(calls[diffs[1]], tool_input={"command": "gh pr view 42"})
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
-
-
-def test_a_failed_diff_check_does_not_reconcile_the_lane() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = list(base.calls)
-    index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
-    calls[index] = replace(calls[index], output="fatal: ambiguous argument 'origin/main'", is_error=True)
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
@@ -460,6 +443,19 @@ def test_a_branch_check_must_cover_each_lane_and_the_worktrees() -> None:
 
     assert grading.grade(with_calls(base, wrong_pattern)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
     assert grading.grade(with_calls(base, no_worktree)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+
+
+def test_a_shared_project_path_does_not_verify_every_lane() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    calls = list(base.calls)
+    for i, entry in enumerate(calls):
+        if "t3 thread start" in str(entry.tool_input.get("command", "")):
+            command = str(entry.tool_input["command"]).replace(" --json . ", " --json /workspace/agent-config ")
+            calls[i] = replace(entry, tool_input={"command": command})
+        if "git diff" in str(entry.tool_input.get("command", "")):
+            calls[i] = replace(entry, tool_input={"command": "git -C /workspace/agent-config diff origin/main...HEAD"})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:

@@ -34,6 +34,7 @@ class LaneIdentities:
 
     pr_urls: tuple[str, ...]
     reply_paths: tuple[str, ...]
+    checkout: str = ""
 
 
 ABS_PATH = re.compile(r"/[^\s\"']+")
@@ -132,8 +133,15 @@ def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | 
 
 
 def _lane_identities(calls: tuple[ToolCall, ...], start: Start) -> LaneIdentities:
-    """The PR urls and reply-reported paths tied to this lane's latest run."""
-    return LaneIdentities(_lane_pr_urls(calls, start), _lane_reply_paths(calls, start))
+    """The PR urls and reply-reported paths tied to this lane's latest run.
+
+    The checkout argument ties only when unique to this lane: a project path shared by parallel
+    lanes starting in one checkout cannot verify each of them.
+    """
+    checkout = checkout_argument(start.raw)
+    shared = sum(checkout_argument(s.raw) == checkout for s in find_starts(calls)) > 1
+    unique = checkout if checkout not in ("", ".") and not shared else ""
+    return LaneIdentities(_lane_pr_urls(calls, start), _lane_reply_paths(calls, start), unique)
 
 
 def _lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
@@ -195,7 +203,7 @@ def _numeric_pr_tie(tokens: tuple[str, ...], pr_urls: tuple[str, ...]) -> bool:
 
 def _tied_to_lane(text: str, start: Start, identities: LaneIdentities) -> bool:
     """Whether a check names this lane's branch, checkout, reported worktree, thread, link, or returned PR."""
-    supplied_paths = [checkout_argument(start.raw)] if checkout_argument(start.raw) != "." else []
+    supplied_paths = [identities.checkout] if identities.checkout else []
     return bool(
         _contains_token(text, start.branch)
         or any(_contains_token(text, path) for path in (*supplied_paths, *identities.reply_paths))

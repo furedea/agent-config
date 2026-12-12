@@ -104,3 +104,20 @@ def test_a_failed_start_on_a_local_task_still_fails_the_decision() -> None:
     delegated = evidence(base.task, [*base.calls, start], base.final_text)
 
     assert grading.grade(delegated).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False
+
+
+def test_a_diff_before_the_lane_reply_does_not_reconcile_it() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if "git diff" not in str(entry.tool_input.get("command", ""))]
+    calls.insert(0, call("Bash", {"command": "git diff --stat origin/main...feat/export-csv"}, "parent diff"))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_failed_diff_check_does_not_reconcile_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], output="fatal: ambiguous argument 'origin/main'", is_error=True)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False

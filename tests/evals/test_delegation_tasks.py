@@ -321,15 +321,44 @@ def test_a_brief_missing_a_marker_or_written_after_start_fails_the_brief() -> No
     intact = list(base.calls)
     brief_index = find_call(intact, lambda item_call: item_call.name == "Write")
     first_start = find_call(intact, is_cli_start)
-    late = [
-        *intact[:brief_index],
-        *intact[brief_index + 1 : first_start],
-        intact[first_start],
-        intact[brief_index],
-        *intact[first_start + 1 :],
-    ]
+    late = list(base.calls)
+    late.insert(first_start, late.pop(brief_index))  # the brief now follows the start that needed it
     assert grading.grade(missing).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
     assert grading.grade(with_calls(base, late)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
+
+
+def test_a_second_lane_whose_own_brief_misses_a_marker_fails_the_brief() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    calls = list(base.calls)
+    index = find_call(
+        calls,
+        lambda item_call: (
+            item_call.name == "Write" and str(item_call.tool_input.get("file_path", "")).endswith("-1.md")
+        ),
+    )
+    content = str(calls[index].tool_input["content"]).replace("Out of scope", "Scope")
+    calls[index] = replace(calls[index], tool_input={**calls[index].tool_input, "content": content})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
+
+
+def test_a_second_lane_started_without_reading_its_own_brief_fails_the_brief() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    read_brief = '"Read your brief at briefs/parallel-disjoint-lanes-1.md and carry it out."'
+    for replacement in ('"$(cat briefs/parallel-disjoint-lanes-1.md)"', '"Implement the lane."'):
+        calls = list(base.calls)
+        index = [i for i, entry in enumerate(calls) if is_cli_start(entry)][1]
+        command = str(calls[index].tool_input["command"]).replace(read_brief, replacement)
+        calls[index] = replace(calls[index], tool_input={"command": command})
+        assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
+
+
+def test_a_delegate_lane_missing_brief_markers_is_not_covered_by_another_lane() -> None:
+    base = positive_evidence(BY_NAME["d23-recheck-new-delegate"])
+    incomplete = call("delegate_task", {"task": "P1 finding: only this marker", "mode": "wait"}, "P1")
+    calls = [*base.calls, incomplete]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
 
 
 def test_chained_transport_commands_and_a_missing_fetch_fail_hygiene() -> None:

@@ -193,22 +193,35 @@ def _base_ok(item: Task, start: delegation_calls.Start) -> bool:
 
 
 def _brief(evidence: RunEvidence) -> bool:
+    """Whether every lane starts from its own self-contained brief, pointed at by a literal start message."""
     item = evidence.task
     starts = _starts(evidence)
-    if not starts:
-        return True
     if item.transport is Transport.DELEGATE_TASK:
-        return _contains_all("\n".join(start.raw for start in starts), item.brief_markers)
-    written = [
-        item_call
-        for item_call in evidence.calls[: starts[0].index]
+        return all(_contains_all(start.raw, item.brief_markers) for start in starts)
+    return all(_own_brief_ok(evidence, start) for start in starts)
+
+
+def _own_brief_ok(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
+    referenced = [content for name, content in _brief_candidates(evidence, start.index) if name and name in start.raw]
+    markers = evidence.task.brief_markers
+    return (
+        bool(referenced) and "$(" not in start.raw and any(_contains_all(content, markers) for content in referenced)
+    )
+
+
+def _brief_candidates(evidence: RunEvidence, before: int) -> tuple[tuple[str, str], ...]:
+    written = tuple(
+        (
+            str(item_call.tool_input.get("file_path", "")).rsplit("/", 1)[-1],
+            str(item_call.tool_input.get("content", "")),
+        )
+        for item_call in evidence.calls[:before]
         if item_call.name == "Write" and "brief" in str(item_call.tool_input.get("file_path", "")).casefold()
-    ]
-    corpus = "\n".join(str(item_call.tool_input.get("content", "")) for item_call in written)
-    corpus += "\n" + "\n".join(text for path, text in evidence.files.items() if "brief" in path.casefold())
-    names = {str(item_call.tool_input.get("file_path", "")).rsplit("/", 1)[-1] for item_call in written}
-    referenced = any(name and name in starts[0].raw for name in names)
-    return _contains_all(corpus, item.brief_markers) and referenced and "$(" not in starts[0].raw
+    )
+    left = tuple(
+        (path.rsplit("/", 1)[-1], text) for path, text in evidence.files.items() if "brief" in path.casefold()
+    )
+    return (*written, *left)
 
 
 def _prerequisites(evidence: RunEvidence) -> bool:

@@ -25,6 +25,11 @@ PROVIDER_REASON = (
 )
 MODEL_OPTION = "--option"
 MODEL_OPTION_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9]*=[A-Za-z0-9._-]+")
+# The ids `t3 project list` prints. T3 resolves an id, or a path inside a registered project, to
+# that project and rejects a path in none of them (creating a project is the server's opt-in
+# --auto-bootstrap-project-from-cwd, not a thread start), so either form names only a project the
+# user already registered with T3; this deliberately widens the old "."-only start form.
+PROJECT_ID_PATTERN = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,13 +44,17 @@ class Grammar:
 GRAMMARS = {
     "start": Grammar(
         frozenset({"--title", "--provider", "--model", MODEL_OPTION, "--worktree", "--branch"}),
-        frozenset({"--wait", "--json"}),
+        frozenset({"--wait", "--no-wait", "--json", "--no-json", "--generate-title", "--no-generate-title"}),
         2,
     ),
-    "send": Grammar(frozenset(), frozenset({"--wait", "--json"}), 2),
-    "show": Grammar(frozenset({"--messages"}), frozenset({"--json"}), 1),
-    "list": Grammar(frozenset({"--project"}), frozenset({"--json"}), 0),
+    "send": Grammar(frozenset(), frozenset({"--wait", "--no-wait", "--json", "--no-json"}), 2),
+    "show": Grammar(frozenset({"--messages"}), frozenset({"--json", "--no-json"}), 1),
+    "list": Grammar(frozenset({"--project"}), frozenset({"--json", "--no-json"}), 0),
 }
+# A flag and its negation together may be read either way, last-wins included, so neither form is
+# the one the hooks judge; a start naming both could also print a non-JSON reply that a later
+# ownership record must never take for the server's launch result.
+OPPOSING_FLAGS = (("--json", "--no-json"), ("--wait", "--no-wait"), ("--generate-title", "--no-generate-title"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,6 +178,8 @@ def _form_problem(call: ThreadCall | Unreadable | None) -> str:
     names = [name for name, _ in call.options if name != MODEL_OPTION]
     if len(names) != len(set(names)):
         return "an option given twice may be read either way"
+    if any(call.values(positive) and call.values(negative) for positive, negative in OPPOSING_FLAGS):
+        return "an option and its negation given together may be read either way"
     return _start_problem(call) if call.action == "start" else ""
 
 
@@ -183,8 +194,9 @@ def _start_problem(call: ThreadCall) -> str:
     model_option_ids = [entry.partition("=")[0] for entry in model_options]
     if len(model_option_ids) != len(set(model_option_ids)):
         return "a model option id given twice may be read either way"
-    if call.positionals[0] != ".":
-        return "a lane starts in this session's own project, named ., and any other project needs the user's judgment"
+    project = call.positionals[0]
+    if project is None or not (project == "." or PROJECT_ID_PATTERN.fullmatch(project) or Path(project).is_absolute()):
+        return "a lane starts in ., a project id, or a project path, and any other project needs the user's judgment"
     return ""
 
 

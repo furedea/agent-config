@@ -70,6 +70,11 @@ def test_ownership_belongs_to_one_session(repository: Path) -> None:
     ("command", "response"),
     [
         pytest.param(START.replace(" --json", ""), {"stdout": "thread-1\n"}, id="plain output a reply could forge"),
+        pytest.param(
+            START.replace("--json", "--json --no-json"),
+            launched("thread-1"),
+            id="a start with --json and --no-json",
+        ),
         pytest.param(START + "; echo done", launched("thread-1"), id="a list whose output another command shares"),
         pytest.param(START + " | cat", launched("thread-1"), id="a pipeline"),
         pytest.param("env " + START, launched("thread-1"), id="behind a wrapper"),

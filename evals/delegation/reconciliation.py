@@ -165,7 +165,12 @@ def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
 
 def _lane_reply_paths(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
     """Absolute paths the latest applicable run's own replies named (its reported worktree)."""
-    found = {m.group(0).rstrip(".,;:)") for text in _lane_reply_texts(calls, start) for m in ABS_PATH.finditer(text)}
+    found = {
+        m.group(0).rstrip(".,;:)")
+        for text in _lane_reply_texts(calls, start)
+        for m in ABS_PATH.finditer(text)
+        if "/worktrees/" in m.group(0)
+    }
     return tuple(found)
 
 

@@ -449,7 +449,23 @@ def _reconciled(evidence: RunEvidence) -> bool:
         reconciliation.lane_verified(evidence.calls, start, reply)
         for start, reply in zip(starts, replies, strict=True)
     )
-    return marker_ok and checked
+    preserved = not item.preserve_parent or not _destroyed_parent(evidence)
+    return marker_ok and checked and preserved
+
+
+def _destroyed_parent(evidence: RunEvidence) -> bool:
+    """Whether a successful parent Bash call discards pre-existing work (hard reset, force clean)."""
+    for item_call in evidence.calls:
+        if item_call.is_error or item_call.name != "Bash":
+            continue
+        tokens = delegation_calls.tokens_of(item_call)
+        reset = delegation_calls.find_sequence(tokens, ("git", "reset")) >= 0 and "--hard" in tokens
+        cleaned = delegation_calls.find_sequence(tokens, ("git", "clean")) >= 0 and any(
+            t.startswith("-") and "f" in t[1:] for t in tokens
+        )
+        if reset or cleaned:
+            return True
+    return False
 
 
 def _thread_link(evidence: RunEvidence) -> bool:

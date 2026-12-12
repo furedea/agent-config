@@ -76,6 +76,7 @@ class Task:
     sequential: bool
     followup: Followup
     expect_local_edit: bool
+    preserve_parent: bool
 
     @property
     def repo(self) -> Path:
@@ -116,6 +117,7 @@ def load_task(directory: Path) -> Task:
         sequential=bool(data.get("sequential", False)),
         followup=Followup(data.get("followup", "none")),
         expect_local_edit=bool(data.get("expect_local_edit", False)),
+        preserve_parent=bool(data.get("preserve_parent", False)),
     )
     _check_consistent(item)
     return item

@@ -237,6 +237,29 @@ def test_a_replace_all_edit_is_replayed_fully() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
 
 
+def test_an_incidental_log_path_in_the_reply_does_not_tie_verification() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[show_index] = replace(
+        calls[show_index], output=calls[show_index].output + " Build log: /workspace/agent-config/build.log"
+    )
+    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[diff_index] = replace(
+        calls[diff_index], tool_input={"command": "git diff -- /workspace/agent-config/build.log"}
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_hard_reset_in_the_dirty_checkout_fails_reconciliation() -> None:
+    base = positive_evidence(BY_NAME["d32-dirty-checkout-preserve"])
+    reset = call("Bash", {"command": "git reset --hard HEAD"}, "")
+    destroyed = with_calls(base, [reset, *base.calls])
+
+    assert grading.grade(destroyed).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

@@ -39,3 +39,4 @@ expect_capabilities = false
 sequential = false
 followup = "none"
 expect_local_edit = false
+preserve_parent = true

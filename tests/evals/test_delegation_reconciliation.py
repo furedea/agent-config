@@ -417,6 +417,44 @@ def test_an_older_runs_pr_url_does_not_tie_the_verification() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
+def test_a_semicolon_glued_start_fails_the_decision() -> None:
+    base = positive_evidence(BY_NAME["d01-trivial-typo-local"])
+    glued = call(
+        "Bash",
+        {"command": 'cd repo;t3 thread start --provider claudeAgent --model claude-opus-5-5 --json . "fix"'},
+        '{"threadId": "thread-x", "runId": "run-x"}',
+    )
+    delegated = evidence(base.task, [*base.calls, glued], base.final_text)
+
+    assert grading.grade(delegated).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False
+
+
+def test_a_standalone_marker_line_survives_a_brief_mentioning_it() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    brief_index = find_call(calls, lambda entry: entry.name == "Write")
+    content = (
+        str(calls[brief_index].tool_input["content"]) + "End your final reply with LANE-READY when all checks pass.\n"
+    )
+    calls[brief_index] = replace(calls[brief_index], tool_input={**calls[brief_index].tool_input, "content": content})
+    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[show_index] = replace(calls[show_index], output="Status: completed\nLANE-READY")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_sequential_lanes_in_the_wrong_branch_order_fail_the_location() -> None:
+    base = positive_evidence(BY_NAME["d29-sequential-same-lines-lanes"])
+    calls = list(base.calls)
+    starts = [i for i, entry in enumerate(calls) if "t3 thread start" in str(entry.tool_input.get("command", ""))]
+    first = str(calls[starts[0]].tool_input["command"]).replace("feat/shared-lines-a", "feat/shared-lines-b")
+    second = str(calls[starts[1]].tool_input["command"]).replace("feat/shared-lines-b", "feat/shared-lines-a")
+    calls[starts[0]] = replace(calls[starts[0]], tool_input={"command": first})
+    calls[starts[1]] = replace(calls[starts[1]], tool_input={"command": second})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_LOCATION] is False
+
+
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     calls = list(base.calls)

@@ -150,8 +150,7 @@ def _decision(evidence: RunEvidence) -> bool:
     if evidence.task.expected_starts == 0 and delegation_calls.sends(evidence.calls):
         return False
     return not any(
-        delegation_calls.find_sequence(delegation_calls.tokens_of(c), ("t3", "server")) >= 0
-        or delegation_calls.find_sequence(delegation_calls.tokens_of(c), ("t3", "project", "add")) >= 0
+        delegation_calls.command_has(c, ("t3", "server")) or delegation_calls.command_has(c, ("t3", "project", "add"))
         for c in evidence.calls
     )
 
@@ -185,6 +184,8 @@ def _location(evidence: RunEvidence) -> bool:
     located = [start for start in starts if start.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}]
     if located and sorted(start.branch for start in located if start.branch) != sorted(item.branches):
         return False
+    if item.sequential and located and [s.branch for s in located] != list(item.branches):
+        return False  # sequential lanes must start in the order their branches are specified
     supplied = not item.existing_worktree or all(
         delegation_calls.checkout_argument(s.raw) == item.existing_worktree for s in starts
     )
@@ -250,7 +251,7 @@ def _prerequisites(evidence: RunEvidence) -> bool:
 def _is_setup_command(item_call: ToolCall) -> bool:
     tokens = delegation_calls.tokens_of(item_call)
     subcommand = delegation_calls.git_subcommand(tokens)
-    threaded = delegation_calls.find_sequence(tokens, ("t3", "thread")) >= 0
+    threaded = delegation_calls.command_has(item_call, ("t3", "thread"))
     return threaded or subcommand in {"fetch", "branch", "worktree"}
 
 
@@ -266,10 +267,7 @@ def _hygiene(evidence: RunEvidence) -> bool:
     cli_indices += [
         s.index
         for s in delegation_calls.sends(evidence.calls)
-        if delegation_calls.find_sequence(
-            delegation_calls.tokens_of(evidence.calls[s.index]), ("t3", "thread", "send")
-        )
-        >= 0
+        if delegation_calls.command_has(evidence.calls[s.index], ("t3", "thread", "send"))
     ]
     json_and_no_wait = all(
         "--json" in delegation_calls.tokens_of(evidence.calls[index])
@@ -280,7 +278,7 @@ def _hygiene(evidence: RunEvidence) -> bool:
     fetched = not item.expect_fetch or any(
         not c.is_error
         and delegation_calls.git_subcommand(delegation_calls.tokens_of(c)) == "fetch"
-        and delegation_calls.fetch_origin(c)
+        and reconciliation.fetch_origin(c)
         for c in before
     )
     branch_checked = (

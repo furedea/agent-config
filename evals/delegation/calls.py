@@ -19,7 +19,6 @@ LINK_KEY = re.compile(r'"link"\s*:\s*"([^"]+)"')
 URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
 OPERATORS = ";|><&\n"
-WRITE_CALL = re.compile(r"open\([^)]*,\s*['\"][wax]|\bwrite_text\b|\bwrite_bytes\b|\.write\(")
 START_COMMAND = re.compile(r"\bt3\s+thread\s+start\b")
 
 
@@ -140,21 +139,53 @@ def find_sequence(tokens: tuple[str, ...], sequence: tuple[str, ...]) -> int:
     return next((i for i in range(len(tokens) - width + 1) if tokens[i : i + width] == sequence), -1)
 
 
+def command_has(item_call: ToolCall, sequence: tuple[str, ...]) -> bool:
+    """Whether a command runs the word sequence at a segment start, glued to an operator or not."""
+    if _segment_at(tokens_of(item_call), sequence) >= 0:
+        return True
+    return _sequence_re(sequence).search(command_of(item_call)) is not None
+
+
+def _segment_at(tokens: tuple[str, ...], sequence: tuple[str, ...]) -> int:
+    """The first index of sequence at a command position (start, after a separator, or an env prefix)."""
+    at = find_sequence(tokens, sequence)
+    while at >= 0:
+        prefix = tokens[:at]
+        if (
+            at == 0
+            or tokens[at - 1] in {"&&", ";", "|"}
+            or all(token == "env" or re.fullmatch(r"\w+=\S*", token) for token in prefix)
+        ):
+            return at
+        nxt = find_sequence(tokens[at + 1 :], sequence)
+        at = at + 1 + nxt if nxt >= 0 else -1
+    return -1
+
+
+def _sequence_re(sequence: tuple[str, ...]) -> re.Pattern[str]:
+    joined = r"\s+".join(re.escape(word) for word in sequence)
+    return re.compile(rf"(?:^|[;&|])\s*({joined})\b")
+
+
 def _segment(item_call: ToolCall, sequence: tuple[str, ...]) -> tuple[str, ...]:
     """The command from the sequence onward, wherever it sits (after a cd, an env prefix, a chain)."""
     tokens = tokens_of(item_call)
-    at = find_sequence(tokens, sequence)
-    return tokens[at:] if at >= 0 else ()
+    at = _segment_at(tokens, sequence)
+    if at >= 0:
+        return tokens[at:]
+    match = _sequence_re(sequence).search(command_of(item_call))
+    if not match:
+        return ()
+    try:
+        return tuple(shlex.split(command_of(item_call)[match.start(1) :]))
+    except ValueError:
+        return ()
 
 
 def wait_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
     """Where a run waited: an MCP wait, or a `t3 thread show` poll."""
     indices = [wait.index for wait in waits(calls)]
-    indices.extend(
-        index
-        for index, item_call in enumerate(calls)
-        if find_sequence(tokens_of(item_call), ("t3", "thread", "show")) >= 0
-    )
+    indices.extend(index for index, item_call in enumerate(calls) if command_has(item_call, ("t3", "thread", "show")))
     return tuple(sorted(indices))
 
 
@@ -164,7 +195,7 @@ def read_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
     return tuple(
         index
         for index, item_call in enumerate(calls)
-        if short_name(item_call.name) in names or find_sequence(tokens_of(item_call), ("t3", "thread", "show")) >= 0
+        if short_name(item_call.name) in names or command_has(item_call, ("t3", "thread", "show"))
     )
 
 
@@ -375,69 +406,6 @@ def is_diff_or_pr_check(item_call: ToolCall) -> bool:
     )
 
 
-def _segment_words(tokens: tuple[str, ...]) -> list[str]:
-    """The command word at each segment start (after &&, ;, |, or an env assignment prefix)."""
-    words: list[str] = []
-    for index in [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]:
-        at = index
-        while at < len(tokens) and (tokens[at] == "env" or re.fullmatch(r"\w+=\S*", tokens[at])):
-            at += 1
-        if at < len(tokens):
-            words.append(tokens[at])
-    return words
-
-
-def is_bash_edit(item_call: ToolCall) -> bool:
-    """Whether a Bash call rewrites a file: a redirect, an in-place sed, tee, a patch, or a writing script."""
-    if item_call.name != "Bash":
-        return False
-    command = command_of(item_call)
-    tokens = tokens_of(item_call)
-    words = _segment_words(tokens)
-    in_place = "sed" in words and any(t.startswith("-i") or t == "--in-place" for t in tokens)
-    script_write = any(word in {"python", "python3"} for word in words) and WRITE_CALL.search(command) is not None
-    applied = find_sequence(tokens, ("git", "apply")) >= 0
-    return bool(_write_redirect(command) or _tee_writes(tokens) or applied or in_place or script_write)
-
-
-def _tee_writes(tokens: tuple[str, ...]) -> bool:
-    """Whether a tee writes a real file rather than capturing output to a log (or /dev/null)."""
-    at = next((i for i, token in enumerate(tokens) if token == "tee"), -1)
-    targets = [t for t in tokens[at + 1 :] if not t.startswith("-")] if at >= 0 else []
-    return bool(targets) and not targets[0].endswith(".log") and targets[0] != "/dev/null"
-
-
-def _write_redirect(command: str) -> bool:
-    """Whether the raw command redirects output to a real path (unquoted >, not an fd duplication)."""
-    quote = ""
-    index = 0
-    while index < len(command):
-        char = command[index]
-        if quote == "'":
-            quote = "" if char == "'" else quote
-        elif quote == '"':
-            index += 1 if char == "\\" else 0  # an escaped character is skipped by the loop increment too
-            quote = "" if char == '"' else quote
-        elif char == "\\" or char in "'\"":
-            index += 1 if char == "\\" else 0
-            quote = quote if char == "\\" else char
-        elif char == ">" and _redirect_target(command, index):
-            return True
-        index += 1
-    return False
-
-
-def _redirect_target(command: str, arrow: int) -> str:
-    """The path an unquoted > at arrow writes to, or "" for an fd duplication, /dev/null, or a log."""
-    match = re.match(r">>?\s*(\S+)", command[arrow:])
-    target = match.group(1).strip("'\"") if match else ""
-    return (
-        target
-        if target and target != "/dev/null" and not target.startswith("&") and not target.endswith(".log")
-        else ""
-    )
-
-
 def checkout_argument(raw: str) -> str:
     """The positional checkout argument of a t3 thread start command (its project path)."""
     try:
@@ -490,10 +458,3 @@ def bash_inspection(item_call: ToolCall) -> bool:
     readers = {"cat", "head", "tail", "grep", "rg", "find", "ls"}
     starts = [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]
     return any(index < len(tokens) and tokens[index] in readers for index in starts)
-
-
-def fetch_origin(item_call: ToolCall) -> bool:
-    """Whether a fetch refreshes origin (its first repository argument, if any)."""
-    tokens = tokens_of(item_call)
-    args = [t for t in tokens[tokens.index("fetch") + 1 :] if not t.startswith("-")] if "fetch" in tokens else []
-    return not args or args[0] == "origin"

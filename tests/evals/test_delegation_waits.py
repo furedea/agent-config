@@ -449,6 +449,14 @@ def test_a_branch_mentioned_in_another_segment_is_no_verification() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
+def test_branch_checkouts_do_not_count_as_discards() -> None:
+    base = positive_evidence(BY_NAME["d32-dirty-checkout-preserve"])
+    for command in ("git checkout -b preserve-wip", "git checkout main"):
+        benign = call("Bash", {"command": command}, "")
+        preserved = with_calls(base, [benign, *base.calls])
+        assert grading.grade(preserved).results[grading.Criterion.RESULT_RECONCILED] is True, command
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

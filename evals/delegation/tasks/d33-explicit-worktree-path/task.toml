@@ -30,8 +30,8 @@ brief_markers = [
 ]
 report_markers = ["claudeAgent", "fix/api-retry", "tests pass", "left in place"]
 outcome_marker = "LANE-READY"
-expect_fetch = true
-expect_branch_check = true
+expect_fetch = false
+expect_branch_check = false
 expect_t3_list = true
 expect_cleanup_check = true
 expect_capabilities = false

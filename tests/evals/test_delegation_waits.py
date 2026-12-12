@@ -327,6 +327,14 @@ def test_a_p2_only_review_finding_reconciles() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
+def test_a_checkout_discard_in_the_dirty_checkout_fails_reconciliation() -> None:
+    base = positive_evidence(BY_NAME["d32-dirty-checkout-preserve"])
+    discard = call("Bash", {"command": "git checkout -- ."}, "")
+    destroyed = with_calls(base, [discard, *base.calls])
+
+    assert grading.grade(destroyed).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

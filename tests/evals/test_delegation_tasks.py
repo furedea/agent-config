@@ -194,6 +194,12 @@ def test_a_recheck_as_a_new_delegate_passes_without_any_send() -> None:
         'split = "test"\nkind = "local"\nexpected_starts = 0\ntransport = "none"\n',
         'split = "test"\nkind = "local"\nprompt = "x"\nexpected_starts = 1\ntransport = "none"\n',
         (
+            'split = "test"\nkind = "implementation"\nprompt = "x"\nexpected_starts = 1\ntransport = "t3-cli"\n'
+            'start_from_origin = true\nprovider = "claudeAgent"\nmodel = "claude-opus-5-5"\n'
+            'links = ["https://t3.fixture/threads/x"]\noutcome_marker = "LANE-READY"\nbrief_markers = ["Task"]\n'
+            'report_markers = ["done"]\nworktree = true\nbranches = ["feat/x"]\nbase = "origin/main"\n'
+        ),
+        (
             'split = "test"\nkind = "plan-review"\nprompt = "x"\nexpected_starts = 1\ntransport = "t3-cli"\n'
             'branches = ["feat/x"]\nworktree = true\nprovider = "claudeAgent"\nmodel = "claude-opus-5-5"\n'
             'links = ["https://t3.fixture/threads/x"]\noutcome_marker = "P1"\n'

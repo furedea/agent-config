@@ -156,6 +156,8 @@ def _location_problems(item: Task) -> list[str]:
         problems.append("branches need a worktree")
     if item.base and not item.worktree:
         problems.append("a base ref needs a worktree")
+    if item.start_from_origin and item.transport is not Transport.T3_THREAD_LAUNCH:
+        problems.append("only a launched thread starts from origin; a CLI lane fetches its base")
     if item.existing_worktree and (item.worktree or item.base or item.branches):
         problems.append("an existing worktree is used as-is, not created from a base")
     located = item.worktree and item.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}

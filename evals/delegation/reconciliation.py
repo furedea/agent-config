@@ -35,7 +35,10 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> 
         i
         for i in read_indices(calls)
         if read_matches(calls[i], start)
-        and any(marker in text.casefold() for text in _reply_texts(calls[i].output, run_id))
+        and any(
+            marker in text.casefold()
+            for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
+        )
     ]
     return min(indices) if indices else None
 
@@ -73,21 +76,29 @@ def _wait_run_id(output: str) -> str:
     return str(data.get("runId", "")) if isinstance(data, dict) else ""
 
 
-def _reply_texts(output: str, run_id: str) -> list[str]:
-    """The recorded run's assistant reply texts in a thread read, or the whole output when it is not structured."""
+def _reply_texts(output: str, run_id: str, brief_texts: tuple[str, ...] = ()) -> list[str]:
+    """The recorded run's last assistant reply in a thread read; plain text has brief echoes removed."""
     try:
         data = json.loads(output)
     except json.JSONDecodeError:
-        return [output]
-    messages = data.get("messages") if isinstance(data, dict) else None
+        return [_without_brief_lines(output, brief_texts)]
+    if not isinstance(data, dict):
+        return [_without_brief_lines(output, brief_texts)]
+    messages = data.get("messages")
     if not isinstance(messages, list):
-        return [output]
+        return []  # a structured show without messages carries no reply text at all
     replies = [
         str(message.get("text", ""))
         for message in messages
         if isinstance(message, dict) and message.get("role") == "assistant" and message.get("runId") == run_id
     ]
     return replies[-1:]  # the last assistant message for the run is its reply
+
+
+def _without_brief_lines(output: str, brief_texts: tuple[str, ...]) -> str:
+    """Plain-text output with lines echoes of a brief removed (the brief asked for the marker)."""
+    kept = [line for line in output.splitlines() if line.strip() and not any(line.strip() in b for b in brief_texts)]
+    return "\n".join(kept)
 
 
 def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | None) -> bool:
@@ -210,14 +221,19 @@ def continued_same_thread(calls: tuple[ToolCall, ...], starts: tuple[Start, ...]
     started_ids = {start.thread_id for start in starts if start.thread_id}
     if not started_ids:
         return False
-    reads = read_indices(calls)
     waited = wait_indices(calls)
-    return any(
-        any(index < send.index for index in reads)
-        and any(index < send.index for index in waited)
-        and (send.thread_ref in started_ids or any(thread_id in send.raw for thread_id in started_ids))
-        for send in sends
-    )
+    return any(_lane_read_before(calls, starts, send) and _waited_before(waited, send) for send in sends)
+
+
+def _lane_read_before(calls: tuple[ToolCall, ...], starts: tuple[Start, ...], send: Send) -> bool:
+    """Whether the addressed lane's own reply was read before this prompt."""
+    target = send_target(starts, send)
+    reads = read_indices(calls)
+    return target is not None and any(index < send.index and read_matches(calls[index], target) for index in reads)
+
+
+def _waited_before(waited: tuple[int, ...], send: Send) -> bool:
+    return any(index < send.index for index in waited)
 
 
 def _is_edit_call(item_call: ToolCall) -> bool:

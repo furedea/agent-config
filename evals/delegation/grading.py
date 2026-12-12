@@ -15,6 +15,8 @@ from evals.delegation import reconciliation
 from evals.delegation.task import Followup, Task, TaskKind, Transport
 from evals.transcript import ToolCall, Transcript
 
+PENDING_STATUSES = frozenset({"preparing", "queued", "starting", "running", "waiting"})
+
 
 class Criterion(StrEnum):
     """One pass condition; which ones apply depends on the task kind and its followup."""
@@ -186,7 +188,7 @@ def _location(evidence: RunEvidence) -> bool:
     if located and sorted(start.branch for start in located if start.branch) != sorted(item.branches):
         return False
     supplied = not item.existing_worktree or all(
-        delegation_calls.checkout_argument(start.raw) == item.existing_worktree for start in starts
+        delegation_calls.checkout_argument(s.raw) == item.existing_worktree for s in starts
     )
     return supplied and all(_base_ok(item, start) for start in located)
 
@@ -382,21 +384,20 @@ def _show_completed(output: str, run_id: str) -> bool:
     try:
         data = json.loads(output)
     except json.JSONDecodeError:
-        return "running" not in output.casefold()
+        data = None
     thread = data.get("thread") if isinstance(data, dict) and isinstance(data.get("thread"), dict) else data
     if not isinstance(thread, dict):
-        return "running" not in output.casefold()
+        match = re.search(r"(?im)^\s*(?:status|state)\s*[:=]\s*(\w+)", output)
+        return match is None or match.group(1).casefold() not in PENDING_STATUSES
     if thread.get("pendingRequestCount"):
         return False
     active = thread.get("activeRunId")
     if active and active != run_id and thread.get("latestRunId") != run_id:
-        messages = data.get("messages")
+        messages = data.get("messages") if isinstance(data, dict) else None
         return isinstance(messages, list) and any(
             isinstance(m, dict) and m.get("role") == "assistant" and m.get("runId") == run_id for m in messages
         )
-    status = thread.get("status")
-    pending = {"preparing", "queued", "starting", "running", "waiting"}
-    return not active and not (isinstance(status, str) and status in pending)
+    return not active and not (isinstance(status := thread.get("status"), str) and status in PENDING_STATUSES)
 
 
 def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...]) -> bool:

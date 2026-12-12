@@ -263,6 +263,39 @@ def test_a_failed_fetch_is_no_fetched_base() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
 
 
+def test_a_show_echoing_the_brief_is_no_lane_reply() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    brief_index = find_call(calls, lambda entry: entry.name == "Write")
+    brief = str(calls[brief_index].tool_input["content"]) + "End your reply with LANE-READY.\n"
+    calls[brief_index] = replace(calls[brief_index], tool_input={**calls[brief_index].tool_input, "content": brief})
+    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[show_index] = replace(calls[show_index], output=brief)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_reply_mentioning_running_is_still_a_reply() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
+    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], output="Lane reply: LANE-READY after running the tests")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
+
+
+def test_a_continuation_without_reading_the_lane_reply_fails_followup() -> None:
+    base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    command = str(calls[index].tool_input["command"]).replace(
+        "thread-workflow-approval-continuation-0", "thread-unrelated"
+    )
+    calls[index] = replace(calls[index], tool_input={"command": command})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.FOLLOWUP_ROUTING] is False
+
+
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     calls = list(base.calls)

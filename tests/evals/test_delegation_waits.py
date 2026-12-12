@@ -85,3 +85,13 @@ def test_a_failed_poll_is_no_completion_evidence() -> None:
     )
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_a_terminal_failure_status_settles_the_wait() -> None:
+    base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
+    calls = [
+        replace(entry, output='{"status": "failed", "timedOut": false}') if entry.name == "t3_thread_wait" else entry
+        for entry in base.calls
+    ]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True

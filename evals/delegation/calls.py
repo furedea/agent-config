@@ -113,10 +113,13 @@ def _scan_char(command: str, index: int, quote: str) -> tuple[str, int, bool]:
     return (quote, index + 1, forbidden)
 
 
-def starts(calls: tuple[ToolCall, ...]) -> tuple[Start, ...]:
-    """Every session start in call order, over all transports."""
-    found = tuple(start for index, item_call in enumerate(calls) if (start := _start_at(index, item_call)) is not None)
-    return found
+def starts(calls: tuple[ToolCall, ...], *, failed: bool = False) -> tuple[Start, ...]:
+    """Every session start in call order; with failed=True, only the errored attempts."""
+    return tuple(
+        start
+        for index, item_call in enumerate(calls)
+        if (start := _start_at(index, item_call)) is not None and item_call.is_error is failed
+    )
 
 
 def sends(calls: tuple[ToolCall, ...]) -> tuple[Send, ...]:
@@ -250,10 +253,11 @@ def _regex_cli_start(index: int, item_call: ToolCall) -> Start:
     """A CLI start whose command shlex cannot parse (unbalanced quotes), read by regex instead."""
     command = command_of(item_call)
 
-    def option(flag: str) -> str:
-        match = re.search(rf"{re.escape(flag)}\s+\"?([^\s\"]+)", command)
-        return match.group(1).rstrip(",") if match else ""
-
+    options = {
+        flag: (m.group(1).rstrip(",") if (m := re.search(rf"{re.escape(flag)}\s+\"?([^\s\"]+)", command)) else "")
+        for flag in ("--provider", "--model", "--branch", "--worktree")
+    }
+    option = options.__getitem__
     effort = re.search(r"effort=([^\s\"]+)", command)
     return Start(
         index=index,

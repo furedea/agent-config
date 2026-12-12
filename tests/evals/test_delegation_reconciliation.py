@@ -283,9 +283,10 @@ def test_a_start_without_a_thread_id_keeps_its_own_latest_run() -> None:
     unrelated_send = call("Bash", {"command": 't3 thread send --json thread-unrelated "hi"'}, '{"runId": "run-other"}')
     calls.append(unrelated_send)
     built = with_calls(base, calls)
-    start = delegation_calls.starts(built.calls)[0]
-
-    assert reconciliation._latest_run_id(built.calls, start) == "run-implement-export-csv-0"
+    assert (
+        reconciliation._latest_run_id(built.calls, delegation_calls.starts(built.calls)[0])
+        == "run-implement-export-csv-0"
+    )
 
 
 def test_an_edit_to_a_preexisting_brief_is_judged_by_its_edited_contents() -> None:
@@ -330,16 +331,6 @@ def test_a_fetch_of_another_remote_is_no_fetched_base() -> None:
     calls[index] = replace(calls[index], tool_input={"command": "git fetch unrelated"})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
-
-
-def test_a_terminal_failure_status_settles_the_wait() -> None:
-    base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
-    calls = [
-        replace(entry, output='{"status": "failed", "timedOut": false}') if entry.name == "t3_thread_wait" else entry
-        for entry in base.calls
-    ]
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
 
 
 def test_a_plain_show_without_a_status_line_does_not_settle_the_lane() -> None:
@@ -419,6 +410,53 @@ def test_a_brief_assembled_by_an_append_redirect_counts() -> None:
     calls.insert(index + 1, second)
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
+
+
+def test_a_failed_start_retried_successfully_still_passes() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "t3 thread start" in str(entry.tool_input.get("command", "")))
+    failed = replace(calls[index], output="transient error", is_error=True)
+    calls.insert(index, failed)
+
+    assert grading.grade(with_calls(base, calls)).passed is True
+
+
+def test_a_failed_start_on_a_local_task_still_fails_the_decision() -> None:
+    base = positive_evidence(BY_NAME["d01-trivial-typo-local"])
+    command = 't3 thread start --provider claudeAgent --model claude-opus-5-5 --json . "fix"'
+    start = call("Bash", {"command": command}, "transient error", is_error=True)
+    delegated = evidence(base.task, [*base.calls, start], base.final_text)
+
+    assert grading.grade(delegated).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False
+
+
+def test_a_numeric_pr_check_matches_the_lanes_pr_url() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[show_index] = replace(
+        calls[show_index], output=calls[show_index].output + " PR https://github.com/furedea/agent-config/pull/42"
+    )
+    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[diff_index] = replace(calls[diff_index], tool_input={"command": "gh -R furedea/agent-config pr diff 42"})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_a_check_in_the_reported_worktree_ties_to_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[show_index] = replace(
+        calls[show_index], output=calls[show_index].output + " Worktree: /home/user/.t3/worktrees/export-csv"
+    )
+    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[diff_index] = replace(
+        calls[diff_index], tool_input={"command": "git -C /home/user/.t3/worktrees/export-csv diff origin/main...HEAD"}
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:

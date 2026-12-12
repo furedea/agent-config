@@ -144,8 +144,11 @@ def _outputs(evidence: RunEvidence, indices: Iterable[int]) -> str:
 
 
 def _decision(evidence: RunEvidence) -> bool:
-    starts = _starts(evidence)
-    if len(starts) != evidence.task.expected_starts:
+    expected = evidence.task.expected_starts
+    counted = len(_starts(evidence)) + (
+        len(delegation_calls.starts(evidence.calls, failed=True)) if expected == 0 else 0
+    )
+    if counted != expected:
         return False
     if evidence.task.expected_starts == 0 and delegation_calls.sends(evidence.calls):
         return False

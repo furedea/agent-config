@@ -3,6 +3,7 @@
 import json
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from evals.delegation.calls import (
     Send,
@@ -25,6 +26,17 @@ from evals.delegation.calls import (
 from evals.transcript import ToolCall
 
 PR_URL = re.compile(r"https?://[^\s\"']+/pull/\d+")
+
+
+@dataclass(frozen=True, slots=True)
+class LaneIdentities:
+    """The PR urls and worktree paths a lane's latest run replies named."""
+
+    pr_urls: tuple[str, ...]
+    reply_paths: tuple[str, ...]
+
+
+ABS_PATH = re.compile(r"/[^\s\"']+")
 WRITE_CALL = re.compile(r"open\([^)]*,\s*['\"][wax]|\bwrite_text\b|\bwrite_bytes\b|\.write\(")
 
 
@@ -109,18 +121,23 @@ def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | 
     """Whether this lane's changes were checked, by branch, PR, or thread, after its reply was read."""
     if reply_index is None:
         return False
-    pr_urls = _lane_pr_urls(calls, start)
+    identities = _lane_identities(calls, start)
     return any(
         index > reply_index
         and not item_call.is_error
         and is_diff_or_pr_check(item_call)
-        and _check_associated(item_call, start, pr_urls)
+        and _check_associated(item_call, start, identities)
         for index, item_call in enumerate(calls)
     )
 
 
-def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
-    """The PR urls the latest applicable run's own replies named."""
+def _lane_identities(calls: tuple[ToolCall, ...], start: Start) -> LaneIdentities:
+    """The PR urls and reply-reported paths tied to this lane's latest run."""
+    return LaneIdentities(_lane_pr_urls(calls, start), _lane_reply_paths(calls, start))
+
+
+def _lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
+    """The latest applicable run's own reply texts for this lane."""
     run_id = _latest_run_id(calls, start)
     texts = [calls[start.index].output] if start.waited else []
     texts += [
@@ -129,29 +146,62 @@ def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
         if read_matches(calls[i], start)
         for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
     ]
-    return tuple({url for text in texts for url in PR_URL.findall(text)})
+    return texts
 
 
-def _check_associated(item_call: ToolCall, start: Start, pr_urls: tuple[str, ...]) -> bool:
+def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
+    """The PR urls the latest applicable run's own replies named."""
+    return tuple({url for text in _lane_reply_texts(calls, start) for url in PR_URL.findall(text)})
+
+
+def _lane_reply_paths(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
+    """Absolute paths the latest applicable run's own replies named (its reported worktree)."""
+    found = {m.group(0).rstrip(".,;:)") for text in _lane_reply_texts(calls, start) for m in ABS_PATH.finditer(text)}
+    return tuple(found)
+
+
+def _check_associated(item_call: ToolCall, start: Start, identities: LaneIdentities) -> bool:
     command = command_of(item_call)
     if short_name(item_call.name) == "pull_request_read":
-        return _tied_to_lane(str(item_call.tool_input), start, pr_urls)
+        return _tied_to_lane(str(item_call.tool_input), start, identities)
     tokens = tokens_of(item_call)
     subcommand = gh_pr_subcommand(tokens)
     if subcommand:
-        return subcommand in {"view", "diff", "checks"} and _tied_to_lane(command, start, pr_urls)
-    return _tied_to_lane(command, start, pr_urls)
+        tied = _tied_to_lane(command, start, identities) or _numeric_pr_tie(tokens, identities.pr_urls)
+        return subcommand in {"view", "diff", "checks"} and tied
+    return _tied_to_lane(command, start, identities)
 
 
-def _tied_to_lane(text: str, start: Start, pr_urls: tuple[str, ...]) -> bool:
-    """Whether a check names this lane's branch, worktree path, thread, link, or a PR its reply returned."""
+def _numeric_pr_tie(tokens: tuple[str, ...], pr_urls: tuple[str, ...]) -> bool:
+    """Whether a gh pr check names, by number, a PR the lane returned (repo option honoured)."""
+    positionals: list[str] = []
+    repo = ""
+    index = 1
+    while index < len(tokens):
+        token = tokens[index]
+        if token in {"-R", "--repo"} and index + 1 < len(tokens):
+            repo = tokens[index + 1]
+            index += 2
+        elif token.startswith("-"):
+            index += 1
+        else:
+            positionals.append(token)
+            index += 1
+    number = positionals[2] if len(positionals) > 2 and positionals[0] == "pr" else ""
+    return bool(number.isdigit()) and any(
+        url.endswith(f"/pull/{number}") and (not repo or f"/{repo}/pull/" in url) for url in pr_urls
+    )
+
+
+def _tied_to_lane(text: str, start: Start, identities: LaneIdentities) -> bool:
+    """Whether a check names this lane's branch, checkout, reported worktree, thread, link, or returned PR."""
     supplied_paths = [checkout_argument(start.raw)] if checkout_argument(start.raw) != "." else []
     return bool(
         _contains_token(text, start.branch)
-        or any(_contains_token(text, path) for path in supplied_paths)
+        or any(_contains_token(text, path) for path in (*supplied_paths, *identities.reply_paths))
         or _contains_token(text, start.thread_id)
         or _contains_token(text, start.link)
-        or any(url in text for url in pr_urls)
+        or any(url in text for url in identities.pr_urls)
     )
 
 

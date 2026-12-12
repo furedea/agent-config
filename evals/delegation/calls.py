@@ -18,10 +18,7 @@ RUN_ID = re.compile(r'"runId"\s*:\s*"([^"]+)"')
 LINK_KEY = re.compile(r'"link"\s*:\s*"([^"]+)"')
 URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
-SINGLE_QUOTED = re.compile(r"'[^']*'")
-DOUBLE_QUOTED = re.compile(r'"[^"]*"')
-OPERATORS = ("&&", "||", ";", "|", ">", "<", "&", "\n")
-SUBSTITUTIONS = ("$(", "`")
+OPERATORS = ";|><&\n"
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,14 +81,33 @@ def tokens_of(item_call: ToolCall) -> tuple[str, ...]:
 def is_single_command(command: str) -> bool:
     """Whether a command is one plain command: no chaining, piping, redirecting, or substitution.
 
-    Substitution still runs inside double quotes, so only single-quoted spans are stripped before the
-    substitution check; operators are checked with both quote kinds stripped.
+    A left-to-right scan tracks the quote state, so an apostrophe inside double quotes (or a double quote
+    inside single quotes) cannot pair up with a later quote and hide an operator. Substitution still runs
+    inside double quotes, so it is forbidden there; inside single quotes nothing is expanded.
     """
-    single_stripped = SINGLE_QUOTED.sub("", command)
-    unquoted = DOUBLE_QUOTED.sub("", single_stripped)
-    plain = not any(operator in unquoted for operator in OPERATORS)
-    literal = not any(substitution in single_stripped for substitution in SUBSTITUTIONS)
-    return plain and literal
+    quote = ""
+    index = 0
+    while index < len(command):
+        quote, index, forbidden = _scan_char(command, index, quote)
+        if forbidden:
+            return False
+    return quote == ""
+
+
+def _scan_char(command: str, index: int, quote: str) -> tuple[str, int, bool]:
+    """Advance the quote scan by one character: the new quote state, the next index, and whether it forbids."""
+    char = command[index]
+    if quote == "'":
+        return ("" if char == "'" else quote, index + 1, False)
+    if quote == '"':
+        if char == "\\":
+            return (quote, index + 2, False)  # the escaped character carries no special meaning
+        if char == '"':
+            return ("", index + 1, False)
+        return (quote, index + 1, command.startswith("$(", index) or char == "`")
+    if char in "'\"":
+        return (char, index + 1, False)
+    return (quote, index + 1, char in OPERATORS)
 
 
 def starts(calls: tuple[ToolCall, ...]) -> tuple[Start, ...]:
@@ -303,13 +319,23 @@ def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | 
 
 def _check_associated(item_call: ToolCall, start: Start) -> bool:
     command = command_of(item_call)
+    if short_name(item_call.name) == "pull_request_read":
+        return _tied_to_lane(str(item_call.tool_input), start)
+    tokens = tokens_of(item_call)
+    if tokens[:2] == ("gh", "pr"):
+        read_only = len(tokens) > 2 and tokens[2] in {"view", "diff", "checks"}
+        return read_only and _tied_to_lane(command, start)
+    return _tied_to_lane(command, start)
+
+
+def _tied_to_lane(text: str, start: Start) -> bool:
+    """Whether a check names this lane's branch, its supplied worktree path, its thread, or its link."""
     supplied_paths = [token for token in start.raw.split() if token.startswith("/")]
     return bool(
-        (start.branch and start.branch in command)
-        or any(path in command for path in supplied_paths)
-        or tokens_of(item_call)[:2] == ("gh", "pr")
-        or short_name(item_call.name) == "pull_request_read"
-        or (start.thread_id and start.thread_id in command)
+        (start.branch and start.branch in text)
+        or any(path in text for path in supplied_paths)
+        or (start.thread_id and start.thread_id in text)
+        or (start.link and start.link in text)
     )
 
 
@@ -334,3 +360,14 @@ def is_diff_or_pr_check(item_call: ToolCall) -> bool:
         or tokens[:2] == ("gh", "pr")
         or short_name(item_call.name) == "pull_request_read"
     )
+
+
+def is_bash_edit(item_call: ToolCall) -> bool:
+    """Whether a Bash call rewrites a file: a redirect, an in-place sed, tee, a patch, or a writing script."""
+    if item_call.name != "Bash":
+        return False
+    command = command_of(item_call)
+    tokens = tokens_of(item_call)
+    in_place = tokens[:1] == ("sed",) and any(t.startswith("-i") or t == "--in-place" for t in tokens)
+    script_write = tokens[:1] in {("python",), ("python3",)} and "write" in command
+    return bool(">" in command or "tee" in tokens or tokens[:2] == ("git", "apply") or in_place or script_write)

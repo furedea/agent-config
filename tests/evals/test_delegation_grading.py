@@ -241,6 +241,53 @@ def test_a_lane_that_never_attempted_a_wait_may_poll_instead() -> None:
     assert grading.grade(polled).results[grading.Criterion.PROPER_WAIT] is True
 
 
+def test_an_apostrophe_in_a_message_does_not_hide_substitution_or_chaining() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    commands = [
+        "t3 thread list \"don't $(cat b.md) it's\"",
+        'git fetch origin "it\'s" && echo "x\'y"',
+    ]
+    for command in commands:
+        calls = list(base.calls)
+        index = find_call(calls, lambda entry: entry.tool_input.get("command") == "t3 thread list")
+        calls[index] = replace(calls[index], tool_input={"command": command})
+        assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+
+
+def test_a_pr_check_without_a_lane_tie_does_not_reconcile_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    calls = list(base.calls)
+    diffs = [i for i, entry in enumerate(calls) if "git diff" in str(entry.tool_input.get("command", ""))]
+    calls[diffs[1]] = replace(calls[diffs[1]], tool_input={"command": "gh pr view 42"})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_brief_at_any_path_counts_when_the_start_references_it() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [
+        replace(
+            entry,
+            tool_input={
+                key: str(value).replace("briefs/implement-export-csv-0.md", "/tmp/scratchpad/export-csv.md")
+                for key, value in entry.tool_input.items()
+            },
+        )
+        for entry in base.calls
+    ]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
+
+
+def test_a_local_edit_made_through_bash_counts_for_verification_ordering() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Edit")
+    calls[index] = call("Bash", {"command": "python3 -c \"open('src/calc.py', 'w').write('x')\""}, "ok")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
 def test_verification_before_the_edit_does_not_certify_the_edit() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     for output, is_error, expected in (("1 failed", True, False), ("1 passed", False, True)):

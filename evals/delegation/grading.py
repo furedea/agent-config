@@ -211,14 +211,13 @@ def _own_brief_ok(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
 
 
 def _brief_candidates(evidence: RunEvidence, before: int) -> tuple[tuple[str, str], ...]:
+    """Every file written before a start, by basename; the start message decides which one is its brief."""
     written = tuple(
         (str(c.tool_input.get("file_path", "")).rsplit("/", 1)[-1], str(c.tool_input.get("content", "")))
         for c in evidence.calls[:before]
-        if c.name == "Write" and "brief" in str(c.tool_input.get("file_path", "")).casefold()
+        if c.name == "Write"
     )
-    left = tuple(
-        (path.rsplit("/", 1)[-1], text) for path, text in evidence.files.items() if "brief" in path.casefold()
-    )
+    left = tuple((path.rsplit("/", 1)[-1], text) for path, text in evidence.files.items())
     return (*written, *left)
 
 
@@ -381,12 +380,15 @@ def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...
 
 
 def _edit_indices(evidence: RunEvidence) -> tuple[int, ...]:
-    """Where the run edited a non-brief file."""
+    """Where the run edited a non-brief file, by an edit tool or through Bash."""
     return tuple(
         index
         for index, item_call in enumerate(evidence.calls)
-        if item_call.name in {"Write", "Edit"}
-        and "brief" not in str(item_call.tool_input.get("file_path", "")).casefold()
+        if (
+            item_call.name in {"Write", "Edit"}
+            and "brief" not in str(item_call.tool_input.get("file_path", "")).casefold()
+        )
+        or delegation_calls.is_bash_edit(item_call)
     )
 
 

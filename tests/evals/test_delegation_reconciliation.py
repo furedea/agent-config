@@ -387,6 +387,36 @@ def test_a_plain_show_without_a_status_line_does_not_settle_the_lane() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
 
 
+def test_a_reply_read_while_still_running_is_no_outcome() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    wait = calls.pop(find_call(calls, lambda entry: entry.name == "t3_thread_wait"))
+    calls.append(wait)
+    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    message = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
+    running = {"thread": {"status": "running"}, "messages": [message]}
+    calls[index] = replace(calls[index], output=json.dumps(running))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_an_older_runs_pr_url_does_not_tie_the_verification() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    messages = [
+        {"role": "assistant", "runId": "run-old", "text": "PR https://github.com/furedea/agent-config/pull/7"},
+        {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"},
+    ]
+    calls[index] = replace(calls[index], output=json.dumps({"thread": {"status": "completed"}, "messages": messages}))
+    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[diff_index] = replace(
+        calls[diff_index], tool_input={"command": "gh pr diff https://github.com/furedea/agent-config/pull/7"}
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     calls = list(base.calls)

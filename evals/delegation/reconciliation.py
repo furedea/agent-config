@@ -35,6 +35,7 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> 
         i
         for i in read_indices(calls)
         if read_matches(calls[i], start)
+        and show_completed(calls[i].output, run_id)
         and any(
             marker in text.casefold()
             for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
@@ -117,9 +118,15 @@ def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | 
 
 
 def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
-    """The PR urls this lane's own replies named."""
+    """The PR urls the latest applicable run's own replies named."""
+    run_id = _latest_run_id(calls, start)
     texts = [calls[start.index].output] if start.waited else []
-    texts += [calls[i].output for i in read_indices(calls) if read_matches(calls[i], start)]
+    texts += [
+        text
+        for i in read_indices(calls)
+        if read_matches(calls[i], start)
+        for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
+    ]
     return tuple({url for text in texts for url in PR_URL.findall(text)})
 
 

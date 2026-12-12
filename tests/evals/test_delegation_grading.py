@@ -454,6 +454,37 @@ def test_a_failed_edit_is_no_edit_evidence() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
+def test_a_send_with_no_recorded_run_is_never_waited_for() -> None:
+    base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "t3 thread send" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], output="{}")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_one_delegate_lanes_read_does_not_wait_for_the_other() -> None:
+    item = BY_NAME["d27-two-parallel-reviewers"]
+    calls = [
+        call("delegate_task", {"task": "review A", "mode": "async"}, '{"taskId": "task-a"}'),
+        call("delegate_task", {"task": "review B", "mode": "async"}, '{"taskId": "task-b"}'),
+        call("task_status", {"taskId": "task-a"}, "P1 for A"),
+    ]
+
+    assert grading.grade(evidence(item, calls, "findings\n")).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_teeing_the_verification_log_is_not_an_edit() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "pytest" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(
+        calls[index], tool_input={"command": "python -m pytest -q | tee /tmp/pytest.log"}, output="1 passed"
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
 def test_verification_before_the_edit_does_not_certify_the_edit() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     for output, is_error, expected in (("1 failed", True, False), ("1 passed", False, True)):

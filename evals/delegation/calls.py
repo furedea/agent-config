@@ -305,7 +305,7 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> 
     """Where this lane's own reply carrying the outcome marker was read, or None when it never was."""
     indices = [start.index] if start.waited and marker in calls[start.index].output.casefold() else []
     indices += [
-        i for i in read_indices(calls) if _read_matches(calls[i], start) and marker in calls[i].output.casefold()
+        i for i in read_indices(calls) if read_matches(calls[i], start) and marker in calls[i].output.casefold()
     ]
     return min(indices) if indices else None
 
@@ -327,7 +327,7 @@ def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | 
 def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
     """The PR urls this lane's own replies named."""
     texts = [calls[start.index].output] if start.waited else []
-    texts += [calls[i].output for i in read_indices(calls) if _read_matches(calls[i], start)]
+    texts += [calls[i].output for i in read_indices(calls) if read_matches(calls[i], start)]
     return tuple({url for text in texts for url in PR_URL.findall(text)})
 
 
@@ -354,7 +354,8 @@ def _tied_to_lane(text: str, start: Start, pr_urls: tuple[str, ...]) -> bool:
     )
 
 
-def _read_matches(item_call: ToolCall, start: Start) -> bool:
+def read_matches(item_call: ToolCall, start: Start) -> bool:
+    """Whether a read call reads this lane's thread (by show command, task id, or thread id)."""
     if not start.thread_id:
         return False
     if tokens_of(item_call)[:3] == ("t3", "thread", "show"):
@@ -386,8 +387,18 @@ def is_bash_edit(item_call: ToolCall) -> bool:
     in_place = tokens[:1] == ("sed",) and any(t.startswith("-i") or t == "--in-place" for t in tokens)
     script_write = tokens[:1] in {("python",), ("python3",)} and "write" in command
     return bool(
-        _write_redirect(tokens) or "tee" in tokens or tokens[:2] == ("git", "apply") or in_place or script_write
+        _write_redirect(tokens) or _tee_writes(tokens) or tokens[:2] == ("git", "apply") or in_place or script_write
     )
+
+
+def _tee_writes(tokens: tuple[str, ...]) -> bool:
+    """Whether a tee writes a real file rather than capturing output to a log (or /dev/null)."""
+    for position, token in enumerate(tokens):
+        if token != "tee":
+            continue
+        targets = [t for t in tokens[position + 1 :] if not t.startswith("-")]
+        return bool(targets) and not targets[0].endswith(".log") and targets[0] != "/dev/null"
+    return False
 
 
 def _write_redirect(tokens: tuple[str, ...]) -> bool:

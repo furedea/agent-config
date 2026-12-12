@@ -318,7 +318,9 @@ def _lane_waited(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
     """Whether this lane was waited for by its recorded run (or polled by thread), after its start."""
     if start.transport is Transport.DELEGATE_TASK:
         reads = delegation_calls.read_indices(evidence.calls)
-        return start.waited or any(index > start.index for index in reads)
+        return start.waited or any(
+            index > start.index and delegation_calls.read_matches(evidence.calls[index], start) for index in reads
+        )
     return bool(start.run_id) and any(index > start.index for index in _matching_wait_indices(evidence, start))
 
 
@@ -342,7 +344,7 @@ def _send_waited(evidence: RunEvidence, send: delegation_calls.Send) -> bool:
     else:
         waited_before = any(index < send.index for index in indices)
     if not waited_before or not send.run_id:
-        return waited_before
+        return False  # a send whose output recorded no run was never waited for
     if any(_wait_matches(evidence.calls[i], send.run_id, ()) for i in indices if i > send.index):
         return True
     if target is not None and _mcp_attempted(evidence, target):

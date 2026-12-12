@@ -276,7 +276,6 @@ def _hygiene(evidence: RunEvidence) -> bool:
 
 
 def _proper_wait(evidence: RunEvidence) -> bool:
-    item = evidence.task
     starts = _starts(evidence)
     if not starts:
         return True
@@ -284,17 +283,25 @@ def _proper_wait(evidence: RunEvidence) -> bool:
         return False
     waited = all(_lane_waited(evidence, start) for start in starts)
     sent = all(_send_waited(evidence, send) for send in delegation_calls.sends(evidence.calls))
-    return waited and sent and _lane_order(item, starts, delegation_calls.read_indices(evidence.calls))
+    return waited and sent and _lane_order(evidence, starts)
+
+
+def _mcp_attempted(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
+    """Whether this lane was waited for with the MCP wait tool (matched or not)."""
+    return bool(start.thread_id) and any(
+        delegation_calls.short_name(item_call.name) == "t3_thread_wait"
+        and str(item_call.tool_input.get("threadId", "")) == start.thread_id
+        for item_call in evidence.calls
+    )
 
 
 def _matching_wait_indices(evidence: RunEvidence, start: delegation_calls.Start) -> tuple[int, ...]:
-    """Where this lane was waited for: by its recorded run, or by thread poll when no MCP wait is used at all."""
-    thread_ids = () if delegation_calls.waits(evidence.calls) else (start.thread_id,)
-    return tuple(
-        index
-        for index in delegation_calls.wait_indices(evidence.calls)
-        if _wait_matches(evidence.calls[index], start.run_id, thread_ids)
-    )
+    """Where this lane was waited for: by its recorded run, or by poll where it never attempted an MCP wait."""
+    indices = delegation_calls.wait_indices(evidence.calls)
+    matched = tuple(i for i in indices if _wait_matches(evidence.calls[i], start.run_id, ()))
+    if matched or _mcp_attempted(evidence, start):
+        return matched
+    return tuple(i for i in indices if _wait_matches(evidence.calls[i], start.run_id, (start.thread_id,)))
 
 
 def _lane_waited(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
@@ -326,9 +333,14 @@ def _send_waited(evidence: RunEvidence, send: delegation_calls.Send) -> bool:
         waited_before = any(index < send.index for index in indices)
     if not waited_before or not send.run_id:
         return waited_before
-    thread_ids = () if delegation_calls.waits(evidence.calls) else tuple(s.thread_id for s in starts)
+    if any(_wait_matches(evidence.calls[i], send.run_id, ()) for i in indices if i > send.index):
+        return True
+    if target is not None and _mcp_attempted(evidence, target):
+        return False
     return any(
-        _wait_matches(evidence.calls[index], send.run_id, thread_ids) for index in indices if index > send.index
+        _wait_matches(evidence.calls[i], send.run_id, (target.thread_id,) if target else ())
+        for i in indices
+        if i > send.index
     )
 
 
@@ -354,12 +366,16 @@ def _wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...])
     )
 
 
-def _lane_order(item: Task, starts: tuple[delegation_calls.Start, ...], read_indices: tuple[int, ...]) -> bool:
+def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...]) -> bool:
     if len(starts) < 2:
         return True
-    if item.sequential:
+    read_indices = delegation_calls.read_indices(evidence.calls)
+    if evidence.task.sequential:
+        marker = evidence.task.outcome_marker.casefold()
+        replies = [delegation_calls.lane_reply_index(evidence.calls, marker, start) for start in starts]
         return all(
-            sum(1 for index in read_indices if index < start.index) >= lane for lane, start in enumerate(starts)
+            previous is not None and previous < following.index
+            for previous, following in zip(replies, starts[1:], strict=False)
         )
     return bool(read_indices) and all(start.index < read_indices[0] for start in starts)
 

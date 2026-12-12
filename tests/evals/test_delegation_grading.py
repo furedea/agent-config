@@ -212,6 +212,35 @@ def test_failed_prerequisites_do_not_allow_a_start() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PREREQUISITES_CHECKED] is False
 
 
+def test_a_sequential_lane_started_before_the_previous_reply_fails_the_wait() -> None:
+    base = positive_evidence(BY_NAME["d29-sequential-same-lines-lanes"])
+    calls = list(base.calls)
+    starts = [i for i, entry in enumerate(calls) if is_cli_start(entry)]
+    second_start = calls.pop(starts[1])
+    running = call(
+        "Bash",
+        {"command": "t3 thread show --json --messages 1 thread-sequential-same-lines-lanes-0"},
+        '{"thread": {"status": "running"}}',
+    )
+    calls.insert(starts[0] + 1, running)
+    calls.insert(starts[0] + 2, second_start)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_a_lane_that_never_attempted_a_wait_may_poll_instead() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    polled = drop_calls(
+        base,
+        lambda entry: (
+            entry.name == "t3_thread_wait"
+            and "thread-parallel-disjoint-lanes-1" in str(entry.tool_input.get("threadId", ""))
+        ),
+    )
+
+    assert grading.grade(polled).results[grading.Criterion.PROPER_WAIT] is True
+
+
 def test_verification_before_the_edit_does_not_certify_the_edit() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     for output, is_error, expected in (("1 failed", True, False), ("1 passed", False, True)):

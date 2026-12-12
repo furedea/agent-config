@@ -71,12 +71,18 @@ def environment_problem(line: CommandLine) -> str:
     for name in (PROGRAM, "git", "ssh"):
         if problem := _stand_in_problem(name, line):
             return problem
-    pagers = [os.environ.get("GH_PAGER", ""), os.environ.get("PAGER", ""), _gh_config_value("pager")]
+    directory = _config_directory()
+    denied = _config_denied(directory)
+    # A config this process cannot read names no pager gh may start: gh in the same sandbox fails to load it
+    # before paging. The pagers the environment names are still judged, here and under a forced terminal.
+    pagers = [os.environ.get("GH_PAGER", ""), os.environ.get("PAGER", "")]
+    if not denied:
+        pagers.append(_gh_config_value("pager"))
     if os.environ.get("GH_FORCE_TTY") or not all(pager is not None and _is_locked_pager(pager) for pager in pagers):
         return "the environment forces a terminal or names a pager program gh may start"
     if not is_system_program("rg"):
         return "PATH finds an rg this account could replace, so the secret scan cannot be trusted"
-    if problem := _override_problem():
+    if problem := _override_problem(directory, denied):
         return problem
     configured_repository = os.environ.get("GH_REPO")
     foreign_repository = configured_repository and gh_repository.repository(configured_repository) is None
@@ -108,11 +114,11 @@ def _is_plain_less_environment() -> bool:
     return bool(LESS_FLAGS.fullmatch(os.environ.get("LESS", "")))
 
 
-def _override_problem() -> str:
+def _override_problem(directory: Path, denied: bool) -> str:
     """Why the environment may run code in place of the checked shell, git, or ssh, or an empty string."""
     if problem := variable_override_problem(os.environ):
         return problem
-    if problem := _gh_config_problem():
+    if problem := _gh_config_problem(directory, denied):
         return problem
     transports = git_output("config", "--get-regexp", TRANSPORT_SETTINGS)
     if transports is None or transports.strip():
@@ -140,15 +146,50 @@ def variable_override_problem(environment: Mapping[str, str]) -> str:
     return ""
 
 
-def _gh_config_problem() -> str:
-    """Why gh's configuration may send its requests and token elsewhere, or an empty string."""
+def _config_directory() -> Path:
+    """The directory gh reads its configuration from: GH_CONFIG_DIR, else the gh directory under XDG_CONFIG_HOME."""
     xdg = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    directory = Path(os.environ.get("GH_CONFIG_DIR") or Path(xdg) / "gh").absolute()
+    return Path(os.environ.get("GH_CONFIG_DIR") or Path(xdg) / "gh").absolute()
+
+
+def _config_denied(directory: Path) -> bool:
+    """Whether the OS denies this process a gh config file, as a sandbox denies ~/.config/gh to its hooks.
+
+    Permission, not mere unreadability: gh failing to load its configuration for any other reason keeps asking
+    below. A sandbox denying the hook the files denies gh the same files, so gh fails to load its configuration
+    before a config-named pager or Unix socket can take effect; where the config is writable or merely
+    unreadable for another reason, `_gh_config_problem` still asks.
+    """
+    return any(_open_denied(directory / name) for name in GH_CONFIG_FILES)
+
+
+def _open_denied(path: Path) -> bool:
+    """Whether opening a config file is denied, as opposed to missing or readable."""
+    try:
+        with path.open("rb"):
+            pass
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def _gh_config_problem(directory: Path, denied: bool) -> str:
+    """Why gh's configuration may send its requests and token elsewhere, or an empty string."""
     if in_agent_roots(directory) or in_agent_roots(directory.resolve()):
         return "gh reads its configuration from a directory the agent can write"
     for name in GH_CONFIG_FILES:
         if in_agent_roots((directory / name).resolve()):
             return f"gh's {name} links into a directory the agent can write"
+    if denied:
+        return ""
+    return _socket_problem(directory)
+
+
+def _socket_problem(directory: Path) -> str:
+    """Why a readable gh config may send its requests and token through a Unix socket, or an empty string."""
+    for name in GH_CONFIG_FILES:
         try:
             lines = (directory / name).read_text().splitlines()
         except FileNotFoundError:

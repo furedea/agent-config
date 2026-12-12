@@ -58,6 +58,16 @@ def writable_path_entry(isolated_project: Path, monkeypatch: pytest.MonkeyPatch)
         pytest.param("gh api repos/furedea/r/contents/f --jq .content | base64 -d | head", id="base64 decoding"),
         pytest.param("gh pr view 1 -R furedea/agent-config > notes.txt", id="output to a directory off PATH"),
         pytest.param("printf '%s\\n' x; gh pr list -R furedea/agent-config", id="printf with a plain format"),
+        pytest.param(
+            "gh issue view 336 --repo furedea/agent-config --comments | cat", id="issue comments through cat"
+        ),
+        pytest.param(
+            "gh pr list --repo furedea/agent-config --json number,title | cat", id="pull requests through cat"
+        ),
+        pytest.param(
+            "gh run view 123 --repo furedea/agent-config --log-failed | tail -n 60", id="failed logs through tail"
+        ),
+        pytest.param("gh api graphql -f query='query { viewer { login } }' | cat", id="a GraphQL query through cat"),
     ],
 )
 def test_gh_beside_commands_that_write_nothing_is_judged_alone(command: str) -> None:

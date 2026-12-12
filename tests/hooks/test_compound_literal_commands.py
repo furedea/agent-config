@@ -20,6 +20,9 @@ def decision(command: str) -> str:
         ),
         pytest.param("curl -s http://localhost:3000/a | head -20", id="a local server read through head"),
         pytest.param("gh api repos/o/r/pulls | jq '.' | head -3", id="GitHub reads through several filters"),
+        pytest.param("curl -s http://localhost:3000/a | cat", id="a local server read through cat"),
+        pytest.param("curl -s http://localhost:3000/a | cat -n", id="a local server read through cat flags"),
+        pytest.param("gh api repos/o/r/pulls | cat", id="GitHub reads through cat"),
         pytest.param(
             "gh api repos/o/r/pulls && curl -s http://localhost:3000/a | wc -l",
             id="a && list holding a filtered pipeline",
@@ -70,6 +73,7 @@ def test_and_lists_and_filtered_pipelines_of_literal_commands_pass(command: str)
         pytest.param(
             "curl -s http://localhost:3000/a && env curl -s http://localhost:3000/a", id="a wrapper in a && list"
         ),
+        pytest.param("curl -s http://localhost:3000/a | cat notes.txt", id="cat reading a file"),
         pytest.param("curl -s http://localhost:3000/a | tee out.txt", id="a pipe into tee"),
         pytest.param("curl -s http://localhost:3000/a | xargs echo", id="a pipe into xargs"),
         pytest.param("curl -s http://localhost:3000/a | sh", id="a pipe into sh"),

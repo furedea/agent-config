@@ -80,8 +80,10 @@ def is_read_only_filter(command: shell_syntax.Command) -> bool:
         return bool(re.fullmatch(r"(-[rceCMS]+ )*\.(?:[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)?", text))
     if program in {"head", "tail"}:
         return bool(re.fullmatch(r"(?:(?:-[nc] |--(?:lines|bytes)=)[0-9]+|-[0-9]+)?", text))
-    if program == "wc":
-        return all(re.fullmatch(r"-[lwcmL]+", argument) for argument in arguments)
+    if program in {"cat", "wc"}:
+        # With flags only, cat copies its standard input; an operand would read a file instead.
+        pattern = r"-[A-Za-z]+" if program == "cat" else r"-[lwcmL]+"
+        return all(re.fullmatch(pattern, argument) for argument in arguments)
     if program == "grep":
         while arguments and re.fullmatch(r"-[ivnEcFowqx]+", arguments[0]):
             arguments.pop(0)

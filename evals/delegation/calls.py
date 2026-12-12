@@ -451,7 +451,7 @@ def _subcommand_after(tokens: tuple[str, ...], at: int) -> str:
     index = at + 1
     while index < len(tokens):
         token = tokens[index]
-        if token in {"-C", "--git-dir", "--work-tree", "--namespace"}:
+        if token in {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--exec-path"}:
             index += 2
         elif token.startswith("-"):
             index += 1

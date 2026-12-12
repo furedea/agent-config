@@ -143,6 +143,17 @@ def test_deleting_a_file_in_a_read_only_task_fails_reconciliation() -> None:
     assert grading.grade(deleted).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
+def test_a_diff_with_a_per_command_git_config_counts() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(
+        calls[index], tool_input={"command": "git -c color.ui=false diff --stat origin/main...feat/export-csv"}
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

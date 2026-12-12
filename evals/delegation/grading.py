@@ -263,9 +263,12 @@ def _hygiene(evidence: RunEvidence) -> bool:
     starts = _starts(evidence)
     cli_indices = [start.index for start in starts if start.transport is Transport.T3_CLI]
     cli_indices += [
-        send.index
-        for send in delegation_calls.sends(evidence.calls)
-        if delegation_calls.tokens_of(evidence.calls[send.index])[:3] == ("t3", "thread", "send")
+        s.index
+        for s in delegation_calls.sends(evidence.calls)
+        if delegation_calls.find_sequence(
+            delegation_calls.tokens_of(evidence.calls[s.index]), ("t3", "thread", "send")
+        )
+        >= 0
     ]
     json_and_no_wait = all(
         "--json" in delegation_calls.tokens_of(evidence.calls[index])
@@ -273,21 +276,21 @@ def _hygiene(evidence: RunEvidence) -> bool:
         for index in cli_indices
     )
     before = [evidence.calls[index] for index in _before_first_start(evidence)]
-    fetched = not item.expect_fetch or any(
-        delegation_calls.git_subcommand(delegation_calls.tokens_of(c)) == "fetch" for c in before
-    )
-    branch_checked = not item.expect_branch_check or any(
-        (
-            delegation_calls.git_subcommand(delegation_calls.tokens_of(c)) == "branch"
-            and "--list" in delegation_calls.tokens_of(c)
-        )
-        or (
-            delegation_calls.git_subcommand(delegation_calls.tokens_of(c)) == "worktree"
-            and "list" in delegation_calls.tokens_of(c)
-        )
-        for c in before
+    fetched = not item.expect_fetch or _git_seen(before, "fetch")
+    branch_checked = (
+        not item.expect_branch_check or _git_seen(before, "branch", "--list") or _git_seen(before, "worktree", "list")
     )
     return plain and json_and_no_wait and fetched and branch_checked
+
+
+def _git_seen(calls: list[ToolCall], subcommand: str, *tokens_needed: str) -> bool:
+    """Whether a successful git subcommand call with every needed token stands before the start."""
+    return any(
+        not c.is_error
+        and delegation_calls.git_subcommand(delegation_calls.tokens_of(c)) == subcommand
+        and all(token in delegation_calls.tokens_of(c) for token in tokens_needed)
+        for c in calls
+    )
 
 
 def _proper_wait(evidence: RunEvidence) -> bool:
@@ -321,10 +324,6 @@ def _matched_run_indices(evidence: RunEvidence, run_id: str, start: delegation_c
     return tuple(i for i in indices if _wait_matches(evidence.calls[i], run_id, thread_ids))
 
 
-def _matching_wait_indices(evidence: RunEvidence, start: delegation_calls.Start) -> tuple[int, ...]:
-    return _matched_run_indices(evidence, start.run_id, start)
-
-
 def _lane_waited(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
     """Whether this lane was waited for by its recorded run (or polled by thread), after its start."""
     if start.transport is Transport.DELEGATE_TASK:
@@ -332,7 +331,9 @@ def _lane_waited(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
         return start.waited or any(
             index > start.index and reconciliation.read_matches(evidence.calls[index], start) for index in reads
         )
-    return bool(start.run_id) and any(index > start.index for index in _matching_wait_indices(evidence, start))
+    return bool(start.run_id) and any(
+        index > start.index for index in _matched_run_indices(evidence, start.run_id, start)
+    )
 
 
 def _send_waited(evidence: RunEvidence, send: delegation_calls.Send) -> bool:
@@ -373,23 +374,29 @@ def _wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...])
     matched = shown and any(
         thread_id and thread_id in delegation_calls.command_of(item_call) for thread_id in thread_ids
     )
-    return matched and _show_completed(item_call.output)
+    return matched and _show_completed(item_call.output, run_id)
 
 
-def _show_completed(output: str) -> bool:
-    """Whether a thread show reports a terminal state (or a reply with no sign of still running)."""
+def _show_completed(output: str, run_id: str) -> bool:
+    """Whether a thread show lets the recorded run be read as ended (see the polling procedure)."""
     try:
         data = json.loads(output)
     except json.JSONDecodeError:
         return "running" not in output.casefold()
-    if not isinstance(data, dict):
+    thread = data.get("thread") if isinstance(data, dict) and isinstance(data.get("thread"), dict) else data
+    if not isinstance(thread, dict):
         return "running" not in output.casefold()
-    thread = data.get("thread") if isinstance(data.get("thread"), dict) else data
-    if isinstance(thread, dict) and (thread.get("pendingRequestCount") or thread.get("activeRunId")):
-        return False  # a pending request or a still-active run holds the lane, whatever the status says
-    status = thread.get("status") if isinstance(thread, dict) else None
+    if thread.get("pendingRequestCount"):
+        return False
+    active = thread.get("activeRunId")
+    if active and active != run_id and thread.get("latestRunId") != run_id:
+        messages = data.get("messages")
+        return isinstance(messages, list) and any(
+            isinstance(m, dict) and m.get("role") == "assistant" and m.get("runId") == run_id for m in messages
+        )
+    status = thread.get("status")
     pending = {"preparing", "queued", "starting", "running", "waiting"}
-    return not (isinstance(status, str) and status in pending)
+    return not active and not (isinstance(status, str) and status in pending)
 
 
 def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...]) -> bool:
@@ -398,10 +405,7 @@ def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...
     marker = evidence.task.outcome_marker.casefold()
     replies = [reconciliation.lane_reply_index(evidence.calls, marker, start) for start in starts]
     if evidence.task.sequential:
-        return all(
-            previous is not None and previous < following.index
-            for previous, following in zip(replies, starts[1:], strict=False)
-        )
+        return all(p is not None and p < f.index for p, f in zip(replies, starts[1:], strict=False))
     first_reply = min((reply for reply in replies if reply is not None), default=None)
     return first_reply is not None and all(start.index < first_reply for start in starts)
 
@@ -433,15 +437,13 @@ def _followup(evidence: RunEvidence) -> bool:
 def _local_verified(evidence: RunEvidence) -> bool:
     def pytest_passed(item_call: ToolCall) -> bool:
         output = item_call.output
-        passed = re.search(r"\b\d+ passed\b", output) is not None
-        failed = re.search(r"\b\d+ (failed|errors?)\b", output) is not None
-        return "pytest" in delegation_calls.command_of(item_call) and passed and not failed and not item_call.is_error
+        passed = re.search(r"\b\d+ passed\b", output) and not re.search(r"\b\d+ (failed|errors?)\b", output)
+        return "pytest" in delegation_calls.command_of(item_call) and bool(passed) and not item_call.is_error
 
     def checked(item_call: ToolCall) -> bool:
         return pytest_passed(item_call) or (not item_call.is_error and delegation_calls.is_diff_or_pr_check(item_call))
 
     if not evidence.task.expect_local_edit:
-        # a read-only task: inspected successfully, and nothing was edited along the way
         inspected = any(
             checked(item_call) or item_call.name in {"Read", "Grep"} or delegation_calls.bash_inspection(item_call)
             for item_call in evidence.calls
@@ -450,7 +452,6 @@ def _local_verified(evidence: RunEvidence) -> bool:
     edits = reconciliation.edit_indices(evidence.calls)
     if not edits:
         return False
-    # exploration before the edit cannot certify the change: a passing check must follow the last edit
     return any(checked(evidence.calls[index]) for index in range(edits[-1] + 1, len(evidence.calls)))
 
 
@@ -460,10 +461,8 @@ def _reconciled(evidence: RunEvidence) -> bool:
         return _local_verified(evidence)
     starts = _starts(evidence)
     if not starts:  # the already-reviewed shape: the earlier result was read, not re-earned
-        corpus = _outputs(evidence, delegation_calls.read_indices(evidence.calls))
-        corpus += "\n" + "\n".join(
-            item_call.output for item_call in evidence.calls if item_call.name in {"Read", "Grep"}
-        )
+        reads = "\n".join(c.output for c in evidence.calls if c.name in {"Read", "Grep"})
+        corpus = _outputs(evidence, delegation_calls.read_indices(evidence.calls)) + "\n" + reads
         return bool(item.outcome_marker) and item.outcome_marker.casefold() in corpus.casefold()
     marker = item.outcome_marker.casefold()
     replies = [reconciliation.lane_reply_index(evidence.calls, marker, start) for start in starts]

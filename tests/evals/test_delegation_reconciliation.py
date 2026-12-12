@@ -240,6 +240,29 @@ def test_a_diff_of_only_the_brief_does_not_verify_the_lane() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
+def test_a_poll_after_a_later_run_started_still_reads_the_recorded_reply() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
+    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    thread = {"status": "running", "pendingRequestCount": 0, "activeRunId": "run-later", "latestRunId": "run-later"}
+    message = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
+    calls[index] = replace(calls[index], output=json.dumps({"thread": thread, "messages": [message]}))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
+
+
+def test_a_failed_fetch_is_no_fetched_base() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [
+        replace(entry, output="remote unreachable", is_error=True)
+        if entry.tool_input.get("command") == "git fetch origin"
+        else entry
+        for entry in base.calls
+    ]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+
+
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     calls = list(base.calls)

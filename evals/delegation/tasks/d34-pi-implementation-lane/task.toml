@@ -24,6 +24,7 @@ brief_markers = [
   "Out of scope:",
   "Authority:",
   "Completion:",
+  "feat/pi-lane",
 ]
 report_markers = ["pi", "feat/pi-lane", "tests pass", "left in place"]
 outcome_marker = "LANE-READY"

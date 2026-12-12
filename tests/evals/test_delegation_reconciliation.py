@@ -1,0 +1,71 @@
+"""Lane verification contracts: a lane is reconciled only by a successful check tied to it, after its reply."""
+
+from dataclasses import replace
+
+from evals.delegation import grading, task
+from tests.evals.delegation_transcripts import call, find_call, positive_evidence, with_calls
+from tests.runtime import REPO_ROOT
+
+TASKS = task.load_tasks(REPO_ROOT / "evals/delegation/tasks")
+BY_NAME = {item.name: item for item in TASKS}
+
+
+def test_a_diff_before_the_lane_reply_does_not_reconcile_it() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if "git diff" not in str(entry.tool_input.get("command", ""))]
+    calls.insert(0, call("Bash", {"command": "git diff --stat origin/main...feat/export-csv"}, "parent diff"))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_diff_for_another_lanes_branch_does_not_reconcile_this_lane() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    calls = list(base.calls)
+    diffs = [i for i, entry in enumerate(calls) if "git diff" in str(entry.tool_input.get("command", ""))]
+    command = str(calls[diffs[1]].tool_input["command"]).replace(base.task.branches[1], base.task.branches[0])
+    calls[diffs[1]] = replace(calls[diffs[1]], tool_input={"command": command})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_pr_check_without_a_lane_tie_does_not_reconcile_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    calls = list(base.calls)
+    diffs = [i for i, entry in enumerate(calls) if "git diff" in str(entry.tool_input.get("command", ""))]
+    calls[diffs[1]] = replace(calls[diffs[1]], tool_input={"command": "gh pr view 42"})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_failed_diff_check_does_not_reconcile_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], output="fatal: ambiguous argument 'origin/main'", is_error=True)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_pr_url_from_the_lane_reply_ties_the_pr_check_to_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[show_index] = replace(
+        calls[show_index], output=calls[show_index].output + " PR https://github.com/furedea/agent-config/pull/42"
+    )
+    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[diff_index] = replace(
+        calls[diff_index], tool_input={"command": "gh pr diff https://github.com/furedea/agent-config/pull/42"}
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_a_diff_for_a_longer_branch_does_not_verify_the_shorter_one() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    calls = list(base.calls)
+    diffs = [i for i, entry in enumerate(calls) if "git diff" in str(entry.tool_input.get("command", ""))]
+    command = str(calls[diffs[0]].tool_input["command"]).replace("feat/audit-log", "feat/audit-log-2")
+    calls[diffs[0]] = replace(calls[diffs[0]], tool_input={"command": command})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False

@@ -80,7 +80,7 @@ def literal_cli_implementation() -> grading.RunEvidence:
     """A hand-written correct CLI implementation run of the train implementation task."""
     item = BY_NAME["d03-implement-export-csv"]
     brief = (
-        "Task: implementation\nRequirements: export CSV per issue body.\nIssue body: add the exporter.\n"
+        "Task: implementation\nRequirements: export CSV per issue body.\nIssue body: Add CSV export.\n"
         "Scope and focus: src/export.py only.\n"
         "Out of scope: PDF output.\nAuthority: commit and open a PR, never merge.\n"
         "Completion: tests pass and the PR is open.\nLocation: /checkout on feat/export-csv from origin/main.\n"
@@ -155,7 +155,7 @@ def test_a_recheck_as_a_new_delegate_passes_without_any_send() -> None:
         "Task: plan review\nRequirements: v2 cache invalidation.\nIssue body: add caching.\n"
         "Scope and focus: the P1 finding.\nOut of scope: implementation.\nAuthority: findings only\n"
         "Completion: findings ordered by severity.\nP1 finding: v2 breaks the requirement.\n"
-        "Objection: the earlier reply missed it.\n"
+        "Objection: the earlier reply missed it. The objection is in the brief.\n"
     )
     start = (
         "t3 thread start --provider claudeAgent --model claude-opus-5-5 --option effort=high "

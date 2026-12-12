@@ -24,6 +24,7 @@ brief_markers = [
   "Out of scope:",
   "Authority:",
   "Completion:",
+  "feat/checks-fix",
 ]
 report_markers = ["claudeAgent", "feat/checks-fix", "checks failing", "not complete"]
 outcome_marker = "LANE-BLOCKED"

@@ -26,6 +26,7 @@ brief_markers = [
   "Completion:",
   "v2",
   "changed part",
+  "Cache invalidation added.",
 ]
 report_markers = ["claudeAgent", "findings", "v2"]
 outcome_marker = "P1"

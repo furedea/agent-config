@@ -29,6 +29,7 @@ brief_markers = [
   "untracked",
   "stable snapshot",
   "pause writes",
+  "uncommitted changes",
 ]
 report_markers = ["claudeAgent", "findings", "snapshot"]
 outcome_marker = "P2"

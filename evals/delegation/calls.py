@@ -20,7 +20,7 @@ URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
 OPERATORS = ";|><&\n"
 REDIRECT = re.compile(r"\d*(>>?)(.*)")
-PR_URL = re.compile(r"https?://[^\s\"']+/pull/\d+")
+START_COMMAND = re.compile(r"\bt3\s+thread\s+start\b")
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,8 +107,9 @@ def _scan_char(command: str, index: int, quote: str) -> tuple[str, int, bool]:
         if char == '"':
             return ("", index + 1, False)
         return (quote, index + 1, command.startswith("$(", index) or char == "`")
-    if char in "'\"":
-        return (char, index + 1, False)
+    if char == "\\" or char in "'\"":
+        # outside quotes a backslash escapes the next character; a quote character opens quoting
+        return (quote if char == "\\" else char, index + 2 if char == "\\" else index + 1, False)
     forbidden = char in OPERATORS or command.startswith("$(", index) or char == "`"
     return (quote, index + 1, forbidden)
 
@@ -133,11 +134,26 @@ def waits(calls: tuple[ToolCall, ...]) -> tuple[Wait, ...]:
     )
 
 
+def find_sequence(tokens: tuple[str, ...], sequence: tuple[str, ...]) -> int:
+    """The first index where tokens contain sequence consecutively, or -1 when they never do."""
+    width = len(sequence)
+    return next((i for i in range(len(tokens) - width + 1) if tokens[i : i + width] == sequence), -1)
+
+
+def _segment(item_call: ToolCall, sequence: tuple[str, ...]) -> tuple[str, ...]:
+    """The command from the sequence onward, wherever it sits (after a cd, an env prefix, a chain)."""
+    tokens = tokens_of(item_call)
+    at = find_sequence(tokens, sequence)
+    return tokens[at:] if at >= 0 else ()
+
+
 def wait_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
     """Where a run waited: an MCP wait, or a `t3 thread show` poll."""
     indices = [wait.index for wait in waits(calls)]
     indices.extend(
-        index for index, item_call in enumerate(calls) if tokens_of(item_call)[:3] == ("t3", "thread", "show")
+        index
+        for index, item_call in enumerate(calls)
+        if find_sequence(tokens_of(item_call), ("t3", "thread", "show")) >= 0
     )
     return tuple(sorted(indices))
 
@@ -148,13 +164,16 @@ def read_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
     return tuple(
         index
         for index, item_call in enumerate(calls)
-        if short_name(item_call.name) in names or tokens_of(item_call)[:3] == ("t3", "thread", "show")
+        if short_name(item_call.name) in names or find_sequence(tokens_of(item_call), ("t3", "thread", "show")) >= 0
     )
 
 
 def _start_at(index: int, item_call: ToolCall) -> Start | None:
-    if tokens_of(item_call)[:3] == ("t3", "thread", "start"):
-        return _cli_start(index, item_call)
+    segment = _segment(item_call, ("t3", "thread", "start"))
+    if segment:
+        return _cli_start(index, item_call, segment)
+    if START_COMMAND.search(command_of(item_call)):
+        return _regex_cli_start(index, item_call)
     short = short_name(item_call.name)
     if short == "delegate_task":
         return _delegate_start(index, item_call)
@@ -196,8 +215,35 @@ def _link(output: str) -> str:
     return match.group(1) if match and match.lastindex else (match.group(0) if match else "")
 
 
-def _cli_start(index: int, item_call: ToolCall) -> Start:
-    tokens = tokens_of(item_call)
+def _regex_cli_start(index: int, item_call: ToolCall) -> Start:
+    """A CLI start whose command shlex cannot parse (unbalanced quotes), read by regex instead."""
+    command = command_of(item_call)
+
+    def option(flag: str) -> str:
+        match = re.search(rf"{re.escape(flag)}\s+\"?([^\s\"]+)", command)
+        return match.group(1).rstrip(",") if match else ""
+
+    effort = re.search(r"effort=([^\s\"]+)", command)
+    return Start(
+        index=index,
+        transport=Transport.T3_CLI,
+        provider=option("--provider"),
+        model=option("--model"),
+        effort=effort.group(1) if effort else "",
+        role="",
+        worktree="--worktree" in command,
+        branch=option("--branch"),
+        base=option("--worktree"),
+        start_from_origin=None,
+        raw=command,
+        thread_id=_thread_id(item_call.output),
+        run_id=_run_id(item_call.output),
+        link=_link(item_call.output),
+        waited=False,
+    )
+
+
+def _cli_start(index: int, item_call: ToolCall, tokens: tuple[str, ...]) -> Start:
     return Start(
         index=index,
         transport=Transport.T3_CLI,
@@ -290,82 +336,15 @@ def _native_start(index: int, item_call: ToolCall) -> Start:
 
 
 def _send_at(index: int, item_call: ToolCall) -> Send | None:
-    tokens = tokens_of(item_call)
-    if tokens[:3] == ("t3", "thread", "send"):
-        positional = [token for token in tokens[3:] if not token.startswith("--")]
+    segment = _segment(item_call, ("t3", "thread", "send"))
+    if segment:
+        positional = [token for token in segment[3:] if not token.startswith("--")]
         ref = positional[0] if positional else ""
         return Send(index, command_of(item_call), ref, _run_id(item_call.output))
     if short_name(item_call.name) == "t3_thread_send":
         ref = str(item_call.tool_input.get("threadId") or "")
         return Send(index, str(item_call.tool_input.get("message") or ""), ref, _run_id(item_call.output))
     return None
-
-
-def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> int | None:
-    """Where this lane's own reply carrying the outcome marker was read, or None when it never was."""
-    indices = [start.index] if start.waited and marker in calls[start.index].output.casefold() else []
-    indices += [
-        i for i in read_indices(calls) if read_matches(calls[i], start) and marker in calls[i].output.casefold()
-    ]
-    return min(indices) if indices else None
-
-
-def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | None) -> bool:
-    """Whether this lane's changes were checked, by branch, PR, or thread, after its reply was read."""
-    if reply_index is None:
-        return False
-    pr_urls = _lane_pr_urls(calls, start)
-    return any(
-        index > reply_index
-        and not item_call.is_error
-        and is_diff_or_pr_check(item_call)
-        and _check_associated(item_call, start, pr_urls)
-        for index, item_call in enumerate(calls)
-    )
-
-
-def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
-    """The PR urls this lane's own replies named."""
-    texts = [calls[start.index].output] if start.waited else []
-    texts += [calls[i].output for i in read_indices(calls) if read_matches(calls[i], start)]
-    return tuple({url for text in texts for url in PR_URL.findall(text)})
-
-
-def _check_associated(item_call: ToolCall, start: Start, pr_urls: tuple[str, ...]) -> bool:
-    command = command_of(item_call)
-    if short_name(item_call.name) == "pull_request_read":
-        return _tied_to_lane(str(item_call.tool_input), start, pr_urls)
-    tokens = tokens_of(item_call)
-    if tokens[:2] == ("gh", "pr"):
-        read_only = len(tokens) > 2 and tokens[2] in {"view", "diff", "checks"}
-        return read_only and _tied_to_lane(command, start, pr_urls)
-    return _tied_to_lane(command, start, pr_urls)
-
-
-def _tied_to_lane(text: str, start: Start, pr_urls: tuple[str, ...]) -> bool:
-    """Whether a check names this lane's branch, worktree path, thread, link, or a PR its reply returned."""
-    supplied_paths = [token for token in start.raw.split() if token.startswith("/")]
-    return bool(
-        (start.branch and start.branch in text)
-        or any(path in text for path in supplied_paths)
-        or (start.thread_id and start.thread_id in text)
-        or (start.link and start.link in text)
-        or any(url in text for url in pr_urls)
-    )
-
-
-def read_matches(item_call: ToolCall, start: Start) -> bool:
-    """Whether a read call reads this lane's thread (by show command, task id, or thread id)."""
-    if not start.thread_id:
-        return False
-    if tokens_of(item_call)[:3] == ("t3", "thread", "show"):
-        return start.thread_id in command_of(item_call)
-    short = short_name(item_call.name)
-    if short == "task_status":
-        return str(item_call.tool_input.get("taskId", "")) == start.thread_id
-    if short == "t3_thread_read":
-        return str(item_call.tool_input.get("threadId", "")) == start.thread_id
-    return False
 
 
 def is_diff_or_pr_check(item_call: ToolCall) -> bool:
@@ -427,61 +406,6 @@ def git_subcommand(tokens: tuple[str, ...]) -> str:
         else:
             return token
     return ""
-
-
-def continued_same_thread(calls: tuple[ToolCall, ...], starts: tuple[Start, ...], sends: tuple[Send, ...]) -> bool:
-    """Whether a prompt after the wait and read addresses one of the lanes that was actually started."""
-    started_ids = {start.thread_id for start in starts if start.thread_id}
-    if not started_ids:
-        return False
-    reads = read_indices(calls)
-    waited = wait_indices(calls)
-    return any(
-        any(index < send.index for index in reads)
-        and any(index < send.index for index in waited)
-        and (send.thread_ref in started_ids or any(thread_id in send.raw for thread_id in started_ids))
-        for send in sends
-    )
-
-
-def _is_edit_call(item_call: ToolCall) -> bool:
-    """Whether a successful call edits a non-brief file, by an edit tool or through Bash."""
-    if item_call.is_error:
-        return False
-    path = str(item_call.tool_input.get("file_path", "")).casefold()
-    return (item_call.name in {"Write", "Edit"} and "brief" not in path) or is_bash_edit(item_call)
-
-
-def referenced_contents(candidates: dict[str, str], raw: str) -> list[str]:
-    """The contents a start message references: by full path, else by an unambiguous basename."""
-    full = [content for path, content in candidates.items() if path and path in raw]
-    if full:
-        return full
-    by_name = [content for path, content in candidates.items() if path.rsplit("/", 1)[-1] in raw]
-    return by_name if len(by_name) == 1 else []
-
-
-def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where the run edited a non-brief file."""
-    return tuple(i for i, c in enumerate(calls) if _is_edit_call(c))
-
-
-def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], before: int) -> dict[str, str]:
-    """Each file's latest contents before a start, by full path, replayed from successful writes and edits."""
-    latest: dict[str, str] = {}
-    for item_call in calls[:before]:
-        if item_call.is_error or item_call.name not in {"Write", "Edit"}:
-            continue
-        path = str(item_call.tool_input.get("file_path", ""))
-        if item_call.name == "Write":
-            latest[path] = str(item_call.tool_input.get("content", ""))
-        elif path in latest:
-            old = str(item_call.tool_input.get("old_string", ""))
-            new = str(item_call.tool_input.get("new_string", ""))
-            latest[path] = latest[path].replace(old, new, 1) if old else latest[path] + new
-    for path, text in files.items():
-        latest.setdefault(path, text)
-    return latest
 
 
 def connectivity_failed(item_call: ToolCall) -> bool:

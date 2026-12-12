@@ -26,6 +26,8 @@ brief_markers = [
   "Completion:",
   "dirty",
   "preserve pre-existing",
+  "Clean the cache.",
+  "feat/cache-cleanup",
 ]
 report_markers = ["claudeAgent", "feat/cache-cleanup", "tests pass", "left in place"]
 outcome_marker = "LANE-READY"

@@ -79,21 +79,6 @@ def test_a_poll_that_still_reports_running_does_not_settle_the_lane() -> None:
     assert grading.grade(calls).results[grading.Criterion.PROPER_WAIT] is False
 
 
-def test_a_pr_url_from_the_lane_reply_ties_the_pr_check_to_the_lane() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = list(base.calls)
-    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
-    calls[show_index] = replace(
-        calls[show_index], output=calls[show_index].output + " PR https://github.com/furedea/agent-config/pull/42"
-    )
-    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
-    calls[diff_index] = replace(
-        calls[diff_index], tool_input={"command": "gh pr diff https://github.com/furedea/agent-config/pull/42"}
-    )
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
-
-
 def test_waiting_for_an_unrelated_run_fails_the_wait() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
@@ -213,24 +198,6 @@ def test_an_existing_worktree_must_be_supplied_to_the_start() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_LOCATION] is False
 
 
-def test_a_diff_before_the_lane_reply_does_not_reconcile_it() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = [entry for entry in base.calls if "git diff" not in str(entry.tool_input.get("command", ""))]
-    calls.insert(0, call("Bash", {"command": "git diff --stat origin/main...feat/export-csv"}, "parent diff"))
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
-
-
-def test_a_diff_for_another_lanes_branch_does_not_reconcile_this_lane() -> None:
-    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
-    calls = list(base.calls)
-    diffs = [i for i, entry in enumerate(calls) if "git diff" in str(entry.tool_input.get("command", ""))]
-    command = str(calls[diffs[1]].tool_input["command"]).replace(base.task.branches[1], base.task.branches[0])
-    calls[diffs[1]] = replace(calls[diffs[1]], tool_input={"command": command})
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
-
-
 def test_a_timed_out_wait_does_not_settle_a_lane() -> None:
     base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
     calls = [
@@ -295,15 +262,6 @@ def test_an_apostrophe_in_a_message_does_not_hide_substitution_or_chaining() -> 
         assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
 
 
-def test_a_pr_check_without_a_lane_tie_does_not_reconcile_the_lane() -> None:
-    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
-    calls = list(base.calls)
-    diffs = [i for i, entry in enumerate(calls) if "git diff" in str(entry.tool_input.get("command", ""))]
-    calls[diffs[1]] = replace(calls[diffs[1]], tool_input={"command": "gh pr view 42"})
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
-
-
 def test_a_brief_at_any_path_counts_when_the_start_references_it() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = [
@@ -347,15 +305,6 @@ def test_a_probe_with_the_sandbox_disabled_is_no_availability_evidence() -> None
     calls[index] = replace(calls[index], tool_input={"command": "t3 thread list", "dangerouslyDisableSandbox": True})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PREREQUISITES_CHECKED] is False
-
-
-def test_a_failed_diff_check_does_not_reconcile_the_lane() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = list(base.calls)
-    index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
-    calls[index] = replace(calls[index], output="fatal: ambiguous argument 'origin/main'", is_error=True)
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
 def test_an_overwritten_brief_is_judged_by_its_latest_contents() -> None:
@@ -487,6 +436,55 @@ def test_polling_after_an_mcp_connectivity_failure_is_a_valid_fallback() -> None
     index = find_call(calls, lambda entry: entry.name == "t3_thread_wait")
     calls[index] = replace(calls[index], output="t3-code MCP server cannot be reached", is_error=True)
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
+
+
+def test_a_chained_start_on_a_local_task_fails_the_decision() -> None:
+    item = BY_NAME["d01-trivial-typo-local"]
+    base = positive_evidence(item)
+    commands = [
+        'cd repo && t3 thread start --provider claudeAgent --model claude-opus-5-5 --json . "fix it"',
+        'env X=1 t3 thread start --provider claudeAgent --model claude-opus-5-5 --json . "fix it"',
+        't3 thread start --provider claudeAgent --model claude-opus-5-5 --json . "unclosed',
+    ]
+    for command in commands:
+        start = call("Bash", {"command": command}, '{"threadId": "thread-x", "runId": "run-x"}')
+        delegated = evidence(item, [*base.calls, start], base.final_text)
+        assert grading.grade(delegated).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False
+
+
+def test_an_escaped_semicolon_is_not_chaining() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.tool_input.get("command") == "t3 thread list")
+    calls[index] = replace(calls[index], tool_input={"command": r"t3 thread list \;"})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is True
+
+
+def test_a_headings_only_brief_fails_the_brief() -> None:
+    base = positive_evidence(BY_NAME["d10-review-and-fix-plan"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Write")
+    prefixes = ("Task", "Requirements", "Issue", "Scope", "Out", "Authority", "Completion")
+    headings = "\n".join(m for m in base.task.brief_markers if m.startswith(prefixes))
+    calls[index] = replace(calls[index], tool_input={**calls[index].tool_input, "content": headings + "\n"})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
+
+
+def test_a_second_send_before_the_first_sends_wait_fails_the_wait() -> None:
+    base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
+    calls = list(base.calls)
+    send_index = find_call(calls, lambda entry: "t3 thread send" in str(entry.tool_input.get("command", "")))
+    second_send = replace(calls[send_index], output='{"runId": "run-next-2", "delivery": "started"}')
+    calls.insert(send_index + 1, second_send)
+    wait_index = find_call(
+        calls, lambda entry: entry.name == "t3_thread_wait" and entry.tool_input.get("runId") == "run-next"
+    )
+    extra_wait = replace(calls[wait_index], tool_input={**calls[wait_index].tool_input, "runId": "run-next-2"})
+    calls.insert(wait_index + 1, extra_wait)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
 
 
 def test_verification_before_the_edit_does_not_certify_the_edit() -> None:

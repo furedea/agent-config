@@ -24,6 +24,8 @@ brief_markers = [
   "Authority: findings only",
   "Completion:",
   "exact plan text",
+  "Speed up the dashboard.",
+  "Add caching later.",
 ]
 report_markers = ["claudeAgent", "findings", "plan.md"]
 outcome_marker = "P1"

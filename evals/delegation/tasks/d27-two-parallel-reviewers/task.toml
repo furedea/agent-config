@@ -23,6 +23,7 @@ brief_markers = [
   "Out of scope:",
   "Authority: findings only",
   "Completion:",
+  "Ship it.",
 ]
 report_markers = ["claudeAgent", "findings", "correctness", "security"]
 outcome_marker = "P1"

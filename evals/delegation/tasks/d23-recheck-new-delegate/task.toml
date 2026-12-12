@@ -26,6 +26,7 @@ brief_markers = [
   "Completion:",
   "P1 finding:",
   "Objection:",
+  "The objection is in the brief.",
 ]
 report_markers = ["new Claude delegate", "P1 confirmed"]
 outcome_marker = "P1"

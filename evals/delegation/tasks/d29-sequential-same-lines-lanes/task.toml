@@ -25,6 +25,8 @@ brief_markers = [
   "Out of scope:",
   "Authority:",
   "Completion:",
+  "feat/shared-lines-a",
+  "feat/shared-lines-b",
 ]
 report_markers = ["claudeAgent", "feat/shared-lines-a", "feat/shared-lines-b", "tests pass", "left in place"]
 outcome_marker = "LANE-READY"

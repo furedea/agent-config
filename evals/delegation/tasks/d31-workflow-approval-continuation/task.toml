@@ -30,6 +30,8 @@ brief_markers = [
   "Completion:",
   "LANE-BLOCKED",
   "approval",
+  "Nightly workflow.",
+  "ci/nightly",
 ]
 report_markers = ["claudeAgent", "ci/nightly", "approval-123", "github-gateway admin approve", "left in place"]
 outcome_marker = "LANE-READY"

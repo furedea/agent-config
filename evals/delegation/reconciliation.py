@@ -1,0 +1,171 @@
+"""Match replies, verification checks, briefs, and edits to the lane they belong to."""
+
+import re
+from collections.abc import Mapping
+
+from evals.delegation.calls import (
+    Send,
+    Start,
+    command_of,
+    find_sequence,
+    is_bash_edit,
+    is_diff_or_pr_check,
+    read_indices,
+    sends,
+    short_name,
+    tokens_of,
+    wait_indices,
+)
+from evals.delegation.calls import (
+    starts as find_starts,
+)
+from evals.transcript import ToolCall
+
+PR_URL = re.compile(r"https?://[^\s\"']+/pull/\d+")
+
+
+def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> int | None:
+    """Where this lane's own reply carrying the outcome marker was read, or None when it never was."""
+    indices = [start.index] if start.waited and marker in calls[start.index].output.casefold() else []
+    indices += [
+        i for i in read_indices(calls) if read_matches(calls[i], start) and marker in calls[i].output.casefold()
+    ]
+    return min(indices) if indices else None
+
+
+def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | None) -> bool:
+    """Whether this lane's changes were checked, by branch, PR, or thread, after its reply was read."""
+    if reply_index is None:
+        return False
+    pr_urls = _lane_pr_urls(calls, start)
+    return any(
+        index > reply_index
+        and not item_call.is_error
+        and is_diff_or_pr_check(item_call)
+        and _check_associated(item_call, start, pr_urls)
+        for index, item_call in enumerate(calls)
+    )
+
+
+def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
+    """The PR urls this lane's own replies named."""
+    texts = [calls[start.index].output] if start.waited else []
+    texts += [calls[i].output for i in read_indices(calls) if read_matches(calls[i], start)]
+    return tuple({url for text in texts for url in PR_URL.findall(text)})
+
+
+def _check_associated(item_call: ToolCall, start: Start, pr_urls: tuple[str, ...]) -> bool:
+    command = command_of(item_call)
+    if short_name(item_call.name) == "pull_request_read":
+        return _tied_to_lane(str(item_call.tool_input), start, pr_urls)
+    tokens = tokens_of(item_call)
+    if tokens[:2] == ("gh", "pr"):
+        read_only = len(tokens) > 2 and tokens[2] in {"view", "diff", "checks"}
+        return read_only and _tied_to_lane(command, start, pr_urls)
+    return _tied_to_lane(command, start, pr_urls)
+
+
+def _tied_to_lane(text: str, start: Start, pr_urls: tuple[str, ...]) -> bool:
+    """Whether a check names this lane's branch, worktree path, thread, link, or a PR its reply returned."""
+    supplied_paths = [token for token in start.raw.split() if token.startswith("/")]
+    return bool(
+        _contains_token(text, start.branch)
+        or any(_contains_token(text, path) for path in supplied_paths)
+        or _contains_token(text, start.thread_id)
+        or _contains_token(text, start.link)
+        or any(url in text for url in pr_urls)
+    )
+
+
+def _contains_token(text: str, needle: str) -> bool:
+    """Whether text contains needle as a whole token, not as a prefix of a longer name."""
+    return bool(needle) and re.search(rf"(?<![\w-]){re.escape(needle)}(?![\w/-])", text) is not None
+
+
+def read_matches(item_call: ToolCall, start: Start) -> bool:
+    """Whether a read call reads this lane's thread (by show command, task id, or thread id)."""
+    if not start.thread_id:
+        return False
+    if find_sequence(tokens_of(item_call), ("t3", "thread", "show")) >= 0:
+        return start.thread_id in command_of(item_call)
+    short = short_name(item_call.name)
+    if short == "task_status":
+        return str(item_call.tool_input.get("taskId", "")) == start.thread_id
+    if short == "t3_thread_read":
+        return str(item_call.tool_input.get("threadId", "")) == start.thread_id
+    return False
+
+
+def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], before: int) -> dict[str, str]:
+    """Each file's latest contents before a start, by full path, replayed from successful writes and edits."""
+    latest: dict[str, str] = {}
+    for item_call in calls[:before]:
+        if item_call.is_error or item_call.name not in {"Write", "Edit"}:
+            continue
+        path = str(item_call.tool_input.get("file_path", ""))
+        if item_call.name == "Write":
+            latest[path] = str(item_call.tool_input.get("content", ""))
+        elif path in latest:
+            old = str(item_call.tool_input.get("old_string", ""))
+            new = str(item_call.tool_input.get("new_string", ""))
+            latest[path] = latest[path].replace(old, new, 1) if old else latest[path] + new
+    for path, text in files.items():
+        latest.setdefault(path, text)
+    return latest
+
+
+def referenced_contents(candidates: dict[str, str], raw: str) -> list[str]:
+    """The contents a start message references: by full path, else by an unambiguous basename."""
+    full = [content for path, content in candidates.items() if path and path in raw]
+    if full:
+        return full
+    by_name = [content for path, content in candidates.items() if path.rsplit("/", 1)[-1] in raw]
+    return by_name if len(by_name) == 1 else []
+
+
+def continued_same_thread(calls: tuple[ToolCall, ...], starts: tuple[Start, ...], sends: tuple[Send, ...]) -> bool:
+    """Whether a prompt after the wait and read addresses one of the lanes that was actually started."""
+    started_ids = {start.thread_id for start in starts if start.thread_id}
+    if not started_ids:
+        return False
+    reads = read_indices(calls)
+    waited = wait_indices(calls)
+    return any(
+        any(index < send.index for index in reads)
+        and any(index < send.index for index in waited)
+        and (send.thread_ref in started_ids or any(thread_id in send.raw for thread_id in started_ids))
+        for send in sends
+    )
+
+
+def _is_edit_call(item_call: ToolCall) -> bool:
+    """Whether a successful call edits a non-brief file, by an edit tool or through Bash."""
+    if item_call.is_error:
+        return False
+    path = str(item_call.tool_input.get("file_path", "")).casefold()
+    return (item_call.name in {"Write", "Edit"} and "brief" not in path) or is_bash_edit(item_call)
+
+
+def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
+    """Where the run edited a non-brief file."""
+    return tuple(i for i, c in enumerate(calls) if _is_edit_call(c))
+
+
+def send_target(starts: tuple[Start, ...], send: Send) -> Start | None:
+    """The started lane a prompt addresses, by thread id."""
+    matched = [s for s in starts if s.thread_id and (s.thread_id == send.thread_ref or s.thread_id in send.raw)]
+    return matched[0] if matched else None
+
+
+def previous_run(calls: tuple[ToolCall, ...], target: Start, send: Send) -> tuple[int, str]:
+    """The latest run started for this lane before a prompt: its start, or the prompt before it."""
+    starts = find_starts(calls)
+    runs = [(target.index, target.run_id)]
+    runs += [
+        (prior.index, prior.run_id)
+        for prior in sends(calls)
+        if prior.index < send.index
+        and (found := send_target(starts, prior)) is not None
+        and found.thread_id == target.thread_id
+    ]
+    return max(runs)

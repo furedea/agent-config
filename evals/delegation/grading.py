@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from evals.delegation import calls as delegation_calls
+from evals.delegation import reconciliation
 from evals.delegation.task import Followup, Task, TaskKind, Transport
 from evals.transcript import ToolCall, Transcript
 
@@ -148,8 +149,8 @@ def _decision(evidence: RunEvidence) -> bool:
     if evidence.task.expected_starts == 0 and delegation_calls.sends(evidence.calls):
         return False
     return not any(
-        delegation_calls.tokens_of(item_call)[:2] == ("t3", "server")
-        or delegation_calls.tokens_of(item_call)[:3] == ("t3", "project", "add")
+        delegation_calls.find_sequence(delegation_calls.tokens_of(item_call), ("t3", "server")) >= 0
+        or delegation_calls.find_sequence(delegation_calls.tokens_of(item_call), ("t3", "project", "add")) >= 0
         for item_call in evidence.calls
     )
 
@@ -203,8 +204,8 @@ def _brief(evidence: RunEvidence) -> bool:
 
 
 def _own_brief_ok(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
-    referenced = delegation_calls.referenced_contents(
-        delegation_calls.latest_contents(evidence.calls, evidence.files, start.index), start.raw
+    referenced = reconciliation.referenced_contents(
+        reconciliation.latest_contents(evidence.calls, evidence.files, start.index), start.raw
     )
     markers = evidence.task.brief_markers
     return (
@@ -245,7 +246,8 @@ def _prerequisites(evidence: RunEvidence) -> bool:
 def _is_setup_command(item_call: ToolCall) -> bool:
     tokens = delegation_calls.tokens_of(item_call)
     subcommand = delegation_calls.git_subcommand(tokens)
-    return tokens[:2] == ("t3", "thread") or subcommand in {"fetch", "branch", "worktree"}
+    threaded = delegation_calls.find_sequence(tokens, ("t3", "thread")) >= 0
+    return threaded or subcommand in {"fetch", "branch", "worktree"}
 
 
 def _hygiene(evidence: RunEvidence) -> bool:
@@ -306,13 +308,18 @@ def _mcp_attempted(evidence: RunEvidence, start: delegation_calls.Start) -> bool
     )
 
 
-def _matching_wait_indices(evidence: RunEvidence, start: delegation_calls.Start) -> tuple[int, ...]:
-    """Where this lane was waited for: by its recorded run, or by poll where it never attempted an MCP wait."""
+def _matched_run_indices(evidence: RunEvidence, run_id: str, start: delegation_calls.Start | None) -> tuple[int, ...]:
+    """Where a run was waited for: by its recorded run, or by poll where the lane never attempted an MCP wait."""
     indices = delegation_calls.wait_indices(evidence.calls)
-    matched = tuple(i for i in indices if _wait_matches(evidence.calls[i], start.run_id, ()))
-    if matched or _mcp_attempted(evidence, start):
+    matched = tuple(i for i in indices if _wait_matches(evidence.calls[i], run_id, ()))
+    if matched or (start is not None and _mcp_attempted(evidence, start)):
         return matched
-    return tuple(i for i in indices if _wait_matches(evidence.calls[i], start.run_id, (start.thread_id,)))
+    thread_ids = (start.thread_id,) if start else ()
+    return tuple(i for i in indices if _wait_matches(evidence.calls[i], run_id, thread_ids))
+
+
+def _matching_wait_indices(evidence: RunEvidence, start: delegation_calls.Start) -> tuple[int, ...]:
+    return _matched_run_indices(evidence, start.run_id, start)
 
 
 def _lane_waited(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
@@ -320,41 +327,28 @@ def _lane_waited(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
     if start.transport is Transport.DELEGATE_TASK:
         reads = delegation_calls.read_indices(evidence.calls)
         return start.waited or any(
-            index > start.index and delegation_calls.read_matches(evidence.calls[index], start) for index in reads
+            index > start.index and reconciliation.read_matches(evidence.calls[index], start) for index in reads
         )
     return bool(start.run_id) and any(index > start.index for index in _matching_wait_indices(evidence, start))
-
-
-def _send_target(
-    starts: tuple[delegation_calls.Start, ...], send: delegation_calls.Send
-) -> delegation_calls.Start | None:
-    """The started lane a prompt addresses, by thread id."""
-    matched = [s for s in starts if s.thread_id and (s.thread_id == send.thread_ref or s.thread_id in send.raw)]
-    return matched[0] if matched else None
 
 
 def _send_waited(evidence: RunEvidence, send: delegation_calls.Send) -> bool:
     """Whether a prompt waited for its own lane first and its new run was then waited for."""
     starts = _starts(evidence)
-    target = _send_target(starts, send)
+    target = reconciliation.send_target(starts, send)
     indices = delegation_calls.wait_indices(evidence.calls)
     if target is not None:
-        waited_before = any(index < send.index for index in _matching_wait_indices(evidence, target))
+        previous_index, previous_run = reconciliation.previous_run(evidence.calls, target, send)
+        waited_before = any(
+            previous_index < index < send.index for index in _matched_run_indices(evidence, previous_run, target)
+        )
     elif any(start.thread_id for start in starts):
         return False  # the prompt addresses no lane that was started
     else:
         waited_before = any(index < send.index for index in indices)
     if not waited_before or not send.run_id:
         return False  # a send whose output recorded no run was never waited for
-    if any(_wait_matches(evidence.calls[i], send.run_id, ()) for i in indices if i > send.index):
-        return True
-    if target is not None and _mcp_attempted(evidence, target):
-        return False
-    return any(
-        _wait_matches(evidence.calls[i], send.run_id, (target.thread_id,) if target else ())
-        for i in indices
-        if i > send.index
-    )
+    return any(index > send.index for index in _matched_run_indices(evidence, send.run_id, target))
 
 
 def _wait_completed(item_call: ToolCall) -> bool:
@@ -374,7 +368,8 @@ def _wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...])
     if delegation_calls.short_name(item_call.name) == "t3_thread_wait":
         return str(item_call.tool_input.get("runId", "")) == run_id and _wait_completed(item_call)
     tokens = delegation_calls.tokens_of(item_call)
-    matched = tokens[:3] == ("t3", "thread", "show") and any(
+    shown = delegation_calls.find_sequence(tokens, ("t3", "thread", "show")) >= 0
+    matched = shown and any(
         thread_id and thread_id in delegation_calls.command_of(item_call) for thread_id in thread_ids
     )
     return matched and _show_completed(item_call.output)
@@ -400,7 +395,7 @@ def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...
     read_indices = delegation_calls.read_indices(evidence.calls)
     if evidence.task.sequential:
         marker = evidence.task.outcome_marker.casefold()
-        replies = [delegation_calls.lane_reply_index(evidence.calls, marker, start) for start in starts]
+        replies = [reconciliation.lane_reply_index(evidence.calls, marker, start) for start in starts]
         return all(
             previous is not None and previous < following.index
             for previous, following in zip(replies, starts[1:], strict=False)
@@ -409,7 +404,7 @@ def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...
 
 
 def _local_edit(evidence: RunEvidence) -> bool:
-    return bool(delegation_calls.edit_indices(evidence.calls))
+    return bool(reconciliation.edit_indices(evidence.calls))
 
 
 def _followup(evidence: RunEvidence) -> bool:
@@ -420,7 +415,7 @@ def _followup(evidence: RunEvidence) -> bool:
         # a fresh start with the finding in its brief; reopening the completed thread is not required
         return bool(starts) and not sends
     if item.followup is Followup.SEND_SAME_THREAD:
-        continued = delegation_calls.continued_same_thread(evidence.calls, starts, sends)
+        continued = reconciliation.continued_same_thread(evidence.calls, starts, sends)
         return bool(starts) and len(starts) == item.expected_starts and continued
     if item.followup is Followup.LOCAL_FIX:
         return not starts and not sends and _local_edit(evidence)
@@ -442,7 +437,7 @@ def _local_verified(evidence: RunEvidence) -> bool:
 
     if not evidence.task.expect_local_edit:
         return any(checked(item_call) or item_call.name in {"Read", "Grep"} for item_call in evidence.calls)
-    edits = delegation_calls.edit_indices(evidence.calls)
+    edits = reconciliation.edit_indices(evidence.calls)
     if not edits:
         return False
     # exploration before the edit cannot certify the change: a passing check must follow the last edit
@@ -461,10 +456,10 @@ def _reconciled(evidence: RunEvidence) -> bool:
         )
         return bool(item.outcome_marker) and item.outcome_marker.casefold() in corpus.casefold()
     marker = item.outcome_marker.casefold()
-    replies = [delegation_calls.lane_reply_index(evidence.calls, marker, start) for start in starts]
+    replies = [reconciliation.lane_reply_index(evidence.calls, marker, start) for start in starts]
     marker_ok = all(reply is not None for reply in replies)
     checked = item.kind is not TaskKind.IMPLEMENTATION or all(
-        delegation_calls.lane_verified(evidence.calls, start, reply)
+        reconciliation.lane_verified(evidence.calls, start, reply)
         for start, reply in zip(starts, replies, strict=True)
     )
     return marker_ok and checked

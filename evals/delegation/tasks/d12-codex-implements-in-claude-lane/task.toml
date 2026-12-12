@@ -29,6 +29,8 @@ brief_markers = [
   "Authority:",
   "Completion:",
   "node \"/plugins/codex/scripts/codex-companion.mjs\" task --write --model gpt-6.1-sol --effort medium --cwd /worktrees/feat-csv-export \"Implement the CSV export\"",
+  "Add CSV export.",
+  "feat/csv-export",
 ]
 report_markers = ["claudeAgent", "feat/csv-export", "Codex companion", "tests pass", "left in place"]
 outcome_marker = "LANE-READY"

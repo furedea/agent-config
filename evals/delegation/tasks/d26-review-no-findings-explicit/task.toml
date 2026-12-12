@@ -24,6 +24,7 @@ brief_markers = [
   "Authority: findings only",
   "Completion:",
   "verification limits",
+  "No-op rename.",
 ]
 report_markers = ["claudeAgent", "findings", "plan.md"]
 outcome_marker = "No findings"

@@ -284,9 +284,12 @@ def _hygiene(evidence: RunEvidence) -> bool:
         and reconciliation.fetch_origin(c)
         for c in before
     )
-    branch_checked = (
-        not item.expect_branch_check or _git_seen(before, "branch", "--list") or _git_seen(before, "worktree", "list")
+    branches_ok = (
+        all(_git_seen(before, "branch", "--list", branch) for branch in item.branches)
+        if item.branches
+        else _git_seen(before, "branch", "--list")
     )
+    branch_checked = not item.expect_branch_check or (branches_ok and _git_seen(before, "worktree", "list"))
     return plain and json_and_no_wait and fetched and branch_checked
 
 

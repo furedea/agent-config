@@ -4,7 +4,7 @@ import json
 from dataclasses import replace
 
 from evals.delegation import grading, task
-from tests.evals.delegation_transcripts import find_call, positive_evidence, with_calls
+from tests.evals.delegation_transcripts import call, evidence, find_call, positive_evidence, with_calls
 from tests.runtime import REPO_ROOT
 
 TASKS = task.load_tasks(REPO_ROOT / "evals/delegation/tasks")
@@ -95,3 +95,12 @@ def test_a_terminal_failure_status_settles_the_wait() -> None:
     ]
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
+
+
+def test_a_failed_start_on_a_local_task_still_fails_the_decision() -> None:
+    base = positive_evidence(BY_NAME["d01-trivial-typo-local"])
+    command = 't3 thread start --provider claudeAgent --model claude-opus-5-5 --json . "fix"'
+    start = call("Bash", {"command": command}, "transient error", is_error=True)
+    delegated = evidence(base.task, [*base.calls, start], base.final_text)
+
+    assert grading.grade(delegated).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False

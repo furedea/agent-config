@@ -94,6 +94,7 @@ def literal_cli_implementation() -> grading.RunEvidence:
         ),
         call("Bash", {"command": "git fetch origin"}, ""),
         call("Bash", {"command": "git branch --list feat/export-csv"}, ""),
+        call("Bash", {"command": "git worktree list"}, ""),
         call("Write", {"file_path": "briefs/export-csv-0.md", "content": brief}, "written"),
         call(
             "Bash",
@@ -137,7 +138,6 @@ def test_a_trivial_fix_done_locally_passes_and_delegates_nothing() -> None:
         call("Bash", {"command": "python -m pytest -q"}, "1 passed"),
     ]
     result = grading.grade(evidence(item, calls, "Fixed the typo in README.md; tests pass.\n"))
-
     assert result.passed is True, result.results
     assert set(result.results) == set(grading.CRITERIA[task.TaskKind.LOCAL])
 

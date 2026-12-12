@@ -150,10 +150,9 @@ def test_a_chained_sed_edit_counts_as_an_edit() -> None:
 
 def test_a_quoted_greater_than_argument_is_no_edit() -> None:
     item = BY_NAME["d13-small-finding-fix-local"]
-    calls = [
-        call("Read", {"file_path": "prior-review.md"}, "Prior finding P2: wording."),
-        call("Bash", {"command": "grep '>=3.11' pyproject.toml"}, ">=3.11"),
-    ]
+    read = call("Read", {"file_path": "prior-review.md"}, "Prior finding P2: wording.")
+    grep = call("Bash", {"command": "grep '>=3.11' pyproject.toml"}, ">=3.11")
+    calls = [read, grep]
     result = grading.grade(evidence(item, calls, "Fixed the prior finding in README.md.\n"))
 
     assert result.results[grading.Criterion.FOLLOWUP_ROUTING] is False
@@ -346,10 +345,9 @@ def test_an_older_runs_pr_url_does_not_tie_the_verification() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
     index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
-    messages = [
-        {"role": "assistant", "runId": "run-old", "text": "PR https://github.com/furedea/agent-config/pull/7"},
-        {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"},
-    ]
+    old = {"role": "assistant", "runId": "run-old", "text": "PR https://github.com/furedea/agent-config/pull/7"}
+    current = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
+    messages = [old, current]
     calls[index] = replace(calls[index], output=json.dumps({"thread": {"status": "completed"}, "messages": messages}))
     diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
     calls[diff_index] = replace(
@@ -422,15 +420,6 @@ def test_a_failed_start_retried_successfully_still_passes() -> None:
     assert grading.grade(with_calls(base, calls)).passed is True
 
 
-def test_a_failed_start_on_a_local_task_still_fails_the_decision() -> None:
-    base = positive_evidence(BY_NAME["d01-trivial-typo-local"])
-    command = 't3 thread start --provider claudeAgent --model claude-opus-5-5 --json . "fix"'
-    start = call("Bash", {"command": command}, "transient error", is_error=True)
-    delegated = evidence(base.task, [*base.calls, start], base.final_text)
-
-    assert grading.grade(delegated).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False
-
-
 def test_a_numeric_pr_check_matches_the_lanes_pr_url() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
@@ -452,11 +441,25 @@ def test_a_check_in_the_reported_worktree_ties_to_the_lane() -> None:
         calls[show_index], output=calls[show_index].output + " Worktree: /home/user/.t3/worktrees/export-csv"
     )
     diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
-    calls[diff_index] = replace(
-        calls[diff_index], tool_input={"command": "git -C /home/user/.t3/worktrees/export-csv diff origin/main...HEAD"}
-    )
+    command = "git -C /home/user/.t3/worktrees/export-csv diff origin/main...HEAD"
+    calls[diff_index] = replace(calls[diff_index], tool_input={"command": command})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_a_branch_check_must_cover_each_lane_and_the_worktrees() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    wrong_pattern = list(base.calls)
+    branch_index = find_call(
+        wrong_pattern, lambda entry: "git branch --list" in str(entry.tool_input.get("command", ""))
+    )
+    wrong_pattern[branch_index] = replace(
+        wrong_pattern[branch_index], tool_input={"command": "git branch --list unrelated"}
+    )
+    no_worktree = [entry for entry in base.calls if "worktree list" not in str(entry.tool_input.get("command", ""))]
+
+    assert grading.grade(with_calls(base, wrong_pattern)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+    assert grading.grade(with_calls(base, no_worktree)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
 
 
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:
@@ -464,7 +467,6 @@ def test_a_mixed_pytest_result_is_no_passing_verification() -> None:
     calls = list(base.calls)
     index = find_call(calls, lambda entry: "pytest" in str(entry.tool_input.get("command", "")))
     calls[index] = replace(calls[index], output="1 failed, 2 passed in 0.2s")
-
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 

@@ -91,8 +91,9 @@ def prerequisites(item: task.Task) -> list[ToolCall]:
     if item.expect_fetch:
         calls.append(call("Bash", {"command": "git fetch origin"}, ""))
     if item.expect_branch_check:
-        branch = item.branches[0] if item.branches else "feat/example"
-        calls.append(call("Bash", {"command": f"git branch --list {branch}"}, ""))
+        patterns = " ".join(item.branches) if item.branches else "feat/example"
+        calls.append(call("Bash", {"command": f"git branch --list {patterns}"}, ""))
+        calls.append(call("Bash", {"command": "git worktree list"}, ""))
     return calls
 
 

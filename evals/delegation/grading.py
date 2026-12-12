@@ -382,7 +382,11 @@ def _segment_destroyed(segment: tuple[str, ...], cwd: str = "") -> bool:
 
 
 def _is_pathspec(token: str) -> bool:
-    return token == "." or token.startswith(("./", "../")) or ("/" in token and "." in token.rsplit("/", 1)[-1])
+    if token == "." or token.startswith(("./", "../")):
+        return True
+    tail = token.rsplit("/", 1)[-1] if "/" in token else ""
+    extension = tail.rsplit(".", 1)[-1] if "." in tail else ""
+    return extension.isalpha() and len(extension) >= 2
 
 
 def _call_destroyed(item_call: ToolCall) -> bool:

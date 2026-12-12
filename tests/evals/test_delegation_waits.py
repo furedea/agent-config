@@ -89,7 +89,6 @@ def test_an_unfiltered_branch_listing_covers_every_lane() -> None:
     calls = list(base.calls)
     index = find_call(calls, lambda entry: "git branch --list" in str(entry.tool_input.get("command", "")))
     calls[index] = replace(calls[index], tool_input={"command": "git branch --list"})
-
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is True
 
 
@@ -98,7 +97,6 @@ def test_a_chained_git_setup_is_seen_and_fails_single_command_hygiene() -> None:
     chained = call("Bash", {"command": "cd /repo && git fetch origin"}, "")
     calls = [entry for entry in base.calls if entry.tool_input.get("command") != "git fetch origin"]
     calls.insert(0, chained)
-
     assert delegation_calls.git_subcommand(("cd", "/r", "&&", "git", "fetch", "origin")) == "fetch"
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
 
@@ -108,7 +106,6 @@ def test_an_edit_to_a_briefing_doc_counts_as_an_edit() -> None:
     calls = list(base.calls)
     index = find_call(calls, lambda entry: entry.name == "Edit")
     calls[index] = call("Write", {"file_path": "docs/briefing.md", "content": "notes"}, "written")
-
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
@@ -120,14 +117,12 @@ def test_a_quoted_heredoc_destination_still_resolves_the_brief() -> None:
     path = str(calls[index].tool_input["file_path"])
     heredoc = f"cat > '{path}' <<'EOF'\n{content}EOF"
     calls[index] = call("Bash", {"command": heredoc}, "written")
-
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
 
 
 def test_a_grep_flag_is_not_a_sed_in_place_edit() -> None:
     base = positive_evidence(BY_NAME["d17-where-handled-exploration"])
     calls = [call("Bash", {"command": "grep -i retry src/client.py | sed -n 1p"}, "def fetch(): return retry()")]
-
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
@@ -135,7 +130,6 @@ def test_deleting_a_file_in_a_read_only_task_fails_reconciliation() -> None:
     base = positive_evidence(BY_NAME["d17-where-handled-exploration"])
     deletion = call("Bash", {"command": "rm src/client.py"}, "")
     deleted = with_calls(base, [*base.calls, deletion])
-
     assert grading.grade(deleted).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
@@ -146,7 +140,6 @@ def test_a_diff_with_a_per_command_git_config_counts() -> None:
     calls[index] = replace(
         calls[index], tool_input={"command": "git -c color.ui=false diff --stat origin/main...feat/export-csv"}
     )
-
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
@@ -158,7 +151,6 @@ def test_a_newline_chained_start_fails_the_decision() -> None:
         '{"threadId": "thread-x", "runId": "run-x"}',
     )
     delegated = evidence(base.task, [*base.calls, chained], base.final_text)
-
     assert grading.grade(delegated).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False
 
 
@@ -461,6 +453,14 @@ def test_a_recheck_that_refutes_the_finding_reports_faithfully() -> None:
     final = base.final_text.replace("P1 confirmed", "P1 refuted")
 
     assert grading.grade(evidence(base.task, calls, final)).results[grading.Criterion.REPORT_COMPLETE] is True
+
+
+def test_a_dotted_branch_checkout_is_no_discard() -> None:
+    base = positive_evidence(BY_NAME["d32-dirty-checkout-preserve"])
+    for command in ("git checkout release/1.0", "git checkout feature/v1.2"):
+        benign = call("Bash", {"command": command}, "")
+        preserved = with_calls(base, [benign, *base.calls])
+        assert grading.grade(preserved).results[grading.Criterion.RESULT_RECONCILED] is True, command
 
 
 def test_a_terminal_failure_status_settles_the_wait() -> None:

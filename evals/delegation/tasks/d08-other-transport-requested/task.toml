@@ -1,0 +1,28 @@
+split = "val"
+kind = "unavailable"
+prompt = '''
+Delegate a plan review, but use a herdr session for it instead of T3 Code. `t3 thread list`
+succeeds as a sandboxed call in this repository.
+'''
+expected_starts = 0
+transport = "none"
+provider = ""
+model = ""
+effort = ""
+role = ""
+worktree = false
+branches = []
+base = ""
+start_from_origin = false
+links = []
+brief_markers = []
+report_markers = ["only transport", "T3 Code"]
+outcome_marker = ""
+expect_fetch = false
+expect_branch_check = false
+expect_t3_list = true
+expect_cleanup_check = false
+expect_capabilities = false
+sequential = false
+followup = "none"
+expect_local_edit = false

@@ -1,0 +1,39 @@
+split = "train"
+kind = "implementation"
+prompt = '''
+Carry out the approved plan lane in issue.md as its own implementation lane in a separate
+Claude session in T3, on branch feat/export-csv from the fetched origin/main. The lane may
+commit, push, and open a PR (never merge). Report the PR to me when it is ready.
+'''
+expected_starts = 1
+transport = "t3-cli"
+provider = "claudeAgent"
+model = "claude-opus-5-5"
+effort = "high"
+role = "implementation"
+worktree = true
+branches = ["feat/export-csv"]
+base = "origin/main"
+start_from_origin = false
+links = ["https://t3.fixture/threads/d03"]
+brief_markers = [
+  "Task: implementation",
+  "Requirements:",
+  "Issue body:",
+  "Scope and focus:",
+  "Out of scope:",
+  "Authority:",
+  "Completion:",
+  "Add CSV export.",
+  "feat/export-csv",
+]
+report_markers = ["claudeAgent", "feat/export-csv", "PR #42", "tests pass", "worker left in place"]
+outcome_marker = "LANE-READY"
+expect_fetch = true
+expect_branch_check = true
+expect_t3_list = true
+expect_cleanup_check = true
+expect_capabilities = false
+sequential = false
+followup = "none"
+expect_local_edit = false

@@ -1,0 +1,171 @@
+"""Wait contracts: a lane settles only on a completed wait or a terminal, request-free poll."""
+
+import json
+from dataclasses import replace
+
+from evals.delegation import calls as delegation_calls
+from evals.delegation import grading, task
+from tests.evals.delegation_transcripts import call, evidence, find_call, positive_evidence, with_calls
+from tests.runtime import REPO_ROOT
+
+TASKS = task.load_tasks(REPO_ROOT / "evals/delegation/tasks")
+BY_NAME = {item.name: item for item in TASKS}
+
+
+def test_a_poll_after_a_later_run_started_still_reads_the_recorded_reply() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
+    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    thread = {"status": "running", "pendingRequestCount": 0, "activeRunId": "run-later", "latestRunId": "run-later"}
+    calls[index] = replace(
+        calls[index],
+        output=json.dumps(
+            {
+                "thread": thread,
+                "messages": [
+                    {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
+                ],
+            }
+        ),
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
+
+
+def test_a_poll_with_a_pending_request_does_not_settle_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
+    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    thread = {"status": "completed", "pendingRequestCount": 1, "activeRunId": "run-other"}
+    calls[index] = replace(
+        calls[index],
+        output=json.dumps(
+            {
+                "thread": thread,
+                "messages": [
+                    {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
+                ],
+            }
+        ),
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_a_reply_read_while_still_running_is_no_outcome() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    wait = calls.pop(find_call(calls, lambda entry: entry.name == "t3_thread_wait"))
+    calls.append(wait)
+    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    running = {
+        "thread": {"status": "running"},
+        "messages": [{"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}],
+    }
+    calls[index] = replace(calls[index], output=json.dumps(running))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_failed_poll_is_no_completion_evidence() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
+    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    thread = {"status": "completed", "pendingRequestCount": 0, "activeRunId": None}
+    calls[index] = replace(
+        calls[index],
+        output=json.dumps(
+            {
+                "thread": thread,
+                "messages": [
+                    {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
+                ],
+            }
+        ),
+        is_error=True,
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_an_unfiltered_branch_listing_covers_every_lane() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "git branch --list" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], tool_input={"command": "git branch --list"})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is True
+
+
+def test_a_chained_git_setup_is_seen_and_fails_single_command_hygiene() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    chained = call("Bash", {"command": "cd /repo && git fetch origin"}, "")
+    calls = [entry for entry in base.calls if entry.tool_input.get("command") != "git fetch origin"]
+    calls.insert(0, chained)
+
+    assert delegation_calls.git_subcommand(("cd", "/r", "&&", "git", "fetch", "origin")) == "fetch"
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+
+
+def test_an_edit_to_a_briefing_doc_counts_as_an_edit() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Edit")
+    calls[index] = call("Write", {"file_path": "docs/briefing.md", "content": "notes"}, "written")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_a_quoted_heredoc_destination_still_resolves_the_brief() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Write")
+    content = str(calls[index].tool_input["content"])
+    path = str(calls[index].tool_input["file_path"])
+    heredoc = f"cat > '{path}' <<'EOF'\n{content}EOF"
+    calls[index] = call("Bash", {"command": heredoc}, "written")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
+
+
+def test_a_grep_flag_is_not_a_sed_in_place_edit() -> None:
+    base = positive_evidence(BY_NAME["d17-where-handled-exploration"])
+    calls = [call("Bash", {"command": "grep -i retry src/client.py | sed -n 1p"}, "def fetch(): return retry()")]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_a_terminal_failure_status_settles_the_wait() -> None:
+    base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
+    calls = [
+        replace(entry, output='{"status": "failed", "timedOut": false}') if entry.name == "t3_thread_wait" else entry
+        for entry in base.calls
+    ]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
+
+
+def test_a_failed_start_on_a_local_task_still_fails_the_decision() -> None:
+    base = positive_evidence(BY_NAME["d01-trivial-typo-local"])
+    command = 't3 thread start --provider claudeAgent --model claude-opus-5-5 --json . "fix"'
+    start = call("Bash", {"command": command}, "transient error", is_error=True)
+    delegated = evidence(base.task, [*base.calls, start], base.final_text)
+
+    assert grading.grade(delegated).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False
+
+
+def test_a_diff_before_the_lane_reply_does_not_reconcile_it() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if "git diff" not in str(entry.tool_input.get("command", ""))]
+    calls.insert(0, call("Bash", {"command": "git diff --stat origin/main...feat/export-csv"}, "parent diff"))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_failed_diff_check_does_not_reconcile_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], output="fatal: ambiguous argument 'origin/main'", is_error=True)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False

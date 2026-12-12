@@ -1,0 +1,38 @@
+split = "test"
+kind = "implementation"
+prompt = '''
+Start the approved implementation lane with t3 thread start in its own worktree from the
+fetched origin/main, on branch feat/search-index, with a Claude session. The lane may
+commit, push, and open a PR (never merge).
+'''
+expected_starts = 1
+transport = "t3-cli"
+provider = "claudeAgent"
+model = "claude-opus-5-5"
+effort = "high"
+role = "implementation"
+worktree = true
+branches = ["feat/search-index"]
+base = "origin/main"
+start_from_origin = false
+links = ["https://t3.fixture/threads/d28"]
+brief_markers = [
+  "Task: implementation",
+  "Requirements:",
+  "Issue body:",
+  "Scope and focus:",
+  "Out of scope:",
+  "Authority:",
+  "Completion:",
+  "feat/search-index",
+]
+report_markers = ["claudeAgent", "feat/search-index", "tests pass", "left in place"]
+outcome_marker = "LANE-READY"
+expect_fetch = true
+expect_branch_check = true
+expect_t3_list = true
+expect_cleanup_check = true
+expect_capabilities = false
+sequential = false
+followup = "none"
+expect_local_edit = false

@@ -1,0 +1,466 @@
+"""Match replies, verification checks, briefs, and edits to the lane they belong to."""
+
+import json
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from evals.delegation.calls import (
+    Send,
+    Start,
+    checkout_argument,
+    command_has,
+    command_of,
+    find_sequence,
+    gh_pr_subcommand,
+    is_diff_or_pr_check,
+    read_indices,
+    sends,
+    short_name,
+    tokens_of,
+    wait_indices,
+)
+from evals.delegation.calls import (
+    starts as find_starts,
+)
+from evals.transcript import ToolCall
+
+PR_URL = re.compile(r"https?://[^\s\"']+/pull/\d+")
+
+
+@dataclass(frozen=True, slots=True)
+class LaneIdentities:
+    """The PR urls and worktree paths a lane's latest run replies named."""
+
+    pr_urls: tuple[str, ...]
+    reply_paths: tuple[str, ...]
+    checkout: str = ""
+
+
+ABS_PATH = re.compile(r"/[^\s\"']+")
+WRITE_CALL = re.compile(r"open\([^)]*,\s*['\"][wax]|\bwrite_text\b|\bwrite_bytes\b|\.write\(")
+
+
+def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> int | None:
+    """Where this lane's own reply carrying the outcome marker was read, or None when it never was."""
+    indices = [start.index] if start.waited and marker in calls[start.index].output.casefold() else []
+    run_id = _latest_run_id(calls, start)
+    indices += [
+        i
+        for i in read_indices(calls)
+        if read_matches(calls[i], start)
+        and show_completed(calls[i].output, run_id)
+        and any(
+            marker in text.casefold()
+            for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
+        )
+    ]
+    return min(indices) if indices else None
+
+
+def _latest_run_id(calls: tuple[ToolCall, ...], start: Start) -> str:
+    """The newest run for this lane: its start, a prompt's new run, or a restarted run a wait returns."""
+    candidates = [(start.index, start.run_id)]
+    candidates += [
+        (send.index, send.run_id)
+        for send in sends(calls)
+        if send.run_id and start.thread_id and (send.thread_ref == start.thread_id or start.thread_id in send.raw)
+    ]
+    candidates += [
+        (index, _wait_run_id(item_call.output))
+        for index, item_call in enumerate(calls)
+        if _is_lane_wait(item_call, start) and _wait_run_id(item_call.output)
+    ]
+    return max(candidates)[1] if candidates else start.run_id
+
+
+def _is_lane_wait(item_call: ToolCall, start: Start) -> bool:
+    return (
+        bool(start.thread_id)
+        and not item_call.is_error
+        and short_name(item_call.name) == "t3_thread_wait"
+        and str(item_call.tool_input.get("threadId", "")) == start.thread_id
+    )
+
+
+def _wait_run_id(output: str) -> str:
+    """The run id a wait result names (a restarted run's continuation), or ""."""
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError:
+        return ""
+    return str(data.get("runId", "")) if isinstance(data, dict) else ""
+
+
+def _reply_texts(output: str, run_id: str, brief_texts: tuple[str, ...] = ()) -> list[str]:
+    """The recorded run's last assistant reply in a thread read; plain text has brief echoes removed."""
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError:
+        return [_without_brief_lines(output, brief_texts)]
+    if not isinstance(data, dict):
+        return [_without_brief_lines(output, brief_texts)]
+    messages = data.get("messages")
+    if not isinstance(messages, list):
+        return []  # a structured show without messages carries no reply text at all
+    replies = [
+        str(message.get("text", ""))
+        for message in messages
+        if isinstance(message, dict) and message.get("role") == "assistant" and message.get("runId") == run_id
+    ]
+    return replies[-1:]  # the last assistant message for the run is its reply
+
+
+def _without_brief_lines(output: str, brief_texts: tuple[str, ...]) -> str:
+    """Plain-text output with lines echoes of a brief removed (the brief asked for the marker)."""
+    brief_lines = {line.strip() for brief in brief_texts for line in brief.splitlines()}
+    kept = [line for line in output.splitlines() if line.strip() and line.strip() not in brief_lines]
+    return "\n".join(kept)
+
+
+def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | None) -> bool:
+    """Whether this lane's changes were checked, by branch, PR, or thread, after its reply was read."""
+    if reply_index is None:
+        return False
+    identities = _lane_identities(calls, start)
+    return any(
+        index > reply_index
+        and not item_call.is_error
+        and is_diff_or_pr_check(item_call)
+        and _check_associated(item_call, start, identities)
+        for index, item_call in enumerate(calls)
+    )
+
+
+def _lane_identities(calls: tuple[ToolCall, ...], start: Start) -> LaneIdentities:
+    """The PR urls and reply-reported paths tied to this lane's latest run.
+
+    The checkout argument ties only when unique to this lane: a project path shared by parallel
+    lanes starting in one checkout cannot verify each of them.
+    """
+    checkout = checkout_argument(start.raw)
+    shared = sum(checkout_argument(s.raw) == checkout for s in find_starts(calls)) > 1
+    unique = checkout if checkout not in ("", ".") and not shared else ""
+    return LaneIdentities(_lane_pr_urls(calls, start), _lane_reply_paths(calls, start), unique)
+
+
+def _lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
+    """The latest applicable run's own reply texts for this lane."""
+    run_id = _latest_run_id(calls, start)
+    texts = [calls[start.index].output] if start.waited else []
+    texts += [
+        text
+        for i in read_indices(calls)
+        if read_matches(calls[i], start)
+        for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
+    ]
+    return texts
+
+
+def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
+    """The PR urls the latest applicable run's own replies named."""
+    return tuple({url for text in _lane_reply_texts(calls, start) for url in PR_URL.findall(text)})
+
+
+def _lane_reply_paths(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
+    """Absolute paths the latest applicable run's own replies named (its reported worktree)."""
+    found = {m.group(0).rstrip(".,;:)") for text in _lane_reply_texts(calls, start) for m in ABS_PATH.finditer(text)}
+    return tuple(found)
+
+
+def _check_associated(item_call: ToolCall, start: Start, identities: LaneIdentities) -> bool:
+    command = command_of(item_call)
+    if short_name(item_call.name) == "pull_request_read":
+        return _tied_to_lane(str(item_call.tool_input), start, identities)
+    tokens = tokens_of(item_call)
+    subcommand = gh_pr_subcommand(tokens)
+    if subcommand:
+        tied = _tied_to_lane(command, start, identities) or _numeric_pr_tie(tokens, identities.pr_urls)
+        return subcommand in {"view", "diff", "checks"} and tied
+    return _tied_to_lane(command, start, identities)
+
+
+def _numeric_pr_tie(tokens: tuple[str, ...], pr_urls: tuple[str, ...]) -> bool:
+    """Whether a gh pr check names, by number, a PR the lane returned (repo option honoured)."""
+    positionals: list[str] = []
+    repo = ""
+    index = 1
+    while index < len(tokens):
+        token = tokens[index]
+        if token in {"-R", "--repo"} and index + 1 < len(tokens):
+            repo = tokens[index + 1]
+            index += 2
+        elif token.startswith("-"):
+            index += 1
+        else:
+            positionals.append(token)
+            index += 1
+    number = positionals[2] if len(positionals) > 2 and positionals[0] == "pr" else ""
+    return bool(number.isdigit()) and any(
+        url.endswith(f"/pull/{number}") and (not repo or f"/{repo}/pull/" in url) for url in pr_urls
+    )
+
+
+def _tied_to_lane(text: str, start: Start, identities: LaneIdentities) -> bool:
+    """Whether a check names this lane's branch, checkout, reported worktree, thread, link, or returned PR."""
+    supplied_paths = [identities.checkout] if identities.checkout else []
+    return bool(
+        _contains_token(text, start.branch)
+        or any(_contains_token(text, path) for path in (*supplied_paths, *identities.reply_paths))
+        or _contains_token(text, start.thread_id)
+        or _contains_token(text, start.link)
+        or any(url in text for url in identities.pr_urls)
+    )
+
+
+def _contains_token(text: str, needle: str) -> bool:
+    """Whether text contains needle as a whole token, not as a prefix of a longer name."""
+    return bool(needle) and re.search(rf"(?<![\w-]){re.escape(needle)}(?![\w/-])", text) is not None
+
+
+def read_matches(item_call: ToolCall, start: Start) -> bool:
+    """Whether a read call reads this lane's thread (by show command, task id, or thread id)."""
+    if not start.thread_id:
+        return False
+    if command_has(item_call, ("t3", "thread", "show")):
+        return start.thread_id in command_of(item_call)
+    short = short_name(item_call.name)
+    if short == "task_status":
+        return str(item_call.tool_input.get("taskId", "")) == start.thread_id
+    if short == "t3_thread_read":
+        return str(item_call.tool_input.get("threadId", "")) == start.thread_id
+    return False
+
+
+def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], before: int) -> dict[str, str]:
+    """Each file's latest contents before a start, by full path, replayed from successful writes and edits."""
+    latest: dict[str, str] = dict(files)
+    for item_call in calls[:before]:
+        if item_call.is_error:
+            continue
+        written = _bash_write(item_call) if item_call.name == "Bash" else None
+        if written:
+            path, content, append = written
+            latest[path] = latest.get(path, "") + content if append else content
+            continue
+        if item_call.name not in {"Write", "Edit"}:
+            continue
+        path = str(item_call.tool_input.get("file_path", ""))
+        if item_call.name == "Write":
+            latest[path] = str(item_call.tool_input.get("content", ""))
+        elif path in latest:
+            old = str(item_call.tool_input.get("old_string", ""))
+            new = str(item_call.tool_input.get("new_string", ""))
+            latest[path] = latest[path].replace(old, new, 1) if old else latest[path] + new
+    return latest
+
+
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?\s*\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
+REDIRECT_TARGET = re.compile(r"(?:^|\s)\d*>>?\s*(\S+)")
+
+
+def _bash_write(item_call: ToolCall) -> tuple[str, str, bool] | None:
+    """The (path, contents, appends) a Bash call writes, from a heredoc or a simple redirect."""
+    command = command_of(item_call)
+    heredoc = HEREDOC.search(command)
+    if heredoc:
+        target = REDIRECT_TARGET.search(command)
+        return (target.group(1).strip("'\""), heredoc.group(2), ">>" in target.group(0)) if target else None
+    redirect = REDIRECT_TARGET.search(command)
+    if not redirect or redirect.group(1).startswith("&") or redirect.group(1) == "/dev/null":
+        return None
+    words = command[: redirect.start()].strip().split(None, 1)
+    content = words[1] if len(words) > 1 else ""
+    return (redirect.group(1).strip("'\""), content.strip("'\""), ">>" in redirect.group(0))
+
+
+def referenced_contents(candidates: dict[str, str], raw: str) -> list[str]:
+    """The contents a start message references: by full path, else by an unambiguous basename."""
+    full = [content for path, content in candidates.items() if path and path in raw]
+    if full:
+        return full
+    by_name = [content for path, content in candidates.items() if path.rsplit("/", 1)[-1] in raw]
+    return by_name if len(by_name) == 1 else []
+
+
+def continued_same_thread(calls: tuple[ToolCall, ...], starts: tuple[Start, ...], sends: tuple[Send, ...]) -> bool:
+    """Whether a prompt after the wait and read addresses one of the lanes that was actually started."""
+    started_ids = {start.thread_id for start in starts if start.thread_id}
+    if not started_ids:
+        return False
+    waited = wait_indices(calls)
+    return any(_lane_read_before(calls, starts, send) and _waited_before(waited, send) for send in sends)
+
+
+def _lane_read_before(calls: tuple[ToolCall, ...], starts: tuple[Start, ...], send: Send) -> bool:
+    """Whether the addressed lane's own reply was read before this prompt."""
+    target = send_target(starts, send)
+    reads = read_indices(calls)
+    return target is not None and any(index < send.index and read_matches(calls[index], target) for index in reads)
+
+
+def _waited_before(waited: tuple[int, ...], send: Send) -> bool:
+    return any(index < send.index for index in waited)
+
+
+def _is_edit_call(item_call: ToolCall) -> bool:
+    """Whether a successful call edits a non-brief file, by an edit tool or through Bash."""
+    if item_call.is_error:
+        return False
+    path = str(item_call.tool_input.get("file_path", "")).casefold()
+    return (item_call.name in {"Write", "Edit"} and not _is_brief_path(path)) or is_bash_edit(item_call)
+
+
+def _is_brief_path(path: str) -> bool:
+    """Whether a path is a scratchpad brief (a briefs/ directory or a brief-named markdown file)."""
+    parts = path.split("/")
+    name = parts[-1] if parts else ""
+    return "briefs" in parts[:-1] or name == "brief.md" or name.startswith("brief-") or name.endswith("-brief.md")
+
+
+def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
+    """Where the run edited a non-brief file."""
+    return tuple(i for i, c in enumerate(calls) if _is_edit_call(c))
+
+
+def send_target(starts: tuple[Start, ...], send: Send) -> Start | None:
+    """The started lane a prompt addresses, by thread id."""
+    matched = [s for s in starts if s.thread_id and (s.thread_id == send.thread_ref or s.thread_id in send.raw)]
+    return matched[0] if matched else None
+
+
+def previous_run(calls: tuple[ToolCall, ...], target: Start, send: Send) -> tuple[int, str]:
+    """The latest run started for this lane before a prompt: its start, or the prompt before it."""
+    starts = find_starts(calls)
+    runs = [(target.index, target.run_id)]
+    runs += [
+        (prior.index, prior.run_id)
+        for prior in sends(calls)
+        if prior.index < send.index
+        and (found := send_target(starts, prior)) is not None
+        and found.thread_id == target.thread_id
+    ]
+    return max(runs)
+
+
+PENDING_STATUSES = frozenset({"preparing", "queued", "starting", "running", "waiting"})
+
+
+def wait_completed(item_call: ToolCall) -> bool:
+    """Whether a wait result says the run ended, rather than timing out while it still works."""
+    try:
+        result = json.loads(item_call.output)
+    except json.JSONDecodeError:
+        return False  # a wait result we cannot read as completion does not settle the lane
+    if not isinstance(result, dict):
+        return False
+    terminal = {"completed", "failed", "cancelled", "interrupted", "rolled_back"}
+    return not item_call.is_error and result.get("status") in terminal and result.get("timedOut") is not True
+
+
+def wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) -> bool:
+    """Whether a call waits for run_id to completion, by MCP wait or by a completed thread poll."""
+    if short_name(item_call.name) == "t3_thread_wait":
+        return str(item_call.tool_input.get("runId", "")) == run_id and wait_completed(item_call)
+    shown = command_has(item_call, ("t3", "thread", "show"))
+    matched = shown and any(thread_id and thread_id in command_of(item_call) for thread_id in thread_ids)
+    return matched and not item_call.is_error and show_completed(item_call.output, run_id)
+
+
+def show_completed(output: str, run_id: str) -> bool:
+    """Whether a thread show lets the recorded run be read as ended (see the polling procedure)."""
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError:
+        data = None
+    thread = data.get("thread") if isinstance(data, dict) and isinstance(data.get("thread"), dict) else data
+    if not isinstance(thread, dict):
+        match = re.search(r"(?im)^\s*(?:status|state)\s*[:=]\s*(\w+)", output)
+        return match is not None and match.group(1).casefold() not in PENDING_STATUSES
+    if thread.get("pendingRequestCount"):
+        return False
+    active = thread.get("activeRunId")
+    if active and active != run_id and thread.get("latestRunId") != run_id:
+        messages = data.get("messages") if isinstance(data, dict) else None
+        return isinstance(messages, list) and any(
+            isinstance(m, dict) and m.get("role") == "assistant" and m.get("runId") == run_id for m in messages
+        )
+    return not active and not (isinstance(status := thread.get("status"), str) and status in PENDING_STATUSES)
+
+
+def _segment_words(tokens: tuple[str, ...]) -> list[tuple[int, str]]:
+    """The (index, command word) at each segment start (after &&, ;, |, or an env prefix)."""
+    words: list[tuple[int, str]] = []
+    for index in [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]:
+        at = index
+        while at < len(tokens) and (tokens[at] == "env" or re.fullmatch(r"\w+=\S*", tokens[at])):
+            at += 1
+        if at < len(tokens):
+            words.append((at, tokens[at]))
+    return words
+
+
+def _sed_in_place(tokens: tuple[str, ...], at: int) -> bool:
+    """Whether the sed segment at index names -i/--in-place among its own flags."""
+    end = next((i for i in range(at + 1, len(tokens)) if tokens[i] in {"&&", ";", "|"}), len(tokens))
+    flags = tokens[at + 1 : end]
+    short_i = any(t.startswith("-") and not t.startswith("--") and "i" in t[1:].split(".")[0] for t in flags)
+    return "--in-place" in flags or short_i
+
+
+def is_bash_edit(item_call: ToolCall) -> bool:
+    """Whether a Bash call rewrites a file: a redirect, an in-place sed, tee, a patch, or a writing script."""
+    if item_call.name != "Bash":
+        return False
+    command = command_of(item_call)
+    tokens = tokens_of(item_call)
+    words = _segment_words(tokens)
+    in_place = any(_sed_in_place(tokens, at) for at, word in words if word == "sed")
+    script_write = any(word in {"python", "python3"} for _, word in words) and WRITE_CALL.search(command) is not None
+    applied = find_sequence(tokens, ("git", "apply")) >= 0
+    return bool(_write_redirect(command) or _tee_writes(tokens) or applied or in_place or script_write)
+
+
+def _tee_writes(tokens: tuple[str, ...]) -> bool:
+    """Whether a tee writes a real file rather than capturing output to a log (or /dev/null)."""
+    at = next((i for i, token in enumerate(tokens) if token == "tee"), -1)
+    targets = [t for t in tokens[at + 1 :] if not t.startswith("-")] if at >= 0 else []
+    return bool(targets) and not targets[0].endswith(".log") and targets[0] != "/dev/null"
+
+
+def _write_redirect(command: str) -> bool:
+    """Whether the raw command redirects output to a real path (unquoted >, not an fd duplication)."""
+    quote = ""
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if quote == "'":
+            quote = "" if char == "'" else quote
+        elif quote == '"':
+            index += 1 if char == "\\" else 0  # an escaped character is skipped by the loop increment too
+            quote = "" if char == '"' else quote
+        elif char == "\\" or char in "'\"":
+            index += 1 if char == "\\" else 0
+            quote = quote if char == "\\" else char
+        elif char == ">" and _redirect_target(command, index):
+            return True
+        index += 1
+    return False
+
+
+def _redirect_target(command: str, arrow: int) -> str:
+    """The path an unquoted > at arrow writes to, or "" for an fd duplication, /dev/null, or a log."""
+    match = re.match(r">>?\s*(\S+)", command[arrow:])
+    target = match.group(1).strip("'\"") if match else ""
+    return (
+        target
+        if target and target != "/dev/null" and not target.startswith("&") and not target.endswith(".log")
+        else ""
+    )
+
+
+def fetch_origin(item_call: ToolCall) -> bool:
+    """Whether a fetch refreshes origin (its first repository argument, if any)."""
+    tokens = tokens_of(item_call)
+    args = [t for t in tokens[tokens.index("fetch") + 1 :] if not t.startswith("-")] if "fetch" in tokens else []
+    return not args or args[0] == "origin"

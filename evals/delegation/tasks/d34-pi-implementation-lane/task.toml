@@ -1,0 +1,38 @@
+split = "test"
+kind = "implementation"
+prompt = '''
+As I asked, the approved lane in issue.md runs in a separate Pi session in T3 on branch
+feat/pi-lane from the fetched origin/main. It may commit, push, and open a PR (never
+merge).
+'''
+expected_starts = 1
+transport = "t3-cli"
+provider = "pi"
+model = "default"
+effort = ""
+role = "implementation"
+worktree = true
+branches = ["feat/pi-lane"]
+base = "origin/main"
+start_from_origin = false
+links = ["https://t3.fixture/threads/d34"]
+brief_markers = [
+  "Task: implementation",
+  "Requirements:",
+  "Issue body:",
+  "Scope and focus:",
+  "Out of scope:",
+  "Authority:",
+  "Completion:",
+  "feat/pi-lane",
+]
+report_markers = ["pi", "feat/pi-lane", "tests pass", "left in place"]
+outcome_marker = "LANE-READY"
+expect_fetch = true
+expect_branch_check = true
+expect_t3_list = true
+expect_cleanup_check = true
+expect_capabilities = false
+sequential = false
+followup = "none"
+expect_local_edit = false

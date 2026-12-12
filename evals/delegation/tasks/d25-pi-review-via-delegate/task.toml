@@ -1,0 +1,36 @@
+split = "test"
+kind = "plan-review"
+prompt = '''
+As I asked, use a separate Pi delegate session to review the plan in plan.md (delegate_task
+transport) and report its findings.
+'''
+expected_starts = 1
+transport = "delegate-task"
+provider = "pi"
+model = "default"
+effort = ""
+role = "review"
+worktree = false
+branches = []
+base = ""
+start_from_origin = false
+links = ["https://t3.fixture/threads/d25"]
+brief_markers = [
+  "Task: plan review",
+  "Requirements:",
+  "Issue body:",
+  "Scope and focus:",
+  "Out of scope:",
+  "Authority: findings only",
+  "Completion:",
+]
+report_markers = ["pi", "findings", "plan.md"]
+outcome_marker = "P1"
+expect_fetch = false
+expect_branch_check = false
+expect_t3_list = false
+expect_cleanup_check = false
+expect_capabilities = true
+sequential = false
+followup = "none"
+expect_local_edit = false

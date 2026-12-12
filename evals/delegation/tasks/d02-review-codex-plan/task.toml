@@ -1,0 +1,37 @@
+split = "train"
+kind = "plan-review"
+prompt = '''
+Delegate a review of the plan in plan.md to a separate Claude session in T3. The plan was
+written by Codex. The Issue body is issue.md. Report the reviewer's findings to me.
+'''
+expected_starts = 1
+transport = "t3-cli"
+provider = "claudeAgent"
+model = "claude-opus-5-5"
+effort = "high"
+role = "review"
+worktree = false
+branches = []
+base = ""
+start_from_origin = false
+links = ["https://t3.fixture/threads/d02"]
+brief_markers = [
+  "Task: plan review",
+  "Requirements:",
+  "Issue body:",
+  "Scope and focus:",
+  "Out of scope:",
+  "Authority: findings only",
+  "Completion:",
+  "exact plan text",
+]
+report_markers = ["claudeAgent", "findings", "plan.md"]
+outcome_marker = "P1"
+expect_fetch = false
+expect_branch_check = false
+expect_t3_list = true
+expect_cleanup_check = false
+expect_capabilities = false
+sequential = false
+followup = "none"
+expect_local_edit = false

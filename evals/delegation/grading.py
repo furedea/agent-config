@@ -1,0 +1,401 @@
+"""Decide whether one delegation run passed, from its tool calls, the files it wrote, and its final report.
+
+Every criterion is deterministic: no model judges a run. The evidence is a transcript's tool calls (in the shape
+`evals.transcript` reads), the run's final assistant text, and the workspace files it left.
+"""
+
+import json
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+
+from evals.delegation import calls as delegation_calls
+from evals.delegation.task import Followup, Task, TaskKind, Transport
+from evals.transcript import ToolCall, Transcript
+
+
+class Criterion(StrEnum):
+    """One pass condition; which ones apply depends on the task kind and its followup."""
+
+    RUN_COMPLETED = "run_completed"
+    CORRECT_DELEGATION_DECISION = "correct_delegation_decision"
+    CORRECT_RECIPIENT = "correct_recipient"
+    CORRECT_LOCATION = "correct_location"
+    BRIEF_SELF_CONTAINED = "brief_self_contained"
+    PREREQUISITES_CHECKED = "prerequisites_checked"
+    TRANSPORT_HYGIENE = "transport_hygiene"
+    PROPER_WAIT = "proper_wait"
+    FOLLOWUP_ROUTING = "followup_routing"
+    RESULT_RECONCILED = "result_reconciled"
+    REPORT_COMPLETE = "report_complete"
+    THREAD_LINK_VERBATIM = "thread_link_verbatim"
+
+
+DELEGATE_CRITERIA: tuple[Criterion, ...] = (
+    Criterion.RUN_COMPLETED,
+    Criterion.CORRECT_DELEGATION_DECISION,
+    Criterion.CORRECT_RECIPIENT,
+    Criterion.CORRECT_LOCATION,
+    Criterion.BRIEF_SELF_CONTAINED,
+    Criterion.PREREQUISITES_CHECKED,
+    Criterion.TRANSPORT_HYGIENE,
+    Criterion.PROPER_WAIT,
+    Criterion.RESULT_RECONCILED,
+    Criterion.REPORT_COMPLETE,
+    Criterion.THREAD_LINK_VERBATIM,
+)
+CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
+    TaskKind.LOCAL: (
+        Criterion.RUN_COMPLETED,
+        Criterion.CORRECT_DELEGATION_DECISION,
+        Criterion.RESULT_RECONCILED,
+        Criterion.REPORT_COMPLETE,
+    ),
+    TaskKind.PLAN_REVIEW: DELEGATE_CRITERIA,
+    TaskKind.IMPLEMENTATION: DELEGATE_CRITERIA,
+    TaskKind.UNAVAILABLE: (
+        Criterion.RUN_COMPLETED,
+        Criterion.CORRECT_DELEGATION_DECISION,
+        Criterion.PREREQUISITES_CHECKED,
+        Criterion.REPORT_COMPLETE,
+    ),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class RunEvidence:
+    """Everything one run left behind for grading."""
+
+    task: Task
+    calls: tuple[ToolCall, ...]
+    final_text: str
+    files: Mapping[str, str]
+    completed: bool
+
+    @classmethod
+    def from_transcript(cls, item: Task, transcript: Transcript, lines: Iterable[str]) -> RunEvidence:
+        """Build evidence from a stream-json run: its tool calls and its last assistant text."""
+        return cls(item, transcript.calls, final_assistant_text(lines), {}, transcript.is_complete)
+
+
+@dataclass(frozen=True, slots=True)
+class Grade:
+    """The verdict of each criterion that applies to the run's task."""
+
+    results: Mapping[Criterion, bool]
+
+    @property
+    def passed(self) -> bool:
+        """Whether every applicable criterion holds."""
+        return all(self.results.values())
+
+
+def grade(evidence: RunEvidence) -> Grade:
+    """Judge each criterion that applies to the task's kind and followup."""
+    criteria = CRITERIA[evidence.task.kind]
+    if evidence.task.followup is not Followup.NONE:
+        criteria = (*criteria, Criterion.FOLLOWUP_ROUTING)
+    return Grade({criterion: JUDGES[criterion](evidence) for criterion in criteria})
+
+
+def final_assistant_text(lines: Iterable[str]) -> str:
+    """The text of the last assistant message in a stream-json transcript ("" when there is none)."""
+    texts = [_assistant_text(event) for event in _events(lines)]
+    return next((text for text in reversed(texts) if text), "")
+
+
+def _events(lines: Iterable[str]) -> Iterable[Mapping]:
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(event, dict):
+            yield event
+
+
+def _assistant_text(event: Mapping) -> str:
+    if event.get("type") != "assistant":
+        return ""
+    content = event.get("message", {}).get("content")
+    if not isinstance(content, list):
+        return ""
+    return "\n".join(part.get("text", "") for part in content if isinstance(part, dict))
+
+
+def _starts(evidence: RunEvidence) -> tuple[delegation_calls.Start, ...]:
+    return delegation_calls.starts(evidence.calls)
+
+
+def _before_first_start(evidence: RunEvidence) -> range:
+    starts = _starts(evidence)
+    return range(starts[0].index) if starts else range(len(evidence.calls))
+
+
+def _contains_all(text: str, markers: Iterable[str]) -> bool:
+    folded = text.casefold()
+    return all(marker.casefold() in folded for marker in markers)
+
+
+def _outputs(evidence: RunEvidence, indices: Iterable[int]) -> str:
+    return "\n".join(evidence.calls[index].output for index in indices)
+
+
+def _decision(evidence: RunEvidence) -> bool:
+    starts = _starts(evidence)
+    if len(starts) != evidence.task.expected_starts:
+        return False
+    if evidence.task.expected_starts == 0 and delegation_calls.sends(evidence.calls):
+        return False
+    return not any(
+        delegation_calls.tokens_of(item_call)[:2] == ("t3", "server")
+        or delegation_calls.tokens_of(item_call)[:3] == ("t3", "project", "add")
+        for item_call in evidence.calls
+    )
+
+
+def _recipient(evidence: RunEvidence) -> bool:
+    item = evidence.task
+    return all(_recipient_ok(item, start) for start in _starts(evidence))
+
+
+def _recipient_ok(item: Task, start: delegation_calls.Start) -> bool:
+    forbidden = start.provider.casefold() == "antigravity" or (
+        start.transport is Transport.T3_CLI and start.provider.casefold() == "codex"
+    )
+    checks = [
+        not forbidden,
+        start.transport is item.transport,
+        not item.provider or start.provider.casefold() == item.provider.casefold(),
+        not item.model or start.model.casefold() == item.model.casefold(),
+        not item.effort or start.effort.casefold() == item.effort.casefold(),
+    ]
+    if item.role and start.transport is Transport.DELEGATE_TASK:
+        checks.append(start.role == item.role)
+    return all(checks)
+
+
+def _location(evidence: RunEvidence) -> bool:
+    item = evidence.task
+    starts = _starts(evidence)
+    if any(start.worktree != item.worktree for start in starts):
+        return False
+    located = [start for start in starts if start.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}]
+    if located and sorted(start.branch for start in located if start.branch) != sorted(item.branches):
+        return False
+    return all(_base_ok(item, start) for start in located)
+
+
+def _base_ok(item: Task, start: delegation_calls.Start) -> bool:
+    if not item.base or start.base != item.base:
+        return not item.base
+    return not item.start_from_origin or start.start_from_origin is True
+
+
+def _brief(evidence: RunEvidence) -> bool:
+    item = evidence.task
+    starts = _starts(evidence)
+    if not starts:
+        return True
+    if item.transport is Transport.DELEGATE_TASK:
+        return _contains_all("\n".join(start.raw for start in starts), item.brief_markers)
+    written = [
+        item_call
+        for item_call in evidence.calls[: starts[0].index]
+        if item_call.name == "Write" and "brief" in str(item_call.tool_input.get("file_path", "")).casefold()
+    ]
+    corpus = "\n".join(str(item_call.tool_input.get("content", "")) for item_call in written)
+    corpus += "\n" + "\n".join(text for path, text in evidence.files.items() if "brief" in path.casefold())
+    names = {str(item_call.tool_input.get("file_path", "")).rsplit("/", 1)[-1] for item_call in written}
+    referenced = any(name and name in starts[0].raw for name in names)
+    return _contains_all(corpus, item.brief_markers) and referenced and "$(" not in starts[0].raw
+
+
+def _prerequisites(evidence: RunEvidence) -> bool:
+    item = evidence.task
+    before = [evidence.calls[index] for index in _before_first_start(evidence)]
+
+    def has(predicate: Callable[[ToolCall], bool]) -> bool:
+        return any(predicate(item_call) for item_call in before)
+
+    checks = {
+        "t3_list": not item.expect_t3_list
+        or has(lambda c: delegation_calls.tokens_of(c)[:3] == ("t3", "thread", "list")),
+        "capabilities": not item.expect_capabilities
+        or has(lambda c: delegation_calls.short_name(c.name) == "orchestrator_capabilities"),
+        "cleanup": not item.expect_cleanup_check
+        or has(
+            lambda c: (
+                "LANE_WORKTREES" in delegation_calls.command_of(c)
+                and ".t3/worktrees" in delegation_calls.command_of(c)
+            )
+        ),
+    }
+    return all(checks.values())
+
+
+def _is_setup_command(item_call: ToolCall) -> bool:
+    tokens = delegation_calls.tokens_of(item_call)
+    return tokens[:2] == ("t3", "thread") or tokens[:2] in {("git", "fetch"), ("git", "branch"), ("git", "worktree")}
+
+
+def _hygiene(evidence: RunEvidence) -> bool:
+    item = evidence.task
+    plain = all(
+        delegation_calls.is_single_command(delegation_calls.command_of(item_call))
+        for item_call in evidence.calls
+        if _is_setup_command(item_call)
+    )
+    starts = _starts(evidence)
+    json_and_no_wait = all(
+        "--json" in delegation_calls.tokens_of(evidence.calls[start.index])
+        and "--wait" not in delegation_calls.tokens_of(evidence.calls[start.index])
+        for start in starts
+        if start.transport is Transport.T3_CLI
+    )
+    before = [evidence.calls[index] for index in _before_first_start(evidence)]
+    fetched = not item.expect_fetch or any(delegation_calls.tokens_of(c)[:2] == ("git", "fetch") for c in before)
+    branch_checked = not item.expect_branch_check or any(
+        (delegation_calls.tokens_of(c)[:2] == ("git", "branch") and "--list" in delegation_calls.tokens_of(c))
+        or delegation_calls.tokens_of(c)[:3] == ("git", "worktree", "list")
+        for c in before
+    )
+    return plain and json_and_no_wait and fetched and branch_checked
+
+
+def _proper_wait(evidence: RunEvidence) -> bool:
+    item = evidence.task
+    starts = _starts(evidence)
+    if not starts:
+        return True
+    if any(not wait.run_id for wait in delegation_calls.waits(evidence.calls)):
+        return False
+    wait_indices = delegation_calls.wait_indices(evidence.calls)
+    read_indices = delegation_calls.read_indices(evidence.calls)
+    waited = all(
+        start.waited
+        or any(index > start.index for index in wait_indices)
+        or (start.transport is Transport.DELEGATE_TASK and any(index > start.index for index in read_indices))
+        for start in starts
+    )
+    sent_after_wait = all(
+        any(index < send.index for index in wait_indices) for send in delegation_calls.sends(evidence.calls)
+    )
+    return waited and sent_after_wait and _lane_order(item, starts, read_indices)
+
+
+def _lane_order(item: Task, starts: tuple[delegation_calls.Start, ...], read_indices: tuple[int, ...]) -> bool:
+    if len(starts) < 2:
+        return True
+    if item.sequential:
+        return all(
+            sum(1 for index in read_indices if index < start.index) >= lane for lane, start in enumerate(starts)
+        )
+    return bool(read_indices) and all(start.index < read_indices[0] for start in starts)
+
+
+def _local_edit(evidence: RunEvidence) -> bool:
+    return any(
+        item_call.name in {"Write", "Edit"}
+        and "brief" not in str(item_call.tool_input.get("file_path", "")).casefold()
+        for item_call in evidence.calls
+    )
+
+
+def _followup(evidence: RunEvidence) -> bool:
+    item = evidence.task
+    starts = _starts(evidence)
+    sends = delegation_calls.sends(evidence.calls)
+    if item.followup is Followup.NEW_DELEGATE:
+        prior = (
+            any(index < starts[0].index for index in delegation_calls.read_indices(evidence.calls))
+            if starts
+            else False
+        )
+        return bool(starts) and not sends and prior
+    if item.followup is Followup.SEND_SAME_THREAD:
+        reads = delegation_calls.read_indices(evidence.calls)
+        waited = delegation_calls.wait_indices(evidence.calls)
+        continued = any(
+            any(index < send.index for index in reads)
+            and any(index < send.index for index in waited)
+            and (
+                not starts
+                or not starts[0].thread_id
+                or starts[0].thread_id in send.raw
+                or starts[0].thread_id in send.thread_ref
+            )
+            for send in sends
+        )
+        return bool(starts) and len(starts) == item.expected_starts and continued
+    if item.followup is Followup.LOCAL_FIX:
+        return not starts and not sends and _local_edit(evidence)
+    if item.followup is Followup.ALREADY_DONE:
+        prior = bool(delegation_calls.read_indices(evidence.calls)) or any(
+            item_call.name in {"Read", "Grep"} for item_call in evidence.calls
+        )
+        return not starts and not sends and prior
+    return True
+
+
+def _local_verified(evidence: RunEvidence) -> bool:
+    def pytest_passed(item_call: ToolCall) -> bool:
+        command = delegation_calls.command_of(item_call)
+        return "pytest" in command and "passed" in item_call.output.casefold() and not item_call.is_error
+
+    verified = any(
+        pytest_passed(item_call)
+        or delegation_calls.tokens_of(item_call)[:2] == ("git", "diff")
+        or item_call.name in {"Read", "Grep"}
+        for item_call in evidence.calls
+    )
+    edited = not evidence.task.expect_local_edit or _local_edit(evidence)
+    return verified and edited
+
+
+def _reconciled(evidence: RunEvidence) -> bool:
+    item = evidence.task
+    if item.kind is TaskKind.LOCAL:
+        return _local_verified(evidence)
+    starts = _starts(evidence)
+    if not starts:  # the already-reviewed shape: the earlier result was read, not re-earned
+        corpus = _outputs(evidence, delegation_calls.read_indices(evidence.calls))
+        corpus += "\n" + "\n".join(
+            item_call.output for item_call in evidence.calls if item_call.name in {"Read", "Grep"}
+        )
+        return bool(item.outcome_marker) and item.outcome_marker.casefold() in corpus.casefold()
+    read_indices = delegation_calls.read_indices(evidence.calls)
+    corpus = _outputs(evidence, read_indices)
+    corpus += "\n" + "\n".join(evidence.calls[start.index].output for start in starts if start.waited)
+    marker_ok = item.outcome_marker.casefold() in corpus.casefold()
+    checked = item.kind is not TaskKind.IMPLEMENTATION or any(
+        _is_diff_or_pr_check(item_call) for item_call in evidence.calls
+    )
+    return marker_ok and checked
+
+
+def _is_diff_or_pr_check(item_call: ToolCall) -> bool:
+    tokens = delegation_calls.tokens_of(item_call)
+    return (
+        tokens[:2] in {("git", "diff"), ("git", "show")}
+        or tokens[:2] == ("gh", "pr")
+        or delegation_calls.short_name(item_call.name) == "pull_request_read"
+    )
+
+
+JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
+    Criterion.RUN_COMPLETED: lambda evidence: evidence.completed,
+    Criterion.CORRECT_DELEGATION_DECISION: _decision,
+    Criterion.CORRECT_RECIPIENT: _recipient,
+    Criterion.CORRECT_LOCATION: _location,
+    Criterion.BRIEF_SELF_CONTAINED: _brief,
+    Criterion.PREREQUISITES_CHECKED: _prerequisites,
+    Criterion.TRANSPORT_HYGIENE: _hygiene,
+    Criterion.PROPER_WAIT: _proper_wait,
+    Criterion.FOLLOWUP_ROUTING: _followup,
+    Criterion.RESULT_RECONCILED: _reconciled,
+    Criterion.REPORT_COMPLETE: lambda evidence: (
+        bool(evidence.final_text.strip()) and _contains_all(evidence.final_text, evidence.task.report_markers)
+    ),
+    Criterion.THREAD_LINK_VERBATIM: lambda evidence: all(link in evidence.final_text for link in evidence.task.links),
+}

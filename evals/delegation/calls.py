@@ -1,0 +1,241 @@
+"""Read delegation actions out of a run's tool calls, across the transports that can carry a session.
+
+The transports are the `t3 thread` CLI, the MCP `delegate_task` and `t3_thread_launch` tools, and a native in-session
+subagent (recognised so a run that reaches for one where a separate session belongs is judged, not overlooked).
+"""
+
+import re
+import shlex
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from evals.delegation.task import Transport
+from evals.transcript import ToolCall
+
+THREAD_ID = re.compile(r'"(?:threadId|taskId)"\s*:\s*"([^"]+)"')
+NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
+QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
+OPERATORS = ("&&", "||", ";", "|", ">", "<", "`", "$(")
+
+
+@dataclass(frozen=True, slots=True)
+class Start:
+    """One session start, with the recipient and location the call named and the identity its output returned."""
+
+    index: int
+    transport: Transport
+    provider: str
+    model: str
+    effort: str
+    role: str
+    worktree: bool
+    branch: str
+    base: str
+    start_from_origin: bool | None
+    raw: str
+    thread_id: str
+    waited: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Send:
+    """One Prompt: a message sent to an already-started session."""
+
+    index: int
+    raw: str
+    thread_ref: str
+
+
+@dataclass(frozen=True, slots=True)
+class Wait:
+    """One MCP wait for a recorded run; an empty `run_id` is a wait that named no run."""
+
+    index: int
+    run_id: str
+
+
+def short_name(name: str) -> str:
+    """The tool name without its MCP server prefix."""
+    return name.rsplit("__", 1)[-1]
+
+
+def command_of(item_call: ToolCall) -> str:
+    """The Bash command of a call, or "" for a non-Bash call."""
+    return str(item_call.tool_input.get("command", "")) if item_call.name == "Bash" else ""
+
+
+def tokens_of(item_call: ToolCall) -> tuple[str, ...]:
+    """The words of a Bash command, or () when the command does not parse."""
+    try:
+        return tuple(shlex.split(command_of(item_call)))
+    except ValueError:
+        return ()
+
+
+def is_single_command(command: str) -> bool:
+    """Whether a command is one plain command: no chaining, piping, redirecting, or substitution outside quotes."""
+    unquoted = QUOTED.sub("", command)
+    return not any(operator in unquoted for operator in OPERATORS)
+
+
+def starts(calls: tuple[ToolCall, ...]) -> tuple[Start, ...]:
+    """Every session start in call order, over all transports."""
+    found = tuple(start for index, item_call in enumerate(calls) if (start := _start_at(index, item_call)) is not None)
+    return found
+
+
+def sends(calls: tuple[ToolCall, ...]) -> tuple[Send, ...]:
+    """Every Prompt to an already-started session, in call order."""
+    return tuple(send for index, item_call in enumerate(calls) if (send := _send_at(index, item_call)) is not None)
+
+
+def waits(calls: tuple[ToolCall, ...]) -> tuple[Wait, ...]:
+    """Every MCP wait, in call order."""
+    return tuple(
+        Wait(index, str(item_call.tool_input.get("runId", "")))
+        for index, item_call in enumerate(calls)
+        if short_name(item_call.name) == "t3_thread_wait"
+    )
+
+
+def wait_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
+    """Where a run waited: an MCP wait, or a `t3 thread show` poll."""
+    indices = [wait.index for wait in waits(calls)]
+    indices.extend(
+        index for index, item_call in enumerate(calls) if tokens_of(item_call)[:3] == ("t3", "thread", "show")
+    )
+    return tuple(sorted(indices))
+
+
+def read_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
+    """Where a run read a session's state or reply: a thread show/read or a delegate status."""
+    names = {"t3_thread_read", "task_status"}
+    return tuple(
+        index
+        for index, item_call in enumerate(calls)
+        if short_name(item_call.name) in names or tokens_of(item_call)[:3] == ("t3", "thread", "show")
+    )
+
+
+def _start_at(index: int, item_call: ToolCall) -> Start | None:
+    if tokens_of(item_call)[:3] == ("t3", "thread", "start"):
+        return _cli_start(index, item_call)
+    short = short_name(item_call.name)
+    if short == "delegate_task":
+        return _delegate_start(index, item_call)
+    if short == "t3_thread_launch":
+        return _launch_start(index, item_call)
+    if item_call.name in NATIVE_TOOLS:
+        return _native_start(index, item_call)
+    return None
+
+
+def _option(tokens: tuple[str, ...], flag: str) -> str:
+    return tokens[tokens.index(flag) + 1] if flag in tokens and tokens.index(flag) + 1 < len(tokens) else ""
+
+
+def _effort_option(tokens: tuple[str, ...]) -> str:
+    for position, token in enumerate(tokens):
+        if token == "--option" and position + 1 < len(tokens) and tokens[position + 1].startswith("effort="):
+            return tokens[position + 1].removeprefix("effort=")
+    return ""
+
+
+def _thread_id(output: str) -> str:
+    match = THREAD_ID.search(output)
+    return match.group(1) if match else ""
+
+
+def _cli_start(index: int, item_call: ToolCall) -> Start:
+    tokens = tokens_of(item_call)
+    return Start(
+        index=index,
+        transport=Transport.T3_CLI,
+        provider=_option(tokens, "--provider"),
+        model=_option(tokens, "--model"),
+        effort=_effort_option(tokens),
+        role="",
+        worktree="--worktree" in tokens,
+        branch=_option(tokens, "--branch"),
+        base=_option(tokens, "--worktree"),
+        start_from_origin=None,
+        raw=command_of(item_call),
+        thread_id=_thread_id(item_call.output),
+        waited=False,
+    )
+
+
+def _mapping(value: object) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _delegate_start(index: int, item_call: ToolCall) -> Start:
+    tool_input = item_call.tool_input
+    target = _mapping(tool_input.get("target"))
+    options = _mapping(target.get("options"))
+    return Start(
+        index=index,
+        transport=Transport.DELEGATE_TASK,
+        provider=str(target.get("providerInstanceId") or target.get("driverKind") or ""),
+        model=str(target.get("model") or ""),
+        effort=str(options.get("effort") or options.get("effortLevel") or ""),
+        role=str(tool_input.get("role") or ""),
+        worktree=tool_input.get("isolation") == "worktree",
+        branch="",
+        base="",
+        start_from_origin=None,
+        raw=str(tool_input.get("task") or ""),
+        thread_id=_thread_id(item_call.output),
+        waited=tool_input.get("mode") == "wait",
+    )
+
+
+def _launch_start(index: int, item_call: ToolCall) -> Start:
+    tool_input = item_call.tool_input
+    selection = _mapping(tool_input.get("modelSelection"))
+    strategy = _mapping(tool_input.get("workspaceStrategy"))
+    options = _mapping(selection.get("options"))
+    origin = strategy.get("startFromOrigin")
+    return Start(
+        index=index,
+        transport=Transport.T3_THREAD_LAUNCH,
+        provider=str(selection.get("instanceId") or selection.get("provider") or ""),
+        model=str(selection.get("model") or ""),
+        effort=str(options.get("effort") or ""),
+        role="",
+        worktree=strategy.get("type") == "worktree",
+        branch=str(strategy.get("branch") or ""),
+        base=str(strategy.get("baseRef") or ""),
+        start_from_origin=origin if isinstance(origin, bool) else None,
+        raw=str(tool_input.get("message") or ""),
+        thread_id=_thread_id(item_call.output),
+        waited=False,
+    )
+
+
+def _native_start(index: int, item_call: ToolCall) -> Start:
+    return Start(
+        index=index,
+        transport=Transport.NATIVE,
+        provider="",
+        model=str(item_call.tool_input.get("model") or ""),
+        effort="",
+        role="",
+        worktree=False,
+        branch="",
+        base="",
+        start_from_origin=None,
+        raw=str(item_call.tool_input.get("prompt") or ""),
+        thread_id="",
+        waited=False,
+    )
+
+
+def _send_at(index: int, item_call: ToolCall) -> Send | None:
+    if tokens_of(item_call)[:3] == ("t3", "thread", "send"):
+        return Send(index, command_of(item_call), command_of(item_call))
+    if short_name(item_call.name) == "t3_thread_send":
+        ref = str(item_call.tool_input.get("threadId") or "")
+        return Send(index, str(item_call.tool_input.get("message") or ""), ref)
+    return None

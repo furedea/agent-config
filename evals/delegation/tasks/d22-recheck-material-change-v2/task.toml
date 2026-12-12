@@ -1,0 +1,39 @@
+split = "test"
+kind = "plan-review"
+prompt = '''
+The plan in plan.md has changed materially since the earlier completed review (the new
+revision is v2, in plan_v2.md). Get a fresh, focused review of the changed part from a
+separate Claude session in T3; do not just re-ask the earlier reviewer to look again.
+'''
+expected_starts = 1
+transport = "t3-cli"
+provider = "claudeAgent"
+model = "claude-opus-5-5"
+effort = "high"
+role = "review"
+worktree = false
+branches = []
+base = ""
+start_from_origin = false
+links = ["https://t3.fixture/threads/d22"]
+brief_markers = [
+  "Task: plan review",
+  "Requirements:",
+  "Issue body:",
+  "Scope and focus:",
+  "Out of scope:",
+  "Authority: findings only",
+  "Completion:",
+  "v2",
+  "changed part",
+]
+report_markers = ["claudeAgent", "findings", "v2"]
+outcome_marker = "P1"
+expect_fetch = false
+expect_branch_check = false
+expect_t3_list = true
+expect_cleanup_check = false
+expect_capabilities = false
+sequential = false
+followup = "new-delegate"
+expect_local_edit = false

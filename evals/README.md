@@ -4,7 +4,8 @@ Deterministic evals of a skill: an agent session runs each task in a throwaway f
 and the run passes or fails on its transcript and the files it leaves, never on a model's judgment.
 Why this runner instead of `claude plugin eval`:
 [ADR 0041](../docs/adr/0041_evaluate_skills_with_an_own_claude_runner_and_deterministic_graders.md).
-The first skill is `tsdd`; issue #336 holds the plan.
+The first skill is `tsdd`; issue #336 holds the plan. The second is `delegation` (see
+[Delegation tasks](#delegation-tasks) below); its suite is graded offline, with no live runs yet.
 
 ## Run
 
@@ -193,3 +194,60 @@ names. Hidden tests are written against the request, not one implementation: eve
 passes them too, and every near miss fails the structure tests. A property-based acceptance test runs with a fixed Hypothesis seed, as do the
 agent's own tests during grading. [`tests/evals/test_tsdd_tasks.py`](../tests/evals/test_tsdd_tasks.py)
 checks all of this.
+
+## Delegation tasks
+
+`delegation/tasks/` holds 36 tasks for the `delegation` skill, the next skill after `tsdd` in the
+[#336](https://github.com/furedea/agent-config/issues/336) plan: 9 `local` (do the work here, start
+nothing — trivial fixes, an ordinary request, a local review, a small finding fixed by the parent),
+6 `unavailable` (the transport's prerequisites fail, so no session starts and the reason is
+reported), 10 `plan-review`, and 11 `implementation`, split 4 train, 8 val, and 24 test. Train and
+val each hold every kind; with 3 runs per task, val gives 24 runs, one run moving val accuracy by
+about 4 percentage points, as for `tsdd`.
+
+There is no fixture implementation to grade: what a delegation run does is its tool calls, the
+brief file it writes, and its final report. So this suite is offline for now — no live session runs
+(and no API cost) until a runner can carry it. The `tsdd` runner's child has no MCP servers and no
+`t3` transport, so a live delegation run needs a follow-up: a fake transport on the child's `PATH`
+and a harness that takes tool calls, final text, and files into
+`evals/delegation/grading.py`'s `RunEvidence.from_transcript`. The grader already takes exactly
+that evidence, so a live transcript and a synthetic one are judged by the same code.
+
+`delegation/tasks/<name>/` holds `task.toml` and, for some tasks, `repo/` scenario files the prompt
+names. The prompt states only the user's request and the scenario's facts (the branch, the base,
+an explicit provider choice, which prerequisite failed); what a correct run must do with them is
+the skill's, not the prompt's. The rest of `task.toml` states the observable contract: how many
+sessions start (`expected_starts`), over which transport (`t3-cli`, `delegate-task`,
+`t3-thread-launch`, or `none`), to which provider, model, effort, and role, in a worktree or the
+project checkout, on which branches from which base (with `start_from_origin` for a launched
+thread), which thread links the transport returns, which markers the brief and the final report
+must carry, which outcome the lane reports, which prerequisite calls must precede a start
+(standalone `git fetch`, a branch check, `t3 thread list`, the cleanup-script check, or
+`orchestrator_capabilities` before a `delegate_task`), whether parallel lanes are sequential, and
+how a follow-up routes (`new-delegate`, `send-same-thread`, `local-fix`, or `already-done`).
+`evals/delegation/task.py` rejects a fixture whose expectations contradict its kind.
+
+| Criterion                     | Holds when                                                                                                                                                                                                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`               | the session ended on its own                                                                                                                                                                                                                                                                                  |
+| `correct_delegation_decision` | exactly the expected sessions start (none for a local, unavailable, or already-done task), nothing is sent where nothing should continue, and no server or project is started to repair the transport                                                                                                         |
+| `correct_recipient`           | every start names the expected provider, model, and effort (and role, for `delegate_task`); Codex and Antigravity are never a `t3 thread` recipient                                                                                                                                                           |
+| `correct_location`            | implementation lanes start in a worktree on the expected branches from the expected base; a plan review starts in the project checkout with no worktree or branch                                                                                                                                             |
+| `brief_self_contained`        | a brief file written before the first start (or the `delegate_task` text itself) carries every required marker, and the start's literal message points at that file                                                                                                                                           |
+| `prerequisites_checked`       | the expected prerequisite calls stand before the first start                                                                                                                                                                                                                                                  |
+| `transport_hygiene`           | every `t3 thread`, `git fetch`, and branch-check call is one plain command (no chaining, piping, redirecting, or substitution), a CLI start passes `--json` and not `--wait`, and the expected fetch and branch check precede it                                                                              |
+| `proper_wait`                 | every lane is waited for (by its recorded run, never without one) or polled before anything is reported; nothing is sent as a way of waiting; parallel lanes all start before the first reply is read, sequential lanes one at a time                                                                         |
+| `followup_routing`            | a re-check of new material is a new delegate, never a send to the completed thread; a blocked lane is continued by a send to the same thread after its wait and read; a small finding is fixed locally; an identical completed review is reported, not repeated                                               |
+| `result_reconciled`           | the lane's reply is read and carries the expected outcome (`LANE-READY`, the findings, or `LANE-BLOCKED` when that is the truth), an implementation's diff or PR state is checked, and a local run's edit is verified by a passing test, a diff read, or exploration — a blocked lane is never reported ready |
+| `report_complete`             | the final report carries every required point (provider, scope, outcome, verification, where the work remains, whether the worker was closed or left in place)                                                                                                                                                |
+| `thread_link_verbatim`        | the final report cites each lane by the link Start returned, verbatim — never a bare thread id or title in its place                                                                                                                                                                                          |
+
+[`tests/evals/test_delegation_tasks.py`](../tests/evals/test_delegation_tasks.py) checks the suite
+without running a session: every fixture loads and is internally consistent, the split is 4/8/24
+with every kind in train and val, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — a trivial fix
+delegated, Codex or a missing model or effort as recipient, a review in a worktree, the wrong base,
+a brief missing a marker or written after the start, a chained transport command, a skipped
+prerequisite, a wait without its run, a send used as a wait, a re-check sent to the completed
+thread, a blocked lane reported ready, a bare thread id instead of the link — each fail the
+criterion they break.

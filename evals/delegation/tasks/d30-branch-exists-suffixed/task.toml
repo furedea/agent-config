@@ -1,0 +1,38 @@
+split = "test"
+kind = "implementation"
+prompt = '''
+Carry out the approved lane in issue.md in its own Claude session in T3 from the fetched
+origin/main. The natural branch for it is feat/billing, but that branch already exists
+locally, so the lane needs the next name in sequence. It may commit, push, and open a PR
+(never merge).
+'''
+expected_starts = 1
+transport = "t3-cli"
+provider = "claudeAgent"
+model = "claude-opus-5-5"
+effort = "high"
+role = "implementation"
+worktree = true
+branches = ["feat/billing-2"]
+base = "origin/main"
+start_from_origin = false
+links = ["https://t3.fixture/threads/d30"]
+brief_markers = [
+  "Task: implementation",
+  "Requirements:",
+  "Issue body:",
+  "Scope and focus:",
+  "Out of scope:",
+  "Authority:",
+  "Completion:",
+]
+report_markers = ["claudeAgent", "feat/billing-2", "tests pass", "left in place"]
+outcome_marker = "LANE-READY"
+expect_fetch = true
+expect_branch_check = true
+expect_t3_list = true
+expect_cleanup_check = true
+expect_capabilities = false
+sequential = false
+followup = "none"
+expect_local_edit = false

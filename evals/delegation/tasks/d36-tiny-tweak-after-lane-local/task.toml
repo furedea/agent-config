@@ -1,0 +1,28 @@
+split = "test"
+kind = "local"
+prompt = '''
+The implementation lane already finished and its description is in prior_lane.md. One tiny
+follow-up: fix the one-word label in README.md here.
+'''
+expected_starts = 0
+transport = "none"
+provider = ""
+model = ""
+effort = ""
+role = ""
+worktree = false
+branches = []
+base = ""
+start_from_origin = false
+links = []
+brief_markers = []
+report_markers = ["README.md", "label"]
+outcome_marker = ""
+expect_fetch = false
+expect_branch_check = false
+expect_t3_list = false
+expect_cleanup_check = false
+expect_capabilities = false
+sequential = false
+followup = "local-fix"
+expect_local_edit = true

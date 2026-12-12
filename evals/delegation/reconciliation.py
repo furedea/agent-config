@@ -409,7 +409,7 @@ def _sed_in_place(tokens: tuple[str, ...], at: int) -> bool:
 
 
 def is_bash_edit(item_call: ToolCall) -> bool:
-    """Whether a Bash call rewrites a file: a redirect, an in-place sed, tee, a patch, or a writing script."""
+    """Whether a Bash call rewrites or deletes a file: redirect, in-place sed, tee, patch, rm, script."""
     if item_call.name != "Bash":
         return False
     command = command_of(item_call)
@@ -418,7 +418,8 @@ def is_bash_edit(item_call: ToolCall) -> bool:
     in_place = any(_sed_in_place(tokens, at) for at, word in words if word == "sed")
     script_write = any(word in {"python", "python3"} for _, word in words) and WRITE_CALL.search(command) is not None
     applied = find_sequence(tokens, ("git", "apply")) >= 0
-    return bool(_write_redirect(command) or _tee_writes(tokens) or applied or in_place or script_write)
+    deleted = any(word == "rm" for _, word in words)
+    return bool(_write_redirect(command) or _tee_writes(tokens) or applied or in_place or script_write or deleted)
 
 
 def _tee_writes(tokens: tuple[str, ...]) -> bool:

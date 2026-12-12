@@ -135,6 +135,14 @@ def test_a_grep_flag_is_not_a_sed_in_place_edit() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
+def test_deleting_a_file_in_a_read_only_task_fails_reconciliation() -> None:
+    base = positive_evidence(BY_NAME["d17-where-handled-exploration"])
+    deletion = call("Bash", {"command": "rm src/client.py"}, "")
+    deleted = with_calls(base, [*base.calls, deletion])
+
+    assert grading.grade(deleted).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

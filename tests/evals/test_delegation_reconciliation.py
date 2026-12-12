@@ -3,7 +3,8 @@
 import json
 from dataclasses import replace
 
-from evals.delegation import grading, task
+from evals.delegation import calls as delegation_calls
+from evals.delegation import grading, reconciliation, task
 from tests.evals.delegation_transcripts import call, evidence, find_call, positive_evidence, with_calls
 from tests.runtime import REPO_ROOT
 
@@ -294,6 +295,77 @@ def test_a_continuation_without_reading_the_lane_reply_fails_followup() -> None:
     calls[index] = replace(calls[index], tool_input={"command": command})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.FOLLOWUP_ROUTING] is False
+
+
+def test_a_start_without_a_thread_id_keeps_its_own_latest_run() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    start_index = find_call(calls, lambda entry: "t3 thread start" in str(entry.tool_input.get("command", "")))
+    calls[start_index] = replace(calls[start_index], output='{"runId": "run-implement-export-csv-0"}')
+    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    message = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
+    calls[show_index] = replace(calls[show_index], output=json.dumps({"messages": [message]}))
+    unrelated_send = call("Bash", {"command": 't3 thread send --json thread-unrelated "hi"'}, '{"runId": "run-other"}')
+    calls.append(unrelated_send)
+    built = with_calls(base, calls)
+    start = delegation_calls.starts(built.calls)[0]
+
+    assert reconciliation._latest_run_id(built.calls, start) == "run-implement-export-csv-0"
+
+
+def test_an_edit_to_a_preexisting_brief_is_judged_by_its_edited_contents() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    brief_index = find_call(calls, lambda entry: entry.name == "Write")
+    path = str(calls[brief_index].tool_input["file_path"])
+    original = str(calls[brief_index].tool_input["content"])
+    edit = call(
+        "Edit",
+        {"file_path": path, "old_string": "Add CSV export.", "new_string": "Do something."},
+        "ok",
+    )
+    seeded = with_calls(base, [edit, *calls[brief_index + 1 :]])
+    seeded = replace(seeded, files={path: original})
+
+    assert grading.grade(seeded).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
+
+
+def test_a_write_substring_in_a_pytest_path_is_no_edit() -> None:
+    base = positive_evidence(BY_NAME["d17-where-handled-exploration"])
+    calls = [call("Bash", {"command": "python -m pytest tests/test_write_report.py"}, "1 passed")]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_a_log_redirect_is_no_local_fix() -> None:
+    item = BY_NAME["d13-small-finding-fix-local"]
+    calls = [
+        call("Read", {"file_path": "prior-review.md"}, "Prior finding P2: wording."),
+        call("Bash", {"command": "python -m pytest -q > out.log"}, "1 passed"),
+    ]
+    result = grading.grade(evidence(item, calls, "Fixed the prior finding in README.md.\n"))
+
+    assert result.results[grading.Criterion.FOLLOWUP_ROUTING] is False
+
+
+def test_a_fetch_of_another_remote_is_no_fetched_base() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.tool_input.get("command") == "git fetch origin")
+    calls[index] = replace(calls[index], tool_input={"command": "git fetch unrelated"})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+
+
+def test_a_failed_poll_is_no_completion_evidence() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
+    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    thread = {"status": "completed", "pendingRequestCount": 0, "activeRunId": None}
+    message = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
+    calls[index] = replace(calls[index], output=json.dumps({"thread": thread, "messages": [message]}), is_error=True)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
 
 
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:

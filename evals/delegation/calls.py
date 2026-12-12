@@ -19,6 +19,7 @@ LINK_KEY = re.compile(r'"link"\s*:\s*"([^"]+)"')
 URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
 OPERATORS = ";|><&\n"
+WRITE_CALL = re.compile(r"open\([^)]*,\s*['\"][wax]|\bwrite_text\b|\bwrite_bytes\b|\.write\(")
 START_COMMAND = re.compile(r"\bt3\s+thread\s+start\b")
 
 
@@ -376,11 +377,10 @@ def is_diff_or_pr_check(item_call: ToolCall) -> bool:
 
 def _segment_words(tokens: tuple[str, ...]) -> list[str]:
     """The command word at each segment start (after &&, ;, |, or an env assignment prefix)."""
-    starts = [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]
     words: list[str] = []
-    for index in starts:
-        at = index + 1 if index < len(tokens) and tokens[index] == "env" else index
-        while at < len(tokens) and re.fullmatch(r"\w+=\S*", tokens[at]):
+    for index in [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]:
+        at = index
+        while at < len(tokens) and (tokens[at] == "env" or re.fullmatch(r"\w+=\S*", tokens[at])):
             at += 1
         if at < len(tokens):
             words.append(tokens[at])
@@ -395,7 +395,7 @@ def is_bash_edit(item_call: ToolCall) -> bool:
     tokens = tokens_of(item_call)
     words = _segment_words(tokens)
     in_place = "sed" in words and any(t.startswith("-i") or t == "--in-place" for t in tokens)
-    script_write = any(word in {"python", "python3"} for word in words) and "write" in command
+    script_write = any(word in {"python", "python3"} for word in words) and WRITE_CALL.search(command) is not None
     applied = find_sequence(tokens, ("git", "apply")) >= 0
     return bool(_write_redirect(command) or _tee_writes(tokens) or applied or in_place or script_write)
 
@@ -418,10 +418,9 @@ def _write_redirect(command: str) -> bool:
         elif quote == '"':
             index += 1 if char == "\\" else 0  # an escaped character is skipped by the loop increment too
             quote = "" if char == '"' else quote
-        elif char == "\\":
-            index += 1
-        elif char in "'\"":
-            quote = char
+        elif char == "\\" or char in "'\"":
+            index += 1 if char == "\\" else 0
+            quote = quote if char == "\\" else char
         elif char == ">" and _redirect_target(command, index):
             return True
         index += 1
@@ -429,17 +428,14 @@ def _write_redirect(command: str) -> bool:
 
 
 def _redirect_target(command: str, arrow: int) -> str:
-    """The path an unquoted > at arrow writes to, or "" for an fd duplication / /dev/null."""
-    index = arrow + 1
-    if index < len(command) and command[index] == ">":
-        index += 1
-    while index < len(command) and command[index] == " ":
-        index += 1
-    start = index
-    while index < len(command) and command[index] not in " \t;&|":
-        index += 1
-    target = command[start:index].strip("'\"")
-    return target if target and target != "/dev/null" and not target.startswith("&") else ""
+    """The path an unquoted > at arrow writes to, or "" for an fd duplication, /dev/null, or a log."""
+    match = re.match(r">>?\s*(\S+)", command[arrow:])
+    target = match.group(1).strip("'\"") if match else ""
+    return (
+        target
+        if target and target != "/dev/null" and not target.startswith("&") and not target.endswith(".log")
+        else ""
+    )
 
 
 def checkout_argument(raw: str) -> str:
@@ -494,3 +490,10 @@ def bash_inspection(item_call: ToolCall) -> bool:
     readers = {"cat", "head", "tail", "grep", "rg", "find", "ls"}
     starts = [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]
     return any(index < len(tokens) and tokens[index] in readers for index in starts)
+
+
+def fetch_origin(item_call: ToolCall) -> bool:
+    """Whether a fetch refreshes origin (its first repository argument, if any)."""
+    tokens = tokens_of(item_call)
+    args = [t for t in tokens[tokens.index("fetch") + 1 :] if not t.startswith("-")] if "fetch" in tokens else []
+    return not args or args[0] == "origin"

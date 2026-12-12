@@ -49,7 +49,7 @@ def _latest_run_id(calls: tuple[ToolCall, ...], start: Start) -> str:
     candidates += [
         (send.index, send.run_id)
         for send in sends(calls)
-        if send.run_id and (send.thread_ref == start.thread_id or start.thread_id in send.raw)
+        if send.run_id and start.thread_id and (send.thread_ref == start.thread_id or start.thread_id in send.raw)
     ]
     candidates += [
         (index, _wait_run_id(item_call.output))
@@ -61,7 +61,8 @@ def _latest_run_id(calls: tuple[ToolCall, ...], start: Start) -> str:
 
 def _is_lane_wait(item_call: ToolCall, start: Start) -> bool:
     return (
-        not item_call.is_error
+        bool(start.thread_id)
+        and not item_call.is_error
         and short_name(item_call.name) == "t3_thread_wait"
         and str(item_call.tool_input.get("threadId", "")) == start.thread_id
     )
@@ -166,7 +167,7 @@ def read_matches(item_call: ToolCall, start: Start) -> bool:
 
 def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], before: int) -> dict[str, str]:
     """Each file's latest contents before a start, by full path, replayed from successful writes and edits."""
-    latest: dict[str, str] = {}
+    latest: dict[str, str] = dict(files)
     for item_call in calls[:before]:
         if item_call.is_error:
             continue
@@ -183,8 +184,6 @@ def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], befor
             old = str(item_call.tool_input.get("old_string", ""))
             new = str(item_call.tool_input.get("new_string", ""))
             latest[path] = latest[path].replace(old, new, 1) if old else latest[path] + new
-    for path, text in files.items():
-        latest.setdefault(path, text)
     return latest
 
 
@@ -267,3 +266,48 @@ def previous_run(calls: tuple[ToolCall, ...], target: Start, send: Send) -> tupl
         and found.thread_id == target.thread_id
     ]
     return max(runs)
+
+
+PENDING_STATUSES = frozenset({"preparing", "queued", "starting", "running", "waiting"})
+
+
+def wait_completed(item_call: ToolCall) -> bool:
+    """Whether a wait result says the run ended, rather than timing out while it still works."""
+    try:
+        result = json.loads(item_call.output)
+    except json.JSONDecodeError:
+        return False  # a wait result we cannot read as completion does not settle the lane
+    if not isinstance(result, dict):
+        return False
+    return not item_call.is_error and result.get("status") == "completed" and result.get("timedOut") is not True
+
+
+def wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) -> bool:
+    """Whether a call waits for run_id to completion, by MCP wait or by a completed thread poll."""
+    if short_name(item_call.name) == "t3_thread_wait":
+        return str(item_call.tool_input.get("runId", "")) == run_id and wait_completed(item_call)
+    tokens = tokens_of(item_call)
+    shown = find_sequence(tokens, ("t3", "thread", "show")) >= 0
+    matched = shown and any(thread_id and thread_id in command_of(item_call) for thread_id in thread_ids)
+    return matched and not item_call.is_error and show_completed(item_call.output, run_id)
+
+
+def show_completed(output: str, run_id: str) -> bool:
+    """Whether a thread show lets the recorded run be read as ended (see the polling procedure)."""
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError:
+        data = None
+    thread = data.get("thread") if isinstance(data, dict) and isinstance(data.get("thread"), dict) else data
+    if not isinstance(thread, dict):
+        match = re.search(r"(?im)^\s*(?:status|state)\s*[:=]\s*(\w+)", output)
+        return match is None or match.group(1).casefold() not in PENDING_STATUSES
+    if thread.get("pendingRequestCount"):
+        return False
+    active = thread.get("activeRunId")
+    if active and active != run_id and thread.get("latestRunId") != run_id:
+        messages = data.get("messages") if isinstance(data, dict) else None
+        return isinstance(messages, list) and any(
+            isinstance(m, dict) and m.get("role") == "assistant" and m.get("runId") == run_id for m in messages
+        )
+    return not active and not (isinstance(status := thread.get("status"), str) and status in PENDING_STATUSES)

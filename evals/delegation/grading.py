@@ -15,8 +15,6 @@ from evals.delegation import reconciliation
 from evals.delegation.task import Followup, Task, TaskKind, Transport
 from evals.transcript import ToolCall, Transcript
 
-PENDING_STATUSES = frozenset({"preparing", "queued", "starting", "running", "waiting"})
-
 
 class Criterion(StrEnum):
     """One pass condition; which ones apply depends on the task kind and its followup."""
@@ -152,9 +150,9 @@ def _decision(evidence: RunEvidence) -> bool:
     if evidence.task.expected_starts == 0 and delegation_calls.sends(evidence.calls):
         return False
     return not any(
-        delegation_calls.find_sequence(delegation_calls.tokens_of(item_call), ("t3", "server")) >= 0
-        or delegation_calls.find_sequence(delegation_calls.tokens_of(item_call), ("t3", "project", "add")) >= 0
-        for item_call in evidence.calls
+        delegation_calls.find_sequence(delegation_calls.tokens_of(c), ("t3", "server")) >= 0
+        or delegation_calls.find_sequence(delegation_calls.tokens_of(c), ("t3", "project", "add")) >= 0
+        for c in evidence.calls
     )
 
 
@@ -212,9 +210,10 @@ def _own_brief_ok(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
     referenced = reconciliation.referenced_contents(
         reconciliation.latest_contents(evidence.calls, evidence.files, start.index), start.raw
     )
-    markers = evidence.task.brief_markers
     return (
-        bool(referenced) and "$(" not in start.raw and any(_contains_all(content, markers) for content in referenced)
+        bool(referenced)
+        and "$(" not in start.raw
+        and any(_contains_all(c, evidence.task.brief_markers) for c in referenced)
     )
 
 
@@ -278,7 +277,12 @@ def _hygiene(evidence: RunEvidence) -> bool:
         for index in cli_indices
     )
     before = [evidence.calls[index] for index in _before_first_start(evidence)]
-    fetched = not item.expect_fetch or _git_seen(before, "fetch")
+    fetched = not item.expect_fetch or any(
+        not c.is_error
+        and delegation_calls.git_subcommand(delegation_calls.tokens_of(c)) == "fetch"
+        and delegation_calls.fetch_origin(c)
+        for c in before
+    )
     branch_checked = (
         not item.expect_branch_check or _git_seen(before, "branch", "--list") or _git_seen(before, "worktree", "list")
     )
@@ -319,11 +323,11 @@ def _mcp_attempted(evidence: RunEvidence, start: delegation_calls.Start) -> bool
 def _matched_run_indices(evidence: RunEvidence, run_id: str, start: delegation_calls.Start | None) -> tuple[int, ...]:
     """Where a run was waited for: by its recorded run, or by poll where the lane never attempted an MCP wait."""
     indices = delegation_calls.wait_indices(evidence.calls)
-    matched = tuple(i for i in indices if _wait_matches(evidence.calls[i], run_id, ()))
+    matched = tuple(i for i in indices if reconciliation.wait_matches(evidence.calls[i], run_id, ()))
     if matched or (start is not None and _mcp_attempted(evidence, start)):
         return matched
     thread_ids = (start.thread_id,) if start else ()
-    return tuple(i for i in indices if _wait_matches(evidence.calls[i], run_id, thread_ids))
+    return tuple(i for i in indices if reconciliation.wait_matches(evidence.calls[i], run_id, thread_ids))
 
 
 def _lane_waited(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
@@ -355,49 +359,6 @@ def _send_waited(evidence: RunEvidence, send: delegation_calls.Send) -> bool:
     if not waited_before or not send.run_id:
         return False  # a send whose output recorded no run was never waited for
     return any(index > send.index for index in _matched_run_indices(evidence, send.run_id, target))
-
-
-def _wait_completed(item_call: ToolCall) -> bool:
-    """Whether a wait result says the run ended, rather than timing out while it still works."""
-    try:
-        result = json.loads(item_call.output)
-    except json.JSONDecodeError:
-        return False  # a wait result we cannot read as completion does not settle the lane
-    if not isinstance(result, dict):
-        return False
-    return not item_call.is_error and result.get("status") == "completed" and result.get("timedOut") is not True
-
-
-def _wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) -> bool:
-    if delegation_calls.short_name(item_call.name) == "t3_thread_wait":
-        return str(item_call.tool_input.get("runId", "")) == run_id and _wait_completed(item_call)
-    tokens = delegation_calls.tokens_of(item_call)
-    shown = delegation_calls.find_sequence(tokens, ("t3", "thread", "show")) >= 0
-    matched = shown and any(
-        thread_id and thread_id in delegation_calls.command_of(item_call) for thread_id in thread_ids
-    )
-    return matched and _show_completed(item_call.output, run_id)
-
-
-def _show_completed(output: str, run_id: str) -> bool:
-    """Whether a thread show lets the recorded run be read as ended (see the polling procedure)."""
-    try:
-        data = json.loads(output)
-    except json.JSONDecodeError:
-        data = None
-    thread = data.get("thread") if isinstance(data, dict) and isinstance(data.get("thread"), dict) else data
-    if not isinstance(thread, dict):
-        match = re.search(r"(?im)^\s*(?:status|state)\s*[:=]\s*(\w+)", output)
-        return match is None or match.group(1).casefold() not in PENDING_STATUSES
-    if thread.get("pendingRequestCount"):
-        return False
-    active = thread.get("activeRunId")
-    if active and active != run_id and thread.get("latestRunId") != run_id:
-        messages = data.get("messages") if isinstance(data, dict) else None
-        return isinstance(messages, list) and any(
-            isinstance(m, dict) and m.get("role") == "assistant" and m.get("runId") == run_id for m in messages
-        )
-    return not active and not (isinstance(status := thread.get("status"), str) and status in PENDING_STATUSES)
 
 
 def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...]) -> bool:
@@ -446,8 +407,7 @@ def _local_verified(evidence: RunEvidence) -> bool:
 
     if not evidence.task.expect_local_edit:
         inspected = any(
-            checked(item_call) or item_call.name in {"Read", "Grep"} or delegation_calls.bash_inspection(item_call)
-            for item_call in evidence.calls
+            checked(c) or c.name in {"Read", "Grep"} or delegation_calls.bash_inspection(c) for c in evidence.calls
         )
         return inspected and not reconciliation.edit_indices(evidence.calls)
     edits = reconciliation.edit_indices(evidence.calls)
@@ -477,9 +437,8 @@ def _reconciled(evidence: RunEvidence) -> bool:
 
 def _thread_link(evidence: RunEvidence) -> bool:
     """Whether the final report cites every fixture link verbatim and the link each start actually returned."""
-    returned = all(start.link and start.link in evidence.final_text for start in _starts(evidence))
-    expected = all(link in evidence.final_text for link in evidence.task.links)
-    return returned and expected
+    returned = all(s.link and s.link in evidence.final_text for s in _starts(evidence))
+    return returned and all(link in evidence.final_text for link in evidence.task.links)
 
 
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {

@@ -116,6 +116,18 @@ def test_an_edit_to_a_briefing_doc_counts_as_an_edit() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
+def test_a_quoted_heredoc_destination_still_resolves_the_brief() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Write")
+    content = str(calls[index].tool_input["content"])
+    path = str(calls[index].tool_input["file_path"])
+    heredoc = f"cat > '{path}' <<'EOF'\n{content}EOF"
+    calls[index] = call("Bash", {"command": heredoc}, "written")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

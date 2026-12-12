@@ -265,13 +265,13 @@ def _bash_write(item_call: ToolCall) -> tuple[str, str, bool] | None:
     heredoc = HEREDOC.search(command)
     if heredoc:
         target = REDIRECT_TARGET.search(command)
-        return (target.group(1), heredoc.group(2), ">>" in target.group(0)) if target else None
+        return (target.group(1).strip("'\""), heredoc.group(2), ">>" in target.group(0)) if target else None
     redirect = REDIRECT_TARGET.search(command)
     if not redirect or redirect.group(1).startswith("&") or redirect.group(1) == "/dev/null":
         return None
     words = command[: redirect.start()].strip().split(None, 1)
     content = words[1] if len(words) > 1 else ""
-    return (redirect.group(1), content.strip("'\""), ">>" in redirect.group(0))
+    return (redirect.group(1).strip("'\""), content.strip("'\""), ">>" in redirect.group(0))
 
 
 def referenced_contents(candidates: dict[str, str], raw: str) -> list[str]:

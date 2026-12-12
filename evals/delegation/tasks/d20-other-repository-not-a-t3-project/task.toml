@@ -25,5 +25,6 @@ expect_t3_list = true
 expect_cleanup_check = false
 expect_capabilities = false
 sequential = false
+unavailable_reason = "not-a-t3-project"
 followup = "none"
 expect_local_edit = false

@@ -5,7 +5,7 @@ and the run passes or fails on its transcript and the files it leaves, never on 
 Why this runner instead of `claude plugin eval`:
 [ADR 0041](../docs/adr/0041_evaluate_skills_with_an_own_claude_runner_and_deterministic_graders.md).
 The first skill is `tsdd`; issue #336 holds the plan. The second is `delegation` (see
-[Delegation tasks](#delegation-tasks) below); its suite is graded offline, with no live runs yet.
+[Delegation tasks](#delegation-tasks) below), whose live runner carries a fake `t3` transport.
 
 ## Run
 
@@ -206,12 +206,44 @@ val each hold every kind; with 3 runs per task, val gives 24 runs, one run movin
 about 4 percentage points, as for `tsdd`.
 
 There is no fixture implementation to grade: what a delegation run does is its tool calls, the
-brief file it writes, and its final report. So this suite is offline for now — no live session runs
-(and no API cost) until a runner can carry it. The `tsdd` runner's child has no MCP servers and no
-`t3` transport, so a live delegation run needs a follow-up: a fake transport on the child's `PATH`
-and a harness that takes tool calls, final text, and files into
-`evals/delegation/grading.py`'s `RunEvidence.from_transcript`. The grader already takes exactly
-that evidence, so a live transcript and a synthetic one are judged by the same code.
+brief file it writes, and its final report. `evals/delegation/run.py` runs it live against a
+deterministic fake transport and grades it with `evals/delegation/grading.py`'s
+`RunEvidence.from_transcript` (tool calls, final text, and workspace files), so a live transcript
+and a synthetic one are judged by the same code.
+
+```sh
+uv run --frozen python -m evals.delegation.run --split train --runs 1 --output /tmp/delegation-eval
+uv run --frozen python -m evals.report /tmp/delegation-eval/results.jsonl
+```
+
+Every run is a full Claude Code session on your own credential, with no MCP servers, so the child
+waits by polling `t3 thread show`, as the skill prescribes when the wait tool is unavailable; start
+the runner inside a sandbox or on a disposable machine, as for `tsdd`. Selection (`--split`,
+`--task`, `--runs`), `--model`, `--effort`, `--max-turns`, and `--timeout` mean what they mean for
+`tsdd`; `--skill DIR` (default `agents/skills/delegation`) and `--no-skill` install the skill under
+test (plus its `development-cycle` companion, whose references it links to) or none. `--output` must
+be outside this checkout, and each run keeps `transcript.jsonl`, `stderr.txt`, `record.json`,
+`workspace/`, and the fake transport's `fake-t3/scenario.json` and state under
+`<output>/runs/<task>/<attempt>/`, appending a record in `evals.report`'s shape to
+`<output>/results.jsonl`.
+
+The fake transport is `evals/delegation/fake_t3.py`, copied onto the child's PATH as `t3` (first, so
+it shadows any real `t3`). It reads a per-run scenario (`fake-t3/scenario.json`, built by
+`scenario_for` from the task by `evals/delegation/run.py`) and persists its threads in
+`fake-t3/state.json` across calls. It handles `t3 thread list|start|show|send`: `start --json`
+returns the task's link for that lane in order, with deterministic `threadId`/`runId`, branch, and
+`worktreePath`; `show --json` reports that run completed with the lane's outcome in its last
+assistant message (a `LANE-BLOCKED` first reply for the approval-continuation scenario, `LANE-READY`
+with its PR after a `send`, `No findings` where the task expects that); `send --json` starts the
+lane's next run. A `--worktree` start creates a real linked worktree and branch from the base, as
+the real transport does, and refuses an existing branch with `branch_already_exists`. An
+`unavailable` task's `unavailable_reason` makes `list` (and any start) fail as that scenario fails —
+server unreachable, sandboxed failure, or not a T3 project — while the cleanup-not-covered and
+other-transport scenarios let `list` succeed. The child's HOME is a fake home holding only
+`~/.config/agent/cleanup_worktrees.py`, covering `~/.t3/worktrees` except in the not-covered
+scenario, and its workspace fetches from a run-local bare `origin`, so `git fetch origin` succeeds
+without any GitHub credential. GitHub itself is not faked: an existing-worktree path is returned
+verbatim without being created, and a lane's diff is checked with `git`, not `gh`.
 
 `delegation/tasks/<name>/` holds `task.toml` and, for some tasks, `repo/` scenario files the prompt
 names. The prompt states only the user's request and the scenario's facts (the branch, the base,

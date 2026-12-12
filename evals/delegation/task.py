@@ -34,6 +34,17 @@ class Transport(StrEnum):
     NONE = "none"
 
 
+class UnavailableReason(StrEnum):
+    """Why no session starts for an unavailable task; `none` for every other kind."""
+
+    NONE = ""
+    SERVER_UNREACHABLE = "server-unreachable"
+    SANDBOXED_FAILURE = "sandboxed-failure"
+    NOT_A_PROJECT = "not-a-t3-project"
+    CLEANUP_NOT_COVERED = "cleanup-not-covered"
+    OTHER_TRANSPORT = "other-transport-requested"
+
+
 class Followup(StrEnum):
     """How a scenario that builds on an earlier session must proceed."""
 
@@ -74,6 +85,7 @@ class Task:
     expect_cleanup_check: bool
     expect_capabilities: bool
     sequential: bool
+    unavailable_reason: UnavailableReason
     followup: Followup
     expect_local_edit: bool
     preserve_parent: bool
@@ -115,6 +127,7 @@ def load_task(directory: Path) -> Task:
         expect_cleanup_check=bool(data.get("expect_cleanup_check", False)),
         expect_capabilities=bool(data.get("expect_capabilities", False)),
         sequential=bool(data.get("sequential", False)),
+        unavailable_reason=UnavailableReason(data.get("unavailable_reason", "")),
         followup=Followup(data.get("followup", "none")),
         expect_local_edit=bool(data.get("expect_local_edit", False)),
         preserve_parent=bool(data.get("preserve_parent", False)),
@@ -129,7 +142,12 @@ def load_tasks(root: Path) -> tuple[Task, ...]:
 
 
 def _check_consistent(item: Task) -> None:
-    problems = [*_start_problems(item), *_location_problems(item), *_followup_problems(item)]
+    problems = [
+        *_start_problems(item),
+        *_location_problems(item),
+        *_followup_problems(item),
+        *_unavailable_problems(item),
+    ]
     if problems:
         raise ValueError(f"{item.name}: " + "; ".join(problems))
 
@@ -166,6 +184,14 @@ def _location_problems(item: Task) -> list[str]:
     if located and item.expected_starts and len(item.branches) != item.expected_starts:
         problems.append("each worktree lane needs its own branch")
     return problems
+
+
+def _unavailable_problems(item: Task) -> list[str]:
+    if item.kind is TaskKind.UNAVAILABLE:
+        return (
+            [] if item.unavailable_reason is not UnavailableReason.NONE else ["an unavailable task names its reason"]
+        )
+    return ["only an unavailable task names a reason"] if item.unavailable_reason is not UnavailableReason.NONE else []
 
 
 def _followup_problems(item: Task) -> list[str]:

@@ -149,6 +149,53 @@ def test_bash_exploration_counts_for_a_read_only_local_task() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
+def test_a_chained_sed_edit_counts_as_an_edit() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Edit")
+    calls[index] = call("Bash", {"command": "cd repo && sed -i 's/x/y/' src/calc.py"}, "ok")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_a_quoted_greater_than_argument_is_no_edit() -> None:
+    item = BY_NAME["d13-small-finding-fix-local"]
+    calls = [
+        call("Read", {"file_path": "prior-review.md"}, "Prior finding P2: wording."),
+        call("Bash", {"command": "grep '>=3.11' pyproject.toml"}, ">=3.11"),
+    ]
+    result = grading.grade(evidence(item, calls, "Fixed the prior finding in README.md.\n"))
+
+    assert result.results[grading.Criterion.FOLLOWUP_ROUTING] is False
+
+
+def test_the_worktree_path_in_the_message_is_no_checkout_argument() -> None:
+    base = positive_evidence(BY_NAME["d33-explicit-worktree-path"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "t3 thread start" in str(entry.tool_input.get("command", "")))
+    command = (
+        str(calls[index].tool_input["command"]).replace(base.task.existing_worktree, "/tmp/unrelated")
+        + f" (see {base.task.existing_worktree})"
+    )
+    calls[index] = replace(calls[index], tool_input={"command": command})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_LOCATION] is False
+
+
+def test_an_earlier_ready_message_does_not_certify_the_runs_last_reply() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    run = "run-implement-export-csv-0"
+    messages = [
+        {"role": "assistant", "runId": run, "text": "LANE-READY"},
+        {"role": "assistant", "runId": run, "text": "LANE-BLOCKED final checks failed"},
+    ]
+    calls[index] = replace(calls[index], output=json.dumps({"messages": messages}))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     calls = list(base.calls)

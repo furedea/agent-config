@@ -185,7 +185,9 @@ def _location(evidence: RunEvidence) -> bool:
     located = [start for start in starts if start.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}]
     if located and sorted(start.branch for start in located if start.branch) != sorted(item.branches):
         return False
-    supplied = all(item.existing_worktree in start.raw for start in starts) if item.existing_worktree else True
+    supplied = not item.existing_worktree or all(
+        delegation_calls.checkout_argument(start.raw) == item.existing_worktree for start in starts
+    )
     return supplied and all(_base_ok(item, start) for start in located)
 
 

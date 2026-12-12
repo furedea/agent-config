@@ -57,11 +57,12 @@ def _reply_texts(output: str, run_id: str) -> list[str]:
     messages = data.get("messages") if isinstance(data, dict) else None
     if not isinstance(messages, list):
         return [output]
-    return [
+    replies = [
         str(message.get("text", ""))
         for message in messages
         if isinstance(message, dict) and message.get("role") == "assistant" and message.get("runId") == run_id
     ]
+    return replies[-1:]  # the last assistant message for the run is its reply
 
 
 def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | None) -> bool:

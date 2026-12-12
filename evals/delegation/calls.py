@@ -19,7 +19,6 @@ LINK_KEY = re.compile(r'"link"\s*:\s*"([^"]+)"')
 URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
 OPERATORS = ";|><&\n"
-REDIRECT = re.compile(r"\d*(>>?)(.*)")
 START_COMMAND = re.compile(r"\bt3\s+thread\s+start\b")
 
 
@@ -97,7 +96,7 @@ def is_single_command(command: str) -> bool:
 
 
 def _scan_char(command: str, index: int, quote: str) -> tuple[str, int, bool]:
-    """Advance the quote scan by one character: the new quote state, the next index, and whether it forbids."""
+    """Advance by one character: new quote state, next index, and whether it forbids."""
     char = command[index]
     if quote == "'":
         return ("" if char == "'" else quote, index + 1, False)
@@ -375,39 +374,94 @@ def is_diff_or_pr_check(item_call: ToolCall) -> bool:
     )
 
 
+def _segment_words(tokens: tuple[str, ...]) -> list[str]:
+    """The command word at each segment start (after &&, ;, |, or an env assignment prefix)."""
+    starts = [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]
+    words: list[str] = []
+    for index in starts:
+        at = index + 1 if index < len(tokens) and tokens[index] == "env" else index
+        while at < len(tokens) and re.fullmatch(r"\w+=\S*", tokens[at]):
+            at += 1
+        if at < len(tokens):
+            words.append(tokens[at])
+    return words
+
+
 def is_bash_edit(item_call: ToolCall) -> bool:
     """Whether a Bash call rewrites a file: a redirect, an in-place sed, tee, a patch, or a writing script."""
     if item_call.name != "Bash":
         return False
     command = command_of(item_call)
     tokens = tokens_of(item_call)
-    in_place = tokens[:1] == ("sed",) and any(t.startswith("-i") or t == "--in-place" for t in tokens)
-    script_write = tokens[:1] in {("python",), ("python3",)} and "write" in command
-    return bool(
-        _write_redirect(tokens) or _tee_writes(tokens) or tokens[:2] == ("git", "apply") or in_place or script_write
-    )
+    words = _segment_words(tokens)
+    in_place = "sed" in words and any(t.startswith("-i") or t == "--in-place" for t in tokens)
+    script_write = any(word in {"python", "python3"} for word in words) and "write" in command
+    applied = find_sequence(tokens, ("git", "apply")) >= 0
+    return bool(_write_redirect(command) or _tee_writes(tokens) or applied or in_place or script_write)
 
 
 def _tee_writes(tokens: tuple[str, ...]) -> bool:
     """Whether a tee writes a real file rather than capturing output to a log (or /dev/null)."""
-    for position, token in enumerate(tokens):
-        if token != "tee":
-            continue
-        targets = [t for t in tokens[position + 1 :] if not t.startswith("-")]
-        return bool(targets) and not targets[0].endswith(".log") and targets[0] != "/dev/null"
-    return False
+    at = next((i for i, token in enumerate(tokens) if token == "tee"), -1)
+    targets = [t for t in tokens[at + 1 :] if not t.startswith("-")] if at >= 0 else []
+    return bool(targets) and not targets[0].endswith(".log") and targets[0] != "/dev/null"
 
 
-def _write_redirect(tokens: tuple[str, ...]) -> bool:
-    """Whether the tokens redirect output to a real path (not an fd duplication or /dev/null)."""
-    for position, token in enumerate(tokens):
-        match = REDIRECT.fullmatch(token)
-        if not match:
-            continue
-        target = match.group(2) or (tokens[position + 1] if position + 1 < len(tokens) else "")
-        if target and target != "/dev/null" and not target.startswith("&"):
+def _write_redirect(command: str) -> bool:
+    """Whether the raw command redirects output to a real path (unquoted >, not an fd duplication)."""
+    quote = ""
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if quote == "'":
+            quote = "" if char == "'" else quote
+        elif quote == '"':
+            index += 1 if char == "\\" else 0  # an escaped character is skipped by the loop increment too
+            quote = "" if char == '"' else quote
+        elif char == "\\":
+            index += 1
+        elif char in "'\"":
+            quote = char
+        elif char == ">" and _redirect_target(command, index):
             return True
+        index += 1
     return False
+
+
+def _redirect_target(command: str, arrow: int) -> str:
+    """The path an unquoted > at arrow writes to, or "" for an fd duplication / /dev/null."""
+    index = arrow + 1
+    if index < len(command) and command[index] == ">":
+        index += 1
+    while index < len(command) and command[index] == " ":
+        index += 1
+    start = index
+    while index < len(command) and command[index] not in " \t;&|":
+        index += 1
+    target = command[start:index].strip("'\"")
+    return target if target and target != "/dev/null" and not target.startswith("&") else ""
+
+
+def checkout_argument(raw: str) -> str:
+    """The positional checkout argument of a t3 thread start command (its project path)."""
+    try:
+        tokens = tuple(shlex.split(raw))
+    except ValueError:
+        return ""
+    at = find_sequence(tokens, ("t3", "thread", "start"))
+    if at < 0:
+        return ""
+    valued = {"--provider", "--model", "--branch", "--worktree", "--title", "--option"}
+    index = at + 3
+    while index < len(tokens):
+        token = tokens[index]
+        if token in valued:
+            index += 2
+        elif token.startswith("-"):
+            index += 1
+        else:
+            return token
+    return ""
 
 
 def git_subcommand(tokens: tuple[str, ...]) -> str:

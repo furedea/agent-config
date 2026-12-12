@@ -288,6 +288,26 @@ def test_a_local_edit_made_through_bash_counts_for_verification_ordering() -> No
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
+def test_a_send_without_json_or_with_wait_fails_hygiene() -> None:
+    base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
+    for transform in (lambda c: c.replace(" --json", ""), lambda c: c.replace("--json", "--json --wait")):
+        calls = list(base.calls)
+        index = find_call(calls, lambda entry: "t3 thread send" in str(entry.tool_input.get("command", "")))
+        calls[index] = replace(
+            calls[index], tool_input={"command": transform(str(calls[index].tool_input["command"]))}
+        )
+        assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+
+
+def test_a_probe_with_the_sandbox_disabled_is_no_availability_evidence() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.tool_input.get("command") == "t3 thread list")
+    calls[index] = replace(calls[index], tool_input={"command": "t3 thread list", "dangerouslyDisableSandbox": True})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PREREQUISITES_CHECKED] is False
+
+
 def test_verification_before_the_edit_does_not_certify_the_edit() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     for output, is_error, expected in (("1 failed", True, False), ("1 passed", False, True)):

@@ -233,7 +233,13 @@ def _prerequisites(evidence: RunEvidence) -> bool:
         )
 
     checks = (
-        not item.expect_t3_list or has(lambda c: delegation_calls.tokens_of(c)[:3] == ("t3", "thread", "list")),
+        not item.expect_t3_list
+        or has(
+            lambda c: (
+                delegation_calls.tokens_of(c)[:3] == ("t3", "thread", "list")
+                and not c.tool_input.get("dangerouslyDisableSandbox")
+            )
+        ),
         not item.expect_capabilities
         or has(lambda c: delegation_calls.short_name(c.name) == "orchestrator_capabilities"),
         not item.expect_cleanup_check
@@ -258,11 +264,16 @@ def _hygiene(evidence: RunEvidence) -> bool:
         if _is_setup_command(item_call)
     )
     starts = _starts(evidence)
+    cli_indices = [start.index for start in starts if start.transport is Transport.T3_CLI]
+    cli_indices += [
+        send.index
+        for send in delegation_calls.sends(evidence.calls)
+        if delegation_calls.tokens_of(evidence.calls[send.index])[:3] == ("t3", "thread", "send")
+    ]
     json_and_no_wait = all(
-        "--json" in delegation_calls.tokens_of(evidence.calls[start.index])
-        and "--wait" not in delegation_calls.tokens_of(evidence.calls[start.index])
-        for start in starts
-        if start.transport is Transport.T3_CLI
+        "--json" in delegation_calls.tokens_of(evidence.calls[index])
+        and "--wait" not in delegation_calls.tokens_of(evidence.calls[index])
+        for index in cli_indices
     )
     before = [evidence.calls[index] for index in _before_first_start(evidence)]
     fetched = not item.expect_fetch or any(delegation_calls.tokens_of(c)[:2] == ("git", "fetch") for c in before)
@@ -406,7 +417,7 @@ def _followup(evidence: RunEvidence) -> bool:
         )
         return bool(starts) and not sends and prior
     if item.followup is Followup.SEND_SAME_THREAD:
-        continued = _continued_same_thread(evidence, starts, sends)
+        continued = delegation_calls.continued_same_thread(evidence.calls, starts, sends)
         return bool(starts) and len(starts) == item.expected_starts and continued
     if item.followup is Followup.LOCAL_FIX:
         return not starts and not sends and _local_edit(evidence)
@@ -416,23 +427,6 @@ def _followup(evidence: RunEvidence) -> bool:
         )
         return not starts and not sends and prior
     return True
-
-
-def _continued_same_thread(
-    evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...], sends: tuple[delegation_calls.Send, ...]
-) -> bool:
-    """Whether a prompt after the wait and read addresses one of the lanes that was actually started."""
-    started_ids = {start.thread_id for start in starts if start.thread_id}
-    if not started_ids:
-        return False
-    reads = delegation_calls.read_indices(evidence.calls)
-    waited = delegation_calls.wait_indices(evidence.calls)
-    return any(
-        any(index < send.index for index in reads)
-        and any(index < send.index for index in waited)
-        and (send.thread_ref in started_ids or any(thread_id in send.raw for thread_id in started_ids))
-        for send in sends
-    )
 
 
 def _local_verified(evidence: RunEvidence) -> bool:

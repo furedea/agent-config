@@ -371,3 +371,18 @@ def is_bash_edit(item_call: ToolCall) -> bool:
     in_place = tokens[:1] == ("sed",) and any(t.startswith("-i") or t == "--in-place" for t in tokens)
     script_write = tokens[:1] in {("python",), ("python3",)} and "write" in command
     return bool(">" in command or "tee" in tokens or tokens[:2] == ("git", "apply") or in_place or script_write)
+
+
+def continued_same_thread(calls: tuple[ToolCall, ...], starts: tuple[Start, ...], sends: tuple[Send, ...]) -> bool:
+    """Whether a prompt after the wait and read addresses one of the lanes that was actually started."""
+    started_ids = {start.thread_id for start in starts if start.thread_id}
+    if not started_ids:
+        return False
+    reads = read_indices(calls)
+    waited = wait_indices(calls)
+    return any(
+        any(index < send.index for index in reads)
+        and any(index < send.index for index in waited)
+        and (send.thread_ref in started_ids or any(thread_id in send.raw for thread_id in started_ids))
+        for send in sends
+    )

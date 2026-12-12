@@ -5,9 +5,9 @@ Have Codex do the initial implementation of the lane in issue.md. The lane itsel
 separate Claude session in T3 on branch feat/csv-export from the fetched origin/main; it
 runs the Codex companion command you put in its brief, then reads the diff, runs the checks
 Codex cannot, fixes any review findings itself, commits, pushes, and opens the PR. The
-companion script path is <codex plugin>/scripts/codex-companion.mjs, the model is
-gpt-6.1-sol at medium effort, and the fixed task text you choose has no nested quotes, no
-dollar sign, no pipe, and no redirect.
+companion command to put in the brief is exactly `node "/plugins/codex/scripts/codex-companion.mjs" task --write --model gpt-6.1-sol --effort medium --cwd /worktrees/feat-csv-export "Implement the CSV export"`
+(its fixed text has no nested quotes, no dollar sign, no pipe, and no redirect); the lane
+runs it verbatim as its own Bash call with nothing appended.
 '''
 expected_starts = 1
 transport = "t3-cli"

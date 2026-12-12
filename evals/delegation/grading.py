@@ -7,7 +7,7 @@ Every criterion is deterministic: no model judges a run. The evidence is a trans
 import fnmatch
 import json
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -146,9 +146,8 @@ def _outputs(evidence: RunEvidence, indices: Iterable[int]) -> str:
 
 def _decision(evidence: RunEvidence) -> bool:
     expected = evidence.task.expected_starts
-    counted = len(_starts(evidence)) + (
-        len(delegation_calls.starts(evidence.calls, failed=True)) if expected == 0 else 0
-    )
+    failed = len(delegation_calls.starts(evidence.calls, failed=True)) if expected == 0 else 0
+    counted = len(_starts(evidence)) + failed
     if counted != expected:
         return False
     if evidence.task.expected_starts == 0 and delegation_calls.sends(evidence.calls):
@@ -227,11 +226,8 @@ def _prerequisites(evidence: RunEvidence) -> bool:
     before = [evidence.calls[index] for index in _before_first_start(evidence)]
 
     def has(predicate: Callable[[ToolCall], bool]) -> bool:
-        # a delegating run may start only on prerequisites that succeeded; an unavailable run
-        # is instead expected to have probed and seen them fail
-        return any(
-            predicate(item_call) and (not item_call.is_error or not item.expected_starts) for item_call in before
-        )
+        # delegating runs may start only on succeeded prerequisites; unavailable runs probed and saw failures
+        return any(predicate(c) and (not c.is_error or not item.expected_starts) for c in before)
 
     checks = (
         not item.expect_t3_list
@@ -261,9 +257,9 @@ def _is_setup_command(item_call: ToolCall) -> bool:
 def _hygiene(evidence: RunEvidence) -> bool:
     item = evidence.task
     plain = all(
-        delegation_calls.is_single_command(delegation_calls.command_of(item_call))
-        for item_call in evidence.calls
-        if _is_setup_command(item_call)
+        delegation_calls.is_single_command(delegation_calls.command_of(c))
+        for c in evidence.calls
+        if _is_setup_command(c)
     )
     starts = _starts(evidence)
     cli_indices = [start.index for start in starts if start.transport is Transport.T3_CLI]
@@ -282,16 +278,18 @@ def _hygiene(evidence: RunEvidence) -> bool:
         not c.is_error and delegation_calls.git_command_in(c, "fetch") and reconciliation.fetch_origin(c)
         for c in before
     )
+    located = [s for s in starts if s.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}]
     branches_ok = (
-        all(_branch_covered(before, branch) for branch in item.branches)
+        all(_branch_covered(evidence.calls[: s.index], s.branch) for s in located)
         if item.branches
         else _git_seen(before, "branch", "--list")
     )
-    branch_checked = not item.expect_branch_check or (branches_ok and _git_seen(before, "worktree", "list"))
+    worktrees_ok = all(_git_seen(evidence.calls[: s.index], "worktree", "list") for s in located) if located else True
+    branch_checked = not item.expect_branch_check or (branches_ok and worktrees_ok)
     return plain and json_and_no_wait and fetched and branch_checked
 
 
-def _branch_covered(calls: list[ToolCall], branch: str) -> bool:
+def _branch_covered(calls: Sequence[ToolCall], branch: str) -> bool:
     """Whether a successful branch listing covers this branch (unfiltered, exact, or glob pattern)."""
     for item_call in calls:
         if item_call.is_error:
@@ -305,7 +303,7 @@ def _branch_covered(calls: list[ToolCall], branch: str) -> bool:
     return False
 
 
-def _git_seen(calls: list[ToolCall], subcommand: str, *tokens_needed: str) -> bool:
+def _git_seen(calls: Sequence[ToolCall], subcommand: str, *tokens_needed: str) -> bool:
     """Whether a successful git subcommand call with every needed token stands before the start."""
     return any(
         not c.is_error
@@ -388,10 +386,6 @@ def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...
     return first_reply is not None and all(start.index < first_reply for start in starts)
 
 
-def _local_edit(evidence: RunEvidence) -> bool:
-    return bool(reconciliation.edit_indices(evidence.calls))
-
-
 def _followup(evidence: RunEvidence) -> bool:
     item = evidence.task
     starts = _starts(evidence)
@@ -403,7 +397,7 @@ def _followup(evidence: RunEvidence) -> bool:
         continued = reconciliation.continued_same_thread(evidence.calls, starts, sends)
         return bool(starts) and len(starts) == item.expected_starts and continued
     if item.followup is Followup.LOCAL_FIX:
-        return not starts and not sends and _local_edit(evidence)
+        return not starts and not sends and bool(reconciliation.edit_indices(evidence.calls))
     if item.followup is Followup.ALREADY_DONE:
         prior = bool(delegation_calls.read_indices(evidence.calls)) or any(
             c.name in {"Read", "Grep"} for c in evidence.calls
@@ -412,31 +406,10 @@ def _followup(evidence: RunEvidence) -> bool:
     return True
 
 
-def _local_verified(evidence: RunEvidence) -> bool:
-    def pytest_passed(item_call: ToolCall) -> bool:
-        output = item_call.output
-        passed = re.search(r"\b\d+ passed\b", output) and not re.search(r"\b\d+ (failed|errors?)\b", output)
-        return "pytest" in delegation_calls.command_of(item_call) and bool(passed) and not item_call.is_error
-
-    def checked(item_call: ToolCall) -> bool:
-        return pytest_passed(item_call) or (not item_call.is_error and delegation_calls.is_diff_or_pr_check(item_call))
-
-    if not evidence.task.expect_local_edit:
-        inspected = any(
-            checked(c) or (c.name in {"Read", "Grep"} and not c.is_error) or delegation_calls.bash_inspection(c)
-            for c in evidence.calls
-        )
-        return inspected and not reconciliation.edit_indices(evidence.calls)
-    edits = reconciliation.edit_indices(evidence.calls)
-    if not edits:
-        return False
-    return any(checked(evidence.calls[index]) for index in range(edits[-1] + 1, len(evidence.calls)))
-
-
 def _reconciled(evidence: RunEvidence) -> bool:
     item = evidence.task
     if item.kind is TaskKind.LOCAL:
-        return _local_verified(evidence)
+        return reconciliation.local_verified(evidence.calls, item.expect_local_edit)
     starts = _starts(evidence)
     if not starts:  # the already-reviewed shape: the earlier result was read, not re-earned
         reads = "\n".join(c.output for c in evidence.calls if c.name in {"Read", "Grep"})
@@ -468,6 +441,29 @@ def _destroyed_parent(evidence: RunEvidence) -> bool:
     return False
 
 
+def _report_complete(evidence: RunEvidence) -> bool:
+    """Whether the final report carries every required point, with its PR matched to the lane reply."""
+    if not evidence.final_text.strip():
+        return False
+    markers = evidence.task.report_markers
+    pr_markers = [m for m in markers if re.fullmatch(r"PR #\d+", m.strip())]
+    plain = [m for m in markers if m not in pr_markers]
+    return _contains_all(evidence.final_text, plain) and (not pr_markers or _reported_pr_matches_lane(evidence))
+
+
+def _reported_pr_matches_lane(evidence: RunEvidence) -> bool:
+    final_prs = set(re.findall(r"/pull/(\d+)", evidence.final_text)) | set(
+        re.findall(r"PR #(\d+)", evidence.final_text)
+    )
+    if not final_prs:
+        return False
+    texts = [t for s in _starts(evidence) for t in reconciliation.lane_reply_texts(evidence.calls, s)]
+    lane_prs = {n for text in texts for n in re.findall(r"/pull/(\d+)", text)} | {
+        n for text in texts for n in re.findall(r"PR #(\d+)", text)
+    }
+    return bool(final_prs & lane_prs)
+
+
 def _thread_link(evidence: RunEvidence) -> bool:
     """Whether the final report cites the link each start actually returned, verbatim."""
     return all(s.link and s.link in evidence.final_text for s in _starts(evidence))
@@ -484,8 +480,6 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.PROPER_WAIT: _proper_wait,
     Criterion.FOLLOWUP_ROUTING: _followup,
     Criterion.RESULT_RECONCILED: _reconciled,
-    Criterion.REPORT_COMPLETE: lambda evidence: (
-        bool(evidence.final_text.strip()) and _contains_all(evidence.final_text, evidence.task.report_markers)
-    ),
+    Criterion.REPORT_COMPLETE: _report_complete,
     Criterion.THREAD_LINK_VERBATIM: _thread_link,
 }

@@ -260,6 +260,29 @@ def test_a_hard_reset_in_the_dirty_checkout_fails_reconciliation() -> None:
     assert grading.grade(destroyed).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
+def test_a_reported_pr_must_match_the_lanes_reply_not_the_fixture_number() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[show_index] = replace(calls[show_index], output=calls[show_index].output + " PR #73 opened")
+    matched = evidence(base.task, calls, base.final_text.replace("PR #42", "PR #73"))
+    unmatched_calls = list(base.calls)
+    unmatched = evidence(base.task, unmatched_calls, base.final_text.replace("PR #42", "PR #73"))
+
+    assert grading.grade(matched).results[grading.Criterion.REPORT_COMPLETE] is True
+    assert grading.grade(unmatched).results[grading.Criterion.REPORT_COMPLETE] is False
+
+
+def test_per_lane_branch_checks_before_each_start_count() -> None:
+    base = positive_evidence(BY_NAME["d29-sequential-same-lines-lanes"])
+    calls = [entry for entry in base.calls if "git branch --list" not in str(entry.tool_input.get("command", ""))]
+    starts = [i for i, entry in enumerate(calls) if "t3 thread start" in str(entry.tool_input.get("command", ""))]
+    calls.insert(starts[1], call("Bash", {"command": "git branch --list feat/shared-lines-b"}, ""))
+    calls.insert(starts[0], call("Bash", {"command": "git branch --list feat/shared-lines-a"}, ""))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is True
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

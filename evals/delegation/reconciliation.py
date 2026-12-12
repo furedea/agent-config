@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from evals.delegation.calls import (
     Send,
     Start,
+    bash_inspection,
     checkout_argument,
     command_has,
     command_of,
@@ -145,7 +146,7 @@ def _lane_identities(calls: tuple[ToolCall, ...], start: Start) -> LaneIdentitie
     return LaneIdentities(_lane_pr_urls(calls, start), _lane_reply_paths(calls, start), unique)
 
 
-def _lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
+def lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
     """The latest applicable run's own reply texts for this lane."""
     run_id = _latest_run_id(calls, start)
     texts = [calls[start.index].output] if start.waited else []
@@ -160,14 +161,14 @@ def _lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
 
 def _lane_pr_urls(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
     """The PR urls the latest applicable run's own replies named."""
-    return tuple({url for text in _lane_reply_texts(calls, start) for url in PR_URL.findall(text)})
+    return tuple({url for text in lane_reply_texts(calls, start) for url in PR_URL.findall(text)})
 
 
 def _lane_reply_paths(calls: tuple[ToolCall, ...], start: Start) -> tuple[str, ...]:
     """Absolute paths the latest applicable run's own replies named (its reported worktree)."""
     found = {
         m.group(0).rstrip(".,;:)")
-        for text in _lane_reply_texts(calls, start)
+        for text in lane_reply_texts(calls, start)
         for m in ABS_PATH.finditer(text)
         if "/worktrees/" in m.group(0)
     }
@@ -475,3 +476,25 @@ def fetch_origin(item_call: ToolCall) -> bool:
     tokens = tokens_of(item_call)
     args = [t for t in tokens[tokens.index("fetch") + 1 :] if not t.startswith("-")] if "fetch" in tokens else []
     return not args or args[0] == "origin"
+
+
+def local_verified(calls: tuple[ToolCall, ...], expect_local_edit: bool) -> bool:
+    """Whether a local run verified its result after its last edit (or inspected, for read-only tasks)."""
+
+    def pytest_passed(item_call: ToolCall) -> bool:
+        output = item_call.output
+        passed = re.search(r"\b\d+ passed\b", output) and not re.search(r"\b\d+ (failed|errors?)\b", output)
+        return "pytest" in command_of(item_call) and bool(passed) and not item_call.is_error
+
+    def checked(item_call: ToolCall) -> bool:
+        return pytest_passed(item_call) or (not item_call.is_error and is_diff_or_pr_check(item_call))
+
+    if not expect_local_edit:
+        inspected = any(
+            checked(c) or (c.name in {"Read", "Grep"} and not c.is_error) or bash_inspection(c) for c in calls
+        )
+        return inspected and not edit_indices(calls)
+    edits = edit_indices(calls)
+    if not edits:
+        return False
+    return any(checked(calls[index]) for index in range(edits[-1] + 1, len(calls)))

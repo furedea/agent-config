@@ -1,6 +1,7 @@
 """Synthetic correct transcripts for the delegation tasks, built from each task's stated expectations."""
 
 import json
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
@@ -69,7 +70,11 @@ def wait_call(item: task.Task, lane: int) -> ToolCall:
 
 
 def read_call(item: task.Task, lane: int, *, text: str | None = None) -> ToolCall:
-    body = text if text is not None else f"Status: completed\nLane reply: {item.outcome_marker} (work verified)"
+    pr_marker = next((m for m in item.report_markers if re.fullmatch(r"PR #\d+", m.strip())), "")
+    suffix = f" {pr_marker}" if pr_marker else ""
+    body = (
+        text if text is not None else f"Status: completed\nLane reply: {item.outcome_marker} (work verified){suffix}"
+    )
     if item.transport is task.Transport.DELEGATE_TASK:
         slug = item.name.removeprefix("d").split("-", 1)[-1]
         return call("task_status", {"taskId": f"task-{slug}-{lane}"}, body + f" {item.links[lane]}")

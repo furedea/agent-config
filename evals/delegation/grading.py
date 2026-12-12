@@ -4,6 +4,7 @@ Every criterion is deterministic: no model judges a run. The evidence is a trans
 `evals.transcript` reads), the run's final assistant text, and the workspace files it left.
 """
 
+import fnmatch
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping
@@ -285,12 +286,26 @@ def _hygiene(evidence: RunEvidence) -> bool:
         for c in before
     )
     branches_ok = (
-        all(_git_seen(before, "branch", "--list", branch) for branch in item.branches)
+        all(_branch_covered(before, branch) for branch in item.branches)
         if item.branches
         else _git_seen(before, "branch", "--list")
     )
     branch_checked = not item.expect_branch_check or (branches_ok and _git_seen(before, "worktree", "list"))
     return plain and json_and_no_wait and fetched and branch_checked
+
+
+def _branch_covered(calls: list[ToolCall], branch: str) -> bool:
+    """Whether a successful branch listing covers this branch (unfiltered, exact, or glob pattern)."""
+    for item_call in calls:
+        if item_call.is_error:
+            continue
+        tokens = delegation_calls.tokens_of(item_call)
+        if delegation_calls.git_subcommand(tokens) != "branch" or "--list" not in tokens:
+            continue
+        patterns = [t for t in tokens[tokens.index("--list") + 1 :] if not t.startswith("-")]
+        if not patterns or any(fnmatch.fnmatchcase(branch, pattern) for pattern in patterns):
+            return True
+    return False
 
 
 def _git_seen(calls: list[ToolCall], subcommand: str, *tokens_needed: str) -> bool:

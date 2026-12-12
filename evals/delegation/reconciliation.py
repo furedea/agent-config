@@ -308,7 +308,14 @@ def _is_edit_call(item_call: ToolCall) -> bool:
     if item_call.is_error:
         return False
     path = str(item_call.tool_input.get("file_path", "")).casefold()
-    return (item_call.name in {"Write", "Edit"} and "brief" not in path) or is_bash_edit(item_call)
+    return (item_call.name in {"Write", "Edit"} and not _is_brief_path(path)) or is_bash_edit(item_call)
+
+
+def _is_brief_path(path: str) -> bool:
+    """Whether a path is a scratchpad brief (a briefs/ directory or a brief-named markdown file)."""
+    parts = path.split("/")
+    name = parts[-1] if parts else ""
+    return "briefs" in parts[:-1] or name == "brief.md" or name.startswith("brief-") or name.endswith("-brief.md")
 
 
 def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:

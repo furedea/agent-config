@@ -433,10 +433,22 @@ def checkout_argument(raw: str) -> str:
 
 
 def git_subcommand(tokens: tuple[str, ...]) -> str:
-    """The subcommand after git's global options, so `git -C <path> diff` reads as `diff`."""
-    if not tokens or tokens[0] != "git":
-        return ""
-    index = 1
+    """The subcommand after git's global options, so `git -C <path> diff` reads as `diff`.
+
+    Git is found at any segment start (after a separator or an env prefix), like _segment_words.
+    """
+    starts = [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]
+    for start in starts:
+        at = start
+        while at < len(tokens) and (tokens[at] == "env" or re.fullmatch(r"\w+=\S*", tokens[at])):
+            at += 1
+        if at < len(tokens) and tokens[at] == "git":
+            return _subcommand_after(tokens, at)
+    return ""
+
+
+def _subcommand_after(tokens: tuple[str, ...], at: int) -> str:
+    index = at + 1
     while index < len(tokens):
         token = tokens[index]
         if token in {"-C", "--git-dir", "--work-tree", "--namespace"}:

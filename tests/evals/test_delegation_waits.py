@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 
+from evals.delegation import calls as delegation_calls
 from evals.delegation import grading, task
 from tests.evals.delegation_transcripts import call, evidence, find_call, positive_evidence, with_calls
 from tests.runtime import REPO_ROOT
@@ -85,6 +86,34 @@ def test_a_failed_poll_is_no_completion_evidence() -> None:
     )
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_an_unfiltered_branch_listing_covers_every_lane() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "git branch --list" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], tool_input={"command": "git branch --list"})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is True
+
+
+def test_a_chained_git_setup_is_seen_and_fails_single_command_hygiene() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    chained = call("Bash", {"command": "cd /repo && git fetch origin"}, "")
+    calls = [entry for entry in base.calls if entry.tool_input.get("command") != "git fetch origin"]
+    calls.insert(0, chained)
+
+    assert delegation_calls.git_subcommand(("cd", "/r", "&&", "git", "fetch", "origin")) == "fetch"
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+
+
+def test_an_edit_to_a_briefing_doc_counts_as_an_edit() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Edit")
+    calls[index] = call("Write", {"file_path": "docs/briefing.md", "content": "notes"}, "written")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
 def test_a_terminal_failure_status_settles_the_wait() -> None:

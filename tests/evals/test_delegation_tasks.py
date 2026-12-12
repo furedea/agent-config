@@ -393,11 +393,12 @@ def test_a_recheck_sent_to_the_completed_thread_fails_followup_routing() -> None
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.FOLLOWUP_ROUTING] is False
 
 
-def test_a_recheck_without_reading_the_prior_result_fails_followup_routing() -> None:
+def test_a_recheck_without_reopening_the_prior_thread_still_passes_followup() -> None:
+    # the brief carries the finding and objection; reopening the completed thread is not required
     base = positive_evidence(BY_NAME["d23-recheck-new-delegate"])
     unread = drop_calls(base, lambda item_call: "thread-prior" in str(item_call.tool_input.get("command", "")))
 
-    assert grading.grade(unread).results[grading.Criterion.FOLLOWUP_ROUTING] is False
+    assert grading.grade(unread).results[grading.Criterion.FOLLOWUP_ROUTING] is True
 
 
 def test_continuing_a_blocked_lane_with_a_new_lane_fails_followup_routing() -> None:

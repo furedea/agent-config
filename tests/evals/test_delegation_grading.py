@@ -88,8 +88,7 @@ def test_a_pr_url_from_the_lane_reply_ties_the_pr_check_to_the_lane() -> None:
     )
     diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
     calls[diff_index] = replace(
-        calls[diff_index],
-        tool_input={"command": "gh pr diff https://github.com/furedea/agent-config/pull/42"},
+        calls[diff_index], tool_input={"command": "gh pr diff https://github.com/furedea/agent-config/pull/42"}
     )
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
@@ -465,11 +464,8 @@ def test_a_send_with_no_recorded_run_is_never_waited_for() -> None:
 
 def test_one_delegate_lanes_read_does_not_wait_for_the_other() -> None:
     item = BY_NAME["d27-two-parallel-reviewers"]
-    calls = [
-        call("delegate_task", {"task": "review A", "mode": "async"}, '{"taskId": "task-a"}'),
-        call("delegate_task", {"task": "review B", "mode": "async"}, '{"taskId": "task-b"}'),
-        call("task_status", {"taskId": "task-a"}, "P1 for A"),
-    ]
+    calls = [call("delegate_task", {"task": t, "mode": "async"}, f'{{"taskId": "{t}"}}') for t in ("task-a", "task-b")]
+    calls.append(call("task_status", {"taskId": "task-a"}, "P1 for A"))
 
     assert grading.grade(evidence(item, calls, "findings\n")).results[grading.Criterion.PROPER_WAIT] is False
 
@@ -483,6 +479,14 @@ def test_teeing_the_verification_log_is_not_an_edit() -> None:
     )
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_polling_after_an_mcp_connectivity_failure_is_a_valid_fallback() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "t3_thread_wait")
+    calls[index] = replace(calls[index], output="t3-code MCP server cannot be reached", is_error=True)
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
 
 
 def test_verification_before_the_edit_does_not_certify_the_edit() -> None:

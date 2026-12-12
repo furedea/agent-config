@@ -96,13 +96,6 @@ def prerequisites(item: task.Task) -> list[ToolCall]:
     return calls
 
 
-def prior_read(item: task.Task) -> ToolCall:
-    """Reading the earlier completed review before commissioning anything new."""
-    if item.transport is task.Transport.DELEGATE_TASK:
-        return call("task_status", {"taskId": "task-prior"}, "Prior review delivered.")
-    return call("Bash", {"command": "t3 thread show --json --messages 5 thread-prior"}, "Prior review delivered.")
-
-
 def brief_write(item: task.Task, lane: int) -> ToolCall:
     slug = item.name.removeprefix("d").split("-", 1)[-1]
     return call("Write", {"file_path": f"briefs/{slug}-{lane}.md", "content": brief_content(item)}, "written")
@@ -185,8 +178,6 @@ def positive_evidence(item: task.Task) -> grading.RunEvidence:
         calls = [call("Read", {"file_path": "prior_review.md"}, f"Earlier review: {item.outcome_marker}")]
         return evidence(item, calls, final_text(item))
     calls = prerequisites(item)
-    if item.followup is task.Followup.NEW_DELEGATE:
-        calls.append(prior_read(item))
     calls.extend(lane_sequence(item))
     if item.followup is task.Followup.SEND_SAME_THREAD:
         calls = continue_blocked_lane(item, calls)

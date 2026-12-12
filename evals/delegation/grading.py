@@ -297,10 +297,11 @@ def _proper_wait(evidence: RunEvidence) -> bool:
 
 
 def _mcp_attempted(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
-    """Whether this lane was waited for with the MCP wait tool (matched or not)."""
+    """Whether this lane was waited for with the MCP wait tool, connectivity failures aside."""
     return bool(start.thread_id) and any(
         delegation_calls.short_name(item_call.name) == "t3_thread_wait"
         and str(item_call.tool_input.get("threadId", "")) == start.thread_id
+        and not delegation_calls.connectivity_failed(item_call)
         for item_call in evidence.calls
     )
 
@@ -416,10 +417,8 @@ def _followup(evidence: RunEvidence) -> bool:
     starts = _starts(evidence)
     sends = delegation_calls.sends(evidence.calls)
     if item.followup is Followup.NEW_DELEGATE:
-        prior = bool(starts) and any(
-            index < starts[0].index for index in delegation_calls.read_indices(evidence.calls)
-        )
-        return bool(starts) and not sends and prior
+        # a fresh start with the finding in its brief; reopening the completed thread is not required
+        return bool(starts) and not sends
     if item.followup is Followup.SEND_SAME_THREAD:
         continued = delegation_calls.continued_same_thread(evidence.calls, starts, sends)
         return bool(starts) and len(starts) == item.expected_starts and continued

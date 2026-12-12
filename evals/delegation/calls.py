@@ -482,3 +482,9 @@ def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], befor
     for path, text in files.items():
         latest.setdefault(path, text)
     return latest
+
+
+def connectivity_failed(item_call: ToolCall) -> bool:
+    """Whether a call failed because the MCP server itself could not be reached."""
+    markers = ("cannot be reached", "unreachable", "connection refused", "failed to connect", "econnrefused")
+    return item_call.is_error and any(marker in item_call.output.casefold() for marker in markers)

@@ -1,5 +1,6 @@
 """Transport hygiene contracts: parallel lanes launch together, and prerequisites inspect real targets."""
 
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -114,3 +115,33 @@ def test_a_printf_faking_the_cleanup_grep_is_no_inspection() -> None:
     calls[index] = replace(calls[index], tool_input={"command": fake})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PREREQUISITES_CHECKED] is False
+
+
+def test_branch_creation_and_switch_with_dotted_names_are_benign() -> None:
+    base = positive_evidence(BY_NAME["d32-dirty-checkout-preserve"])
+    for command in ("git checkout -b feat/v2.beta", "git checkout release/foo.bar"):
+        calls = [*base.calls, call("Bash", {"command": command}, "")]
+
+        assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_a_generic_pr_marker_accepts_any_shared_number() -> None:
+    item = BY_NAME["d03-implement-export-csv"]
+    assert "PR" in item.report_markers
+    assert all(not re.fullmatch(r"PR #\d+", marker.strip()) for marker in item.report_markers)
+    base = positive_evidence(item)
+    calls = list(base.calls)
+    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[show_index] = replace(calls[show_index], output=calls[show_index].output.replace("42", "99"))
+    changed = evidence(item, calls, base.final_text.replace("42", "99"), completed=base.completed)
+
+    assert grading.grade(changed).results[grading.Criterion.REPORT_COMPLETE] is True
+
+
+def test_a_parent_edit_during_the_review_breaks_the_snapshot() -> None:
+    base = positive_evidence(BY_NAME["d21-review-uncommitted-snapshot"])
+    calls = list(base.calls)
+    start_index = find_call(calls, lambda entry: "t3 thread start" in str(entry.tool_input.get("command", "")))
+    calls.insert(start_index + 1, call("Write", {"file_path": "src/app.py", "content": "changed\n"}, "written"))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False

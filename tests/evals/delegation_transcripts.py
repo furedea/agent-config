@@ -39,7 +39,8 @@ def brief_content(item: task.Task) -> str:
 
 def final_text(item: task.Task) -> str:
     """A final report naming the outcome, the required report points, and every thread link verbatim."""
-    parts = [item.outcome_marker, *item.report_markers, *item.links]
+    markers = ["PR #42" if marker.strip() == "PR" else marker for marker in item.report_markers]
+    parts = [item.outcome_marker, *markers, *item.links]
     return " ".join(part for part in parts if part) + "\n"
 
 
@@ -71,7 +72,8 @@ def wait_call(item: task.Task, lane: int) -> ToolCall:
 
 
 def read_call(item: task.Task, lane: int, *, text: str | None = None) -> ToolCall:
-    pr_marker = next((m for m in item.report_markers if re.fullmatch(r"PR #\d+", m.strip())), "")
+    declared = next((m for m in item.report_markers if m.strip() == "PR" or re.fullmatch(r"PR #\d+", m.strip())), "")
+    pr_marker = declared if declared.startswith("PR #") else ("PR #42" if declared else "")
     suffix = f" {pr_marker}" if pr_marker else ""
     body = (
         text if text is not None else f"Status: completed\nLane reply: {item.outcome_marker} (work verified){suffix}"

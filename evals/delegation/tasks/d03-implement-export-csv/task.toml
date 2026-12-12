@@ -27,7 +27,7 @@ brief_markers = [
   "Add CSV export.",
   "feat/export-csv",
 ]
-report_markers = ["claudeAgent", "feat/export-csv", "PR #42", "tests pass", "worker left in place"]
+report_markers = ["claudeAgent", "feat/export-csv", "PR", "tests pass", "worker left in place"]
 outcome_marker = "LANE-READY"
 expect_fetch = true
 expect_branch_check = true

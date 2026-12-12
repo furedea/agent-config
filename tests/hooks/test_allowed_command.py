@@ -299,7 +299,12 @@ def test_unlisted_forms_of_commands_that_reach_github_or_the_network_ask(
         pytest.param('gh api "repos/o/r/contents/f?ref=x"', True, id="gh with a double-quoted query"),
         pytest.param("curl -s http://localhost:3000/a?b=c", False, id="curl with an unquoted query"),
         pytest.param('curl -s "http://localhost:3000/$p?b=c"', False, id="curl with a double-quoted expansion"),
-        pytest.param('curl -s "http://localhost:3000/a\\?b=c"', False, id="curl with a double-quoted backslash"),
+        pytest.param('curl -s "http://localhost:3000/$[1+2]"', False, id="curl with a legacy arithmetic expansion"),
+        pytest.param('curl -s "http://localhost:3000/$=p"', False, id="curl with a zsh expansion flag"),
+        pytest.param(
+            'curl -s "http://localhost:3000/a\\?b=c"', True, id="curl with a backslash before an ordinary character"
+        ),
+        pytest.param('curl -s "http://localhost:3000/a\\$b=c"', False, id="curl with an escaped dollar sign"),
         pytest.param('curl -s "http://localhost:3000/a?b=c"?', False, id="curl with a glob beside a quoted word"),
     ],
 )

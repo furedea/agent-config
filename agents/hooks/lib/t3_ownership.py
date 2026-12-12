@@ -50,7 +50,12 @@ def confirm(record: SessionRecord, command: str, response: object) -> None:
     if not simple or commands[0].has_dynamic_words or commands[0].arguments[0] != t3_thread.PROGRAM:
         return
     call = t3_thread.read(commands[0])
-    if not isinstance(call, t3_thread.ThreadCall) or call.action != "start" or not call.values("--json"):
+    if (
+        not isinstance(call, t3_thread.ThreadCall)
+        or call.action != "start"
+        or not call.values("--json")
+        or call.values("--no-json")
+    ):
         return
     thread = _launched_thread(response)
     if not thread:

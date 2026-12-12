@@ -45,6 +45,38 @@ def verdict(command: str) -> str:
         pytest.param("t3 thread list --project . --json", id="a thread listing"),
         pytest.param("t3 thread list", id="a plain thread listing"),
         pytest.param("t3 thread list --json | jq .", id="a listing through a read-only filter"),
+        pytest.param("t3 thread list --no-json", id="a listing with --no-json"),
+        pytest.param("t3 thread show thread-1 --no-json", id="a thread read with --no-json"),
+        pytest.param(
+            "t3 thread start --no-generate-title --provider pi --model default --json . hi",
+            id="a start that disables title generation",
+        ),
+        pytest.param(
+            "t3 thread send thread-1 hi --no-wait --no-json", id="a message that disables waiting and output"
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m --json /other/repo hi",
+            id="a start named by its project path",
+        ),
+        pytest.param(
+            "t3 thread start --worktree origin/main --branch feat/x --provider pi --model default"
+            ' --title "lane (a)" --json 1c8b526d-9caf-43c5-8498-36b2f35a663f'
+            ' "Read $HOME/briefs/lane-a.md (carefully) and carry it out!"',
+            id="a Pi lane named by project id, with punctuation and $HOME in the prompt",
+        ),
+        pytest.param(
+            't3 thread start --provider pi --model default --json . "Fee $.x, then $/ stop."',
+            id="literal dollar signs before punctuation",
+        ),
+        pytest.param(
+            't3 thread start --provider pi --model default --json . "Match \\d+ in C:\\temp\\x."',
+            id="backslashes before ordinary characters",
+        ),
+        pytest.param(
+            't3 thread start --provider pi --model default --json . "Line one (a)!\nLine two: ${HOME}/b.md'
+            ' $HOME/c.md."',
+            id="a multiline prompt with $HOME forms",
+        ),
     ],
 )
 def test_lane_forms_run_without_approval(command: str) -> None:
@@ -167,11 +199,51 @@ def test_a_thread_on_a_provider_other_than_claude_is_refused(command: str) -> No
         ),
         pytest.param("t3 thread archive thread-1", id="an unknown thread subcommand"),
         pytest.param(
-            "t3 thread start --provider claudeAgent --model m /other/repo hi --json", id="another project by path"
+            "t3 thread start --provider claudeAgent --model m project-2 hi --json", id="another project by name"
         ),
         pytest.param(
-            "t3 thread start --provider claudeAgent --model m project-2 hi --json", id="another project by id"
+            "t3 thread start --provider claudeAgent --model m ../other hi --json",
+            id="another project by relative path",
         ),
+        pytest.param('t3 thread start --provider claudeAgent --model m "$PROJECT" hi --json', id="a run-time project"),
+        pytest.param('t3 thread start --provider claudeAgent --model m . "Use $FOO here."', id="a variable expansion"),
+        pytest.param('t3 thread start --provider claudeAgent --model m . "Budget $5."', id="a positional expansion"),
+        pytest.param(
+            't3 thread start --provider claudeAgent --model m . "Use ${HOME:-/tmp} here."',
+            id="a HOME expansion with a modifier",
+        ),
+        pytest.param(
+            't3 thread start --provider claudeAgent --model m . "Use $HOME[idx] here."',
+            id="a subscript on HOME",
+        ),
+        pytest.param(
+            't3 thread start --provider claudeAgent --model m . "Compute $[1+2]."',
+            id="a legacy arithmetic expansion",
+        ),
+        pytest.param(
+            't3 thread start --provider claudeAgent --model m . "Use $=FOO here."', id="a zsh expansion flag"
+        ),
+        pytest.param(
+            't3 thread start --provider claudeAgent --model m . "Read $HOME:h/brief.md."',
+            id="a zsh modifier on HOME",
+        ),
+        pytest.param(
+            't3 thread start --provider claudeAgent --model m . "Run `make test`."', id="a backtick substitution"
+        ),
+        pytest.param(
+            't3 thread start --provider claudeAgent --model m . "Keep !word literal."',
+            id="a history reference",
+        ),
+        pytest.param('t3 thread start --provider claudeAgent --model m . "Costs \\$5."', id="an escaped dollar sign"),
+        pytest.param(
+            "t3 thread send thread-1 hi --output-schema /tmp/schema.json", id="a schema file read outside the sandbox"
+        ),
+        pytest.param(
+            "t3 thread start --provider claudeAgent --model m . hi --json --no-json",
+            id="a start with an option and its negation",
+        ),
+        pytest.param("t3 thread send thread-1 hi --wait --no-wait", id="a send with an option and its negation"),
+        pytest.param("t3 thread list --json --no-json", id="a listing with an option and its negation"),
         pytest.param(
             "t3 thread start --provider claudeAgent --model m . hi", id="a start whose thread cannot be recorded"
         ),

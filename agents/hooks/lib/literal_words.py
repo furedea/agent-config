@@ -14,9 +14,19 @@ LITERAL_PROGRAMS = frozenset({"agent-browser", "agent-desktop", "curl", "gh", "t
 # looks it up on PATH); a command holding one anywhere outside quotes, in the program name, an
 # assignment, or a redirect included, gets no literal_words rule.
 EXPANDING_TEXT = re.compile(r"[$`~*?\[\]{}]|\\\n|(?:^|[ \t])=")
-# Inside double quotes the shell still expands only these, and `!` for history expansion; glob
-# characters there are literal.
-DOUBLE_QUOTE_EXPANDING_TEXT = re.compile(r"[$`\\!]")
+# Inside double quotes the shell runs a backtick substitution and expands a $ in almost any form
+# (a parameter, a command or arithmetic substitution, a zsh flag or modifier), so a $ is flagged
+# unless the next character cannot start an expansion, as in prose like "$."; glob characters there
+# are literal. Plain $HOME and ${HOME} stay allowed only where the word parser decodes them to the
+# home directory unchanged: $HOME before a name character, a subscript, or a zsh modifier such as
+# :h is flagged. A backslash is rewritten only before $, `, ", \, or a newline, and `!` expands only
+# as a history reference, so each of those is flagged only in the form the shell rewrites.
+DOUBLE_QUOTE_EXPANDING_TEXT = re.compile(
+    r"`"
+    r"|\\(?=[$`\"\\\n])"
+    r"|\$(?!\{HOME\})(?!HOME(?=$|[\s\"'.,;/\])}><]))(?![\s\"'.,;:%/\])}><]|$)"
+    r"|!(?=[A-Za-z0-9_!#$*?\-])"
+)
 # Filter words must stay literal even with zsh extended_glob; quote everything else with single quotes.
 FILTER_LITERAL_TEXT = re.compile(r"[A-Za-z0-9_./:=,%+ \t\n-]*")
 

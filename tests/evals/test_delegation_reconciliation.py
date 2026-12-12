@@ -266,7 +266,7 @@ def test_a_start_without_a_thread_id_keeps_its_own_latest_run() -> None:
     calls.append(unrelated_send)
     built = with_calls(base, calls)
     assert (
-        reconciliation._latest_run_id(built.calls, delegation_calls.starts(built.calls)[0])
+        reconciliation._latest_run(built.calls, delegation_calls.starts(built.calls)[0])[1]
         == "run-implement-export-csv-0"
     )
 

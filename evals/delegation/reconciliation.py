@@ -47,11 +47,12 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...],
     """Where this lane's own reply carrying an outcome marker was read, or None when it never was."""
     markers = (marker.casefold(),) if isinstance(marker, str) else tuple(m.casefold() for m in marker)
     indices = [start.index] if start.waited and any(m in calls[start.index].output.casefold() for m in markers) else []
-    run_id = _latest_run_id(calls, start)
+    since, run_id = _latest_run(calls, start)
     indices += [
         i
         for i in read_indices(calls)
-        if read_matches(calls[i], start)
+        if i > since
+        and read_matches(calls[i], start)
         and show_completed(calls[i].output, run_id)
         and any(
             m in text.casefold()
@@ -62,8 +63,8 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...],
     return min(indices) if indices else None
 
 
-def _latest_run_id(calls: tuple[ToolCall, ...], start: Start) -> str:
-    """The newest run for this lane: its start, a prompt's new run, or a restarted run a wait returns."""
+def _latest_run(calls: tuple[ToolCall, ...], start: Start) -> tuple[int, str]:
+    """The newest run for this lane as (since index, run id): its start, a prompt's run, or a wait's."""
     candidates = [(start.index, start.run_id)]
     candidates += [
         (send.index, send.run_id)
@@ -75,7 +76,7 @@ def _latest_run_id(calls: tuple[ToolCall, ...], start: Start) -> str:
         for index, item_call in enumerate(calls)
         if _is_lane_wait(item_call, start) and _wait_run_id(item_call.output)
     ]
-    return max(candidates)[1] if candidates else start.run_id
+    return max(candidates)
 
 
 def _is_lane_wait(item_call: ToolCall, start: Start) -> bool:
@@ -146,7 +147,7 @@ def _lane_identities(calls: tuple[ToolCall, ...], start: Start) -> LaneIdentitie
 
 def lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
     """The latest applicable run's own reply texts for this lane."""
-    run_id = _latest_run_id(calls, start)
+    run_id = _latest_run(calls, start)[1]
     texts = [calls[start.index].output] if start.waited else []
     texts += [
         text
@@ -179,10 +180,8 @@ def _check_associated(item_call: ToolCall, start: Start, identities: LaneIdentit
         return _tied_to_lane(str(item_call.tool_input), start, identities)
     tokens = tokens_of(item_call)
     subcommand = gh_pr_subcommand(tokens)
-    if subcommand:
-        tied = _tied_to_lane(command, start, identities) or _numeric_pr_tie(tokens, identities.pr_urls)
-        return subcommand in {"view", "diff", "checks"} and tied
-    return _tied_to_lane(command, start, identities)
+    tied = _tied_to_lane(command, start, identities) or _numeric_pr_tie(tokens, identities.pr_urls)
+    return (not subcommand or subcommand in {"view", "diff", "checks"}) and tied
 
 
 def _numeric_pr_tie(tokens: tuple[str, ...], pr_urls: tuple[str, ...]) -> bool:

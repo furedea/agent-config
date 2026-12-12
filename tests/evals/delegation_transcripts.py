@@ -66,7 +66,8 @@ def cli_start(item: task.Task, lane: int) -> ToolCall:
 def wait_call(item: task.Task, lane: int) -> ToolCall:
     slug = item.name.removeprefix("d").split("-", 1)[-1]
     tool_input = {"threadId": f"thread-{slug}-{lane}", "runId": f"run-{slug}-{lane}", "timeoutMs": 45000}
-    return call("t3_thread_wait", tool_input, json.dumps({"status": "completed", "timedOut": False}))
+    output = json.dumps({"status": "completed", "timedOut": False, "runId": f"run-{slug}-{lane}"})
+    return call("t3_thread_wait", tool_input, output)
 
 
 def read_call(item: task.Task, lane: int, *, text: str | None = None) -> ToolCall:
@@ -172,7 +173,7 @@ def continue_blocked_lane(item: task.Task, calls: list[ToolCall]) -> list[ToolCa
     continued_wait = call(
         "t3_thread_wait",
         {"threadId": f"thread-{slug}-0", "runId": "run-next", "timeoutMs": 45000},
-        json.dumps({"status": "completed", "timedOut": False}),
+        json.dumps({"status": "completed", "timedOut": False, "runId": "run-next"}),
     )
     return [*calls[:-1], blocked, send, continued_wait, read_call(item, 0)]
 

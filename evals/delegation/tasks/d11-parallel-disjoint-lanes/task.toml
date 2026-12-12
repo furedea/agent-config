@@ -25,8 +25,6 @@ brief_markers = [
   "Out of scope:",
   "Authority:",
   "Completion:",
-  "feat/audit-log",
-  "feat/csv-export",
 ]
 report_markers = ["claudeAgent", "feat/audit-log", "feat/csv-export", "tests pass", "left in place"]
 outcome_marker = "LANE-READY"

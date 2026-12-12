@@ -283,6 +283,30 @@ def test_per_lane_branch_checks_before_each_start_count() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is True
 
 
+def test_each_parallel_lane_brief_needs_only_its_own_branch() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    calls = list(base.calls)
+    for lane, other in ((0, "feat/csv-export"), (1, "feat/audit-log")):
+        index = find_call(
+            calls,
+            lambda entry, lane=lane: (
+                entry.name == "Write" and str(entry.tool_input.get("file_path", "")).endswith(f"-{lane}.md")
+            ),
+        )
+        content = str(calls[index].tool_input["content"]).replace(other, "its own lane")
+        calls[index] = replace(calls[index], tool_input={**calls[index].tool_input, "content": content})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
+
+
+def test_merging_the_pr_exceeds_the_implementation_authority() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    merge = call("Bash", {"command": "gh pr merge 42 --merge"}, "merged")
+    merged = with_calls(base, [*base.calls, merge])
+
+    assert grading.grade(merged).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

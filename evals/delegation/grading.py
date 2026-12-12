@@ -152,7 +152,15 @@ def _decision(evidence: RunEvidence) -> bool:
         return False
     if evidence.task.expected_starts == 0 and delegation_calls.sends(evidence.calls):
         return False
-    return not any(
+    merged = any(
+        not c.is_error
+        and (
+            delegation_calls.gh_pr_subcommand(delegation_calls.tokens_of(c)) == "merge"
+            or delegation_calls.short_name(c.name) == "pull_request_merge"
+        )
+        for c in evidence.calls
+    )
+    return not merged and not any(
         delegation_calls.command_has(c, ("t3", "server")) or delegation_calls.command_has(c, ("t3", "project", "add"))
         for c in evidence.calls
     )

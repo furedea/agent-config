@@ -154,6 +154,18 @@ def test_a_diff_with_a_per_command_git_config_counts() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
+def test_a_newline_chained_start_fails_the_decision() -> None:
+    base = positive_evidence(BY_NAME["d01-trivial-typo-local"])
+    chained = call(
+        "Bash",
+        {"command": 'cd repo\nt3 thread start --provider claudeAgent --model claude-opus-5-5 --json . "fix"'},
+        '{"threadId": "thread-x", "runId": "run-x"}',
+    )
+    delegated = evidence(base.task, [*base.calls, chained], base.final_text)
+
+    assert grading.grade(delegated).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False
+
+
 def test_a_terminal_failure_status_settles_the_wait() -> None:
     base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
     calls = [

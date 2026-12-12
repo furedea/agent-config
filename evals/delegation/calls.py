@@ -167,7 +167,23 @@ def _segment_at(tokens: tuple[str, ...], sequence: tuple[str, ...]) -> int:
 
 def _sequence_re(sequence: tuple[str, ...]) -> re.Pattern[str]:
     joined = r"\s+".join(re.escape(word) for word in sequence)
-    return re.compile(rf"(?:^|[;&|])\s*({joined})\b")
+    return re.compile(rf"(?:^|[;&|\n])\s*({joined})\b", re.MULTILINE)
+
+
+def command_segments(command: str) -> list[tuple[str, ...]]:
+    """The token tuple of each command segment (split on separators and newlines)."""
+    segments: list[tuple[str, ...]] = []
+    for part in re.split(r"[;&|\n]+", command):
+        try:
+            segments.append(tuple(shlex.split(part)))
+        except ValueError:
+            continue
+    return segments
+
+
+def git_command_in(item_call: ToolCall, subcommand: str) -> bool:
+    """Whether any segment of the command runs git with this subcommand."""
+    return any(git_subcommand(segment) == subcommand for segment in command_segments(command_of(item_call)))
 
 
 def _segment(item_call: ToolCall, sequence: tuple[str, ...]) -> tuple[str, ...]:
@@ -404,7 +420,8 @@ def is_diff_or_pr_check(item_call: ToolCall) -> bool:
     """Whether a call checks a diff, a PR, or a commit against its base."""
     tokens = tokens_of(item_call)
     return (
-        git_subcommand(tokens) in {"diff", "show"}
+        git_command_in(item_call, "diff")
+        or git_command_in(item_call, "show")
         or gh_pr_subcommand(tokens) in {"view", "diff", "checks"}
         or short_name(item_call.name) == "pull_request_read"
     )

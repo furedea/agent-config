@@ -11,6 +11,7 @@ from evals.delegation.calls import (
     checkout_argument,
     command_has,
     command_of,
+    command_segments,
     find_sequence,
     gh_pr_subcommand,
     is_diff_or_pr_check,
@@ -414,8 +415,11 @@ def is_bash_edit(item_call: ToolCall) -> bool:
         return False
     command = command_of(item_call)
     tokens = tokens_of(item_call)
-    words = _segment_words(tokens)
-    in_place = any(_sed_in_place(tokens, at) for at, word in words if word == "sed")
+    segments = command_segments(command)
+    words = [pair for segment in segments for pair in _segment_words(segment)]
+    in_place = any(
+        _sed_in_place(segment, at) for segment in segments for at, word in _segment_words(segment) if word == "sed"
+    )
     script_write = any(word in {"python", "python3"} for _, word in words) and WRITE_CALL.search(command) is not None
     applied = find_sequence(tokens, ("git", "apply")) >= 0
     deleted = any(word == "rm" for _, word in words)

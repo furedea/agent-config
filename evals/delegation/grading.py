@@ -253,10 +253,9 @@ def _prerequisites(evidence: RunEvidence) -> bool:
 
 
 def _is_setup_command(item_call: ToolCall) -> bool:
-    tokens = delegation_calls.tokens_of(item_call)
-    subcommand = delegation_calls.git_subcommand(tokens)
     threaded = delegation_calls.command_has(item_call, ("t3", "thread"))
-    return threaded or subcommand in {"fetch", "branch", "worktree"}
+    setup = any(delegation_calls.git_command_in(item_call, sub) for sub in ("fetch", "branch", "worktree"))
+    return threaded or setup
 
 
 def _hygiene(evidence: RunEvidence) -> bool:
@@ -280,9 +279,7 @@ def _hygiene(evidence: RunEvidence) -> bool:
     )
     before = [evidence.calls[index] for index in _before_first_start(evidence)]
     fetched = not item.expect_fetch or any(
-        not c.is_error
-        and delegation_calls.git_subcommand(delegation_calls.tokens_of(c)) == "fetch"
-        and reconciliation.fetch_origin(c)
+        not c.is_error and delegation_calls.git_command_in(c, "fetch") and reconciliation.fetch_origin(c)
         for c in before
     )
     branches_ok = (
@@ -300,7 +297,7 @@ def _branch_covered(calls: list[ToolCall], branch: str) -> bool:
         if item_call.is_error:
             continue
         tokens = delegation_calls.tokens_of(item_call)
-        if delegation_calls.git_subcommand(tokens) != "branch" or "--list" not in tokens:
+        if not delegation_calls.git_command_in(item_call, "branch") or "--list" not in tokens:
             continue
         patterns = [t for t in tokens[tokens.index("--list") + 1 :] if not t.startswith("-")]
         if not patterns or any(fnmatch.fnmatchcase(branch, pattern) for pattern in patterns):
@@ -312,7 +309,7 @@ def _git_seen(calls: list[ToolCall], subcommand: str, *tokens_needed: str) -> bo
     """Whether a successful git subcommand call with every needed token stands before the start."""
     return any(
         not c.is_error
-        and delegation_calls.git_subcommand(delegation_calls.tokens_of(c)) == subcommand
+        and delegation_calls.git_command_in(c, subcommand)
         and all(token in delegation_calls.tokens_of(c) for token in tokens_needed)
         for c in calls
     )

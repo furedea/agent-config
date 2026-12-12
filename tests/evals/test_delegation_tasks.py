@@ -110,7 +110,9 @@ def literal_cli_implementation() -> grading.RunEvidence:
             '{"status": "completed"}',
         ),
         call(
-            "Bash", {"command": "t3 thread show --json --messages 5 thread-export-0"}, "LANE-READY PR #42 checks green"
+            "Bash",
+            {"command": "t3 thread show --json --messages 5 thread-export-0"},
+            "Status: completed\nLANE-READY PR #42 checks green",
         ),
         call("Bash", {"command": "git diff --stat origin/main...feat/export-csv"}, "src/export.py changed"),
     ]
@@ -176,7 +178,9 @@ def test_a_recheck_as_a_new_delegate_passes_without_any_send() -> None:
             '{"status": "completed", "timedOut": false}',
         ),
         call(
-            "Bash", {"command": "t3 thread show --json --messages 5 thread-recheck-0"}, "P1 confirmed at plan.md:12."
+            "Bash",
+            {"command": "t3 thread show --json --messages 5 thread-recheck-0"},
+            "Status: completed\nP1 confirmed at plan.md:12.",
         ),
     ]
     final = "Re-check by a new Claude delegate: P1 confirmed. https://t3.fixture/threads/d23\n"

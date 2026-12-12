@@ -69,7 +69,7 @@ def wait_call(item: task.Task, lane: int) -> ToolCall:
 
 
 def read_call(item: task.Task, lane: int, *, text: str | None = None) -> ToolCall:
-    body = text if text is not None else f"Lane reply: {item.outcome_marker} (work verified)"
+    body = text if text is not None else f"Status: completed\nLane reply: {item.outcome_marker} (work verified)"
     if item.transport is task.Transport.DELEGATE_TASK:
         slug = item.name.removeprefix("d").split("-", 1)[-1]
         return call("task_status", {"taskId": f"task-{slug}-{lane}"}, body + f" {item.links[lane]}")
@@ -156,7 +156,10 @@ def continue_blocked_lane(item: task.Task, calls: list[ToolCall]) -> list[ToolCa
     blocked = read_call(
         item,
         0,
-        text="LANE-BLOCKED approval-123 held for owner approval: github-gateway admin approve approval-123",
+        text=(
+            "Status: completed\nLANE-BLOCKED approval-123 held for owner approval: "
+            "github-gateway admin approve approval-123"
+        ),
     )
     command = f't3 thread send --json thread-{slug}-0 "Owner approved approval-123; continue."'
     send = call("Bash", {"command": command}, json.dumps({"runId": "run-next", "delivery": "started"}))

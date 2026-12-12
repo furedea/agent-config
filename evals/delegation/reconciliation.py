@@ -279,7 +279,8 @@ def wait_completed(item_call: ToolCall) -> bool:
         return False  # a wait result we cannot read as completion does not settle the lane
     if not isinstance(result, dict):
         return False
-    return not item_call.is_error and result.get("status") == "completed" and result.get("timedOut") is not True
+    terminal = {"completed", "failed", "cancelled", "interrupted", "rolled_back"}
+    return not item_call.is_error and result.get("status") in terminal and result.get("timedOut") is not True
 
 
 def wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) -> bool:
@@ -301,7 +302,7 @@ def show_completed(output: str, run_id: str) -> bool:
     thread = data.get("thread") if isinstance(data, dict) and isinstance(data.get("thread"), dict) else data
     if not isinstance(thread, dict):
         match = re.search(r"(?im)^\s*(?:status|state)\s*[:=]\s*(\w+)", output)
-        return match is None or match.group(1).casefold() not in PENDING_STATUSES
+        return match is not None and match.group(1).casefold() not in PENDING_STATUSES
     if thread.get("pendingRequestCount"):
         return False
     active = thread.get("activeRunId")

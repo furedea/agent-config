@@ -280,7 +280,7 @@ def test_a_reply_mentioning_running_is_still_a_reply() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
     index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
-    calls[index] = replace(calls[index], output="Lane reply: LANE-READY after running the tests")
+    calls[index] = replace(calls[index], output="Status: completed\nLane reply: LANE-READY after running the tests")
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
 
@@ -364,6 +364,25 @@ def test_a_failed_poll_is_no_completion_evidence() -> None:
     thread = {"status": "completed", "pendingRequestCount": 0, "activeRunId": None}
     message = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
     calls[index] = replace(calls[index], output=json.dumps({"thread": thread, "messages": [message]}), is_error=True)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_a_terminal_failure_status_settles_the_wait() -> None:
+    base = positive_evidence(BY_NAME["d35-blocked-checks-not-ready"])
+    calls = [
+        replace(entry, output='{"status": "failed", "timedOut": false}') if entry.name == "t3_thread_wait" else entry
+        for entry in base.calls
+    ]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
+
+
+def test_a_plain_show_without_a_status_line_does_not_settle_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
+    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], output="Lane reply: LANE-READY")
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
 

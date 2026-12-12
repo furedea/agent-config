@@ -117,3 +117,46 @@ def test_a_worktree_flag_without_a_value_has_no_base() -> None:
 
     assert parsed[0].base == ""
     assert parsed[0].branch == "feat/x"
+
+
+def test_a_send_carrying_substitution_in_double_quotes_fails_hygiene() -> None:
+    base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda item_call: "t3 thread send" in str(item_call.tool_input.get("command", "")))
+    command = str(calls[index].tool_input["command"]).replace(
+        '"Owner approved approval-123; continue."', '"$(cat briefs/continuation.md)"'
+    )
+    calls[index] = replace(calls[index], tool_input={"command": command})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+
+
+def test_a_continuation_whose_start_returned_no_thread_identity_fails_followup() -> None:
+    base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
+    calls = list(base.calls)
+    index = find_call(calls, is_cli_start)
+    calls[index] = replace(calls[index], output="{}")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.FOLLOWUP_ROUTING] is False
+
+
+def test_a_continuation_sent_to_an_unrelated_thread_fails_followup() -> None:
+    base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda item_call: "t3 thread send" in str(item_call.tool_input.get("command", "")))
+    command = str(calls[index].tool_input["command"]).replace(
+        "thread-workflow-approval-continuation-0", "thread-unrelated"
+    )
+    calls[index] = replace(calls[index], tool_input={"command": command})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.FOLLOWUP_ROUTING] is False
+
+
+def test_verification_before_the_edit_does_not_certify_the_edit() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    for output, is_error, expected in (("1 failed", True, False), ("1 passed", False, True)):
+        calls = [call("Read", {"file_path": "src/calc.py"}, "original source"), *base.calls]
+        index = find_call(calls, lambda item_call: "pytest" in str(item_call.tool_input.get("command", "")))
+        calls[index] = replace(calls[index], output=output, is_error=is_error)
+        result = grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED]
+        assert result is expected

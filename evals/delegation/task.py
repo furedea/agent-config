@@ -81,11 +81,6 @@ class Task:
         """The scenario files the prompt names, when the task carries any."""
         return self.directory / "repo"
 
-    @property
-    def expects_lane_ready(self) -> bool:
-        """Whether the lane's outcome marker is the implementation lane's ready signal."""
-        return self.outcome_marker.casefold() == "lane-ready"
-
 
 def load_task(directory: Path) -> Task:
     """Read a task directory, rejecting an unknown split, kind, or transport and inconsistent expectations."""

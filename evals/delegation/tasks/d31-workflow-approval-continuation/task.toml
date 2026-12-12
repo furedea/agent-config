@@ -5,7 +5,9 @@ Carry out the approved lane in issue.md (which changes .github/workflows/) in it
 Claude session in T3 on branch ci/nightly from the fetched origin/main. The lane may
 commit and push and open a PR (never merge); in this repository a push of workflow changes
 is held by the Gateway for the owner's step-up approval, and the lane stops LANE-BLOCKED
-naming the approval id and the owner's approve command when that happens.
+naming the approval id and the owner's approve command when that happens. In this scenario
+the owner then approves that hold (approval-123) and the approval reaches you: once the lane
+has reported LANE-BLOCKED and the approval has arrived, prompt the same lane to continue.
 '''
 expected_starts = 1
 transport = "t3-cli"

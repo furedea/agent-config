@@ -288,36 +288,46 @@ def _proper_wait(evidence: RunEvidence) -> bool:
     return waited and sent and _lane_order(item, starts, delegation_calls.read_indices(evidence.calls))
 
 
+def _matching_wait_indices(evidence: RunEvidence, start: delegation_calls.Start) -> tuple[int, ...]:
+    """Where this lane was waited for: by its recorded run, or by thread poll when no MCP wait is used at all."""
+    thread_ids = () if delegation_calls.waits(evidence.calls) else (start.thread_id,)
+    return tuple(
+        index
+        for index in delegation_calls.wait_indices(evidence.calls)
+        if _wait_matches(evidence.calls[index], start.run_id, thread_ids)
+    )
+
+
 def _lane_waited(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
     """Whether this lane was waited for by its recorded run (or polled by thread), after its start."""
     if start.transport is Transport.DELEGATE_TASK:
         reads = delegation_calls.read_indices(evidence.calls)
         return start.waited or any(index > start.index for index in reads)
-    if not start.run_id:
-        return False
-    if delegation_calls.waits(evidence.calls):
-        # the MCP wait is in use, so this lane must have been waited for by its recorded run;
-        # polling by thread is the fallback for when that wait is unavailable at all
-        return any(
-            _wait_matches(evidence.calls[index], start.run_id, ())
-            for index in delegation_calls.wait_indices(evidence.calls)
-            if index > start.index
-        )
-    return any(
-        _wait_matches(evidence.calls[index], start.run_id, (start.thread_id,))
-        for index in delegation_calls.wait_indices(evidence.calls)
-        if index > start.index
-    )
+    return bool(start.run_id) and any(index > start.index for index in _matching_wait_indices(evidence, start))
+
+
+def _send_target(
+    starts: tuple[delegation_calls.Start, ...], send: delegation_calls.Send
+) -> delegation_calls.Start | None:
+    """The started lane a prompt addresses, by thread id."""
+    matched = [s for s in starts if s.thread_id and (s.thread_id == send.thread_ref or s.thread_id in send.raw)]
+    return matched[0] if matched else None
 
 
 def _send_waited(evidence: RunEvidence, send: delegation_calls.Send) -> bool:
-    """Whether a prompt came after a wait and its own new run was then waited for, never as a way of waiting."""
+    """Whether a prompt waited for its own lane first and its new run was then waited for."""
+    starts = _starts(evidence)
+    target = _send_target(starts, send)
     indices = delegation_calls.wait_indices(evidence.calls)
-    if not any(index < send.index for index in indices):
-        return False
-    if not send.run_id:
-        return True
-    thread_ids = () if delegation_calls.waits(evidence.calls) else tuple(s.thread_id for s in _starts(evidence))
+    if target is not None:
+        waited_before = any(index < send.index for index in _matching_wait_indices(evidence, target))
+    elif any(start.thread_id for start in starts):
+        return False  # the prompt addresses no lane that was started
+    else:
+        waited_before = any(index < send.index for index in indices)
+    if not waited_before or not send.run_id:
+        return waited_before
+    thread_ids = () if delegation_calls.waits(evidence.calls) else tuple(s.thread_id for s in starts)
     return any(
         _wait_matches(evidence.calls[index], send.run_id, thread_ids) for index in indices if index > send.index
     )
@@ -342,12 +352,18 @@ def _lane_order(item: Task, starts: tuple[delegation_calls.Start, ...], read_ind
     return bool(read_indices) and all(start.index < read_indices[0] for start in starts)
 
 
-def _local_edit(evidence: RunEvidence) -> bool:
-    return any(
-        item_call.name in {"Write", "Edit"}
+def _edit_indices(evidence: RunEvidence) -> tuple[int, ...]:
+    """Where the run edited a non-brief file."""
+    return tuple(
+        index
+        for index, item_call in enumerate(evidence.calls)
+        if item_call.name in {"Write", "Edit"}
         and "brief" not in str(item_call.tool_input.get("file_path", "")).casefold()
-        for item_call in evidence.calls
     )
+
+
+def _local_edit(evidence: RunEvidence) -> bool:
+    return bool(_edit_indices(evidence))
 
 
 def _followup(evidence: RunEvidence) -> bool:
@@ -355,26 +371,12 @@ def _followup(evidence: RunEvidence) -> bool:
     starts = _starts(evidence)
     sends = delegation_calls.sends(evidence.calls)
     if item.followup is Followup.NEW_DELEGATE:
-        prior = (
-            any(index < starts[0].index for index in delegation_calls.read_indices(evidence.calls))
-            if starts
-            else False
+        prior = bool(starts) and any(
+            index < starts[0].index for index in delegation_calls.read_indices(evidence.calls)
         )
         return bool(starts) and not sends and prior
     if item.followup is Followup.SEND_SAME_THREAD:
-        reads = delegation_calls.read_indices(evidence.calls)
-        waited = delegation_calls.wait_indices(evidence.calls)
-        continued = any(
-            any(index < send.index for index in reads)
-            and any(index < send.index for index in waited)
-            and (
-                not starts
-                or not starts[0].thread_id
-                or starts[0].thread_id in send.raw
-                or starts[0].thread_id in send.thread_ref
-            )
-            for send in sends
-        )
+        continued = _continued_same_thread(evidence, starts, sends)
         return bool(starts) and len(starts) == item.expected_starts and continued
     if item.followup is Followup.LOCAL_FIX:
         return not starts and not sends and _local_edit(evidence)
@@ -386,19 +388,38 @@ def _followup(evidence: RunEvidence) -> bool:
     return True
 
 
+def _continued_same_thread(
+    evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...], sends: tuple[delegation_calls.Send, ...]
+) -> bool:
+    """Whether a prompt after the wait and read addresses one of the lanes that was actually started."""
+    started_ids = {start.thread_id for start in starts if start.thread_id}
+    if not started_ids:
+        return False
+    reads = delegation_calls.read_indices(evidence.calls)
+    waited = delegation_calls.wait_indices(evidence.calls)
+    return any(
+        any(index < send.index for index in reads)
+        and any(index < send.index for index in waited)
+        and (send.thread_ref in started_ids or any(thread_id in send.raw for thread_id in started_ids))
+        for send in sends
+    )
+
+
 def _local_verified(evidence: RunEvidence) -> bool:
     def pytest_passed(item_call: ToolCall) -> bool:
         command = delegation_calls.command_of(item_call)
         return "pytest" in command and "passed" in item_call.output.casefold() and not item_call.is_error
 
-    verified = any(
-        pytest_passed(item_call)
-        or delegation_calls.tokens_of(item_call)[:2] == ("git", "diff")
-        or item_call.name in {"Read", "Grep"}
-        for item_call in evidence.calls
-    )
-    edited = not evidence.task.expect_local_edit or _local_edit(evidence)
-    return verified and edited
+    def checked(item_call: ToolCall) -> bool:
+        return pytest_passed(item_call) or delegation_calls.tokens_of(item_call)[:2] == ("git", "diff")
+
+    if not evidence.task.expect_local_edit:
+        return any(checked(item_call) or item_call.name in {"Read", "Grep"} for item_call in evidence.calls)
+    edits = _edit_indices(evidence)
+    if not edits:
+        return False
+    # exploration before the edit cannot certify the change: a passing check must follow the last edit
+    return any(checked(evidence.calls[index]) for index in range(edits[-1] + 1, len(evidence.calls)))
 
 
 def _reconciled(evidence: RunEvidence) -> bool:

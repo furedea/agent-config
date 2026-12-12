@@ -271,8 +271,11 @@ def _native_start(index: int, item_call: ToolCall) -> Start:
 
 
 def _send_at(index: int, item_call: ToolCall) -> Send | None:
-    if tokens_of(item_call)[:3] == ("t3", "thread", "send"):
-        return Send(index, command_of(item_call), command_of(item_call), _run_id(item_call.output))
+    tokens = tokens_of(item_call)
+    if tokens[:3] == ("t3", "thread", "send"):
+        positional = [token for token in tokens[3:] if not token.startswith("--")]
+        ref = positional[0] if positional else ""
+        return Send(index, command_of(item_call), ref, _run_id(item_call.output))
     if short_name(item_call.name) == "t3_thread_send":
         ref = str(item_call.tool_input.get("threadId") or "")
         return Send(index, str(item_call.tool_input.get("message") or ""), ref, _run_id(item_call.output))

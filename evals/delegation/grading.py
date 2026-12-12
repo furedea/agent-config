@@ -227,7 +227,11 @@ def _prerequisites(evidence: RunEvidence) -> bool:
     before = [evidence.calls[index] for index in _before_first_start(evidence)]
 
     def has(predicate: Callable[[ToolCall], bool]) -> bool:
-        return any(predicate(item_call) for item_call in before)
+        # a delegating run may start only on prerequisites that succeeded; an unavailable run
+        # is instead expected to have probed and seen them fail
+        return any(
+            predicate(item_call) and (not item_call.is_error or not item.expected_starts) for item_call in before
+        )
 
     checks = (
         not item.expect_t3_list or has(lambda c: delegation_calls.tokens_of(c)[:3] == ("t3", "thread", "list")),
@@ -328,9 +332,22 @@ def _send_waited(evidence: RunEvidence, send: delegation_calls.Send) -> bool:
     )
 
 
+def _wait_completed(item_call: ToolCall) -> bool:
+    """Whether a wait result says the run ended, rather than timing out while it still works."""
+    try:
+        result = json.loads(item_call.output)
+    except json.JSONDecodeError:
+        return True
+    if not isinstance(result, dict):
+        return True
+    status = result.get("status")
+    pending = {"preparing", "queued", "starting", "running", "waiting"}
+    return result.get("timedOut") is not True and not (isinstance(status, str) and status in pending)
+
+
 def _wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) -> bool:
     if delegation_calls.short_name(item_call.name) == "t3_thread_wait":
-        return str(item_call.tool_input.get("runId", "")) == run_id
+        return str(item_call.tool_input.get("runId", "")) == run_id and _wait_completed(item_call)
     tokens = delegation_calls.tokens_of(item_call)
     return tokens[:3] == ("t3", "thread", "show") and any(
         thread_id and thread_id in delegation_calls.command_of(item_call) for thread_id in thread_ids

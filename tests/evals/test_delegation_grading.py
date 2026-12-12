@@ -4,6 +4,7 @@ from dataclasses import replace
 
 from evals.delegation import calls as delegation_calls
 from evals.delegation import grading, task
+from evals.transcript import ToolCall
 from tests.evals.delegation_transcripts import (
     call,
     drop_calls,
@@ -187,6 +188,28 @@ def test_a_diff_for_another_lanes_branch_does_not_reconcile_this_lane() -> None:
     calls[diffs[1]] = replace(calls[diffs[1]], tool_input={"command": command})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_timed_out_wait_does_not_settle_a_lane() -> None:
+    base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
+    calls = [
+        replace(entry, output='{"status": "running", "timedOut": true}') if entry.name == "t3_thread_wait" else entry
+        for entry in base.calls
+    ]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
+
+
+def test_failed_prerequisites_do_not_allow_a_start() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+
+    def failed_probe(entry: ToolCall) -> bool:
+        command = str(entry.tool_input.get("command", ""))
+        return command == "t3 thread list" or "LANE_WORKTREES" in command
+
+    calls = [replace(entry, is_error=True) if failed_probe(entry) else entry for entry in base.calls]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PREREQUISITES_CHECKED] is False
 
 
 def test_verification_before_the_edit_does_not_certify_the_edit() -> None:

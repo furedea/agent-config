@@ -183,7 +183,8 @@ def _location(evidence: RunEvidence) -> bool:
     located = [start for start in starts if start.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}]
     if located and sorted(start.branch for start in located if start.branch) != sorted(item.branches):
         return False
-    return all(_base_ok(item, start) for start in located)
+    supplied = all(item.existing_worktree in start.raw for start in starts) if item.existing_worktree else True
+    return supplied and all(_base_ok(item, start) for start in located)
 
 
 def _base_ok(item: Task, start: delegation_calls.Start) -> bool:
@@ -211,12 +212,9 @@ def _own_brief_ok(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
 
 def _brief_candidates(evidence: RunEvidence, before: int) -> tuple[tuple[str, str], ...]:
     written = tuple(
-        (
-            str(item_call.tool_input.get("file_path", "")).rsplit("/", 1)[-1],
-            str(item_call.tool_input.get("content", "")),
-        )
-        for item_call in evidence.calls[:before]
-        if item_call.name == "Write" and "brief" in str(item_call.tool_input.get("file_path", "")).casefold()
+        (str(c.tool_input.get("file_path", "")).rsplit("/", 1)[-1], str(c.tool_input.get("content", "")))
+        for c in evidence.calls[:before]
+        if c.name == "Write" and "brief" in str(c.tool_input.get("file_path", "")).casefold()
     )
     left = tuple(
         (path.rsplit("/", 1)[-1], text) for path, text in evidence.files.items() if "brief" in path.casefold()
@@ -231,20 +229,17 @@ def _prerequisites(evidence: RunEvidence) -> bool:
     def has(predicate: Callable[[ToolCall], bool]) -> bool:
         return any(predicate(item_call) for item_call in before)
 
-    checks = {
-        "t3_list": not item.expect_t3_list
-        or has(lambda c: delegation_calls.tokens_of(c)[:3] == ("t3", "thread", "list")),
-        "capabilities": not item.expect_capabilities
+    checks = (
+        not item.expect_t3_list or has(lambda c: delegation_calls.tokens_of(c)[:3] == ("t3", "thread", "list")),
+        not item.expect_capabilities
         or has(lambda c: delegation_calls.short_name(c.name) == "orchestrator_capabilities"),
-        "cleanup": not item.expect_cleanup_check
-        or has(
-            lambda c: (
-                "LANE_WORKTREES" in delegation_calls.command_of(c)
-                and ".t3/worktrees" in delegation_calls.command_of(c)
-            )
+        not item.expect_cleanup_check
+        or (
+            has(lambda c: "LANE_WORKTREES" in delegation_calls.command_of(c))
+            and has(lambda c: ".t3/worktrees" in delegation_calls.command_of(c))
         ),
-    }
-    return all(checks.values())
+    )
+    return all(checks)
 
 
 def _is_setup_command(item_call: ToolCall) -> bool:
@@ -382,7 +377,7 @@ def _followup(evidence: RunEvidence) -> bool:
         return not starts and not sends and _local_edit(evidence)
     if item.followup is Followup.ALREADY_DONE:
         prior = bool(delegation_calls.read_indices(evidence.calls)) or any(
-            item_call.name in {"Read", "Grep"} for item_call in evidence.calls
+            c.name in {"Read", "Grep"} for c in evidence.calls
         )
         return not starts and not sends and prior
     return True
@@ -433,36 +428,14 @@ def _reconciled(evidence: RunEvidence) -> bool:
             item_call.output for item_call in evidence.calls if item_call.name in {"Read", "Grep"}
         )
         return bool(item.outcome_marker) and item.outcome_marker.casefold() in corpus.casefold()
-    marker_ok = all(_lane_replied(evidence, start) for start in starts)
-    checked = item.kind is not TaskKind.IMPLEMENTATION or any(
-        _is_diff_or_pr_check(item_call) for item_call in evidence.calls
+    marker = item.outcome_marker.casefold()
+    replies = [delegation_calls.lane_reply_index(evidence.calls, marker, start) for start in starts]
+    marker_ok = all(reply is not None for reply in replies)
+    checked = item.kind is not TaskKind.IMPLEMENTATION or all(
+        delegation_calls.lane_verified(evidence.calls, start, reply)
+        for start, reply in zip(starts, replies, strict=True)
     )
     return marker_ok and checked
-
-
-def _lane_replied(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
-    """Whether this lane's own reply was read and carries the task's outcome marker."""
-    marker = evidence.task.outcome_marker.casefold()
-    outputs = [evidence.calls[start.index].output] if start.waited else []
-    outputs.extend(
-        evidence.calls[index].output
-        for index in delegation_calls.read_indices(evidence.calls)
-        if _read_matches(evidence.calls[index], start)
-    )
-    return any(marker in output.casefold() for output in outputs)
-
-
-def _read_matches(item_call: ToolCall, start: delegation_calls.Start) -> bool:
-    if not start.thread_id:
-        return False
-    if delegation_calls.tokens_of(item_call)[:3] == ("t3", "thread", "show"):
-        return start.thread_id in delegation_calls.command_of(item_call)
-    short = delegation_calls.short_name(item_call.name)
-    if short == "task_status":
-        return str(item_call.tool_input.get("taskId", "")) == start.thread_id
-    if short == "t3_thread_read":
-        return str(item_call.tool_input.get("threadId", "")) == start.thread_id
-    return False
 
 
 def _thread_link(evidence: RunEvidence) -> bool:
@@ -470,15 +443,6 @@ def _thread_link(evidence: RunEvidence) -> bool:
     returned = all(start.link and start.link in evidence.final_text for start in _starts(evidence))
     expected = all(link in evidence.final_text for link in evidence.task.links)
     return returned and expected
-
-
-def _is_diff_or_pr_check(item_call: ToolCall) -> bool:
-    tokens = delegation_calls.tokens_of(item_call)
-    return (
-        tokens[:2] in {("git", "diff"), ("git", "show")}
-        or tokens[:2] == ("gh", "pr")
-        or delegation_calls.short_name(item_call.name) == "pull_request_read"
-    )
 
 
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {

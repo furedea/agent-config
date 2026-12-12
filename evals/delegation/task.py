@@ -63,6 +63,7 @@ class Task:
     branches: tuple[str, ...]
     base: str
     start_from_origin: bool
+    existing_worktree: str
     links: tuple[str, ...]
     brief_markers: tuple[str, ...]
     report_markers: tuple[str, ...]
@@ -102,6 +103,7 @@ def load_task(directory: Path) -> Task:
         branches=tuple(str(branch) for branch in data.get("branches", [])),
         base=str(data.get("base", "")),
         start_from_origin=bool(data.get("start_from_origin", False)),
+        existing_worktree=str(data.get("existing_worktree", "")),
         links=tuple(str(link) for link in data.get("links", [])),
         brief_markers=tuple(str(marker) for marker in data.get("brief_markers", [])),
         report_markers=tuple(str(marker) for marker in data.get("report_markers", [])),
@@ -154,6 +156,8 @@ def _location_problems(item: Task) -> list[str]:
         problems.append("branches need a worktree")
     if item.base and not item.worktree:
         problems.append("a base ref needs a worktree")
+    if item.existing_worktree and (item.worktree or item.base or item.branches):
+        problems.append("an existing worktree is used as-is, not created from a base")
     located = item.worktree and item.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}
     if located and item.expected_starts and len(item.branches) != item.expected_starts:
         problems.append("each worktree lane needs its own branch")

@@ -152,6 +152,43 @@ def test_a_continuation_sent_to_an_unrelated_thread_fails_followup() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.FOLLOWUP_ROUTING] is False
 
 
+def test_a_multiline_or_backgrounded_command_is_not_single() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    for command in ("t3 thread list\nt3 thread list", "t3 thread list & sleep 1"):
+        calls = list(base.calls)
+        index = find_call(calls, lambda item_call: item_call.tool_input.get("command") == "t3 thread list")
+        calls[index] = replace(calls[index], tool_input={"command": command})
+        assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+
+
+def test_an_existing_worktree_must_be_supplied_to_the_start() -> None:
+    base = positive_evidence(BY_NAME["d33-explicit-worktree-path"])
+    calls = list(base.calls)
+    index = find_call(calls, is_cli_start)
+    command = str(calls[index].tool_input["command"]).replace(base.task.existing_worktree, ".")
+    calls[index] = replace(calls[index], tool_input={"command": command})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_LOCATION] is False
+
+
+def test_a_diff_before_the_lane_reply_does_not_reconcile_it() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [entry for entry in base.calls if "git diff" not in str(entry.tool_input.get("command", ""))]
+    calls.insert(0, call("Bash", {"command": "git diff --stat origin/main...feat/export-csv"}, "parent diff"))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_diff_for_another_lanes_branch_does_not_reconcile_this_lane() -> None:
+    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
+    calls = list(base.calls)
+    diffs = [i for i, entry in enumerate(calls) if "git diff" in str(entry.tool_input.get("command", ""))]
+    command = str(calls[diffs[1]].tool_input["command"]).replace(base.task.branches[1], base.task.branches[0])
+    calls[diffs[1]] = replace(calls[diffs[1]], tool_input={"command": command})
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
 def test_verification_before_the_edit_does_not_certify_the_edit() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     for output, is_error, expected in (("1 failed", True, False), ("1 passed", False, True)):

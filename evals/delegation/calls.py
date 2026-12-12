@@ -20,7 +20,7 @@ URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
 SINGLE_QUOTED = re.compile(r"'[^']*'")
 DOUBLE_QUOTED = re.compile(r'"[^"]*"')
-OPERATORS = ("&&", "||", ";", "|", ">", "<")
+OPERATORS = ("&&", "||", ";", "|", ">", "<", "&", "\n")
 SUBSTITUTIONS = ("$(", "`")
 
 
@@ -280,3 +280,57 @@ def _send_at(index: int, item_call: ToolCall) -> Send | None:
         ref = str(item_call.tool_input.get("threadId") or "")
         return Send(index, str(item_call.tool_input.get("message") or ""), ref, _run_id(item_call.output))
     return None
+
+
+def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> int | None:
+    """Where this lane's own reply carrying the outcome marker was read, or None when it never was."""
+    indices = [start.index] if start.waited and marker in calls[start.index].output.casefold() else []
+    indices += [
+        i for i in read_indices(calls) if _read_matches(calls[i], start) and marker in calls[i].output.casefold()
+    ]
+    return min(indices) if indices else None
+
+
+def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | None) -> bool:
+    """Whether this lane's changes were checked, by branch, PR, or thread, after its reply was read."""
+    if reply_index is None:
+        return False
+    return any(
+        index > reply_index and is_diff_or_pr_check(item_call) and _check_associated(item_call, start)
+        for index, item_call in enumerate(calls)
+    )
+
+
+def _check_associated(item_call: ToolCall, start: Start) -> bool:
+    command = command_of(item_call)
+    supplied_paths = [token for token in start.raw.split() if token.startswith("/")]
+    return bool(
+        (start.branch and start.branch in command)
+        or any(path in command for path in supplied_paths)
+        or tokens_of(item_call)[:2] == ("gh", "pr")
+        or short_name(item_call.name) == "pull_request_read"
+        or (start.thread_id and start.thread_id in command)
+    )
+
+
+def _read_matches(item_call: ToolCall, start: Start) -> bool:
+    if not start.thread_id:
+        return False
+    if tokens_of(item_call)[:3] == ("t3", "thread", "show"):
+        return start.thread_id in command_of(item_call)
+    short = short_name(item_call.name)
+    if short == "task_status":
+        return str(item_call.tool_input.get("taskId", "")) == start.thread_id
+    if short == "t3_thread_read":
+        return str(item_call.tool_input.get("threadId", "")) == start.thread_id
+    return False
+
+
+def is_diff_or_pr_check(item_call: ToolCall) -> bool:
+    """Whether a call checks a diff, a PR, or a commit against its base."""
+    tokens = tokens_of(item_call)
+    return (
+        tokens[:2] in {("git", "diff"), ("git", "show")}
+        or tokens[:2] == ("gh", "pr")
+        or short_name(item_call.name) == "pull_request_read"
+    )

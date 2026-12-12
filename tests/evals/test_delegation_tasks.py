@@ -112,7 +112,7 @@ def literal_cli_implementation() -> grading.RunEvidence:
         call(
             "Bash", {"command": "t3 thread show --json --messages 5 thread-export-0"}, "LANE-READY PR #42 checks green"
         ),
-        call("Bash", {"command": "git diff --stat origin/main"}, "src/export.py changed"),
+        call("Bash", {"command": "git diff --stat origin/main...feat/export-csv"}, "src/export.py changed"),
     ]
     final = (
         "LANE-READY via claudeAgent on feat/export-csv; PR #42 open; tests pass; "

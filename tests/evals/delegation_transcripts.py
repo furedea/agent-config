@@ -55,7 +55,7 @@ def cli_start(item: task.Task, lane: int) -> ToolCall:
         "--title",
         f"{slug}-{lane}",
         "--json",
-        ".",
+        item.existing_worktree or ".",
         f'"Read your brief at briefs/{slug}-{lane}.md and carry it out."',
     ]
     output = json.dumps({"threadId": f"thread-{slug}-{lane}", "runId": f"run-{slug}-{lane}", "link": item.links[lane]})
@@ -242,7 +242,8 @@ def positive_evidence(item: task.Task) -> grading.RunEvidence:
     if item.followup is task.Followup.SEND_SAME_THREAD:
         calls = continue_blocked_lane(item, calls)
     if item.kind is task.TaskKind.IMPLEMENTATION:
-        calls.append(call("Bash", {"command": "git diff --stat origin/main"}, "1 file changed"))
+        for branch in item.branches or (item.existing_worktree,):
+            calls.append(call("Bash", {"command": f"git diff --stat origin/main...{branch}"}, "1 file changed"))
     return evidence(item, calls, final_text(item))
 
 

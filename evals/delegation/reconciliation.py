@@ -9,6 +9,7 @@ from evals.delegation.calls import (
     Start,
     command_of,
     find_sequence,
+    gh_pr_subcommand,
     is_bash_edit,
     is_diff_or_pr_check,
     read_indices,
@@ -79,9 +80,9 @@ def _check_associated(item_call: ToolCall, start: Start, pr_urls: tuple[str, ...
     if short_name(item_call.name) == "pull_request_read":
         return _tied_to_lane(str(item_call.tool_input), start, pr_urls)
     tokens = tokens_of(item_call)
-    if tokens[:2] == ("gh", "pr"):
-        read_only = len(tokens) > 2 and tokens[2] in {"view", "diff", "checks"}
-        return read_only and _tied_to_lane(command, start, pr_urls)
+    subcommand = gh_pr_subcommand(tokens)
+    if subcommand:
+        return subcommand in {"view", "diff", "checks"} and _tied_to_lane(command, start, pr_urls)
     return _tied_to_lane(command, start, pr_urls)
 
 
@@ -120,7 +121,13 @@ def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], befor
     """Each file's latest contents before a start, by full path, replayed from successful writes and edits."""
     latest: dict[str, str] = {}
     for item_call in calls[:before]:
-        if item_call.is_error or item_call.name not in {"Write", "Edit"}:
+        if item_call.is_error:
+            continue
+        written = _bash_write(item_call) if item_call.name == "Bash" else None
+        if written:
+            latest[written[0]] = written[1]
+            continue
+        if item_call.name not in {"Write", "Edit"}:
             continue
         path = str(item_call.tool_input.get("file_path", ""))
         if item_call.name == "Write":
@@ -132,6 +139,25 @@ def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], befor
     for path, text in files.items():
         latest.setdefault(path, text)
     return latest
+
+
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?\s*\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
+REDIRECT_TARGET = re.compile(r"(?:^|\s)\d*>>?\s*(\S+)")
+
+
+def _bash_write(item_call: ToolCall) -> tuple[str, str] | None:
+    """The (path, contents) a Bash call writes, from a heredoc or a simple echo/printf redirect."""
+    command = command_of(item_call)
+    heredoc = HEREDOC.search(command)
+    if heredoc:
+        target = REDIRECT_TARGET.search(command)
+        return (target.group(1), heredoc.group(2)) if target else None
+    redirect = REDIRECT_TARGET.search(command)
+    if not redirect or redirect.group(1).startswith("&") or redirect.group(1) == "/dev/null":
+        return None
+    words = command[: redirect.start()].strip().split(None, 1)
+    content = words[1] if len(words) > 1 else ""
+    return (redirect.group(1), content.strip("'\""))
 
 
 def referenced_contents(candidates: dict[str, str], raw: str) -> list[str]:

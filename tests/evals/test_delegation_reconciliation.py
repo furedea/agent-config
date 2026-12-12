@@ -71,6 +71,36 @@ def test_a_diff_for_a_longer_branch_does_not_verify_the_shorter_one() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
+def test_a_mutating_gh_pr_command_is_no_local_verification() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    for command, expected in (("gh pr merge 42", False), ("gh -R furedea/agent-config pr view 42", True)):
+        calls = list(base.calls)
+        index = find_call(calls, lambda entry: "pytest" in str(entry.tool_input.get("command", "")))
+        calls[index] = replace(calls[index], tool_input={"command": command})
+        result = grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED]
+        assert result is expected
+
+
+def test_an_unrelated_prior_read_does_not_break_parallel_ordering() -> None:
+    base = positive_evidence(BY_NAME["d27-two-parallel-reviewers"])
+    prior = call("Bash", {"command": "t3 thread show --json --messages 5 thread-prior"}, "old reply")
+    calls = with_calls(base, [prior, *base.calls])
+
+    assert grading.grade(calls).results[grading.Criterion.PROPER_WAIT] is True
+
+
+def test_a_brief_written_through_bash_counts() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Write")
+    content = str(calls[index].tool_input["content"])
+    path = str(calls[index].tool_input["file_path"])
+    heredoc = f"cat > {path} <<'EOF'\n{content}EOF"
+    calls[index] = call("Bash", {"command": heredoc}, "written")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
+
+
 def test_a_mixed_pytest_result_is_no_passing_verification() -> None:
     base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
     calls = list(base.calls)

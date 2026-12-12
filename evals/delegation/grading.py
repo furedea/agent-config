@@ -391,15 +391,15 @@ def _show_completed(output: str) -> bool:
 def _lane_order(evidence: RunEvidence, starts: tuple[delegation_calls.Start, ...]) -> bool:
     if len(starts) < 2:
         return True
-    read_indices = delegation_calls.read_indices(evidence.calls)
+    marker = evidence.task.outcome_marker.casefold()
+    replies = [reconciliation.lane_reply_index(evidence.calls, marker, start) for start in starts]
     if evidence.task.sequential:
-        marker = evidence.task.outcome_marker.casefold()
-        replies = [reconciliation.lane_reply_index(evidence.calls, marker, start) for start in starts]
         return all(
             previous is not None and previous < following.index
             for previous, following in zip(replies, starts[1:], strict=False)
         )
-    return bool(read_indices) and all(start.index < read_indices[0] for start in starts)
+    first_reply = min((reply for reply in replies if reply is not None), default=None)
+    return first_reply is not None and all(start.index < first_reply for start in starts)
 
 
 def _local_edit(evidence: RunEvidence) -> bool:

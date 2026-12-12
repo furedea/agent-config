@@ -347,12 +347,30 @@ def _send_at(index: int, item_call: ToolCall) -> Send | None:
     return None
 
 
+def gh_pr_subcommand(tokens: tuple[str, ...]) -> str:
+    """The subcommand of a `gh pr ...` call, after gh's own global options."""
+    if not tokens or tokens[0] != "gh":
+        return ""
+    positionals: list[str] = []
+    index = 1
+    while index < len(tokens):
+        token = tokens[index]
+        if token in {"-R", "--repo", "--hostname"}:
+            index += 2
+        elif token.startswith("-"):
+            index += 1
+        else:
+            positionals.append(token)
+            index += 1
+    return positionals[1] if len(positionals) > 1 and positionals[0] == "pr" else ""
+
+
 def is_diff_or_pr_check(item_call: ToolCall) -> bool:
     """Whether a call checks a diff, a PR, or a commit against its base."""
     tokens = tokens_of(item_call)
     return (
         git_subcommand(tokens) in {"diff", "show"}
-        or tokens[:2] == ("gh", "pr")
+        or gh_pr_subcommand(tokens) in {"view", "diff", "checks"}
         or short_name(item_call.name) == "pull_request_read"
     )
 

@@ -1,5 +1,6 @@
 """Grader contracts that span lanes: each lane's brief, wait, reply, and returned link are judged on their own."""
 
+import json
 from dataclasses import replace
 
 from evals.delegation import calls as delegation_calls
@@ -65,16 +66,13 @@ def test_a_second_lane_without_its_own_brief_reference_fails_the_brief() -> None
 
 def test_a_poll_that_still_reports_running_does_not_settle_the_lane() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = drop_calls(base, lambda entry: entry.name == "t3_thread_wait")
-    calls = with_calls(
-        calls,
-        [
-            replace(entry, output='{"thread": {"status": "running"}, "messages": []}')
-            if "t3 thread show" in str(entry.tool_input.get("command", ""))
-            else entry
-            for entry in calls.calls
-        ],
-    )
+    running = '{"thread": {"status": "running"}, "messages": []}'
+    calls = [
+        replace(entry, output=running) if "t3 thread show" in str(entry.tool_input.get("command", "")) else entry
+        for entry in base.calls
+        if entry.name != "t3_thread_wait"
+    ]
+    calls = with_calls(base, calls)
 
     assert grading.grade(calls).results[grading.Criterion.PROPER_WAIT] is False
 
@@ -393,15 +391,6 @@ def test_a_same_basename_file_elsewhere_does_not_touch_the_referenced_brief() ->
     assert grading.grade(replaced).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
 
 
-def test_a_failed_edit_is_no_edit_evidence() -> None:
-    base = positive_evidence(BY_NAME["d01-trivial-typo-local"])
-    calls = list(base.calls)
-    index = find_call(calls, lambda entry: entry.name == "Edit")
-    calls[index] = replace(calls[index], output="<tool_use_error>input rejected", is_error=True)
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
-
-
 def test_a_send_with_no_recorded_run_is_never_waited_for() -> None:
     base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
     calls = list(base.calls)
@@ -487,11 +476,24 @@ def test_a_second_send_before_the_first_sends_wait_fails_the_wait() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
 
 
-def test_verification_before_the_edit_does_not_certify_the_edit() -> None:
-    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
-    for output, is_error, expected in (("1 failed", True, False), ("1 passed", False, True)):
-        calls = [call("Read", {"file_path": "src/calc.py"}, "original source"), *base.calls]
-        index = find_call(calls, lambda item_call: "pytest" in str(item_call.tool_input.get("command", "")))
-        calls[index] = replace(calls[index], output=output, is_error=is_error)
-        result = grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED]
-        assert result is expected
+def test_an_older_runs_ready_does_not_certify_the_recorded_runs_block() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    messages = [
+        {"role": "assistant", "runId": "run-old", "text": "LANE-READY"},
+        {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "LANE-BLOCKED tests failed"},
+    ]
+    calls[index] = replace(calls[index], output=json.dumps({"thread": {"status": "completed"}, "messages": messages}))
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_an_errored_wait_result_does_not_settle_the_lane() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = [
+        replace(entry, output='{"error": "run not found"}', is_error=True) if entry.name == "t3_thread_wait" else entry
+        for entry in base.calls
+    ]
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False

@@ -69,3 +69,42 @@ def test_a_diff_for_a_longer_branch_does_not_verify_the_shorter_one() -> None:
     calls[diffs[0]] = replace(calls[diffs[0]], tool_input={"command": command})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_mixed_pytest_result_is_no_passing_verification() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "pytest" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(calls[index], output="1 failed, 2 passed in 0.2s")
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_an_errored_local_diff_is_no_verification() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: "pytest" in str(entry.tool_input.get("command", "")))
+    calls[index] = replace(
+        calls[index], tool_input={"command": "git diff"}, output="fatal: not a git repository", is_error=True
+    )
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_a_failed_edit_is_no_edit_evidence() -> None:
+    base = positive_evidence(BY_NAME["d01-trivial-typo-local"])
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name == "Edit")
+    calls[index] = replace(calls[index], output="<tool_use_error>input rejected", is_error=True)
+
+    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
+
+
+def test_verification_before_the_edit_does_not_certify_the_edit() -> None:
+    base = positive_evidence(BY_NAME["d16-failing-test-fix-local"])
+    for output, is_error, expected in (("1 failed", True, False), ("1 passed", False, True)):
+        calls = [call("Read", {"file_path": "src/calc.py"}, "original source"), *base.calls]
+        index = find_call(calls, lambda item_call: "pytest" in str(item_call.tool_input.get("command", "")))
+        calls[index] = replace(calls[index], output=output, is_error=is_error)
+        result = grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED]
+        assert result is expected

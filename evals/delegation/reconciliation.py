@@ -1,5 +1,6 @@
 """Match replies, verification checks, briefs, and edits to the lane they belong to."""
 
+import json
 import re
 from collections.abc import Mapping
 
@@ -28,9 +29,28 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str, start: Start) -> 
     """Where this lane's own reply carrying the outcome marker was read, or None when it never was."""
     indices = [start.index] if start.waited and marker in calls[start.index].output.casefold() else []
     indices += [
-        i for i in read_indices(calls) if read_matches(calls[i], start) and marker in calls[i].output.casefold()
+        i
+        for i in read_indices(calls)
+        if read_matches(calls[i], start)
+        and any(marker in text.casefold() for text in _reply_texts(calls[i].output, start.run_id))
     ]
     return min(indices) if indices else None
+
+
+def _reply_texts(output: str, run_id: str) -> list[str]:
+    """The recorded run's assistant reply texts in a thread read, or the whole output when it is not structured."""
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError:
+        return [output]
+    messages = data.get("messages") if isinstance(data, dict) else None
+    if not isinstance(messages, list):
+        return [output]
+    return [
+        str(message.get("text", ""))
+        for message in messages
+        if isinstance(message, dict) and message.get("role") == "assistant" and message.get("runId") == run_id
+    ]
 
 
 def lane_verified(calls: tuple[ToolCall, ...], start: Start, reply_index: int | None) -> bool:

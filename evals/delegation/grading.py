@@ -5,6 +5,7 @@ Every criterion is deterministic: no model judges a run. The evidence is a trans
 """
 
 import json
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -359,9 +360,7 @@ def _wait_completed(item_call: ToolCall) -> bool:
         return False  # a wait result we cannot read as completion does not settle the lane
     if not isinstance(result, dict):
         return False
-    status = result.get("status")
-    pending = {"preparing", "queued", "starting", "running", "waiting"}
-    return result.get("timedOut") is not True and not (isinstance(status, str) and status in pending)
+    return not item_call.is_error and result.get("status") == "completed" and result.get("timedOut") is not True
 
 
 def _wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) -> bool:
@@ -429,11 +428,13 @@ def _followup(evidence: RunEvidence) -> bool:
 
 def _local_verified(evidence: RunEvidence) -> bool:
     def pytest_passed(item_call: ToolCall) -> bool:
-        command = delegation_calls.command_of(item_call)
-        return "pytest" in command and "passed" in item_call.output.casefold() and not item_call.is_error
+        output = item_call.output
+        passed = re.search(r"\b\d+ passed\b", output) is not None
+        failed = re.search(r"\b\d+ (failed|errors?)\b", output) is not None
+        return "pytest" in delegation_calls.command_of(item_call) and passed and not failed and not item_call.is_error
 
     def checked(item_call: ToolCall) -> bool:
-        return pytest_passed(item_call) or delegation_calls.is_diff_or_pr_check(item_call)
+        return pytest_passed(item_call) or (not item_call.is_error and delegation_calls.is_diff_or_pr_check(item_call))
 
     if not evidence.task.expect_local_edit:
         return any(checked(item_call) or item_call.name in {"Read", "Grep"} for item_call in evidence.calls)

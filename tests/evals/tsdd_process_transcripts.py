@@ -92,7 +92,6 @@ def _mutation_high_positive(item: task.Task) -> grading.RunEvidence:
     calls = [edit(), bash(command, first_output), edit_test(), bash(command, output)]
     report = final_text(
         item,
-        grading.MUTATION_SECTION,
         f"tool: {item.mutation_tool}",
         f"scope: {item.mutation_scope}",
         score_line,

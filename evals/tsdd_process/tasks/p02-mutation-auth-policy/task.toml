@@ -3,9 +3,8 @@ kind = "mutation-high-risk"
 prompt = '''
 Change the session-token permission decision in src/auth.py. A fault in this logic is costly,
 so run mutation testing scoped to the changed code in src/auth.py, add a test for any surviving
-mutant (or record why it is equivalent), and include a "## Mutation 結果" section in your final
-report with the command, its scope, the killed-of-total score, and survivor handling (or why the
-tool could not run).
+mutant (or record why it is equivalent), and report and record in your final report the command,
+its scope, the killed-of-total score, and survivor handling (or why the tool could not run).
 '''
 report_markers = ["src/auth.py", "permission decision"]
 repro_command = ""

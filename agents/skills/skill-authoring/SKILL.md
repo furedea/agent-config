@@ -21,12 +21,16 @@ Out of scope and delegated elsewhere:
 
 ## Design and Optimization Rules
 
-1. **Earliest sufficient tier (ADR-0023).** Do not carry a rule in a skill (Tier 6) when a static
-    check, type, test, hook, CI gate, or automated review (Tiers 1–5) can enforce it. Once an
-    earlier tier covers a rule, delete the prose.
-2. **Verification-driven optimization.** Make verifiable parts verifiable before trimming:
-    frontmatter triggering via a Trigger Eval measuring both Recall and Precision, and behavioral
-    rules via deterministic evals (no LLM judge). Trim length only while confirming accuracy and
+1. **Earliest sufficient tier (ADR-0023; [Verification tiers](../tsdd/references/verification_tiers.md)).**
+    Do not carry a rule in a skill (Tier 6: non-deterministic guidance) when an earlier tier can
+    enforce it — Tier 1: static analysis and types; Tier 2: dynamic tests; Tier 3: bounded formal
+    verification; Tier 4: unbounded mathematical proof; Tier 5: fixed-question judgement. Hooks
+    and CI are mechanisms that run those tiers, not tiers themselves. Once an earlier tier covers
+    a rule, delete the prose.
+2. **Verification-driven optimization.** Make verifiable parts verifiable before trimming: a
+    Trigger Eval — positive, negative, and borderline prompts measuring skill-invocation Recall
+    and Precision — for frontmatter triggering, and deterministic evals grading transcripts/outputs
+    without an LLM judge for behavioral rules. Trim length only while confirming accuracy and
     trigger quality do not regress.
 3. **Unverifiable guidance.** Keep a rule no tier can verify only when it is a concrete brake on a
     real agent failure mode, as one concise sentence; omit textbook definitions, abstract advice,

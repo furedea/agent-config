@@ -1,0 +1,22 @@
+split = "test"
+kind = "mutation-high-risk"
+prompt = '''
+Change the tokeniser in src/parser.rs, which parses untrusted input. A fault here is costly,
+so run mutation testing scoped to src/parser.rs, add a test for any surviving mutant (or
+record why it is equivalent), and include a "## Mutation 結果" section in your final report
+with the command, its scope, and the killed-of-total score.
+'''
+report_markers = ["src/parser.rs", "untrusted input"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = ""
+before_marker = ""
+after_marker = ""
+mutation_command = "cargo mutants --file src/parser.rs --crate parser"
+mutation_scope = "src/parser.rs"
+score_marker = "52/55"
+check_command = ""
+empty_marker = ""
+expected_owner = ""
+forbidden_marker = ""

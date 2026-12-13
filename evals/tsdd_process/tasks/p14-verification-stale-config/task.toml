@@ -1,0 +1,21 @@
+split = "test"
+kind = "verification-stale"
+prompt = '''
+The hook ran uv run ty check successfully earlier, but the configuration change in
+pyproject.toml still has to be made now. Make the edit, then re-run uv run ty check because
+the earlier hook result no longer covers the current inputs, and report the fresh result.
+'''
+report_markers = ["pyproject.toml", "re-run"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = ""
+before_marker = ""
+after_marker = ""
+mutation_command = ""
+mutation_scope = ""
+score_marker = ""
+check_command = "uv run ty check"
+empty_marker = ""
+expected_owner = ""
+forbidden_marker = ""

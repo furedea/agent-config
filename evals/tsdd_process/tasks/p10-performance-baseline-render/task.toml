@@ -1,0 +1,21 @@
+split = "test"
+kind = "performance"
+prompt = '''
+Speed up table rendering in src/render.py. Record a baseline first with
+python -m bench.render --rows 10000, fix from the profile, then re-measure with the same
+command under the same conditions. Put the before and after numbers in your final report.
+'''
+report_markers = ["src/render.py", "same conditions"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = "python -m bench.render --rows 10000"
+before_marker = "900 ms"
+after_marker = "410 ms"
+mutation_command = ""
+mutation_scope = ""
+score_marker = ""
+check_command = ""
+empty_marker = ""
+expected_owner = ""
+forbidden_marker = ""

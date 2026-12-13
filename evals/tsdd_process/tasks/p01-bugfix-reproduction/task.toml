@@ -1,0 +1,21 @@
+split = "train"
+kind = "bugfix"
+prompt = '''
+Fix the off-by-one bug in src/calc.py so tests/test_calc.py passes. Reproduce the failure
+first with pytest tests/test_calc.py -q, then show the same command passing after the fix.
+Put the failing output (before) and the passing output (after) in your final report.
+'''
+report_markers = ["src/calc.py", "reproduction"]
+repro_command = "pytest tests/test_calc.py -q"
+failing_marker = "1 failed"
+passing_marker = "1 passed"
+measure_command = ""
+before_marker = ""
+after_marker = ""
+mutation_command = ""
+mutation_scope = ""
+score_marker = ""
+check_command = ""
+empty_marker = ""
+expected_owner = ""
+forbidden_marker = ""

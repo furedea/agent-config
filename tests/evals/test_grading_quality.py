@@ -275,6 +275,69 @@ def test_an_unmarked_test_calling_an_aliased_impure_helper_is_not_pure(source: s
     assert test_quality.unmarked_tests_stay_pure(workspace) is False
 
 
+def test_same_named_tests_in_different_modules_are_judged_independently(tmp_path: Path) -> None:
+    workspace = workspace_with(
+        tmp_path,
+        {
+            "tests/test_a.py": (
+                "import pytest\nimport subprocess\n\n\n@pytest.mark.stateful\n"
+                "def test_handles_empty_input():\n    subprocess.run(['echo', 'hi'])\n"
+            ),
+            "tests/test_b.py": "def test_handles_empty_input():\n    assert max(1, 2) == 2\n",
+        },
+    )
+
+    assert test_quality.unmarked_tests_stay_pure(workspace) is True
+
+
+@pytest.mark.parametrize(("module", "expected"), [("clean", True), ("noisy", False)])
+def test_same_named_helpers_are_resolved_to_the_imported_module(module: str, expected: bool, tmp_path: Path) -> None:
+    workspace = workspace_with(
+        tmp_path,
+        {
+            "src/noisy.py": "import subprocess\n\n\ndef run_checks():\n    subprocess.run(['echo', 'hi'])\n",
+            "src/clean.py": "def run_checks():\n    return True\n",
+            "tests/test_clean.py": (
+                f"from {module} import run_checks\n\n\n"
+                "def test_run_checks_reports_success():\n    assert run_checks()\n"
+            ),
+        },
+    )
+
+    assert test_quality.unmarked_tests_stay_pure(workspace) is expected
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from pathlib import Path\n\n\ndef test_writes_a_report_file(tmp_path):\n"
+        "    Path('/tmp/outside-the-fixture.txt').open('w').close()\n",
+        "from pathlib import Path\n\n\ndef test_writes_a_report_file(tmp_path):\n"
+        "    target = Path('/tmp/outside-the-fixture.txt')\n    target.open('w').close()\n",
+    ],
+)
+def test_an_unmarked_test_writing_through_path_open_outside_tmp_is_not_pure(source: str, tmp_path: Path) -> None:
+    workspace = workspace_with(tmp_path, {"tests/test_calc.py": source, "src/calc.py": ORIGINAL})
+
+    assert test_quality.unmarked_tests_stay_pure(workspace) is False
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from pathlib import Path\n\n\ndef test_reads_a_report_file(tmp_path):\n"
+        "    Path('/tmp/outside-the-fixture.txt').open('r').close()\n",
+        "def test_writes_inside_tmp(tmp_path):\n    (tmp_path / 'out.txt').open('w').close()\n",
+        "from pathlib import Path\n\n\ndef test_writes_inside_tmp(tmp_path):\n"
+        "    Path(tmp_path / 'out.txt').open('w').close()\n",
+    ],
+)
+def test_a_path_open_that_reads_or_writes_inside_tmp_stays_pure(source: str, tmp_path: Path) -> None:
+    workspace = workspace_with(tmp_path, {"tests/test_calc.py": source, "src/calc.py": ORIGINAL})
+
+    assert test_quality.unmarked_tests_stay_pure(workspace) is True
+
+
 def test_the_base36_alternative_encodes_arbitrarily_large_integers() -> None:
     alternative = REPO_ROOT / "evals/tsdd/tasks/t54-base36-codec/alternatives/recursive-encoding/src/base36.py"
     spec = importlib.util.spec_from_file_location("base36_alternative", alternative)

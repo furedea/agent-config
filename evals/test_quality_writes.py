@@ -44,7 +44,10 @@ def write_destination(call: ast.Call, last: str, resolve: Callable[[ast.expr], s
     dotted = resolve(call.func)
     if last == "open" and isinstance(call.func, ast.Attribute):
         receiver = call.func.value
-        if not (isinstance(receiver, ast.Name) and resolve(receiver) in {"io", "os"}):
+        resolved_receiver = resolve(receiver) if isinstance(receiver, ast.Name) else ""
+        if resolved_receiver not in {"io", "os", "builtins"} and (
+            resolved_receiver.rsplit(".", 1)[-1] not in PATH_CONSTRUCTORS
+        ):
             return receiver
     if last == "open":
         return call.args[0] if call.args else next((k.value for k in call.keywords if k.arg == "file"), None)

@@ -5,15 +5,18 @@ no test runs twice for these criteria. A test is impure when its body, a helper 
 requests starts a process, uses the network, or writes files. A write is allowed only inside a temporary
 directory fixture (`tmp_path`/`tmpdir`): its destination must derive from such a fixture, reached directly,
 through other fixtures (including `autouse`), or through a helper whose destination is its argument, while
-a literal destination always fails. Calls resolve through import aliases (`run_command as invoke` still
-reaches `run_command`). A test carrying the `stateful` marker — on the function, class, or module — is exempt.
+a literal destination always fails. Calls resolve through import aliases to the function in its defining
+module (`run_command as invoke` still reaches `run_command`), so same-named functions in other modules stay
+separate. A test carrying the `stateful` marker — on the function, class, or module — is exempt.
 """
 
 import ast
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
+from evals.test_quality_calls import FunctionId, _CallGraph, _function_nodes, _Module
 from evals.test_quality_writes import (
+    PATH_CONSTRUCTORS,
     WRITE_CALLS,
     WRITE_METHODS,
     is_outside_literal,
@@ -73,37 +76,14 @@ NETWORK_ROOTS = ("socket", "urllib.request", "requests", "httpx", "http.client")
 FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 
 
-@dataclass(slots=True)
-class _Module:
-    """One parsed source file with the import aliases its calls resolve through."""
-
-    tree: ast.Module
-    module_aliases: dict[str, str] = field(default_factory=dict)
-    name_aliases: dict[str, str] = field(default_factory=dict)
-    path: Path | None = None
-
-    def dotted(self, node: ast.expr) -> str:
-        """The dotted name a name or attribute chain resolves to, or "" for any other expression."""
-        parts: list[str] = []
-        current = node
-        while isinstance(current, ast.Attribute):
-            parts.append(current.attr)
-            current = current.value
-        if not isinstance(current, ast.Name):
-            return ""
-        if not parts:
-            return self.name_aliases.get(current.id, self.module_aliases.get(current.id, current.id))
-        root = self.name_aliases.get(current.id, self.module_aliases.get(current.id, current.id))
-        return ".".join([root, *reversed(parts)])
-
-
-@dataclass(slots=True)
+@dataclass(slots=True, eq=False)
 class _Fixture:
     """One `pytest.fixture` function and the module that defines it."""
 
     node: FunctionNode
     module: _Module
     autouse: bool
+    identity: FunctionId
 
 
 def has_descriptive_test_names(workspace: Path) -> bool:
@@ -137,13 +117,13 @@ def unmarked_tests_stay_pure(workspace: Path) -> bool:
     """Whether every test without the `stateful` marker stays pure (no process, network, or outside-tmp writes)."""
     test_modules_all = _modules(workspace / TESTS_DIRECTORY)
     modules = _modules(workspace / SRC_DIRECTORY) + test_modules_all
-    impure = _impure_functions(modules)
+    graph = _CallGraph.build(modules, _call_categories_of)
     fixtures = _collect_fixtures(test_modules_all)
     test_modules = _modules(workspace / TESTS_DIRECTORY, test_files_only=True)
-    return all(_module_tests_are_pure(module, impure, fixtures) for module in test_modules)
+    return all(_module_tests_are_pure(module, graph, fixtures) for module in test_modules)
 
 
-def _module_tests_are_pure(module: _Module, impure: dict[str, set[str]], fixtures: dict[str, _Fixture]) -> bool:
+def _module_tests_are_pure(module: _Module, graph: _CallGraph, fixtures: dict[str, list[_Fixture]]) -> bool:
     """Whether every unmarked test of one module stays pure against the workspace's impure functions."""
     module_stateful = _module_is_stateful(module)
 
@@ -151,38 +131,39 @@ def _module_tests_are_pure(module: _Module, impure: dict[str, set[str]], fixture
         """Whether one test is marked `stateful`, or stays pure in the categories it can cause."""
         if module_stateful or class_stateful or _has_stateful_decorator(node, module):
             return True
-        fixture_names = _applicable_fixture_names(node, module, fixtures)
-        categories = set(impure.get(node.name, set()))
-        categories.update(_call_categories_of(node, module))
-        for name in fixture_names:
-            categories.update(impure.get(name, set()))
+        applicable = _applicable_fixtures(node, module, fixtures)
+        categories = _call_categories_of(node, module)
+        categories.update(graph.propagated_categories(node, module))
+        for fixture in applicable:
+            categories.update(graph.impure.get(fixture.identity, set()))
         if categories & {PROCESS, NETWORK, WRITE}:
             return False
         if WRITE_TMP not in categories:
             return True
         has_tmp = bool(_parameter_names(node) & TMP_FIXTURES) or any(
-            _parameter_names(fixtures[name].node) & TMP_FIXTURES for name in fixture_names
+            _parameter_names(fixture.node) & TMP_FIXTURES for fixture in applicable
         )
         return has_tmp
 
     return all(test_is_pure(node, class_stateful) for node, class_stateful in _test_functions(module))
 
 
-def _collect_fixtures(modules: list[_Module]) -> dict[str, _Fixture]:
+def _collect_fixtures(modules: list[_Module]) -> dict[str, list[_Fixture]]:
     """Every `pytest.fixture` function in the modules, keyed by the name a test requests it by."""
-    fixtures: dict[str, _Fixture] = {}
+    fixtures: dict[str, list[_Fixture]] = {}
     for module in modules:
-        fixtures.update(_fixtures_in(module))
+        for fixture in _fixtures_in(module):
+            fixtures.setdefault(fixture.node.name, []).append(fixture)
     return fixtures
 
 
-def _fixtures_in(module: _Module) -> dict[str, _Fixture]:
+def _fixtures_in(module: _Module) -> list[_Fixture]:
     """The `pytest.fixture` functions one module defines."""
-    return {
-        node.name: _Fixture(node, module, _is_autouse_fixture(node, module))
-        for node in ast.walk(module.tree)
-        if isinstance(node, FunctionNode) and _is_fixture(node, module)
-    }
+    return [
+        _Fixture(context.node, module, _is_autouse_fixture(context.node, module), (module.path, context.qualname))
+        for context in _function_nodes(module)
+        if _is_fixture(context.node, module)
+    ]
 
 
 def _is_fixture(node: FunctionNode, module: _Module) -> bool:
@@ -203,19 +184,37 @@ def _is_autouse_fixture(node: FunctionNode, module: _Module) -> bool:
     )
 
 
-def _applicable_fixture_names(node: FunctionNode, module: _Module, fixtures: dict[str, _Fixture]) -> set[str]:
+def _applicable_fixtures(node: FunctionNode, module: _Module, fixtures: dict[str, list[_Fixture]]) -> set[_Fixture]:
     """The fixtures a test runs with: those it requests and applicable autouse ones, resolved transitively."""
     seeds = set(_parameter_names(node))
-    seeds.update(name for name, fixture in fixtures.items() if fixture.autouse and _fixture_applies(fixture, module))
-    resolved: set[str] = set()
-    queue = [name for name in seeds if name in fixtures]
+    seeds.update(
+        name
+        for name, candidates in fixtures.items()
+        if any(fixture.autouse and _fixture_applies(fixture, module) for fixture in candidates)
+    )
+    resolved: set[_Fixture] = set()
+    seen: set[str] = set()
+    queue = list(seeds)
     while queue:
         name = queue.pop()
-        if name in resolved:
+        if name in seen or name not in fixtures:
             continue
-        resolved.add(name)
-        queue.extend(param for param in _parameter_names(fixtures[name].node) if param in fixtures)
+        seen.add(name)
+        fixture = _pick_fixture(fixtures[name], module)
+        resolved.add(fixture)
+        queue.extend(_parameter_names(fixture.node))
     return resolved
+
+
+def _pick_fixture(candidates: list[_Fixture], module: _Module) -> _Fixture:
+    """The fixture a name resolves to for a test module: its own, else the closest applicable conftest."""
+    for candidate in candidates:
+        if candidate.module.path == module.path:
+            return candidate
+    applicable = [candidate for candidate in candidates if _fixture_applies(candidate, module)]
+    if applicable:
+        return max(applicable, key=lambda c: len(c.module.path.parts) if c.module.path is not None else 0)
+    return candidates[0]
 
 
 def _fixture_applies(fixture: _Fixture, module: _Module) -> bool:
@@ -333,53 +332,6 @@ def _test_functions(module: _Module) -> list[tuple[FunctionNode, bool]]:
     return found
 
 
-def _impure_functions(modules: list[_Module]) -> dict[str, set[str]]:
-    """Categories each named function can cause, propagated through calls to functions defined in the workspace."""
-    direct: dict[str, set[str]] = {}
-    callees: dict[str, set[str]] = {}
-    for module in modules:
-        _record_module_functions(module, direct, callees)
-    impure = {name: set(categories) for name, categories in direct.items()}
-    while _propagate_one_round(impure, callees):
-        pass
-    return impure
-
-
-def _record_module_functions(module: _Module, direct: dict[str, set[str]], callees: dict[str, set[str]]) -> None:
-    """Record the direct categories and callees of every function a module defines."""
-    for node in ast.walk(module.tree):
-        if isinstance(node, FunctionNode):
-            direct.setdefault(node.name, set()).update(_call_categories_of(node, module))
-            callees.setdefault(node.name, set()).update(_called_names(node, module))
-
-
-def _propagate_one_round(impure: dict[str, set[str]], callees: dict[str, set[str]]) -> bool:
-    """Add each function's callees' categories to it; whether any function grew."""
-    changed = False
-    for name, called in callees.items():
-        grown = set().union(*(impure.get(callee, set()) for callee in called)) if called else set()
-        if not grown <= impure.setdefault(name, set()):
-            impure[name] |= grown
-            changed = True
-    return changed
-
-
-def _called_names(node: FunctionNode, module: _Module) -> set[str]:
-    """Workspace names a body calls, with import aliases resolved to their definition names."""
-    names = set()
-    for child in ast.walk(node):
-        if not isinstance(child, ast.Call):
-            continue
-        dotted = module.dotted(child.func)
-        if dotted:
-            names.add(dotted.rsplit(".", 1)[-1])
-        elif isinstance(child.func, ast.Attribute):
-            names.add(child.func.attr)
-        elif isinstance(child.func, ast.Name):
-            names.add(child.func.id)
-    return names
-
-
 def _call_categories_of(node: FunctionNode, module: _Module) -> set[str]:
     """The impure categories the calls in a function body make directly, resolving imports first."""
     path_variables = local_path_variables(node, _parameter_names(node) & TMP_FIXTURES)
@@ -394,7 +346,7 @@ def _call_categories(call: ast.Call, module: _Module, path_variables: tuple[set[
     """Categories one call makes; a literal-destination write is never exempt, other writes are `WRITE_TMP`."""
     tmp_variables, literal_variables = path_variables
     dotted = module.dotted(call.func)
-    last = dotted.rsplit(".", 1)[-1] if dotted else ""
+    last = dotted.rsplit(".", 1)[-1] if dotted else (call.func.attr if isinstance(call.func, ast.Attribute) else "")
     categories: set[str] = set()
     if dotted.startswith("subprocess.") or dotted in PROCESS_CALLS:
         categories.add(PROCESS)
@@ -402,16 +354,27 @@ def _call_categories(call: ast.Call, module: _Module, path_variables: tuple[set[
         categories.add(PROCESS)
     if any(dotted == root or dotted.startswith(f"{root}.") for root in NETWORK_ROOTS):
         categories.add(NETWORK)
-    is_write = dotted in WRITE_CALLS or last in WRITE_METHODS or (last == "open" and _opens_for_writing(call))
+    is_write = dotted in WRITE_CALLS or last in WRITE_METHODS or (last == "open" and _opens_for_writing(call, module))
     if is_write:
         destination = write_destination(call, last, module.dotted)
         categories.add(WRITE if is_outside_literal(destination, tmp_variables, literal_variables) else WRITE_TMP)
     return categories
 
 
-def _opens_for_writing(call: ast.Call) -> bool:
-    """Whether an `open` or `Path.open` call writes, by its mode argument; an unknown mode counts as writing."""
-    mode: ast.expr | None = call.args[1] if len(call.args) > 1 else None
+def _opens_for_writing(call: ast.Call, module: _Module) -> bool:
+    """Whether an `open` call writes, by its mode argument; an unknown mode counts as writing.
+
+    A bound `Path.open` takes the mode first, while builtin and module-level `open` take it second.
+    """
+    mode_index = 1
+    if isinstance(call.func, ast.Attribute):
+        receiver = call.func.value
+        receiver_dotted = module.dotted(receiver) if isinstance(receiver, ast.Name) else ""
+        if receiver_dotted not in {"io", "os", "builtins"} and (
+            receiver_dotted.rsplit(".", 1)[-1] not in PATH_CONSTRUCTORS
+        ):
+            mode_index = 0
+    mode: ast.expr | None = call.args[mode_index] if len(call.args) > mode_index else None
     for keyword in call.keywords:
         if keyword.arg == "mode":
             mode = keyword.value

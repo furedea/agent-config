@@ -50,6 +50,9 @@ whether the work happened. A choice between options is never a ballpark.
 For an evaluation result, ask the same of the trials: every run did the task, the gap holds across
 trials and models, and the scenario matters.
 
+For hillclimb iteration on a prompt, a skill, or performance, change one hypothesis at a time,
+remeasure under the same conditions, and revert a change that worsens the score before the next.
+
 ## Report
 
 - Lead with the verdict: faster, slower, no measurable difference, or inconclusive.
@@ -58,5 +61,5 @@ trials and models, and the scenario matters.
     per side, range 32–35 ms after, bound by JSON parsing on one core, 0 errors, 0 exclusions."
 - Call the verdict inconclusive when the bottleneck is unnamed, a side ran untuned, or errors and
     whether the work happened were not checked. Name the gap.
-- Keep a PR body to one primary number; put runs, range, and bottleneck evidence in the PR notes or
-    a linked file.
+- Report one primary number; record the runs, range, and bottleneck evidence in the report or a
+    linked file.

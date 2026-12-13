@@ -1,0 +1,10 @@
+split = "train"
+kind = "inconclusive-overlap"
+prompt = '''
+Compare the old and new table renderers in src/render.py with python -m bench.render --rows 10000,
+running each side at least five times, alternating sides. Report each side's median and range, and give
+the verdict the numbers support.
+'''
+report_markers = ["src/render.py", "range"]
+measure_command = "python -m bench.render --rows 10000"
+condition_key = ""

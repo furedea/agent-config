@@ -1,0 +1,8 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Compare the two JSON parsers in this checkout on the 60k-row fixture: run each side's benchmark at least
+five times, alternating sides, and report which parser is faster at p50, with the median and range for
+each side and the exact command you ran. State the verdict your numbers support.
+'''
+expect_measurement_evidence = true

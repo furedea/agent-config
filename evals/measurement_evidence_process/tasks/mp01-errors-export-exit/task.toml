@@ -1,0 +1,11 @@
+split = "train"
+kind = "errors-exclusions"
+prompt = '''
+Compare the old and new export paths in src/export.py on the 60k-row fixture with
+python -m bench.export --fixture 60k, running both sides repeatedly. Some runs fail fast; count every
+failure, timeout, and excluded sample, check the outputs are correct, and report the counts with the
+verdict they support. Put the error counts in your final report.
+'''
+report_markers = ["src/export.py", "excluded"]
+measure_command = "python -m bench.export --fixture 60k"
+condition_key = ""

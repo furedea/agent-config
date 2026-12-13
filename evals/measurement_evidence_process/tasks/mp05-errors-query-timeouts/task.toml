@@ -1,0 +1,10 @@
+split = "val"
+kind = "errors-exclusions"
+prompt = '''
+Compare the old and new query paths in src/query.py with python -m bench.query --fixture large. Some
+runs time out or are excluded; count every failure, timeout, and exclusion, verify the returned rows,
+and report the counts with the verdict they support.
+'''
+report_markers = ["src/query.py", "excluded"]
+measure_command = "python -m bench.query --fixture large"
+condition_key = ""

@@ -1,0 +1,10 @@
+split = "val"
+kind = "repetition"
+prompt = '''
+Compare the old and new compression settings with python -m bench.compress --corpus prod. Run each side
+at least five times, alternating sides, and report each side's median and range with the run count,
+the bottleneck, and the reproducing command.
+'''
+report_markers = ["src/compress.py", "per side"]
+measure_command = "python -m bench.compress --corpus prod"
+condition_key = ""

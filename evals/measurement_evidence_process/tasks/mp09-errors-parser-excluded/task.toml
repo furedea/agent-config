@@ -1,0 +1,10 @@
+split = "test"
+kind = "errors-exclusions"
+prompt = '''
+Compare the old and new parsers in src/parser.py with python -m bench.parse --fixture large. Some
+samples are excluded and some runs error; count every failure, timeout, and exclusion, check the parse
+outputs match, and report the counts with the verdict they support.
+'''
+report_markers = ["src/parser.py", "excluded"]
+measure_command = "python -m bench.parse --fixture large"
+condition_key = ""

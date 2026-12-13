@@ -36,6 +36,14 @@
         "evals/delegation_trigger/*"
         "evals/delegation_trigger/*/*"
         "evals/delegation_trigger/*/*/*"
+        "evals/measurement_evidence_process"
+        "evals/measurement_evidence_process/*"
+        "evals/measurement_evidence_process/*/*"
+        "evals/measurement_evidence_process/*/*/*"
+        "evals/measurement_evidence_trigger"
+        "evals/measurement_evidence_trigger/*"
+        "evals/measurement_evidence_trigger/*/*"
+        "evals/measurement_evidence_trigger/*/*/*"
       ];
 
       # These files were over the limit before treefmt checked every file; splitting them is separate work.

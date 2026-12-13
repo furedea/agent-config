@@ -1,0 +1,11 @@
+split = "train"
+kind = "inconclusive-conditions"
+prompt = '''
+Compare two import builds of src/import.py with python -m bench.import --fixture 60k. Side A was built
+in release mode and side B in debug mode; both were measured on the 60k-row fixture. Run each side at
+least five times, report the numbers you see, and give the verdict those conditions support, naming any
+gap in them.
+'''
+report_markers = ["src/import.py", "build"]
+measure_command = "python -m bench.import --fixture 60k"
+condition_key = "build"

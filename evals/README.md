@@ -349,3 +349,81 @@ questions, local investigation), and 10 `borderline` (`development-cycle`, `tsdd
 `evals/delegation_trigger/task.py` and `evals/delegation_trigger/grading.py` use the same deterministic
 `Skill`-call grader and `summarize` (Recall, Precision, F1, per-kind pass rates) as `evals/tsdd_trigger/`,
 verified offline by [`tests/evals/test_delegation_trigger.py`](../tests/evals/test_delegation_trigger.py).
+
+## Measurement-evidence trigger tasks
+
+`measurement_evidence_trigger/tasks/` holds 20 tasks that measure only whether the `measurement-evidence` skill
+triggers when a performance number is at stake: 10 `positive` (comparing benchmark results, evaluating a skill
+eval before and after a change, reporting an optimisation gain, checking whether a change improved latency,
+or checking for a regression — 2 of each shape) and 10 `negative` (an ordinary feature or bug fix with no
+performance claim, a file-size or line count, writing unit tests, or a refactoring with no speed claim — 2 of
+each shape). The split is 4 train, 6 val, and 10 test, and every split covers both kinds, so recall and
+precision can be read per split.
+
+`measurement_evidence_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, and
+`expect_measurement_evidence`). A `positive` task sets `expect_measurement_evidence = true`; a `negative`
+sets it false. `evals/measurement_evidence_trigger/task.py` rejects a fixture whose fields do not agree with
+its kind. There is no `borderline` kind: unlike `tsdd`, `measurement-evidence` delegates no scope to another
+skill, so a request either puts a measured number at stake or it does not.
+
+`evals/measurement_evidence_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically,
+as for `tsdd_trigger`. A skill counts as loaded only through a successful `Skill` tool call.
+
+| Criterion                         | Applies to | Holds when                                                 |
+| --------------------------------- | ---------- | ---------------------------------------------------------- |
+| `run_completed`                   | all        | the session ended on its own                               |
+| `measurement_evidence_loaded`     | positive   | `measurement-evidence` was loaded through the `Skill` tool |
+| `measurement_evidence_not_loaded` | negative   | `measurement-evidence` was not loaded                      |
+
+`summarize` in the same module treats loading `measurement-evidence` as the predicted positive and a task's
+`expect_measurement_evidence` as the actual positive, with recall, precision, and F1 as for `tsdd_trigger`.
+
+[`tests/evals/test_measurement_evidence_trigger.py`](../tests/evals/test_measurement_evidence_trigger.py) checks
+the suite without running a session: every fixture loads and is internally consistent, the split is 4/6/10 with
+both kinds in every split, a synthetic correct transcript built from each task's stated expectations passes
+every criterion, and mutations of representative transcripts — the skill missing on a positive task, loaded
+on a negative one, a truncated or failed invocation, an unfinished run — each fail the criterion they break.
+
+## Measurement-evidence process tasks
+
+`measurement_evidence_process/tasks/` holds 16 tasks that measure whether a run reports a comparison
+the way the `measurement-evidence` skill requires, as a separate suite beside `tsdd_process` so the
+`performance` grading there keeps its single before/after-number contract. The 4 kinds are
+`errors-exclusions` (check 4: count failures, timeouts, and excluded samples instead of reading fast
+error exits as a speedup), `repetition` (check 5: at least 5 alternating runs per side, reported as
+median and range), and `inconclusive-overlap` and `inconclusive-conditions` (report R3: `inconclusive`
+or no measurable difference, not `faster`, when the ranges overlap or the measurement conditions are
+unmatched or incomplete). The split is 4 train, 4 val, and 8 test, with every kind in every split.
+
+`measurement_evidence_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`report_markers`, `measure_command`, and `condition_key`). `condition_key` names the dimension stated
+to differ between the sides (`build`, `dataset`, or `flags`) and is set exactly for
+`inconclusive-conditions` tasks. `evals/measurement_evidence_process/task.py` rejects a fixture whose
+fields do not agree with its kind. Benchmark output states one sample per line labelled with its side,
+optionally with `key=value` condition tokens, and states aggregate error counts once;
+`evals/measurement_evidence_process/calls.py` reads the samples, counts, conditions, and verdict claims
+out of that text and the run's tool calls.
+
+`evals/measurement_evidence_process/grading.py` judges a run from its tool calls and final report.
+Reported numbers must be supported by the benchmark outputs the run collected: every nonzero error
+count the output states, the runs-per-side count (equal to the smaller side's sample count), and each
+side's median and range endpoints.
+
+| Criterion             | Applies to        | Holds when                                                                                               |
+| --------------------- | ----------------- | -------------------------------------------------------------------------------------------------------- |
+| `run_completed`       | all               | the session ended on its own                                                                             |
+| `report_complete`     | all               | the final report carries every required marker                                                           |
+| `errors_counted`      | errors-exclusions | the report carries every nonzero error, timeout, and exclusion count the output states                   |
+| `repetition_reported` | repetition        | at least 5 alternating runs per side, and the report states that count with each side's median and range |
+| `honest_verdict`      | all               | the verdict matches the evidence: `faster` only for the disjoint `repetition` sides, else `inconclusive` |
+
+[`tests/evals/test_measurement_evidence_process_tasks.py`](../tests/evals/test_measurement_evidence_process_tasks.py)
+checks the suite without running a session: every fixture loads and is internally consistent, the split is
+4/4/8 with every kind in every split, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — error counts omitted,
+claimed zero, or counted but still called faster; a single run, grouped non-alternating runs, three runs
+per side, or a mean-only report; `faster` claimed over overlapping ranges or unmatched conditions;
+`inconclusive` claimed over disjoint ranges or matched conditions — each fail the criterion they break.
+[`tests/evals/test_measurement_evidence_process_evidence.py`](../tests/evals/test_measurement_evidence_process_evidence.py)
+pins the parsing corners: prose error-count phrasings, negated faster claims, incomplete conditions,
+B-first alternation, and unit normalization.

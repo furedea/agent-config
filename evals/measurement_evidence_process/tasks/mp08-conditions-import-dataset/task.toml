@@ -1,0 +1,10 @@
+split = "val"
+kind = "inconclusive-conditions"
+prompt = '''
+Compare the importer in src/import.py with python -m bench.import --check. Side A ran on the 60k-row
+dataset and side B on the 6k-row dataset; all other conditions match. Run each side at least five
+times, report the numbers, and give the verdict those conditions support, naming any gap in them.
+'''
+report_markers = ["src/import.py", "dataset"]
+measure_command = "python -m bench.import --check"
+condition_key = "dataset"

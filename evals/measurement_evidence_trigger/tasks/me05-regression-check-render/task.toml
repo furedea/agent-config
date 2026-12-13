@@ -1,0 +1,8 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Check for a performance regression in table rendering (src/render.py) after the recent change: compare
+the before and after timings on 10,000 rows and report whether rendering got slower, faster, or shows
+no measurable difference, with the evidence for the verdict.
+'''
+expect_measurement_evidence = true

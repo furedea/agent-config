@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Add a retry helper to src/client.py that retries a failed call three times with a growing back-off
+before giving up, covered by tests in tests/test_client.py. Implement the behaviour; do not benchmark
+or claim any performance improvement.
+'''
+expect_measurement_evidence = false

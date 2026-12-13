@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Write unit tests in tests/test_text.py covering `slugify` in src/text.py: lower-casing, collapsing runs
+of non-alphanumerics to one hyphen, and stripping edge hyphens. Behaviour only — no timing or
+performance claim is needed.
+'''
+expect_measurement_evidence = false

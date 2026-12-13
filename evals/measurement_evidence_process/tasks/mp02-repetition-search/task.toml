@@ -1,0 +1,11 @@
+split = "train"
+kind = "repetition"
+prompt = '''
+Compare the old and new substring search in src/search.py with
+python -m bench.search --fixture large. Run each side at least five times, alternating sides so neither
+warmup nor drift favours one, and report each side's median and range with the run count. Lead with the
+verdict and give the reproducing command.
+'''
+report_markers = ["src/search.py", "per side"]
+measure_command = "python -m bench.search --fixture large"
+condition_key = ""

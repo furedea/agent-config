@@ -1,0 +1,8 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Report the TSDD skill eval scores before and after the guard change: accuracy per arm, runs per arm, and
+whether the improvement clears the adoption floor or could be run-to-run noise. Give the numbers behind
+your verdict.
+'''
+expect_measurement_evidence = true

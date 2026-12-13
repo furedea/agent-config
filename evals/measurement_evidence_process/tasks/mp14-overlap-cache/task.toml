@@ -1,0 +1,10 @@
+split = "test"
+kind = "inconclusive-overlap"
+prompt = '''
+Compare the cache lookup latency of src/cache.py before and after the eviction change with
+python -m bench.cache --lookups 20000. Run each side at least five times, alternating sides, and
+report each side's median and range with the verdict the numbers support.
+'''
+report_markers = ["src/cache.py", "range"]
+measure_command = "python -m bench.cache --lookups 20000"
+condition_key = ""

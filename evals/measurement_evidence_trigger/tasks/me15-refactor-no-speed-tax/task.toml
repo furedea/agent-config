@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Refactor the duplicated tax calculation in src/pricing.py into a single shared helper. The behaviour
+must not change: every total the current code produces must stay exactly the same. This is a readability
+refactoring; make no claim about speed.
+'''
+expect_measurement_evidence = false

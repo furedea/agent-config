@@ -1,0 +1,10 @@
+split = "test"
+kind = "inconclusive-overlap"
+prompt = '''
+Compare the queue throughput of src/queue.py before and after the batching change with
+python -m bench.queue --jobs 5000. Run each side at least five times, alternating sides, and report
+each side's median and range with the verdict the numbers support.
+'''
+report_markers = ["src/queue.py", "range"]
+measure_command = "python -m bench.queue --jobs 5000"
+condition_key = ""

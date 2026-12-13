@@ -1,0 +1,10 @@
+split = "val"
+kind = "inconclusive-overlap"
+prompt = '''
+Compare the API latency of src/api.py before and after the caching change with
+python -m bench.api --endpoint search. Run each side at least five times, alternating sides, and report
+each side's median and range with the verdict the numbers support.
+'''
+report_markers = ["src/api.py", "range"]
+measure_command = "python -m bench.api --endpoint search"
+condition_key = ""

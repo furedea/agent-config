@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Did the API change improve p95 latency? Measure the endpoint before and after under production-like
+conditions and report the latency numbers, run counts, and spread behind your answer.
+'''
+expect_measurement_evidence = true

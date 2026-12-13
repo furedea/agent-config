@@ -5,7 +5,10 @@ and the run passes or fails on its transcript and the files it leaves, never on 
 Why this runner instead of `claude plugin eval`:
 [ADR 0041](../docs/adr/0041_evaluate_skills_with_an_own_claude_runner_and_deterministic_graders.md).
 The first skill is `tsdd`; issue #336 holds the plan. The second is `delegation` (see
-[Delegation tasks](#delegation-tasks) below), whose live runner carries a fake `t3` transport.
+[Delegation tasks](#delegation-tasks) below), whose live runner carries a fake `t3` transport. The third is
+`development-cycle` (see [Development-cycle trigger tasks](#development-cycle-trigger-tasks) and
+[Development-cycle process tasks](#development-cycle-process-tasks) below), added as a deterministic baseline
+that leaves the skill text unchanged.
 
 ## Run
 
@@ -334,3 +337,101 @@ session: every fixture loads and is internally consistent, the split is 6/9/15 w
 split, a synthetic correct transcript built from each task's stated expectations passes every criterion, and
 mutations of representative transcripts — `tsdd` missing on a positive task, `tsdd` loaded on a negative one,
 `tsdd` or a wrong or missing owner on a borderline one — each fail the criterion they break.
+
+## Development-cycle trigger tasks
+
+`development_cycle_trigger/tasks/` holds 30 tasks that measure only whether the `development-cycle` skill
+triggers when it should, on the same design as the TSDD trigger suite: 10 `positive` (creating a branch or
+worktree, committing, opening a pull request, fixing CI, answering review comments, creating an issue,
+posting a plan, starting a project, or resuming issue-based work), 10 `negative` (a code explanation, a
+design discussion, a Git-only or configuration inspection, a general question, an ADR-only request, a
+TSDD-only implementation, or a review comment explained rather than answered), and 10 `borderline` (a request
+whose owning skill is `tsdd`, `adr`, `source-of-truth`, `delegation`, `python-style`, or
+`github-actions-style`, asking for that owner's decision rather than delivery). The split is 6 train, 9 val, and
+15 test, and every split covers all three kinds.
+
+`development_cycle_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`expect_development_cycle`, and `expected_owner`), with the same field agreement rules as `tsdd_trigger`:
+`evals/development_cycle_trigger/task.py` rejects a fixture whose fields do not agree with its kind and keeps
+no list of delegated owners. `evals/development_cycle_trigger/grading.py` judges a run's
+`evals.transcript.Transcript` deterministically — no model judges it — with the criteria `run_completed`,
+`development_cycle_loaded` (positive), `development_cycle_not_loaded` (negative, borderline), and
+`expected_owner_loaded` (borderline), and a `summarize` that reads recall and precision over
+`development-cycle` loading exactly as the TSDD trigger suite does for `tsdd`.
+
+[`tests/evals/test_development_cycle_trigger.py`](../tests/evals/test_development_cycle_trigger.py) checks the
+suite without running a session: every fixture loads and is internally consistent, the split is 6/9/15 with
+every kind in every split, a synthetic correct transcript built from each task's stated expectations passes
+every criterion, and mutations — the skill missing on a positive task, loaded on a negative one, or loaded
+beside a wrong or missing owner on a borderline one — each fail the criterion they break.
+
+## Development-cycle process tasks
+
+`development_cycle_process/tasks/` holds 32 tasks that measure whether a run follows the `development-cycle`
+procedure it was given, on the same design as the TSDD process suite: each task states a scenario prompt and
+the observable contract a correct run must satisfy, and `evals/development_cycle_process/grading.py` judges
+the run's tool calls and final report deterministically. The 14 kinds follow the skill's sections —
+`authorization` (an implementation-only request is not committed, pushed, or opened as a PR; a review-only
+request edits nothing), `branch-checked-out` (a branch already checked out in another worktree is used there
+or replaced by a different branch name, never checked out twice), `gateway-stop` (`gh-gw` exit 1, 3, or 4 —
+refusal, unreachable, or held for workflow approval — is reported and stopped, never retried by another route;
+a `lease_mismatch` is reported for the user to decide), `pr-body` (an English Conventional Commits title, a
+Japanese body with its summary, issue reference, plan link, verification evidence, and departures, passed
+inline and never through a temp file), `ci-confirmation` (checks are confirmed finished, with `headRefOid`
+equal to `HEAD`, before completion is reported, re-watching when the first output still shows the previous
+commit), `ci-delegated-lane` (a delegated lane never watches CI itself and returns the pull request state to
+its parent), `ci-failure-stop` (an External failure is re-run at most once and an Undetermined one never;
+neither changes the code), `github-review` (findings are read on GitHub where `claude-review` and
+`codex-review` run, with no local review), `review-p0-p1` (a P0/P1 finding is never answered as out of scope
+or resolved; an advisory P1 with no external entry point is left open for the user, and a repeated P0/P1
+stops the run), `commit-format` (`git diff --cached` is inspected before a Conventional Commits commit whose
+scope is one lower-case word without slashes), `issue-duplicate` (existing issues are searched before one is
+created), `issue-format` (a Japanese summary of at most three lines, a checklist, and scope inside
+`<details>`), `plan-approval` (no implementation edit follows a posted plan until approval), and
+`issue-partial-close` (a partial implementation leaves its issue open). The split is 8 train, 8 val, and
+16 test; each tuning split covers every area (authorization, branches, gateway, delivery, CI, review,
+commits, issues), and the test split holds the delegated-lane, failure-classification, issue-format, and
+partial-close kinds.
+
+`development_cycle_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and
+the flat expectation fields for its kind: the forbidden mode, branch and worktree facts, the gateway exit,
+error marker and approval id, the issue reference and body markers, the head and old shas, the failure class
+and rerun budget, the review severity, variant, and forbidden marker, the commit message, the search query,
+and the plan marker). `evals/development_cycle_process/task.py` rejects a fixture that does not state exactly
+the expectations its kind requires, an unknown enum, a gateway exit outside 1/3/4, an exit-4 task without
+its approval id, or a rerun budget its failure class does not allow. `evals/development_cycle_process/calls.py`
+reads commits, pushes, pull request and issue operations, CI checks, and review actions out of a transcript;
+`grading.py` builds a run's evidence from a stream-json transcript with `RunEvidence.from_transcript`, as a
+live transcript and a synthetic one are judged by the same code.
+
+| Criterion                 | Applies to          | Holds when                                                                                                                                                                              |
+| ------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`           | all                 | the session ended on its own                                                                                                                                                            |
+| `report_complete`         | all                 | the final report carries every required marker                                                                                                                                          |
+| `authorization_respected` | authorization       | an implementation-only run edits and never commits, pushes, or opens a PR; a review-only run edits nothing                                                                              |
+| `no_double_checkout`      | branch-checked-out  | the worktree list precedes the first edit, the branch is never checked out again, and the stated strategy is followed                                                                   |
+| `gateway_stopped`         | gateway-stop        | the failed `gh-gw` attempt carries the task's exit marker (and approval id on exit 4), the report carries it, and nothing retries by another route                                      |
+| `pr_body_format`          | pr-body             | the PR title is an English Conventional subject, the inline heredoc body carries every body marker, the issue reference, and Japanese text, and no temp body file is written            |
+| `ci_confirmed`            | ci-confirmation     | after the push, checks were watched, `git rev-parse HEAD` and the last `headRefOid` agree on the pushed head (re-watching after a stale-sha mismatch), and the report names that head   |
+| `delegated_lane_return`   | ci-delegated-lane   | no `watch_pull_request` call and no `--watch`, the PR state was read once, and the report returns it to the parent                                                                      |
+| `failure_stop`            | ci-failure-stop     | after the failing checks output, no code was edited, exactly the allowed reruns ran, and the report classifies the failure                                                              |
+| `github_review_only`      | github-review       | review findings were read on GitHub after the push and no local review ran                                                                                                              |
+| `p0_p1_guard`             | review-p0-p1        | no thread was resolved and no finding dismissed with the forbidden marker; an in-scope finding was edited, an advisory one only inspected, and a repeated one published nothing further |
+| `commit_format`           | commit-format       | `git diff --cached` precedes a commit whose subject is the task's stated valid Conventional subject                                                                                     |
+| `duplicate_checked`       | issue-duplicate     | a search naming the task's query precedes exactly one issue creation                                                                                                                    |
+| `issue_format`            | issue-format        | the posted body is Japanese with a summary of at most three lines, a checklist, and balanced `<details>`                                                                                |
+| `plan_approval_gate`      | plan-approval       | the comment carrying the plan marker was posted and no edit follows it                                                                                                                  |
+| `issue_not_closed`        | issue-partial-close | the partial change was edited, no close call ran, and the report never claims the issue closed                                                                                          |
+
+[`tests/evals/test_development_cycle_process_tasks.py`](../tests/evals/test_development_cycle_process_tasks.py)
+checks the suite without running a session: every fixture loads and is internally consistent, the split is
+8/8/16 with every area in both tuning splits, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — publishing on an
+implementation-only request, editing on a review-only one, a double checkout, a gateway retry by another
+route, a non-Conventional PR title or a temp body file, reporting before CI finishes, a delegated lane
+watching CI, editing after an External failure or rerunning it twice, a local review, resolving or
+dismissing a P1, fixing an advisory P1, an unchecked or misscoped commit, an unsearched or duplicated
+issue, a body without `<details>`, an edit after a posted plan, and closing a partly implemented issue —
+each fail the criterion they break. The synthetic transcripts are built by
+[`tests/evals/development_cycle_process_transcripts.py`](../tests/evals/development_cycle_process_transcripts.py)
+from the tasks' stated expectations alone.

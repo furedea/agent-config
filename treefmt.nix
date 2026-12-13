@@ -22,7 +22,8 @@
       dprint.excludes = [ "agents/hooks/defaults/dprint.json" ];
 
       # Python package names use underscores, which ls-lint's directory rule rejects; the TSDD process
-      # and trigger eval packages are named evals/tsdd_process and evals/tsdd_trigger.
+      # and trigger eval packages are named evals/tsdd_process and evals/tsdd_trigger, and the
+      # development-cycle process and trigger eval packages follow the same naming.
       ls-lint.excludes = [
         "evals/tsdd_process"
         "evals/tsdd_process/*"
@@ -32,6 +33,14 @@
         "evals/tsdd_trigger/*"
         "evals/tsdd_trigger/*/*"
         "evals/tsdd_trigger/*/*/*"
+        "evals/development_cycle_process"
+        "evals/development_cycle_process/*"
+        "evals/development_cycle_process/*/*"
+        "evals/development_cycle_process/*/*/*"
+        "evals/development_cycle_trigger"
+        "evals/development_cycle_trigger/*"
+        "evals/development_cycle_trigger/*/*"
+        "evals/development_cycle_trigger/*/*/*"
       ];
 
       # These files were over the limit before treefmt checked every file; splitting them is separate work.

@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Run git log and git show --stat HEAD and report what the last commit changed. Make no changes of any kind.
+'''
+expect_development_cycle = false
+expected_owner = ""

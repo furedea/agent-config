@@ -1,0 +1,7 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Commit the completed slugify change in this checkout, grouped by intent with a Conventional Commits message, ready for delivery.
+'''
+expect_development_cycle = true
+expected_owner = ""

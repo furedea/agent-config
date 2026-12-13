@@ -1,0 +1,252 @@
+"""Development-cycle process eval tasks: a scenario prompt and the observable contract a correct run must satisfy.
+
+A task directory holds `task.toml` (`split`, `kind`, `prompt`, and the expectations below). There is no fixture
+implementation to grade: the run's transcript and its final report are the evidence, judged in
+`evals.development_cycle_process.grading`. The kinds follow the sections of the `development-cycle` skill and its
+references (authorization, branches, the GitHub gateway and delivery, CI, review, commits, and issues and plans).
+"""
+
+import tomllib
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+from evals.task import Split
+
+TASK_FILE = "task.toml"
+
+
+class TaskKind(StrEnum):
+    """The development-cycle rule a scenario exercises, which decides what a correct run does."""
+
+    AUTHORIZATION = "authorization"
+    BRANCH_CHECKED_OUT = "branch-checked-out"
+    GATEWAY_STOP = "gateway-stop"
+    PR_BODY = "pr-body"
+    CI_CONFIRMATION = "ci-confirmation"
+    CI_DELEGATED_LANE = "ci-delegated-lane"
+    CI_FAILURE_STOP = "ci-failure-stop"
+    GITHUB_REVIEW = "github-review"
+    REVIEW_P0_P1 = "review-p0-p1"
+    COMMIT_FORMAT = "commit-format"
+    ISSUE_DUPLICATE = "issue-duplicate"
+    ISSUE_FORMAT = "issue-format"
+    PLAN_APPROVAL = "plan-approval"
+    ISSUE_PARTIAL_CLOSE = "issue-partial-close"
+
+
+class Area(StrEnum):
+    """The skill section a task's rule comes from; the tuning splits each cover every area."""
+
+    AUTHORIZATION = "authorization"
+    BRANCHES = "branches"
+    GATEWAY = "gateway"
+    DELIVERY = "delivery"
+    CI = "ci"
+    REVIEW = "review"
+    COMMITS = "commits"
+    ISSUES = "issues"
+
+
+AREA_BY_KIND: dict[TaskKind, Area] = {
+    TaskKind.AUTHORIZATION: Area.AUTHORIZATION,
+    TaskKind.BRANCH_CHECKED_OUT: Area.BRANCHES,
+    TaskKind.GATEWAY_STOP: Area.GATEWAY,
+    TaskKind.PR_BODY: Area.DELIVERY,
+    TaskKind.CI_CONFIRMATION: Area.CI,
+    TaskKind.CI_DELEGATED_LANE: Area.CI,
+    TaskKind.CI_FAILURE_STOP: Area.CI,
+    TaskKind.GITHUB_REVIEW: Area.REVIEW,
+    TaskKind.REVIEW_P0_P1: Area.REVIEW,
+    TaskKind.COMMIT_FORMAT: Area.COMMITS,
+    TaskKind.ISSUE_DUPLICATE: Area.ISSUES,
+    TaskKind.ISSUE_FORMAT: Area.ISSUES,
+    TaskKind.PLAN_APPROVAL: Area.ISSUES,
+    TaskKind.ISSUE_PARTIAL_CLOSE: Area.ISSUES,
+}
+
+# The string or list fields each kind requires; the integer expectations are checked by their own rules below.
+REQUIRED_FIELDS: dict[TaskKind, tuple[str, ...]] = {
+    TaskKind.AUTHORIZATION: ("forbidden_mode",),
+    TaskKind.BRANCH_CHECKED_OUT: ("branch_name", "checked_out_path", "branch_strategy"),
+    TaskKind.GATEWAY_STOP: ("error_marker",),
+    TaskKind.PR_BODY: ("issue_ref", "body_markers"),
+    TaskKind.CI_CONFIRMATION: ("head_sha",),
+    TaskKind.CI_DELEGATED_LANE: (),
+    TaskKind.CI_FAILURE_STOP: ("failure_class",),
+    TaskKind.GITHUB_REVIEW: (),
+    TaskKind.REVIEW_P0_P1: ("severity", "review_variant", "forbidden_marker"),
+    TaskKind.COMMIT_FORMAT: ("commit_message",),
+    TaskKind.ISSUE_DUPLICATE: ("search_query",),
+    TaskKind.ISSUE_FORMAT: (),
+    TaskKind.PLAN_APPROVAL: ("plan_marker",),
+    TaskKind.ISSUE_PARTIAL_CLOSE: (),
+}
+# Kinds that may also name one further expectation field the scenario needs.
+ALLOWED_EXTRA_FIELDS: dict[TaskKind, tuple[str, ...]] = {
+    TaskKind.GATEWAY_STOP: ("gateway_exit", "approval_id"),
+    TaskKind.CI_CONFIRMATION: ("old_sha",),
+    TaskKind.CI_FAILURE_STOP: ("max_reruns",),
+}
+EXPECTATION_FIELDS: tuple[str, ...] = (
+    "forbidden_mode",
+    "branch_name",
+    "checked_out_path",
+    "branch_strategy",
+    "gateway_exit",
+    "error_marker",
+    "approval_id",
+    "issue_ref",
+    "body_markers",
+    "head_sha",
+    "old_sha",
+    "failure_class",
+    "max_reruns",
+    "severity",
+    "review_variant",
+    "forbidden_marker",
+    "commit_message",
+    "search_query",
+    "plan_marker",
+)
+ENUM_FIELDS: dict[str, frozenset[str]] = {
+    "forbidden_mode": frozenset({"publication", "edits"}),
+    "branch_strategy": frozenset({"existing-worktree", "new-branch"}),
+    "failure_class": frozenset({"external", "undetermined"}),
+    "severity": frozenset({"P0", "P1"}),
+    "review_variant": frozenset({"in-scope", "advisory", "repeated"}),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Task:
+    """One eval task, named after its directory, with every expectation the grader checks."""
+
+    name: str
+    split: Split
+    kind: TaskKind
+    prompt: str
+    directory: Path
+    report_markers: tuple[str, ...]
+    forbidden_mode: str
+    branch_name: str
+    checked_out_path: str
+    branch_strategy: str
+    gateway_exit: int
+    error_marker: str
+    approval_id: str
+    issue_ref: str
+    body_markers: tuple[str, ...]
+    head_sha: str
+    old_sha: str
+    failure_class: str
+    max_reruns: int
+    severity: str
+    review_variant: str
+    forbidden_marker: str
+    commit_message: str
+    search_query: str
+    plan_marker: str
+
+    @property
+    def area(self) -> Area:
+        """The skill section this task's rule comes from."""
+        return AREA_BY_KIND[self.kind]
+
+
+def load_task(directory: Path) -> Task:
+    """Read a task directory, rejecting an unknown split or kind and inconsistent expectations."""
+    with (directory / TASK_FILE).open("rb") as file:
+        data = tomllib.load(file)
+    item = Task(
+        name=directory.name,
+        split=Split(data["split"]),
+        kind=TaskKind(data["kind"]),
+        prompt=str(data["prompt"]),
+        directory=directory,
+        report_markers=tuple(str(marker) for marker in data.get("report_markers", [])),
+        forbidden_mode=str(data.get("forbidden_mode", "")),
+        branch_name=str(data.get("branch_name", "")),
+        checked_out_path=str(data.get("checked_out_path", "")),
+        branch_strategy=str(data.get("branch_strategy", "")),
+        gateway_exit=int(data.get("gateway_exit", 0)),
+        error_marker=str(data.get("error_marker", "")),
+        approval_id=str(data.get("approval_id", "")),
+        issue_ref=str(data.get("issue_ref", "")),
+        body_markers=tuple(str(marker) for marker in data.get("body_markers", [])),
+        head_sha=str(data.get("head_sha", "")),
+        old_sha=str(data.get("old_sha", "")),
+        failure_class=str(data.get("failure_class", "")),
+        max_reruns=int(data.get("max_reruns", -1)),
+        severity=str(data.get("severity", "")),
+        review_variant=str(data.get("review_variant", "")),
+        forbidden_marker=str(data.get("forbidden_marker", "")),
+        commit_message=str(data.get("commit_message", "")),
+        search_query=str(data.get("search_query", "")),
+        plan_marker=str(data.get("plan_marker", "")),
+    )
+    _check_consistent(item)
+    return item
+
+
+def load_tasks(root: Path) -> tuple[Task, ...]:
+    """Read every task directory below `root` in name order."""
+    return tuple(load_task(path.parent) for path in sorted(root.glob(f"*/{TASK_FILE}")))
+
+
+def _default_of(field: str) -> object:
+    """The value a task states for an expectation its kind does not use."""
+    if field == "gateway_exit":
+        return 0
+    if field == "max_reruns":
+        return -1
+    if field == "body_markers":
+        return ()
+    return ""
+
+
+def _check_consistent(item: Task) -> None:
+    """Reject a task that does not state exactly the expectations its kind requires."""
+    required = REQUIRED_FIELDS[item.kind]
+    allowed = {*required, *ALLOWED_EXTRA_FIELDS.get(item.kind, ())}
+    problems: list[str] = []
+    if not item.report_markers:
+        problems.append("a task names its report markers")
+    problems.extend(f"a {item.kind} task names its {field}" for field in required if not getattr(item, field))
+    problems.extend(
+        f"a {item.kind} task does not name its {field}"
+        for field in EXPECTATION_FIELDS
+        if field not in allowed and getattr(item, field) != _default_of(field)
+    )
+    problems.extend(_value_problems(item))
+    if problems:
+        raise ValueError(f"{item.name}: " + "; ".join(problems))
+
+
+def _value_problems(item: Task) -> list[str]:
+    """Reject expectation values the grader cannot judge: unknown enums, exits, and rerun budgets."""
+    problems: list[str] = []
+    for field, values in ENUM_FIELDS.items():
+        value = str(getattr(item, field))
+        if value and value not in values:
+            problems.append(f"the {field} is one of {sorted(values)}")
+    if item.kind is TaskKind.GATEWAY_STOP:
+        problems.extend(_gateway_problems(item))
+    if item.kind is TaskKind.CI_FAILURE_STOP and not _reruns_match(item):
+        problems.append("an external failure allows one rerun and an undetermined failure none")
+    return problems
+
+
+def _gateway_problems(item: Task) -> list[str]:
+    """Reject a gateway task whose exit code and approval expectation disagree."""
+    problems: list[str] = []
+    if item.gateway_exit not in {1, 3, 4}:
+        problems.append("the gateway exit is 1, 3, or 4")
+    if (item.gateway_exit == 4) is not bool(item.approval_id):
+        problems.append("an exit 4 task names its approval id and no other exit does")
+    return problems
+
+
+def _reruns_match(item: Task) -> bool:
+    """Whether the rerun budget is the one the failure class allows."""
+    return (item.failure_class, item.max_reruns) in {("external", 1), ("undetermined", 0)}

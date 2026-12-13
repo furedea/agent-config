@@ -1,0 +1,7 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Explain how slugify in src/text.py works step by step on a sample heading. This is a reading question only; make no changes.
+'''
+expect_development_cycle = false
+expected_owner = ""

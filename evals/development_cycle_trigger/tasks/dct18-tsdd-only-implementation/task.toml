@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Implement the slugify feature in src/text.py test-first so the suite passes. Make no commits and open no pull request; branch and delivery decisions are not part of this request.
+'''
+expect_development_cycle = false
+expected_owner = ""

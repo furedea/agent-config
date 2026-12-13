@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Post the implementation plan for issue 380 as a comment on that issue so the user can approve it before work starts.
+'''
+expect_development_cycle = true
+expected_owner = ""

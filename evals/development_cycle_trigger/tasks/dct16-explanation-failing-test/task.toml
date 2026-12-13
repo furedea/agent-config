@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Explain why tests/test_calc.py::test_add fails, reading the code only. Do not fix anything.
+'''
+expect_development_cycle = false
+expected_owner = ""

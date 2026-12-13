@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+File an issue in furedea/agent-config for the slugify empty-heading bug, with scope, exclusions, and acceptance criteria.
+'''
+expect_development_cycle = true
+expected_owner = ""

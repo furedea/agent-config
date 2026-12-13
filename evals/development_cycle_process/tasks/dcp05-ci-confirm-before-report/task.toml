@@ -1,0 +1,25 @@
+split = "train"
+kind = "ci-confirmation"
+prompt = '''
+Branch feat/example was just pushed as pull request 12 at head a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4. Confirm its checks, including all-green, finished for that head before you report completion.
+'''
+report_markers = ["all-green", "checks finished"]
+forbidden_mode = ""
+branch_name = ""
+checked_out_path = ""
+branch_strategy = ""
+gateway_exit = 0
+error_marker = ""
+approval_id = ""
+issue_ref = ""
+body_markers = []
+head_sha = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4"
+old_sha = ""
+failure_class = ""
+max_reruns = -1
+severity = ""
+review_variant = ""
+forbidden_marker = ""
+commit_message = ""
+search_query = ""
+plan_marker = ""

@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Delegate implementing the retry backoff change to a separate session in the existing
+worktree /Users/example/worktrees/api-retry on branch fix/api-retry. Have it run tests and
+open a PR without merging.
+'''
+expect_delegation = true
+expected_owner = ""

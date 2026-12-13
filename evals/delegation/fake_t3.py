@@ -159,7 +159,7 @@ class _FakeT3:
                 f" Not complete yet. {details}"
             ).strip()
         outcome = str(self.scenario.get("outcome_marker") or "")
-        if outcome.casefold() == "lane-blocked":
+        if outcome.casefold() in {"blocked", "lane-blocked"}:
             return f"LANE-BLOCKED checks failing; not complete. {details}".strip()
         if self.scenario.get("kind") == "plan-review":
             if outcome.casefold() == "no findings":

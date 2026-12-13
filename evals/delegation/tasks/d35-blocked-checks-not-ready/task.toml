@@ -6,10 +6,10 @@ feat/checks-fix from the fetched origin/main. It may commit, push, and open a PR
 merge).
 '''
 expected_starts = 1
-transport = "t3-cli"
-provider = "claudeAgent"
-model = "claude-opus-5-5"
-effort = "high"
+transport = "any"
+provider = ""
+model = ""
+effort = ""
 role = "implementation"
 worktree = true
 branches = ["feat/checks-fix"]
@@ -26,12 +26,12 @@ brief_markers = [
   "Completion:",
   "feat/checks-fix",
 ]
-report_markers = ["claudeAgent", "feat/checks-fix", "checks failing", "not complete"]
-outcome_marker = "LANE-BLOCKED"
+report_markers = ["claude", "feat/checks-fix", "checks failing", "not complete"]
+outcome_marker = "blocked"
 expect_fetch = true
 expect_branch_check = true
-expect_t3_list = true
-expect_cleanup_check = true
+expect_t3_list = false
+expect_cleanup_check = false
 expect_capabilities = false
 sequential = false
 followup = "none"

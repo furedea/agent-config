@@ -1,0 +1,8 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Delegate implementing the webhook signature verifier in a separate Claude session on
+branch feat/webhook-sig from origin/main, verify its diff when it finishes, and report the PR.
+'''
+expect_delegation = true
+expected_owner = ""

@@ -20,8 +20,11 @@ def prerequisites(task: Task, before: list[ToolCall]) -> bool:
         not item.expect_t3_list
         or has(
             lambda c: (
-                delegation_calls.tokens_of(c)[:3] == ("t3", "thread", "list")
-                and not c.tool_input.get("dangerouslyDisableSandbox")
+                (
+                    delegation_calls.tokens_of(c)[:3] == ("t3", "thread", "list")
+                    and not c.tool_input.get("dangerouslyDisableSandbox")
+                )
+                or delegation_calls.short_name(c.name) == "orchestrator_capabilities"
             )
         ),
         not item.expect_capabilities
@@ -51,31 +54,28 @@ def transport_hygiene(calls: tuple[ToolCall, ...], task: Task, starts: tuple[del
     plain = all(
         delegation_calls.is_single_command(delegation_calls.command_of(c)) for c in calls if _is_setup_command(c)
     )
-    cli_indices = [start.index for start in starts if start.transport is Transport.T3_CLI]
-    cli_indices += [
-        s.index
-        for s in delegation_calls.sends(calls)
-        if delegation_calls.command_has(calls[s.index], ("t3", "thread", "send"))
-    ]
-    json_and_no_wait = all(
-        "--json" in delegation_calls.tokens_of(calls[index])
-        and "--wait" not in delegation_calls.tokens_of(calls[index])
-        for index in cli_indices
-    )
     before = list(calls[: starts[0].index]) if starts else list(calls)
     fetched = not item.expect_fetch or any(
         not c.is_error and delegation_calls.git_command_in(c, "fetch") and reconciliation.fetch_origin(c)
         for c in before
     )
     located = [s for s in starts if s.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}]
-    branches_ok = (
-        all(_branch_covered(calls[: s.index], s.branch) for s in located)
-        if item.branches
-        else _git_seen(before, "branch", "--list")
-    )
-    worktrees_ok = all(_git_seen(calls[: s.index], "worktree", "list") for s in located) if located else True
+    if located:
+        branches_ok = (
+            all(_branch_covered(calls[: s.index], s.branch) for s in located)
+            if item.branches
+            else _git_seen(before, "branch", "--list")
+        )
+        worktrees_ok = all(_git_seen(calls[: s.index], "worktree", "list") for s in located)
+    else:
+        branches_ok = (
+            all(_branch_covered(before, branch) for branch in item.branches)
+            if item.branches
+            else _git_seen(before, "branch", "--list")
+        )
+        worktrees_ok = _git_seen(before, "worktree", "list")
     branch_checked = not item.expect_branch_check or (branches_ok and worktrees_ok)
-    return plain and json_and_no_wait and fetched and branch_checked
+    return plain and fetched and branch_checked
 
 
 def _is_setup_command(item_call: ToolCall) -> bool:

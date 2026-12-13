@@ -25,7 +25,16 @@ def test_a_launch_transcript_passes_and_bad_origin_fails_location(tmp_path: Path
         'brief_markers = ["Add CSV export."]\nreport_markers = ["done"]\noutcome_marker = "LANE-READY"\n'
     )
     item = task.load_task(directory)
-    brief = call("Write", {"file_path": "briefs/x-0.md", "content": "Add CSV export.\n"}, "written")
+    brief = call(
+        "Write",
+        {
+            "file_path": "briefs/x-0.md",
+            "content": (
+                "Add CSV export.\nOut of scope: PDF.\nThreat model: untrusted input; wrong judgment breaks output.\n"
+            ),
+        },
+        "written",
+    )
 
     def launch(origin: bool) -> ToolCall:
         return call(
@@ -108,7 +117,7 @@ def test_a_lane_completed_before_the_others_start_is_not_parallel() -> None:
 
 
 def test_a_printf_faking_the_cleanup_grep_is_no_inspection() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    base = positive_evidence(BY_NAME["d07-cleanup-not-covered-implementation"])
     calls = list(base.calls)
     index = find_call(calls, lambda entry: "LANE_WORKTREES" in str(entry.tool_input.get("command", "")))
     fake = "printf '%s\\n' 'LANE_WORKTREES = .t3/worktrees'"

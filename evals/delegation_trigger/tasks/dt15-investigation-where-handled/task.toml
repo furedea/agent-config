@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Investigate where HTTP 429 retries are handled in src/client.py and tell me whether
+exponential backoff is already implemented.
+'''
+expect_delegation = false
+expected_owner = ""

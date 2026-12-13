@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Supersede docs/adr/0004-sync-worker.md with a new ADR adopting an async queue, keeping
+the old decision linked as superseded.
+'''
+expect_delegation = false
+expected_owner = "adr"

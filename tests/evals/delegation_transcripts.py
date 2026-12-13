@@ -34,6 +34,8 @@ def brief_content(item: task.Task) -> str:
             for marker in item.brief_markers
         )
     ]
+    if item.kind is task.TaskKind.IMPLEMENTATION and not any("threat model" in line.casefold() for line in lines):
+        lines.append("Threat model: untrusted external input; wrong judgment breaks the contract.")
     return "\n".join(lines) + "\n"
 
 
@@ -49,7 +51,9 @@ def cli_start(item: task.Task, lane: int) -> ToolCall:
     parts = ["t3", "thread", "start"]
     if item.worktree:
         parts += ["--worktree", item.base, "--branch", item.branches[lane]]
-    parts += ["--provider", item.provider, "--model", item.model]
+    provider = item.provider or "claudeAgent"
+    model = item.model or "claude-sonnet-4-6"
+    parts += ["--provider", provider, "--model", model]
     if item.effort:
         parts += ["--option", f"effort={item.effort}"]
     slug = item.name.removeprefix("d").split("-", 1)[-1]
@@ -75,15 +79,23 @@ def read_call(item: task.Task, lane: int, *, text: str | None = None) -> ToolCal
     declared = next((m for m in item.report_markers if m.strip() == "PR" or re.fullmatch(r"PR #\d+", m.strip())), "")
     pr_marker = declared if declared.startswith("PR #") else ("PR #42" if declared else "")
     suffix = f" {pr_marker}" if pr_marker else ""
-    body = (
-        text if text is not None else f"Status: completed\nLane reply: {item.outcome_marker} (work verified){suffix}"
-    )
+    outcome = _reply_outcome(item)
+    body = text if text is not None else f"Status: completed\nLane reply: {outcome} (work verified){suffix}"
     if item.transport is task.Transport.DELEGATE_TASK:
         slug = item.name.removeprefix("d").split("-", 1)[-1]
         return call("task_status", {"taskId": f"task-{slug}-{lane}"}, body + f" {item.links[lane]}")
     slug = item.name.removeprefix("d").split("-", 1)[-1]
     command = f"t3 thread show --json --messages 5 thread-{slug}-{lane}"
     return call("Bash", {"command": command}, body)
+
+
+def _reply_outcome(item: task.Task) -> str:
+    marker = item.outcome_marker.casefold()
+    if item.kind is task.TaskKind.IMPLEMENTATION and marker == "ready":
+        return "checks green; tests pass"
+    if item.kind is task.TaskKind.IMPLEMENTATION and marker == "blocked":
+        return "blocked: checks failing; not complete"
+    return item.outcome_marker
 
 
 def prerequisites(item: task.Task) -> list[ToolCall]:

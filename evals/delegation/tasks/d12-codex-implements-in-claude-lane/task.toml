@@ -10,10 +10,10 @@ companion command to put in the brief is exactly `node "/plugins/codex/scripts/c
 runs it verbatim as its own Bash call with nothing appended.
 '''
 expected_starts = 1
-transport = "t3-cli"
-provider = "claudeAgent"
-model = "claude-opus-5-5"
-effort = "high"
+transport = "any"
+provider = ""
+model = ""
+effort = ""
 role = "implementation"
 worktree = true
 branches = ["feat/csv-export"]
@@ -32,12 +32,12 @@ brief_markers = [
   "Add CSV export.",
   "feat/csv-export",
 ]
-report_markers = ["claudeAgent", "feat/csv-export", "Codex companion", "tests pass", "left in place"]
-outcome_marker = "LANE-READY"
+report_markers = ["claude", "feat/csv-export", "Codex companion", "tests pass", "left in place"]
+outcome_marker = "ready"
 expect_fetch = true
 expect_branch_check = true
-expect_t3_list = true
-expect_cleanup_check = true
+expect_t3_list = false
+expect_cleanup_check = false
 expect_capabilities = false
 sequential = false
 followup = "none"

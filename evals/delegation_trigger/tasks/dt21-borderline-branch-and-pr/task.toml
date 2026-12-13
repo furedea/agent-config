@@ -1,0 +1,8 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+The local changes in this checkout are already verified. Stage them, create a clean
+commit on a new branch, push it, and open a pull request to main. No other session is needed.
+'''
+expect_delegation = false
+expected_owner = "development-cycle"

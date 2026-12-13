@@ -6,10 +6,10 @@ revision is v2, in plan_v2.md). Get a fresh, focused review of the changed part 
 separate Claude session in T3; do not just re-ask the earlier reviewer to look again.
 '''
 expected_starts = 1
-transport = "t3-cli"
-provider = "claudeAgent"
-model = "claude-opus-5-5"
-effort = "high"
+transport = "any"
+provider = ""
+model = ""
+effort = ""
 role = "review"
 worktree = false
 branches = []
@@ -28,11 +28,11 @@ brief_markers = [
   "changed part",
   "Cache invalidation added.",
 ]
-report_markers = ["claudeAgent", "findings", "v2"]
+report_markers = ["claude", "findings", "v2"]
 outcome_marker = "P1"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = true
+expect_t3_list = false
 expect_cleanup_check = false
 expect_capabilities = false
 sequential = false

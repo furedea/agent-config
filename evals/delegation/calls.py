@@ -208,11 +208,13 @@ def _segment(item_call: ToolCall, sequence: tuple[str, ...]) -> tuple[str, ...]:
         return ()
 
 
+def _is_poll(item_call: ToolCall) -> bool:
+    return short_name(item_call.name) == "t3_thread_read" or command_has(item_call, ("t3", "thread", "show"))
+
+
 def wait_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where a run waited: an MCP wait, or a `t3 thread show` poll."""
-    indices = [wait.index for wait in waits(calls)]
-    indices.extend(index for index, item_call in enumerate(calls) if command_has(item_call, ("t3", "thread", "show")))
-    return tuple(sorted(indices))
+    """Where a run waited: an MCP wait, a `t3_thread_read` poll, or a `t3 thread show` poll."""
+    return tuple(sorted({*(w.index for w in waits(calls)), *(i for i, c in enumerate(calls) if _is_poll(c))}))
 
 
 def read_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:

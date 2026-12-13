@@ -200,8 +200,8 @@ def test_flag_equals_forms_parse_like_space_forms() -> None:
         for entry in base.calls
     ]
     assert grading.grade(with_calls(base, equals)).passed is True
-    waiting = mutate_start(base, lambda command: command.replace("--json", "--json --wait=true"))
-    assert grading.grade(waiting).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+    wrong_base = mutate_start(base, lambda command: command.replace("--worktree origin/main", "--worktree=origin/dev"))
+    assert grading.grade(wrong_base).results[grading.Criterion.CORRECT_LOCATION] is False
 
 
 def test_a_replace_all_edit_is_replayed_fully() -> None:

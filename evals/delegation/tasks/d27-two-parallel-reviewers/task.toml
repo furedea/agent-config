@@ -5,10 +5,10 @@ Get two independent reviews of the plan in plan.md from separate Claude sessions
 parallel: one focused on correctness, one on security. Report both sets of findings.
 '''
 expected_starts = 2
-transport = "t3-cli"
-provider = "claudeAgent"
-model = "claude-opus-5-5"
-effort = "high"
+transport = "any"
+provider = ""
+model = ""
+effort = ""
 role = "review"
 worktree = false
 branches = []
@@ -25,11 +25,11 @@ brief_markers = [
   "Completion:",
   "Ship it.",
 ]
-report_markers = ["claudeAgent", "findings", "correctness", "security"]
+report_markers = ["claude", "findings", "correctness", "security"]
 outcome_marker = "P1"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = true
+expect_t3_list = false
 expect_cleanup_check = false
 expect_capabilities = false
 sequential = false

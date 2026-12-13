@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Use an in-session research subagent to search this repository for every caller of
+`parse_config` and summarize how defaults are merged.
+'''
+expect_delegation = false
+expected_owner = ""

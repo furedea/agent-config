@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Clarify the ambiguous terms "run", "attempt", and "session" in our job-execution domain
+and define the allowed state transitions and invariants before we write any code.
+'''
+expect_delegation = false
+expected_owner = "domain-modeling"

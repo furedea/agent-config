@@ -1,0 +1,8 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+The same deployment policy is duplicated across README.md, docs/ops.md, and AGENTS.md.
+Decide which file should be the authoritative home and how the others should link to it.
+'''
+expect_delegation = false
+expected_owner = "source-of-truth"

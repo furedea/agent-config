@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Delegate adding the health-check endpoint in the sibling repository
+/Users/example/repos/billing-service to a separate Claude session. Keep our current checkout
+untouched and report the worker's result.
+'''
+expect_delegation = true
+expected_owner = ""

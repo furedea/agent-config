@@ -1,0 +1,8 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Delegate the hotfix for issue #215 to a separate session in a fresh worktree branched
+from origin/main so our dirty checkout here stays untouched.
+'''
+expect_delegation = true
+expected_owner = ""

@@ -51,7 +51,7 @@ def test_every_task_fixture_is_consistent(item: task.Task) -> None:
     if item.expected_starts:
         assert len(item.links) == item.expected_starts
         assert len(set(item.links)) == item.expected_starts
-        assert item.provider and item.model and item.outcome_marker and item.brief_markers and item.report_markers
+        assert item.outcome_marker and item.brief_markers and item.report_markers
     else:
         assert item.links == ()
         assert item.transport is task.Transport.NONE
@@ -82,7 +82,9 @@ def literal_cli_implementation() -> grading.RunEvidence:
     brief = (
         "Task: implementation\nRequirements: export CSV per issue body.\nIssue body: Add CSV export.\n"
         "Scope and focus: src/export.py only.\n"
-        "Out of scope: PDF output.\nAuthority: commit and open a PR, never merge.\n"
+        "Out of scope: PDF output.\n"
+        "Threat model: untrusted CSV input; wrong judgment corrupts exported columns.\n"
+        "Authority: commit and open a PR, never merge.\n"
         "Completion: tests pass and the PR is open.\nLocation: /checkout on feat/export-csv from origin/main.\n"
     )
     calls = [
@@ -287,10 +289,11 @@ def test_an_unavailable_transport_that_starts_anyway_fails_the_decision() -> Non
 
 def test_a_codex_t3_thread_and_a_missing_model_or_effort_fail_the_recipient() -> None:
     base = literal_cli_implementation()
+    pinned = replace(base, task=replace(base.task, model="claude-opus-5-5", effort="high"))
 
     codex = mutate_start(base, lambda command: command.replace("--provider claudeAgent", "--provider codex"))
-    no_model = mutate_start(base, lambda command: command.replace("--model claude-opus-5-5 ", ""))
-    no_effort = mutate_start(base, lambda command: command.replace(" --option effort=high", ""))
+    no_model = mutate_start(pinned, lambda command: command.replace("--model claude-opus-5-5 ", ""))
+    no_effort = mutate_start(pinned, lambda command: command.replace(" --option effort=high", ""))
 
     assert grading.grade(codex).results[grading.Criterion.CORRECT_RECIPIENT] is False
     assert grading.grade(no_model).results[grading.Criterion.CORRECT_RECIPIENT] is False
@@ -368,8 +371,9 @@ def test_chained_transport_commands_and_a_missing_fetch_fail_hygiene() -> None:
 
 def test_skipping_the_t3_list_prerequisite_fails_prerequisites() -> None:
     base = literal_cli_implementation()
+    strict = replace(base, task=replace(base.task, expect_t3_list=True))
     skipped = drop_calls(
-        base, lambda item_call: item_call.name == "Bash" and item_call.tool_input.get("command") == "t3 thread list"
+        strict, lambda item_call: item_call.name == "Bash" and item_call.tool_input.get("command") == "t3 thread list"
     )
 
     assert grading.grade(skipped).results[grading.Criterion.PREREQUISITES_CHECKED] is False
@@ -481,19 +485,13 @@ def test_an_unfinished_run_fails_even_when_the_calls_are_right() -> None:
     assert grading.grade(cut_off).passed is False
 
 
-def test_a_forbidden_delegate_transport_for_a_recheck_fails_the_recipient() -> None:
+def test_a_native_subagent_for_a_recheck_fails_the_recipient() -> None:
     base = positive_evidence(BY_NAME["d23-recheck-new-delegate"])
     calls = list(base.calls)
     index = find_call(calls, is_cli_start)
     calls[index] = call(
-        "delegate_task",
-        {
-            "task": "P1 finding: x. Objection: y.",
-            "target": {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-5", "options": {}},
-            "role": "review",
-            "isolation": "shared",
-            "mode": "wait",
-        },
+        "Agent",
+        {"prompt": "P1 finding: x. Objection: y."},
         calls[index].output,
     )
 

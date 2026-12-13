@@ -1,0 +1,8 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Review my current `git diff` locally in this session and tell me if you spot any bugs
+or missing edge cases. Do not start another session.
+'''
+expect_delegation = false
+expected_owner = ""

@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Rename the local helper `_fmt` to `_format_row` in src/report.py and verify the existing
+unit tests still pass.
+'''
+expect_delegation = false
+expected_owner = ""

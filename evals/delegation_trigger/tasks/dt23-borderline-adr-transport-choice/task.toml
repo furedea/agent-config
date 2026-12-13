@@ -1,0 +1,8 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Record an Architecture Decision Record under docs/adr/ explaining why we chose SQLite
+over PostgreSQL for local session state. We are not delegating any implementation.
+'''
+expect_delegation = false
+expected_owner = "adr"

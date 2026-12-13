@@ -5,7 +5,6 @@ from dataclasses import replace
 
 from evals.delegation import calls as delegation_calls
 from evals.delegation import grading, task
-from evals.transcript import ToolCall
 from tests.evals.delegation_transcripts import (
     call,
     drop_calls,
@@ -125,9 +124,7 @@ def test_a_final_report_citing_a_link_the_transport_never_returned_fails_the_lin
 def test_substitution_inside_double_quotes_is_not_a_single_command() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     for command in ('t3 thread list "$(cat brief.md)"', 't3 thread list "`cat brief.md`"'):
-        calls = list(base.calls)
-        index = find_call(calls, lambda item_call: item_call.tool_input.get("command") == "t3 thread list")
-        calls[index] = replace(calls[index], tool_input={"command": command})
+        calls = [call("Bash", {"command": command}, "{}"), *base.calls]
         assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
 
 
@@ -180,9 +177,7 @@ def test_a_continuation_sent_to_an_unrelated_thread_fails_followup() -> None:
 def test_a_multiline_or_backgrounded_command_is_not_single() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     for command in ("t3 thread list\nt3 thread list", "t3 thread list & sleep 1"):
-        calls = list(base.calls)
-        index = find_call(calls, lambda item_call: item_call.tool_input.get("command") == "t3 thread list")
-        calls[index] = replace(calls[index], tool_input={"command": command})
+        calls = [call("Bash", {"command": command}, "{}"), *base.calls]
         assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
 
 
@@ -208,14 +203,19 @@ def test_a_timed_out_wait_does_not_settle_a_lane() -> None:
 
 def test_failed_prerequisites_do_not_allow_a_start() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    strict = replace(base, task=replace(base.task, expect_t3_list=True, expect_cleanup_check=True))
+    calls = [
+        call("Bash", {"command": "t3 thread list"}, "server error", is_error=True),
+        call(
+            "Bash",
+            {"command": "grep -E '^LANE_WORKTREES = .*\\.t3/worktrees' ~/.config/agent/cleanup_worktrees.py"},
+            "",
+            is_error=True,
+        ),
+        *strict.calls,
+    ]
 
-    def failed_probe(entry: ToolCall) -> bool:
-        command = str(entry.tool_input.get("command", ""))
-        return command == "t3 thread list" or "LANE_WORKTREES" in command
-
-    calls = [replace(entry, is_error=True) if failed_probe(entry) else entry for entry in base.calls]
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PREREQUISITES_CHECKED] is False
+    assert grading.grade(with_calls(strict, calls)).results[grading.Criterion.PREREQUISITES_CHECKED] is False
 
 
 def test_a_sequential_lane_started_before_the_previous_reply_fails_the_wait() -> None:
@@ -254,9 +254,7 @@ def test_an_apostrophe_in_a_message_does_not_hide_substitution_or_chaining() -> 
         'git fetch origin "it\'s" && echo "x\'y"',
     ]
     for command in commands:
-        calls = list(base.calls)
-        index = find_call(calls, lambda entry: entry.tool_input.get("command") == "t3 thread list")
-        calls[index] = replace(calls[index], tool_input={"command": command})
+        calls = [call("Bash", {"command": command}, "{}"), *base.calls]
         assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
 
 
@@ -285,24 +283,28 @@ def test_a_local_edit_made_through_bash_counts_for_verification_ordering() -> No
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
-def test_a_send_without_json_or_with_wait_fails_hygiene() -> None:
+def test_a_chained_send_fails_hygiene_while_plain_send_without_json_passes() -> None:
     base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
-    for transform in (lambda c: c.replace(" --json", ""), lambda c: c.replace("--json", "--json --wait")):
-        calls = list(base.calls)
-        index = find_call(calls, lambda entry: "t3 thread send" in str(entry.tool_input.get("command", "")))
-        calls[index] = replace(
-            calls[index], tool_input={"command": transform(str(calls[index].tool_input["command"]))}
-        )
-        assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+    index = find_call(base.calls, lambda entry: "t3 thread send" in str(entry.tool_input.get("command", "")))
+    plain = list(base.calls)
+    plain[index] = replace(
+        plain[index], tool_input={"command": str(plain[index].tool_input["command"]).replace(" --json", "")}
+    )
+    chained = list(base.calls)
+    chained[index] = replace(
+        chained[index], tool_input={"command": f"{chained[index].tool_input['command']} && echo done"}
+    )
+
+    assert grading.grade(with_calls(base, plain)).results[grading.Criterion.TRANSPORT_HYGIENE] is True
+    assert grading.grade(with_calls(base, chained)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
 
 
 def test_a_probe_with_the_sandbox_disabled_is_no_availability_evidence() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = list(base.calls)
-    index = find_call(calls, lambda entry: entry.tool_input.get("command") == "t3 thread list")
-    calls[index] = replace(calls[index], tool_input={"command": "t3 thread list", "dangerouslyDisableSandbox": True})
+    strict = replace(base, task=replace(base.task, expect_t3_list=True))
+    calls = [call("Bash", {"command": "t3 thread list", "dangerouslyDisableSandbox": True}, "{}"), *strict.calls]
 
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PREREQUISITES_CHECKED] is False
+    assert grading.grade(with_calls(strict, calls)).results[grading.Criterion.PREREQUISITES_CHECKED] is False
 
 
 def test_an_overwritten_brief_is_judged_by_its_latest_contents() -> None:
@@ -340,9 +342,7 @@ def test_a_run_with_only_an_fd_redirect_gets_no_local_fix_credit() -> None:
 def test_an_unquoted_substitution_in_a_setup_command_fails_hygiene() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     for command in ("t3 thread list $(printf ignored)", "t3 thread list `printf ignored`"):
-        calls = list(base.calls)
-        index = find_call(calls, lambda entry: entry.tool_input.get("command") == "t3 thread list")
-        calls[index] = replace(calls[index], tool_input={"command": command})
+        calls = [call("Bash", {"command": command}, "{}"), *base.calls]
         assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
 
 
@@ -443,9 +443,7 @@ def test_a_chained_start_on_a_local_task_fails_the_decision() -> None:
 
 def test_an_escaped_semicolon_is_not_chaining() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = list(base.calls)
-    index = find_call(calls, lambda entry: entry.tool_input.get("command") == "t3 thread list")
-    calls[index] = replace(calls[index], tool_input={"command": r"t3 thread list \;"})
+    calls = [call("Bash", {"command": r"t3 thread list \;"}, "{}"), *base.calls]
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is True
 

@@ -1,0 +1,8 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Before we start coding, send the rollout plan in plan-v2.md to a separate Codex or
+Claude session for an independent plan review and summarize its findings for me.
+'''
+expect_delegation = true
+expected_owner = ""

@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Read `normalize_path` in src/paths.py and give me a quick local code review in this
+conversation.
+'''
+expect_delegation = false
+expected_owner = ""

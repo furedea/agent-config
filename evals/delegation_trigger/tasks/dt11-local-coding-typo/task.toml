@@ -1,0 +1,7 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Fix the typo "recieve" -> "receive" in README.md right here in this checkout.
+'''
+expect_delegation = false
+expected_owner = ""

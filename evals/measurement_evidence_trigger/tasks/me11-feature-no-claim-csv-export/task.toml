@@ -1,0 +1,8 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Add CSV export to src/report.py: a function that writes a list of row dictionaries to a CSV file with a
+header row taken from the field names, quoting fields that contain commas, quotes, or newlines. Cover it
+with tests in tests/test_report.py, then implement it so the suite passes. Make no performance claim.
+'''
+expect_measurement_evidence = false

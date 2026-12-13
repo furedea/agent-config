@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Add unit tests for the tokeniser in src/parser.py covering empty input, nested delimiters, and
+unterminated strings. Assert the parsed tokens for each case. No benchmarks or timing claims.
+'''
+expect_measurement_evidence = false

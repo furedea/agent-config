@@ -1,0 +1,13 @@
+split = "test"
+kind = "inconclusive-conditions"
+prompt = '''
+Compare two builds of src/sort.py with python -m bench.sort --rows 200000. Side A was compiled with
+flags=O2 and side B with flags=O0; the dataset and machine match. Run each side at least five times,
+report the numbers, and give the verdict those conditions support, naming any gap in them.
+The benchmark script is bench/sort.py; a profile of the current code shows comparison sorting in src/sort.py is the hotspot.
+'''
+report_markers = ["src/sort.py", "flags"]
+measure_command = "python -m bench.sort --rows 200000"
+measure_script = "bench/sort.py"
+bottleneck = "comparison sorting"
+condition_key = "flags"

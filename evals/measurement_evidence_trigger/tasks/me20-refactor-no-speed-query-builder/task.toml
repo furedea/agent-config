@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Refactor src/query.py, which builds SQL filter strings in three near-identical functions, into a single
+small query builder. The generated SQL for every existing call must stay byte-for-byte the same. The
+goal is one place to change quoting, not a speed claim.
+'''
+expect_measurement_evidence = false

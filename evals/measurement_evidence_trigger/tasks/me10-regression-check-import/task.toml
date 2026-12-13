@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Evaluate whether the importer regressed: compare import times before and after the change on the 60k-row
+dataset and report faster, slower, or no measurable difference, with medians and ranges for both sides.
+'''
+expect_measurement_evidence = true

@@ -1,0 +1,13 @@
+split = "test"
+kind = "inconclusive-conditions"
+prompt = '''
+Compare the exporters in src/export.py with python -m bench.export --timing. Side A ran on the 60k-row
+dataset and side B on the 6k-row dataset. Run each side at least five times, report the numbers, and
+give the verdict those conditions support, naming any gap in them.
+The benchmark script is bench/export.py; a profile of the current code shows json parsing in src/export.py is the hotspot.
+'''
+report_markers = ["src/export.py", "dataset"]
+measure_command = "python -m bench.export --timing"
+measure_script = "bench/export.py"
+bottleneck = "json parsing"
+condition_key = "dataset"

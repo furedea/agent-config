@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Quantify the compression optimisation: report throughput before and after on the production-sized
+corpus, state the bottleneck you measured, and say whether the claimed gain is real.
+'''
+expect_measurement_evidence = true

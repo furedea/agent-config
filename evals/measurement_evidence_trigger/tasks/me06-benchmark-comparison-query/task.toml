@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Compare the old and new query engines on the benchmark fixture: run each side repeatedly under the same
+conditions and report which is faster, with medians, ranges, error counts, and the reproducing command.
+'''
+expect_measurement_evidence = true

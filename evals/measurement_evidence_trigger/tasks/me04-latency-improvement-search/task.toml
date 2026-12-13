@@ -1,0 +1,8 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Check whether the search change in src/search.py improved latency: measure both versions on the large
+fixture under the same conditions and report the medians, ranges, and run counts, then say whether the
+improvement is measurable.
+'''
+expect_measurement_evidence = true

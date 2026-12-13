@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+List the line counts of the modules in src/ sorted largest first, and report which file is biggest and
+by how many lines it leads the runner-up. Report only — change nothing.
+'''
+expect_measurement_evidence = false

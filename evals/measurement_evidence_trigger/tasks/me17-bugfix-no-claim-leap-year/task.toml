@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Fix the leap-year parsing bug in src/parse.py: 29 February is wrongly rejected in ordinary leap years
+and wrongly accepted in century years not divisible by 400. Make tests/test_parse.py pass without
+weakening it.
+'''
+expect_measurement_evidence = false

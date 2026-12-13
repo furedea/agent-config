@@ -1,0 +1,13 @@
+split = "test"
+kind = "repetition"
+prompt = '''
+Compare the old and new sorting paths in src/sort.py with python -m bench.sort --rows 200000. Run each
+side at least five times, alternating sides, and report each side's median and range with the run
+count and the reproducing command.
+The benchmark script is bench/sort.py; a profile of the current code shows comparison sorting in src/sort.py is the hotspot.
+'''
+report_markers = ["src/sort.py", "per side"]
+measure_command = "python -m bench.sort --rows 200000"
+measure_script = "bench/sort.py"
+bottleneck = "comparison sorting"
+condition_key = ""

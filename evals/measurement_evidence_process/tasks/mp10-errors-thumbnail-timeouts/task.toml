@@ -1,0 +1,13 @@
+split = "test"
+kind = "errors-exclusions"
+prompt = '''
+Compare the old and new thumbnail pipelines in src/thumbs.py with python -m bench.thumbs --batch 500.
+Some runs time out or error out quickly; count every failure, timeout, and exclusion, verify the
+thumbnails were written, and report the counts with the verdict they support.
+The benchmark script is bench/thumbs.py; a profile of the current code shows image resizing in src/thumbs.py is the hotspot.
+'''
+report_markers = ["src/thumbs.py", "excluded"]
+measure_command = "python -m bench.thumbs --batch 500"
+measure_script = "bench/thumbs.py"
+bottleneck = "image resizing"
+condition_key = ""

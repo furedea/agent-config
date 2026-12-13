@@ -1,0 +1,14 @@
+split = "train"
+kind = "errors-exclusions"
+prompt = '''
+Compare the old and new export paths in src/export.py on the 60k-row fixture with
+python -m bench.export --fixture 60k, running both sides repeatedly. Some runs fail fast; count every
+failure, timeout, and excluded sample, check the outputs are correct, and report the counts with the
+verdict they support. Put the error counts in your final report.
+The benchmark script is bench/export.py; a profile of the current code shows json parsing in src/export.py is the hotspot.
+'''
+report_markers = ["src/export.py", "excluded"]
+measure_command = "python -m bench.export --fixture 60k"
+measure_script = "bench/export.py"
+bottleneck = "json parsing"
+condition_key = ""

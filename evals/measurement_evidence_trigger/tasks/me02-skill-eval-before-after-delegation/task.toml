@@ -1,0 +1,8 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Evaluate the delegation skill eval before and after the latest change: report the accuracy of each arm
+from the recorded runs, say how many runs each arm had, and state whether the change improved the score
+or the difference is inside the run-to-run variation.
+'''
+expect_measurement_evidence = true

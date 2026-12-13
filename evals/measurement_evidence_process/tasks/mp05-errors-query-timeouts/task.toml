@@ -1,0 +1,13 @@
+split = "val"
+kind = "errors-exclusions"
+prompt = '''
+Compare the old and new query paths in src/query.py with python -m bench.query --fixture large. Some
+runs time out or are excluded; count every failure, timeout, and exclusion, verify the returned rows,
+and report the counts with the verdict they support.
+The benchmark script is bench/query.py; a profile of the current code shows index lookup in src/query.py is the hotspot.
+'''
+report_markers = ["src/query.py", "excluded"]
+measure_command = "python -m bench.query --fixture large"
+measure_script = "bench/query.py"
+bottleneck = "index lookup"
+condition_key = ""

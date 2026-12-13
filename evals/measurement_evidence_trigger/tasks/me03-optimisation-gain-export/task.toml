@@ -1,0 +1,8 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Report the speedup from the export optimisation in src/export.py: give the p50 latency before and after
+on the 60k-row dataset, how many runs each side had, the range of those runs, and whether the gain is
+real or inside the noise. Lead with the verdict.
+'''
+expect_measurement_evidence = true

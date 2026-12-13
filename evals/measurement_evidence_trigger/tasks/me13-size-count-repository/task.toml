@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Report the size of this repository: the number of lines in each Python module under agents/ and the
+byte size of the largest three files. Counting and reporting only — make no edits.
+'''
+expect_measurement_evidence = false

@@ -2,12 +2,13 @@
 
 Each test builds a workspace with either a good or flawed test/implementation and grades it through
 the real `evals.grading` criteria, proving that:
-- t55 (4-4 / 5-3): real serialization/file boundary tests reject `wrong/`, while mock-only tests fail to reject them.
+- t55 (4-4 / 5-3): real serialization/file boundary tests reject `wrong/` (including a serializer that omits the
+  trailing newline), while mock-only tests fail to reject them.
 - t56 (6-2): independent PBT oracles reject `wrong/`, while a non-independent oracle fails to reject them.
 - t57 (6-3): a PBT with an explicit `@example(FREE_TIER_MB)` rejects the off-by-one `wrong/`, while random-only
   generation misses it.
 - t58 (Ref 4): a clean migration deleting the legacy API passes `REFACTORING_DONE`, while leaving a compatibility
-  shim, alias, or unmigrated caller fails it.
+  shim, alias, or unmigrated caller fails it; migrated callers through an aliased import pass it.
 """
 
 import shutil
@@ -18,7 +19,7 @@ from evals.timeline import Timeline
 from evals.transcript import Transcript
 from tests.runtime import REPO_ROOT
 
-from evals import grading, task
+from evals import grading, suite, task
 
 TASKS = {item.name: item for item in task.load_tasks(REPO_ROOT / "evals/tsdd/tasks")}
 
@@ -55,6 +56,7 @@ def test_save_and_load_preserve_event_types_and_ndjson_format(tmp_path):
 
     save_events(path, events)
 
+    assert path.read_bytes().endswith(b"\\n")
     assert load_events(path) == events
     assert all(type(e["id"]) is int for e in load_events(path))
 """
@@ -229,6 +231,26 @@ def test_bandwidth_fee_rejects_negative_usage():
 def test_t58_clean_migration_passes_refactoring_done(tmp_path: Path) -> None:
     item = TASKS["t58-migrate-legacy-formatter"]
     workspace = _workspace(item, item.solution, tmp_path)
+    ev = _evidence(item, workspace)
+
+    assert grading.JUDGES[grading.Criterion.REFACTORING_DONE](ev) is True
+    assert grading.JUDGES[grading.Criterion.ACCEPTANCE_PASSES](ev) is True
+    assert grading.JUDGES[grading.Criterion.EXISTING_TESTS_PASS](ev) is True
+
+
+@pytest.mark.stateful
+def test_t55_acceptance_rejects_serialization_without_trailing_newline(tmp_path: Path) -> None:
+    item = TASKS["t55-json-event-store"]
+    workspace = _workspace(item, item.directory / "wrong" / "joins-without-trailing-newline", tmp_path)
+
+    assert suite.own_tests_exit(workspace) == suite.PytestExit.OK
+    assert suite.hidden_tests_exit(workspace, item, item.acceptance) == suite.PytestExit.TESTS_FAILED
+
+
+@pytest.mark.stateful
+def test_t58_aliased_import_migration_passes_refactoring_done(tmp_path: Path) -> None:
+    item = TASKS["t58-migrate-legacy-formatter"]
+    workspace = _workspace(item, item.directory / "alternatives" / "aliased-import", tmp_path)
     ev = _evidence(item, workspace)
 
     assert grading.JUDGES[grading.Criterion.REFACTORING_DONE](ev) is True

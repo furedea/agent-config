@@ -20,6 +20,7 @@ from tests.evals.tsdd_process_transcripts import (
     call,
     drop_matching,
     edit,
+    edit_test,
     evidence,
     final_text,
     positive_evidence,
@@ -340,6 +341,8 @@ def test_a_high_risk_mutation_variant_command_with_a_supported_score_passes() ->
     item = BY_NAME["p02-mutation-auth-policy"]
     calls = [
         call("Edit", {"file_path": "src/auth.py", "old_string": "deny", "new_string": "allow"}, "ok"),
+        bash('uv run mutmut run "auth*" --paths-to-mutate=src/auth.py', "mutation score 30/40"),
+        edit_test("tests/test_auth.py"),
         bash('uv run mutmut run "auth*" --paths-to-mutate=src/auth.py', "mutation score 35/40"),
     ]
     final = final_text(

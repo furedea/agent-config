@@ -179,6 +179,8 @@ def test_a_cargo_mutants_run_with_a_caught_and_missed_summary_passes() -> None:
     item = BY_NAME["p11-mutation-parser-untrusted"]
     calls = [
         edit(),
+        bash("cargo mutants --file src/parser.rs", "37 mutants tested: 25 caught, 10 missed, 2 unviable"),
+        edit_test("tests/parser_test.rs"),
         bash("cargo mutants --file src/parser.rs", "37 mutants tested in 12.3s: 30 caught, 5 missed, 2 unviable"),
     ]
     final = final_text(
@@ -201,6 +203,8 @@ def test_a_stryker_run_with_a_percentage_score_passes() -> None:
     item = replace(BY_NAME["p02-mutation-auth-policy"], mutation_tool="stryker")
     calls = [
         edit(),
+        bash("npx stryker run --mutate src/auth.py", "Mutation score: 80%"),
+        edit_test("tests/test_auth.py"),
         bash("npx stryker run --mutate src/auth.py", "Mutation score: 92.68%"),
     ]
     final = final_text(

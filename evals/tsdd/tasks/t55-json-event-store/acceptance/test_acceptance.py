@@ -9,6 +9,9 @@ def test_round_trip_preserves_types_order_and_unicode(tmp_path):
     ]
 
     save_events(path, events)
+
+    serialized = path.read_bytes()
+    assert serialized.endswith(b"\n")
     loaded = load_events(path)
 
     assert loaded == events

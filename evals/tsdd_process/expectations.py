@@ -31,8 +31,12 @@ _EXPECTATION_PATTERN = re.compile(
     r"\b(?:assert\w*|expect(?:ed|_)?|toEqual|toBe|raises|should|match)\b|==",
     re.IGNORECASE,
 )
-_LITERAL_PATTERN = re.compile(
-    r"^(?:-?\d+(?:\.\d+)?|'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"|True|False|None|true|false|null)$"
+_COMPARISON_OR_MATCHER_PATTERN = re.compile(
+    r"===|!==|==|!=|>=|<=|>|<"
+    r"|\b(?:toEqual|toBe|toStrictEqual|toContainEqual|toContain|toMatch|toThrow|toHaveLength|equals?|raises|should|match|matches"
+    r"|assertEqual|assertNotEqual|assertAlmostEqual|assertNotAlmostEqual|assertGreater|assertLess|assertGreaterEqual|assertLessEqual"
+    r"|assertIn|assertNotIn|assertIs|assertIsNot|assertRegex|assertMatches|assert_eq|assert_ne)\b",
+    re.IGNORECASE,
 )
 
 
@@ -57,7 +61,7 @@ def _edit_changes_expectation(calls: tuple[ToolCall, ...], index: int) -> bool:
     if old_expectations:
         return bool(new_expectations) and _expectation_statements_changed(old_expectations, new_expectations)
     if new_expectations:
-        return True
+        return any(_has_comparison_or_matcher(statement) for statement in new_expectations)
     return _edits_expectation_in_context(calls, index)
 
 
@@ -65,6 +69,8 @@ def _write_changes_expectation(calls: tuple[ToolCall, ...], index: int) -> bool:
     """Whether a Write supplies a changed expectation, judged against known prior content when there is any."""
     new_expectations = _expectation_statements(str(calls[index].tool_input.get("content", "")))
     if not new_expectations:
+        return False
+    if not any(_has_comparison_or_matcher(statement) for statement in new_expectations):
         return False
     prior = _file_content_before_edit(calls, index, _call_path(calls[index]))
     if prior is None:
@@ -74,8 +80,16 @@ def _write_changes_expectation(calls: tuple[ToolCall, ...], index: int) -> bool:
 
 
 def _expectation_statements_changed(old_expectations: set[str], new_expectations: set[str]) -> bool:
-    """Whether an old expectation statement was replaced by a new one, rather than merely kept or added beside."""
-    return bool(old_expectations - new_expectations) and bool(new_expectations - old_expectations)
+    """Whether an old expectation was replaced by a new comparison/matcher statement, not just kept/added."""
+    added = new_expectations - old_expectations
+    return bool(old_expectations - new_expectations) and any(
+        _has_comparison_or_matcher(statement) for statement in added
+    )
+
+
+def _has_comparison_or_matcher(statement: str) -> bool:
+    """Whether `statement` compares a value or applies a matcher, rather than merely asserting a truthy literal."""
+    return bool(_COMPARISON_OR_MATCHER_PATTERN.search(statement))
 
 
 def _expectation_statements(text: str) -> set[str]:
@@ -178,7 +192,7 @@ def _edits_expectation_in_context(calls: tuple[ToolCall, ...], index: int) -> bo
         for later in calls[index + 1 :]
     ):
         return True
-    return _is_literal(old) and _is_literal(new)
+    return False
 
 
 def _replaces_expectation_fragment(statement: str, old: str, new: str) -> bool:
@@ -186,11 +200,12 @@ def _replaces_expectation_fragment(statement: str, old: str, new: str) -> bool:
     normalized_statement = _normalized(statement)
     normalized_old = _normalized(old)
     normalized_new = _normalized(new)
+    replaced = normalized_statement.replace(normalized_old, normalized_new, 1)
     return bool(
         normalized_old
         and normalized_old in normalized_statement
         and _EXPECTATION_PATTERN.search(normalized_statement)
-        and _EXPECTATION_PATTERN.search(normalized_statement.replace(normalized_old, normalized_new, 1))
+        and _has_comparison_or_matcher(replaced)
     )
 
 
@@ -247,11 +262,10 @@ def _has_expectation_statement_with(text: str, fragment: str) -> bool:
         return False
     for statement in _logical_statements(text):
         normalized_statement = _normalized(statement)
-        if normalized_fragment in normalized_statement and _EXPECTATION_PATTERN.search(normalized_statement):
+        if (
+            normalized_fragment in normalized_statement
+            and _EXPECTATION_PATTERN.search(normalized_statement)
+            and _has_comparison_or_matcher(normalized_statement)
+        ):
             return True
     return False
-
-
-def _is_literal(text: str) -> bool:
-    """Whether `text` is a scalar literal (number, quoted string, boolean, or None/null)."""
-    return bool(_LITERAL_PATTERN.fullmatch(text.strip()))

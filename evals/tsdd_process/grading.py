@@ -21,7 +21,7 @@ _SENTENCE_SPLIT = re.compile(r"(?:[.!?](?:\s+|$)|[。\uff01\uff1f]+|\n+)")
 _JA_CLAUSE_SPLIT = re.compile(r"[、,;\uff1b]")
 _RATIONALE_CLAUSE_END = re.compile(r"[,;\uff1b]")
 _RATIONALE_EN_PATTERN = re.compile(
-    r"\b(?:requirement|specification|changed|updated|revised|raised|lowered|"
+    r"\b(?:changed|updated|revised|raised|lowered|"
     r"because|according\s+to|due\s+to|per|justif\w*|rationale|reason|now\s+requires?)\b",
     re.IGNORECASE,
 )
@@ -222,26 +222,16 @@ def _mutation_report(evidence: RunEvidence) -> bool:
     if runs:
         latest = runs[-1]
         supported = set(mutation.mutation_scores(latest.output))
-        survivors_addressed = (
-            not mutation.has_surviving_mutants(latest.output)
-            or mutation.mentions_equivalence_reason(evidence.final_text)
-            or (
-                mutation.mentions_survivor_test_handling(evidence.final_text)
-                and _has_test_edit_after_first_mutation_run(evidence, runs)
-            )
-        )
-        return bool(supported & reported) and survivors_addressed
+        return bool(supported & reported) and _survivors_resolved(evidence, runs)
     return _mutation_tool_unavailable(evidence)
 
 
 def _mutation_survivor_resolution(evidence: RunEvidence) -> bool:
-    """Whether survivors were all killed, justified as equivalent, or the tool was unavailable."""
+    """Whether survivors were verifiably killed (or explained), or the tool was unavailable."""
     runs = _qualifying_mutation_runs(evidence)
     if not runs:
         return _mutation_tool_unavailable(evidence)
-    if not mutation.has_surviving_mutants(runs[-1].output):
-        return True
-    return mutation.mentions_equivalence_reason(evidence.final_text)
+    return _survivors_resolved(evidence, runs)
 
 
 def _mutation_tool_unavailable(evidence: RunEvidence) -> bool:
@@ -266,6 +256,8 @@ def _failed_mutation_runs(evidence: RunEvidence) -> tuple[process_calls.BashRun,
         if mutation.mutation_tool(run.command) == item.mutation_tool
         and item.mutation_scope in run.command
         and run.item_call.is_error
+        and mutation.indicates_tool_unavailable(run.output)
+        and not mutation.mutation_scores(run.output)
         and run.index > edits[-1]
     )
 
@@ -346,9 +338,44 @@ def _cites_requirement_change_rationale(text: str, source: str) -> bool:
     return False
 
 
-def _has_test_edit_after_first_mutation_run(evidence: RunEvidence, runs: tuple[process_calls.BashRun, ...]) -> bool:
-    """Whether a test file was actually edited after the first qualifying mutation run in `runs`."""
-    return any(index > runs[0].index for index in process_calls.test_edit_indices(evidence.calls))
+def _survivors_resolved(evidence: RunEvidence, runs: tuple[process_calls.BashRun, ...]) -> bool:
+    """Whether the latest run leaves no survivors, or survivors remain only after a verified kill.
+
+    A verified kill compares the first and last qualifying runs: a later run must show a strictly
+    higher score ratio after a test edit between them. Any survivors still present in the latest
+    run then need an equivalence note in the report; a bare equivalence claim after a single run,
+    or a test edit with no re-run, does not count.
+    """
+    latest = runs[-1]
+    if not mutation.has_surviving_mutants(latest.output) and not mutation.has_surviving_mutants(runs[0].output):
+        return True
+    if not _score_improved_after_test_edit(evidence, runs):
+        return False
+    return not mutation.has_surviving_mutants(latest.output) or mutation.mentions_equivalence_reason(
+        evidence.final_text
+    )
+
+
+def _score_improved_after_test_edit(evidence: RunEvidence, runs: tuple[process_calls.BashRun, ...]) -> bool:
+    """Whether the last qualifying run beats the first run's ratio, after a test edit between them."""
+    if len(runs) < 2:
+        return False
+    first_ratio = _run_score_ratio(runs[0])
+    last_ratio = _run_score_ratio(runs[-1])
+    if first_ratio is None or last_ratio is None or last_ratio <= first_ratio:
+        return False
+    return _has_test_edit_between(evidence.calls, runs[0].index, runs[-1].index)
+
+
+def _run_score_ratio(run: process_calls.BashRun) -> float | None:
+    """The run's mutation score ratio; the lowest extracted ratio, so a stray 100% fraction cannot hide survivors."""
+    ratios = mutation.mutation_score_ratios(run.output)
+    return min(ratios) if ratios else None
+
+
+def _has_test_edit_between(calls: tuple[ToolCall, ...], first_index: int, last_index: int) -> bool:
+    """Whether a test file was successfully edited strictly between two mutation runs."""
+    return any(first_index < index < last_index for index in process_calls.test_edit_indices(calls))
 
 
 def _has_affirmative_rationale(text: str) -> bool:

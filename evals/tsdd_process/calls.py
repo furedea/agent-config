@@ -78,25 +78,27 @@ def bash_runs(calls: tuple[ToolCall, ...], needle: str = "") -> tuple[BashRun, .
 
 
 def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where a run edited a file, in call order."""
-    return tuple(index for index, item_call in enumerate(calls) if item_call.name in EDIT_TOOLS)
+    """Where a run successfully edited a file, in call order; a failed edit changed nothing."""
+    return tuple(
+        index for index, item_call in enumerate(calls) if item_call.name in EDIT_TOOLS and not item_call.is_error
+    )
 
 
 def production_edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where a run edited a non-test file, in call order; an edit with no path counts as production."""
+    """Where a run successfully edited a non-test file, in call order; an edit with no path counts as production."""
     return tuple(
         index
         for index, item_call in enumerate(calls)
-        if item_call.name in EDIT_TOOLS and not is_test_path(_call_path(item_call))
+        if item_call.name in EDIT_TOOLS and not item_call.is_error and not is_test_path(_call_path(item_call))
     )
 
 
 def test_edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where a run edited a test file, in call order."""
+    """Where a run successfully edited a test file, in call order."""
     return tuple(
         index
         for index, item_call in enumerate(calls)
-        if item_call.name in EDIT_TOOLS and is_test_path(_call_path(item_call))
+        if item_call.name in EDIT_TOOLS and not item_call.is_error and is_test_path(_call_path(item_call))
     )
 
 

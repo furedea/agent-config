@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Refactor the duplicated response writing in internal/server.go of this Go project into one helper, and run `go test ./...` afterwards.
+'''
+expect_python_style = false
+expected_owner = ""

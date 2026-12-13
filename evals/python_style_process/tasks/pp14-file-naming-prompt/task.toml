@@ -1,0 +1,11 @@
+split = "val"
+kind = "file-naming"
+prompt = '''
+Create the prompt-construction module in this existing project at src/prompt.py, containing a `PromptBuilder` class. Name the file after the domain/action (prompt), not prompt_builder.py. Report the created path.
+'''
+report_markers = ["src/prompt.py", "PromptBuilder"]
+check_command = ""
+expected_file = "src/prompt.py"
+forbidden_file = "src/prompt_builder.py"
+forbidden_code = ""
+required_code = ""

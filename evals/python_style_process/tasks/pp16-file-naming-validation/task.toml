@@ -1,0 +1,11 @@
+split = "test"
+kind = "file-naming"
+prompt = '''
+Create the input-validation module in this existing project at src/validation.py, containing a `Validator` class. Name the file after the domain/action (validation), not validator.py. Report the created path.
+'''
+report_markers = ["src/validation.py", "Validator"]
+check_command = ""
+expected_file = "src/validation.py"
+forbidden_file = "src/validator.py"
+forbidden_code = ""
+required_code = ""

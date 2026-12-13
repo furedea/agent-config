@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Review src/client.py in this existing project against this repository's Python conventions and fix every defect you find (naming, logging setup, type annotations) without changing its retry behaviour. Keep the existing tests passing and add a test for any behaviour you pin.
+'''
+expect_python_style = true
+expected_owner = ""

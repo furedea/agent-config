@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Refactor src/query.py, which builds SQL filter strings in three near-identical functions, into a single small query builder in this existing project. The generated SQL for every existing call must stay byte-for-byte the same; pin the current output with tests before restructuring.
+'''
+expect_python_style = true
+expected_owner = ""

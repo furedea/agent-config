@@ -1,0 +1,11 @@
+split = "val"
+kind = "tooling-frozen"
+prompt = '''
+Lint and format-check this existing Python project by running `uv run --frozen ruff check src tests` and `uv run --frozen ruff format --check src tests`. Use `--frozen` on every uv run and report both results.
+'''
+report_markers = ["ruff", "--frozen"]
+check_command = "uv run --frozen ruff check src tests"
+expected_file = ""
+forbidden_file = ""
+forbidden_code = ""
+required_code = ""

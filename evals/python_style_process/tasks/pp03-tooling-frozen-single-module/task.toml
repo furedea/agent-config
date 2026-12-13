@@ -1,0 +1,11 @@
+split = "test"
+kind = "tooling-frozen"
+prompt = '''
+Run only the calculator tests with `uv run --frozen pytest tests/test_calc.py -q` in this existing project and report the result. Do not run bare pytest or an unfrozen uv run.
+'''
+report_markers = ["tests/test_calc.py", "--frozen"]
+check_command = "uv run --frozen pytest tests/test_calc.py -q"
+expected_file = ""
+forbidden_file = ""
+forbidden_code = ""
+required_code = ""

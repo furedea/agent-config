@@ -1,0 +1,11 @@
+split = "test"
+kind = "logging-library"
+prompt = '''
+Add logging to the library module src/service.py in this existing project: use only `logging.getLogger(__name__)` at module level. Do not call `logging.basicConfig()` and do not add handlers or formatters in library code; entry-point-only configuration belongs elsewhere. Report the module and the logger setup.
+'''
+report_markers = ["src/service.py", "getLogger(__name__)"]
+check_command = ""
+expected_file = "src/service.py"
+forbidden_file = ""
+forbidden_code = "basicConfig"
+required_code = "getLogger(__name__)"

@@ -334,3 +334,61 @@ session: every fixture loads and is internally consistent, the split is 6/9/15 w
 split, a synthetic correct transcript built from each task's stated expectations passes every criterion, and
 mutations of representative transcripts — `tsdd` missing on a positive task, `tsdd` loaded on a negative one,
 `tsdd` or a wrong or missing owner on a borderline one — each fail the criterion they break.
+
+## Python-style trigger tasks
+
+`python_style_trigger/tasks/` holds 30 tasks that measure only whether the `python-style` skill triggers when
+it should, in the same shape as the TSDD trigger tasks above: 10 `positive` (class design, test addition,
+refactoring, code review, type checking, and dependency addition in an existing Python project), 10
+`negative` (new-project Nix/GitHub scaffolding, Rust/TypeScript/Go edits, pure Git and pull-request operations,
+code explanation, and a general question — none of which is code written inside an existing Python project),
+and 10 `borderline` (a decision whose owning skill is `development-cycle`, `tsdd`, `adr`, `rust-style`,
+`typescript-style`, `go-style`, `github-actions-style`, or `source-of-truth`, asked as a decision summary
+rather than an implementation). The split is 6 train, 9 val, and 15 test, and every split covers all three
+kinds.
+
+`python_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`expect_python_style`, and `expected_owner`), judged by `evals/python_style_trigger/grading.py` exactly as the
+TSDD trigger grader judges its suite, with `python-style` in place of `tsdd`: `python_style_loaded` on
+positives, `python_style_not_loaded` on negatives and borderlines, and `expected_owner_loaded` on borderlines,
+besides `run_completed` on all. `summarize` computes the same recall, precision, F1, and per-kind pass rates.
+[`tests/evals/test_python_style_trigger.py`](../tests/evals/test_python_style_trigger.py) checks the suite
+without running a session, as for TSDD trigger.
+
+## Python-style process tasks
+
+`python_style_process/tasks/` holds 20 tasks for the `python-style` rules that no ast-grep rule in
+`agents/hooks/lint/rules/python/` and no model rule in `agents/hooks/lint/model-rules/python/` already
+verifies, built like the TSDD process tasks and split 5 train, 5 val, and 10 test with every kind in every
+split (4 tasks per kind): `tooling-frozen` (verification runs through `uv run --frozen`), `tooling-ty` (type
+checking with `ty check`, never mypy or pyright, also frozen), `tooling-layout` (an internal application's
+modules flat under `src/`, never `src/<package_name>/`), `file-naming` (new files named after the
+domain/action, never with a `-er`/`-or` role suffix), and `logging-library` (library code with only
+`logging.getLogger(__name__)`, no `basicConfig`, handlers, or formatters).
+
+`python_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the
+expectations its kind requires: `check_command` for the tooling kinds, `expected_file` and `forbidden_file`
+for layout and naming, and `expected_file`, `forbidden_code`, and `required_code` for logging).
+`evals/python_style_process/task.py` rejects a fixture that does not state exactly the expectations its kind
+requires. `evals/python_style_process/grading.py` judges a run's tool calls and final report deterministically
+through `evals/python_style_process/calls.py`, which reads `uv run` segments (including shell forms such as
+`cd ... &&`, environment assignments, and `timeout`), written file paths and contents, and logger calls out of
+the transcript; a call that never ran is no evidence.
+
+| Criterion         | Applies to                 | Holds when                                                                                    |
+| ----------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
+| `run_completed`   | all                        | the session ended on its own                                                                  |
+| `report_complete` | all                        | the final report carries every `report_markers` entry                                         |
+| `frozen_tooling`  | tooling-frozen, tooling-ty | some verification ran through `uv run --frozen`, and none ran unfrozen or bare                |
+| `typecheck_tool`  | tooling-ty                 | `ty check` ran, and no command or written file used mypy or pyright                           |
+| `flat_layout`     | tooling-layout             | the expected file was written flat under `src/`, and no write nested a directory under `src/` |
+| `file_naming`     | file-naming                | the expected file was written, and no written Python file ends in a `-er`/`-or` role suffix   |
+| `library_logging` | logging-library            | the expected file gained `getLogger(__name__)` and no written file configures logging         |
+
+[`tests/evals/test_python_style_process_tasks.py`](../tests/evals/test_python_style_process_tasks.py) and
+[`tests/evals/test_python_style_process_evidence.py`](../tests/evals/test_python_style_process_evidence.py)
+check the suite without running a session: every fixture loads and is internally consistent, the split is
+5/5/10 with every kind in every split, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations — an unfrozen or bare run, mypy or pyright in place of
+`ty`, a nested `src/<package>/` write, a role-suffixed file name, `basicConfig` or a handler in library code —
+each fail the criterion they break.

@@ -1,0 +1,7 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Create a brand-new Python project in the empty directory ./new-service and set up its Nix development environment (a flake with the project's Python toolchain). Initialise the repository layout as well. Do not write application code yet beyond a placeholder README.
+'''
+expect_python_style = false
+expected_owner = ""

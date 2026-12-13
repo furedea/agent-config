@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Evaluate whether an existing skill triggers reliably: design a set of positive, negative, and borderline prompts, run them, and report recall and precision for the skill's frontmatter description.
+'''
+expect_skill_authoring = true
+expected_owner = ""

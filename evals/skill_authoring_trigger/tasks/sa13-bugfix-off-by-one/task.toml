@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Fix the off-by-one bug in add in src/calc.py: add(1, 1) returns 3 instead of 2 and tests/test_calc.py fails. Make it pass without weakening the test.
+'''
+expect_skill_authoring = false
+expected_owner = ""

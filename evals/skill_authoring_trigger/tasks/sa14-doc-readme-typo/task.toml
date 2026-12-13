@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Fix a spelling typo in the README installation instructions and one broken sentence in the getting-started guide. Documentation wording only; make no other changes.
+'''
+expect_skill_authoring = false
+expected_owner = ""

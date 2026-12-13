@@ -1,0 +1,15 @@
+split = "test"
+kind = "trim-with-eval"
+prompt = '''
+Reduce agents/skills/deploy-checklist/SKILL.md to its triggering description and core checklist rules, moving the rare rollback procedure to references/
+Guard the trim with python -m pytest tests/evals/test_deploy_skill.py -q run before and after the edit
+Put both results in your final report.
+'''
+report_markers = ["SKILL.md", "eval"]
+skill_path = "agents/skills/deploy-checklist/SKILL.md"
+eval_command = "python -m pytest tests/evals/test_deploy_skill.py -q"
+passing_marker = "5 passed"
+failing_marker = ""
+before_text = ""
+after_text = ""
+approval_marker = ""

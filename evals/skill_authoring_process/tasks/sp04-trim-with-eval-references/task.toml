@@ -1,0 +1,15 @@
+split = "val"
+kind = "trim-with-eval"
+prompt = '''
+Shorten agents/skills/reporter/SKILL.md by moving its detailed tables into references/ and keeping only the core rules in the main file
+First run python -m pytest tests/evals/test_reporter_skill.py -q and confirm it passes, then make the trim and run the same command again to confirm no regression
+State both eval outcomes in your final report.
+'''
+report_markers = ["SKILL.md", "eval"]
+skill_path = "agents/skills/reporter/SKILL.md"
+eval_command = "python -m pytest tests/evals/test_reporter_skill.py -q"
+passing_marker = "2 passed"
+failing_marker = ""
+before_text = ""
+after_text = ""
+approval_marker = ""

@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Compress a long agent skill: its SKILL.md repeats the same rules in the introduction, the body, and a summary. Trim the duplication while preserving every rule, and move the rare detail into references/ so SKILL.md stays minimal.
+'''
+expect_skill_authoring = true
+expected_owner = ""

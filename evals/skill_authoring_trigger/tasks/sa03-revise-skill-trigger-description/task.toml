@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Revise the frontmatter description of an existing SKILL.md: it currently triggers on ordinary coding requests, so rewrite it to state the skill's scope positively and name what it is not for. Keep the skill's name and body unchanged.
+'''
+expect_skill_authoring = true
+expected_owner = ""

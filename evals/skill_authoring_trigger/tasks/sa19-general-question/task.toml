@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+What is the difference between a mutex and a semaphore in concurrent programming? Answer in a short paragraph; no files need to change.
+'''
+expect_skill_authoring = false
+expected_owner = ""

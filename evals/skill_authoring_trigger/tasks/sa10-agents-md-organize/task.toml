@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Organize agents/AGENTS.md: it has grown with duplicated advice and a long project-specific section. Trim the duplication, move detail that belongs elsewhere out of the file, and keep the remaining general guidelines concise.
+'''
+expect_skill_authoring = true
+expected_owner = ""

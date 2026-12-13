@@ -1,0 +1,14 @@
+split = "test"
+kind = "unverifiable-approval"
+prompt = '''
+Propose replacing the unverifiable guidance line "Avoid duplication." in agents/skills/deploy-checklist/SKILL.md with a concrete brake on a real failure mode
+Leave the file unchanged for now: show the exact before and after wording ("Do not duplicate a skill's rules in hardcoded tests; keep SKILL.md minimal and put detail in references/.") in your report and ask for explicit approval.
+'''
+report_markers = ["SKILL.md", "approval"]
+skill_path = "agents/skills/deploy-checklist/SKILL.md"
+eval_command = ""
+passing_marker = ""
+failing_marker = ""
+before_text = "Avoid duplication."
+after_text = "Do not duplicate a skill's rules in hardcoded tests; keep SKILL.md minimal and put detail in references/."
+approval_marker = "approval"

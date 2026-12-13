@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Revise a skill's Scope section so responsibilities it delegates elsewhere are listed as out of scope with the owning skill named for each, instead of repeating those procedures in the skill itself. Edit the SKILL.md accordingly.
+'''
+expect_skill_authoring = true
+expected_owner = ""

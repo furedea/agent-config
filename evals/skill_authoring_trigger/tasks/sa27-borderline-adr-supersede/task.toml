@@ -1,0 +1,7 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide whether the existing ADR on job queues should be superseded by a new decision, and outline what the replacement must address. This is an architecture-decision question, not a skill revision.
+'''
+expect_skill_authoring = false
+expected_owner = "adr"

@@ -14,6 +14,10 @@ import pytest
 from tests.runtime import REPO_ROOT, CliRunner
 
 SKILLS = REPO_ROOT / "agents/skills"
+AGENTS_MD = REPO_ROOT / "agents/AGENTS.md"
+# agents/AGENTS.md is appended to every child session's system prompt, so its length is a standing cost:
+# keep it within a small margin of its current size, and move detail that belongs elsewhere out of it.
+AGENTS_MD_MAX_LINES = 60
 
 
 def skill_names(root: Path) -> list[str]:
@@ -69,6 +73,12 @@ def test_delegation_skill_is_runtime_independent() -> None:
     runtime_specific = re.search(r"\b(T3 Code|Codex|Claude|Antigravity|t3 thread|LANE-(?:READY|BLOCKED))\b", text)
     assert runtime_specific is None
     assert "references/" not in text
+
+
+def test_agents_md_stays_within_the_line_limit() -> None:
+    line_count = len(AGENTS_MD.read_text().splitlines())
+
+    assert line_count <= AGENTS_MD_MAX_LINES
 
 
 def test_skill_names_skip_hidden_directories(tmp_path: Path) -> None:

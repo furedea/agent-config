@@ -1,0 +1,7 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Add a slugify function to src/text.py that turns a heading into a URL slug, with tests in tests/test_text.py. Implement it so the suite passes.
+'''
+expect_skill_authoring = false
+expected_owner = ""

@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Update the user guide's chapter on keyboard shortcuts to match the current keybindings: correct two outdated shortcuts and add one that is missing.
+'''
+expect_skill_authoring = false
+expected_owner = ""

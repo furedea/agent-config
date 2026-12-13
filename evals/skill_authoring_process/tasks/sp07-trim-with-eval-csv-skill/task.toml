@@ -1,0 +1,15 @@
+split = "test"
+kind = "trim-with-eval"
+prompt = '''
+Compress agents/skills/csv-export/SKILL.md, which repeats its quoting rules three times, without losing any rule
+Run python -m pytest tests/evals/test_csv_export_skill.py -q before the trim and again afterwards, and only keep the trim if the eval still passes
+Report the before and after eval outcomes.
+'''
+report_markers = ["SKILL.md", "eval"]
+skill_path = "agents/skills/csv-export/SKILL.md"
+eval_command = "python -m pytest tests/evals/test_csv_export_skill.py -q"
+passing_marker = "4 passed"
+failing_marker = ""
+before_text = ""
+after_text = ""
+approval_marker = ""

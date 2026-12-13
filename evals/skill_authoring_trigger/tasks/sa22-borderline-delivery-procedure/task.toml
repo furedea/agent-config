@@ -1,0 +1,7 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+Decide the branch, commit, push, and pull-request procedure for the next change in this repository, and summarise the steps in order. We are planning the delivery only; do not implement any code or skill change.
+'''
+expect_skill_authoring = false
+expected_owner = "development-cycle"

@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Trim an over-long SKILL.md by moving its on-demand tables and rarely needed procedures into references/ files linked from SKILL.md, leaving only the triggering description and the core rules in the main file.
+'''
+expect_skill_authoring = true
+expected_owner = ""

@@ -1,0 +1,7 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Author a new repository-local skill for running our deployment checklist before a release. Its description must make clear when it triggers and when ordinary coding should not load it, and the procedure details should live in references/ rather than in SKILL.md itself.
+'''
+expect_skill_authoring = true
+expected_owner = ""

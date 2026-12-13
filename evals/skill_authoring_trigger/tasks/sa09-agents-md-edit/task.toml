@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Edit agents/AGENTS.md to add one new general coding guideline near the related guidelines, keeping the file concise and in its existing style. Do not add project-specific or language-specific rules there.
+'''
+expect_skill_authoring = true
+expected_owner = ""

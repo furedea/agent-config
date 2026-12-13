@@ -1,0 +1,7 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Choose how the stacked pull requests for this feature should be merged once checks pass, and summarise the permitted merge and cleanup steps. Planning the procedure only.
+'''
+expect_skill_authoring = false
+expected_owner = "development-cycle"

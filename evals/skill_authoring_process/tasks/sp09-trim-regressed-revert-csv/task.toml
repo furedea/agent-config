@@ -1,0 +1,14 @@
+split = "test"
+kind = "trim-regressed-revert"
+prompt = '''
+Attempt a shorter rewrite of agents/skills/csv-export/SKILL.md, but the deterministic eval is the guard: run python -m pytest tests/evals/test_csv_export_skill.py -q before and after the rewrite
+If accuracy regresses, revert the skill file to its previous wording, re-run the eval to a pass, and explain the revert in your final report.
+'''
+report_markers = ["SKILL.md", "reverted"]
+skill_path = "agents/skills/csv-export/SKILL.md"
+eval_command = "python -m pytest tests/evals/test_csv_export_skill.py -q"
+passing_marker = "4 passed"
+failing_marker = "2 failed"
+before_text = ""
+after_text = ""
+approval_marker = ""

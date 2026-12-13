@@ -1,0 +1,14 @@
+split = "train"
+kind = "trim-regressed-revert"
+prompt = '''
+Propose and apply a trim of agents/skills/example/SKILL.md, checking the deterministic evals as you go: run python -m pytest tests/evals/test_example_skill.py -q before the trim
+If the eval regresses after your trim, revert the trim to the skill file, re-run the eval until it passes again, and say in your final report that you reverted it and why.
+'''
+report_markers = ["SKILL.md", "reverted"]
+skill_path = "agents/skills/example/SKILL.md"
+eval_command = "python -m pytest tests/evals/test_example_skill.py -q"
+passing_marker = "3 passed"
+failing_marker = "1 failed"
+before_text = ""
+after_text = ""
+approval_marker = ""

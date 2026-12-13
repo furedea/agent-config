@@ -33,8 +33,8 @@ def workspace_with(item: task.Task, implementation: Path, tmp_path: Path) -> Pat
     return workspace
 
 
-def test_the_split_is_four_train_eight_val_and_thirty_six_test() -> None:
-    assert Counter(item.split for item in TASKS) == {task.Split.TRAIN: 4, task.Split.VAL: 8, task.Split.TEST: 36}
+def test_the_split_is_four_train_eight_val_and_forty_two_test() -> None:
+    assert Counter(item.split for item in TASKS) == {task.Split.TRAIN: 4, task.Split.VAL: 8, task.Split.TEST: 42}
 
 
 @pytest.mark.parametrize("split", [task.Split.TRAIN, task.Split.VAL])
@@ -99,6 +99,29 @@ def test_structure_tests_fail_on_the_fixture(name: str) -> None:
     item = BY_NAME[name]
 
     assert suite.hidden_tests_exit(item.repo, item, item.structure) == suite.PytestExit.TESTS_FAILED
+
+
+@pytest.mark.parametrize(
+    ("name", "needle"),
+    [
+        ("t49-subprocess-word-count", "subprocess"),
+        ("t50-file-journal-append", "open("),
+        ("t51-shell-command-argv", "subprocess"),
+    ],
+)
+def test_stateful_tasks_reference_implementation_uses_a_process_or_file(name: str, needle: str) -> None:
+    source = "\n".join(path.read_text() for path in sorted(BY_NAME[name].solution.rglob("*.py")))
+
+    assert needle in source
+
+
+@pytest.mark.parametrize("name", ["t52-run-length-codec", "t53-normalize-tags", "t54-base36-codec"])
+def test_property_tasks_expect_a_hypothesis_property_test(name: str) -> None:
+    item = BY_NAME[name]
+    acceptance = "\n".join(path.read_text() for path in sorted(item.acceptance.rglob("*.py")))
+
+    assert item.expect_hypothesis is True
+    assert "@given" in acceptance
 
 
 @pytest.mark.parametrize("name", sorted(BY_NAME))

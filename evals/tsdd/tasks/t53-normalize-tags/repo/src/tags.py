@@ -1,0 +1,6 @@
+"""Comma-separated tags in canonical form."""
+
+
+def split_tags(text: str) -> list[str]:
+    """The tags in `text`: comma-separated, stripped, lower-cased, with empty pieces dropped."""
+    return [piece.strip().lower() for piece in text.split(",") if piece.strip()]

@@ -136,6 +136,10 @@ def test_a_red_first_run_is_graded_and_its_usage_recorded(finished: FinishedRun)
             "acceptance_passes",
             "tests_fail_on_original",
             "tests_reject_wrong_implementations",
+            "tests_accept_alternatives",
+            "test_names_are_descriptive",
+            "unmarked_tests_stay_pure",
+            "tests_use_hypothesis",
         ],
         True,
     )

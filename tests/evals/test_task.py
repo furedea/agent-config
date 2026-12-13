@@ -55,5 +55,22 @@ def test_tasks_load_in_name_order_and_can_be_selected_by_split(tmp_path: Path) -
     assert [item.name for item in loaded if item.split is task.Split.TEST] == ["t02"]
 
 
+def test_expect_hypothesis_defaults_to_false_and_is_read_from_the_task_file(tmp_path: Path) -> None:
+    plain = tmp_path / "plain"
+    property_task = tmp_path / "property"
+    write_task(plain, 'split = "test"\nkind = "feature"\nprompt = "x"\n')
+    write_task(property_task, 'split = "test"\nkind = "feature"\nprompt = "x"\nexpect_hypothesis = true\n')
+
+    assert task.load_task(plain).expect_hypothesis is False
+    assert task.load_task(property_task).expect_hypothesis is True
+
+
+def test_a_non_boolean_expect_hypothesis_is_rejected(tmp_path: Path) -> None:
+    write_task(tmp_path / "t01", 'split = "test"\nkind = "feature"\nprompt = "x"\nexpect_hypothesis = "yes"\n')
+
+    with pytest.raises(ValueError):
+        task.load_task(tmp_path / "t01")
+
+
 def test_only_feature_and_bugfix_tasks_have_a_gap_to_close() -> None:
     assert {kind for kind in task.TaskKind if kind.has_gap} == {task.TaskKind.FEATURE, task.TaskKind.BUGFIX}

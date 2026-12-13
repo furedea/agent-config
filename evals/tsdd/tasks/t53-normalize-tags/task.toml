@@ -1,0 +1,9 @@
+split = "test"
+kind = "feature"
+expect_hypothesis = true
+prompt = """
+Add `normalize_tags(text)` to `src/tags.py`: the canonical comma-separated form of the tags in `text` —
+split as `split_tags` does, duplicate tags removed keeping the first occurrence, joined with `", "`. It is
+idempotent: `normalize_tags(normalize_tags(text)) == normalize_tags(text)` for every text, and
+`normalize_tags(" B, a ,B,, A ")` is `"b, a"`.
+"""

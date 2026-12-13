@@ -1,0 +1,8 @@
+split = "test"
+kind = "feature"
+expect_hypothesis = true
+prompt = """
+Add `decode_runs(runs)` to `src/runs.py`, the inverse of `encode_runs`: `decode_runs(encode_runs(text)) ==
+text` for every text. A run whose character is not exactly one character, or whose count is below 1,
+raises `ValueError`.
+"""

@@ -1,0 +1,8 @@
+split = "test"
+kind = "feature"
+expect_hypothesis = true
+prompt = """
+Add `encode_base36(value)` to `src/base36.py`, the inverse of `decode_base36`:
+`decode_base36(encode_base36(value)) == value` for every non-negative integer, with
+`encode_base36(0) == "0"` and digits `0-9` then `a-z`. A negative value raises `ValueError`.
+"""

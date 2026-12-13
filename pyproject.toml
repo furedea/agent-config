@@ -109,6 +109,7 @@ known_first_party = [
   "read_only_commands",
   "removal_paths",
   "rust_targets",
+  "sandbox_forms",
   "secret_content",
   "secret_path_policy",
   "shell_input",

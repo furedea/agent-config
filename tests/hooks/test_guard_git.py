@@ -33,6 +33,29 @@ pytestmark = pytest.mark.usefixtures("isolated_project")
         pytest.param("git tag -s v1.0.0 -m v1", 2, ["unsigned"], id="redirects signed tags"),
         pytest.param('git commit -m "Use -S to sign"', 0, [], id="leaves a message that mentions -S alone"),
         pytest.param("git commit --no-gpg-sign -m feat", 0, [], id="allows an explicit unsigned commit"),
+        pytest.param("git commit -SKEY -m feat", 2, ["unsigned"], id="redirects a signed commit with a key"),
+        pytest.param("git commit --gpg-sig -m feat", 2, ["unsigned"], id="redirects an abbreviated --gpg-sign"),
+        pytest.param("git -c commit.gpgsign=true commit -m feat", 2, ["unsigned"], id="redirects commit.gpgsign=true"),
+        pytest.param("git -c commit.gpgsign=false commit -m feat", 0, [], id="allows commit.gpgsign=false"),
+        pytest.param("git rebase -i origin/main", 2, ["interactive rebase"], id="blocks interactive rebase"),
+        pytest.param(
+            "git rebase --interactive origin/main", 2, ["interactive rebase"], id="blocks --interactive rebase"
+        ),
+        pytest.param("git rebase --onto origin/main feature/foo", 0, [], id="allows a non-interactive rebase"),
+        pytest.param("git commit -F .git/COMMIT_MSG", 2, ["heredoc"], id="blocks a commit message file"),
+        pytest.param("git commit --file=.git/COMMIT_MSG", 2, ["heredoc"], id="blocks --file=<path>"),
+        pytest.param("git commit -F - <<'EOF'\nfeat: subject\nEOF", 0, [], id="allows a commit message from stdin"),
+        pytest.param(
+            "git commit -m \"$(cat <<'EOF'\nfeat: subject\nEOF\n)\"",
+            0,
+            [],
+            id="allows a commit message built by a quoted heredoc",
+        ),
+        pytest.param('git commit "-S" -m feat', 2, ["unsigned"], id="redirects a quoted signing flag"),
+        pytest.param("env git commit -F msg.txt", 2, ["heredoc"], id="blocks a message file behind env"),
+        pytest.param(
+            "bash -c 'git rebase -i origin/main'", 2, ["interactive rebase"], id="blocks rebase -i in a shell"
+        ),
         pytest.param("git pull origin main", 0, [], id="allows git pull (not governed)"),
         pytest.param("gh pr merge 42 --squash", 0, [], id="allows gh pr merge without --admin"),
         pytest.param("gh pr merge 42 --rebase", 0, [], id="allows gh pr merge with rebase"),

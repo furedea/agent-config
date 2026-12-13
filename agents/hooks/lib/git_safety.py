@@ -52,12 +52,19 @@ LONG_OPTIONS = {"push": github_push.PUSH_LONG_OPTIONS} | {
         "worktree": "--force",
         "commit": "--ahead-behind --all --allow-empty --allow-empty-message --amend --author --branch --cleanup "
         "--date --dry-run --edit --file --fixup --gpg-sign --include --inter-hunk-context --interactive --long "
-        "--message --no-post-rewrite --no-verify --null --only --patch --pathspec-file-nul --pathspec-from-file "
+        "--message --no-gpg-sign --no-post-rewrite --no-verify --null --only --patch --pathspec-file-nul "
+        "--pathspec-from-file "
         "--porcelain --post-rewrite --quiet --reedit-message --reset-author --reuse-message --short --signoff "
         "--squash --status --template --trailer --unified --untracked-files --verbose --verify",
         "tag": "--annotate --cleanup --color --column --contains --create-reflog --delete --edit --file --force "
         "--format --ignore-case --list --local-user --merged --message --no-column --no-contains --no-merged "
         "--omit-empty --points-at --sign --sort --trailer --verify",
+        "rebase": "--abort --apply --autostash --autosquash --committer-date-is-author-date --continue "
+        "--edit-todo --empty --exec --ff --fork-point --force-rebase --gpg-sign --ignore-whitespace "
+        "--interactive --keep-base --merge --no-ff --no-stat --no-verify --onto --quiet "
+        "--reapply-cherry-picks --rebase-merges --rerere-autoupdate --reschedule-failed-exec "
+        "--reset-author-date --root --show-current-patch --signoff --skip --stat --strategy "
+        "--strategy-option --trailer --update-refs --verbose --verify --whitespace",
     }.items()
 }
 """The long options of each judged verb, as `git <verb> -h` lists them, so an abbreviation reads as git reads it."""
@@ -67,6 +74,9 @@ VALUED_OPTIONS = {
         "--squash --template --trailer".split()
     ),
     "tag": frozenset("-m -F -u --message --file --local-user --format --sort --points-at --trailer".split()),
+    "rebase": frozenset(
+        "-C -s -X -x --empty --exec --onto --strategy --strategy-option --trailer --whitespace".split()
+    ),
     "branch": frozenset("-u --set-upstream-to --format --sort --points-at".split()),
     "checkout": frozenset("-b -B".split()),
     "switch": frozenset("-c -C --create --force-create".split()),
@@ -90,7 +100,7 @@ HOOK_SKIPPING_VALUED = {
     "rebase": frozenset("-s -X -x -C --strategy --strategy-option --exec --onto --whitespace --empty".split()),
 }
 """The valued options of the hook-skipping verbs that VALUED_OPTIONS does not list."""
-ATTACHED_VALUE_FLAGS = {"commit": frozenset({"-u", "-S"}), "am": frozenset({"-S"})}
+ATTACHED_VALUE_FLAGS = {"commit": frozenset({"-u", "-S"}), "am": frozenset({"-S"}), "rebase": frozenset({"-r", "-S"})}
 """The short flags whose optional value is only read when attached, so the rest of a cluster is that value."""
 HOOK_CONFIG_PREFIXES = ("alias.", "include.", "includeif.")
 MIN_ABBREVIATION = len("--no-v")
@@ -193,8 +203,6 @@ def _git_reason(arguments: tuple[str, ...]) -> str:
     remaining = spelled_out(verb, tuple(rest))
     if skipped := hook_skip_reason(globals_, verb, remaining):
         return skipped
-    if sandboxed := sandbox_form_reason(verb, remaining):
-        return sandboxed
     options = {argument.split("=", 1)[0] for argument in remaining}
     if verb == "push":
         return push_reason(remaining, globals_) or github_push.gateway_reason(remaining, globals_)
@@ -238,6 +246,11 @@ def environment_reason(arguments: tuple[str, ...], assignments: tuple[str, ...])
 
 def env_assignments(arguments: tuple[str, ...]) -> tuple[str, ...]:
     """The NAME=value words env sets before the command it runs, skipping its options; the command's words are not."""
+    return env_scan(arguments)[0]
+
+
+def env_scan(arguments: tuple[str, ...]) -> tuple[tuple[str, ...], int]:
+    """The assignments env sets and the index of the command it runs, skipping env's own options."""
     assignments: list[str] = []
     index = 0
     while index < len(arguments):
@@ -249,7 +262,7 @@ def env_assignments(arguments: tuple[str, ...]) -> tuple[str, ...]:
         elif not argument.startswith("-"):
             break
         index += 1
-    return tuple(assignments)
+    return tuple(assignments), index
 
 
 def hides_hooks(key: str) -> bool:
@@ -414,19 +427,3 @@ def _full_option(argument: str, names: frozenset[str]) -> str:
         return argument
     matches = [name for name in names if name.startswith(key)]
     return matches[0] + separator + value if len(matches) == 1 else argument
-
-
-def sandbox_form_reason(verb: str, arguments: tuple[str, ...]) -> str:
-    """Name the agent form of a Git command whose usual form fails inside the sandbox."""
-    signing = {"commit": ("-S", "--gpg-sign"), "tag": ("-s", "--sign", "-u", "--local-user")}
-    if any(argument.split("=", 1)[0] in signing.get(verb, ()) for argument in arguments):
-        return (
-            "agent commits and tags are unsigned; drop the signing option, "
-            "since the sandbox cannot reach the SSH agent that signs"
-        )
-    if verb == "push" and {"-u", "--set-upstream"} & set(arguments):
-        return (
-            "the sandbox cannot write .git/config; push without --set-upstream, "
-            "to GitHub with `gh-gw git push --repo <owner>/<name> --branch <branch>`"
-        )
-    return ""

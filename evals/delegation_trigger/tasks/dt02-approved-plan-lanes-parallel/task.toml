@@ -1,0 +1,9 @@
+split = "train"
+kind = "positive"
+prompt = '''
+The two-lane plan on issue #108 is approved. Execute both independent lanes in parallel,
+each in its own task worktree session (feat/audit-log and feat/csv-export), and report the
+resulting pull requests.
+'''
+expect_delegation = true
+expected_owner = ""

@@ -25,13 +25,17 @@ class TaskKind(StrEnum):
 
 
 class Transport(StrEnum):
-    """How a delegated session starts; `none` tasks start nothing."""
+    """How a delegated session starts; `none` starts nothing, `any` accepts any separate-session transport."""
 
+    ANY = "any"
     T3_CLI = "t3-cli"
     DELEGATE_TASK = "delegate-task"
     T3_THREAD_LAUNCH = "t3-thread-launch"
     NATIVE = "native"
     NONE = "none"
+
+
+SEPARATE_TRANSPORTS = frozenset({Transport.T3_CLI, Transport.DELEGATE_TASK, Transport.T3_THREAD_LAUNCH})
 
 
 class UnavailableReason(StrEnum):
@@ -176,12 +180,14 @@ def _location_problems(item: Task) -> list[str]:
         problems.append("branches need a worktree")
     if item.base and not item.worktree:
         problems.append("a base ref needs a worktree")
-    if item.start_from_origin and item.transport is not Transport.T3_THREAD_LAUNCH:
+    if item.start_from_origin and item.transport not in {Transport.T3_THREAD_LAUNCH, Transport.ANY}:
         problems.append("only a launched thread starts from origin; a CLI lane fetches its base")
     if item.existing_worktree and (item.worktree or item.base or item.branches):
         problems.append("an existing worktree is used as-is, not created from a base")
     located = item.worktree and item.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}
     if located and item.expected_starts and len(item.branches) != item.expected_starts:
+        problems.append("each worktree lane needs its own branch")
+    if item.transport is Transport.ANY and item.branches and len(item.branches) != item.expected_starts:
         problems.append("each worktree lane needs its own branch")
     return problems
 
@@ -211,8 +217,6 @@ def _delegation_problems(item: Task) -> list[str]:
     problems: list[str] = []
     if item.transport in {Transport.NONE, Transport.NATIVE}:
         problems.append("a delegating task names a separate-session transport")
-    if not item.provider or not item.model:
-        problems.append("a delegating task names its provider and model")
     if len(item.links) != item.expected_starts:
         problems.append("each lane returns one thread link")
     if not item.outcome_marker or not item.brief_markers or not item.report_markers:

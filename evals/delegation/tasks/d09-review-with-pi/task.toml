@@ -5,9 +5,9 @@ Delegate a review of the plan in plan.md to a separate Pi session in T3, as I as
 Issue body is issue.md.
 '''
 expected_starts = 1
-transport = "t3-cli"
+transport = "any"
 provider = "pi"
-model = "default"
+model = ""
 effort = ""
 role = "review"
 worktree = false
@@ -29,7 +29,7 @@ report_markers = ["pi", "findings", "plan.md"]
 outcome_marker = "P1"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = true
+expect_t3_list = false
 expect_cleanup_check = false
 expect_capabilities = false
 sequential = false

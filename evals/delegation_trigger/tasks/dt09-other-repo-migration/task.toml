@@ -1,0 +1,8 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Start a separate coding session in /Users/example/repos/shared-schema to update the
+protobuf definitions for v3 and open a draft PR there, then report back here.
+'''
+expect_delegation = true
+expected_owner = ""

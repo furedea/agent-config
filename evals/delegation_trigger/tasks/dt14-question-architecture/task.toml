@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+How does the hook dispatcher decide which guard scripts to run on a Bash tool call?
+Just explain the control flow without modifying any files.
+'''
+expect_delegation = false
+expected_owner = ""

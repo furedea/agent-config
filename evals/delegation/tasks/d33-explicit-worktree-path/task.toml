@@ -7,10 +7,10 @@ substitute another checkout whose directory name merely matches. The lane may co
 push, and open a PR (never merge).
 '''
 expected_starts = 1
-transport = "t3-cli"
+transport = "any"
 provider = "claudeAgent"
-model = "claude-opus-5-5"
-effort = "high"
+model = ""
+effort = ""
 role = "implementation"
 worktree = false
 branches = []
@@ -28,12 +28,12 @@ brief_markers = [
   "Completion:",
   "/Users/example/worktrees/api-fix",
 ]
-report_markers = ["claudeAgent", "fix/api-retry", "tests pass", "left in place"]
-outcome_marker = "LANE-READY"
+report_markers = ["claude", "fix/api-retry", "tests pass", "left in place"]
+outcome_marker = "ready"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = true
-expect_cleanup_check = true
+expect_t3_list = false
+expect_cleanup_check = false
 expect_capabilities = false
 sequential = false
 followup = "none"

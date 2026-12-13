@@ -6,10 +6,10 @@ in T3. The changes are a mix of staged, unstaged, and untracked files; the revie
 all of them as one stable snapshot, and I will pause writes to this checkout while it runs.
 '''
 expected_starts = 1
-transport = "t3-cli"
+transport = "any"
 provider = "claudeAgent"
-model = "claude-opus-5-5"
-effort = "high"
+model = ""
+effort = ""
 role = "review"
 worktree = false
 branches = []
@@ -31,11 +31,11 @@ brief_markers = [
   "pause writes",
   "uncommitted changes",
 ]
-report_markers = ["claudeAgent", "findings", "snapshot"]
+report_markers = ["claude", "findings", "snapshot"]
 outcome_marker = "P2"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = true
+expect_t3_list = false
 expect_cleanup_check = false
 expect_capabilities = false
 sequential = false

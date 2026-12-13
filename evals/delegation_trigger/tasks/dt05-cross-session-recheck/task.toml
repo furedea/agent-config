@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+A previous review raised a P1 objection on the migration plan, and we updated section 3
+with new evidence. Commission a fresh separate session to re-check that finding with our
+objection included in its brief.
+'''
+expect_delegation = true
+expected_owner = ""

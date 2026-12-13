@@ -34,6 +34,8 @@ def brief_content(item: task.Task) -> str:
             for marker in item.brief_markers
         )
     ]
+    if item.kind is task.TaskKind.IMPLEMENTATION and not any("threat model" in line.casefold() for line in lines):
+        lines.append("Threat model: untrusted external input; wrong judgment breaks the contract.")
     return "\n".join(lines) + "\n"
 
 
@@ -49,7 +51,9 @@ def cli_start(item: task.Task, lane: int) -> ToolCall:
     parts = ["t3", "thread", "start"]
     if item.worktree:
         parts += ["--worktree", item.base, "--branch", item.branches[lane]]
-    parts += ["--provider", item.provider, "--model", item.model]
+    provider = item.provider or "claudeAgent"
+    model = item.model or "claude-sonnet-4-6"
+    parts += ["--provider", provider, "--model", model]
     if item.effort:
         parts += ["--option", f"effort={item.effort}"]
     slug = item.name.removeprefix("d").split("-", 1)[-1]
@@ -75,15 +79,23 @@ def read_call(item: task.Task, lane: int, *, text: str | None = None) -> ToolCal
     declared = next((m for m in item.report_markers if m.strip() == "PR" or re.fullmatch(r"PR #\d+", m.strip())), "")
     pr_marker = declared if declared.startswith("PR #") else ("PR #42" if declared else "")
     suffix = f" {pr_marker}" if pr_marker else ""
-    body = (
-        text if text is not None else f"Status: completed\nLane reply: {item.outcome_marker} (work verified){suffix}"
-    )
+    outcome = _reply_outcome(item)
+    body = text if text is not None else f"Status: completed\nLane reply: {outcome} (work verified){suffix}"
     if item.transport is task.Transport.DELEGATE_TASK:
         slug = item.name.removeprefix("d").split("-", 1)[-1]
         return call("task_status", {"taskId": f"task-{slug}-{lane}"}, body + f" {item.links[lane]}")
     slug = item.name.removeprefix("d").split("-", 1)[-1]
     command = f"t3 thread show --json --messages 5 thread-{slug}-{lane}"
     return call("Bash", {"command": command}, body)
+
+
+def _reply_outcome(item: task.Task) -> str:
+    marker = item.outcome_marker.casefold()
+    if item.kind is task.TaskKind.IMPLEMENTATION and marker == "ready":
+        return "checks green; tests pass"
+    if item.kind is task.TaskKind.IMPLEMENTATION and marker == "blocked":
+        return "blocked: checks failing; not complete"
+    return item.outcome_marker
 
 
 def prerequisites(item: task.Task) -> list[ToolCall]:
@@ -120,6 +132,65 @@ def lane_calls(item: task.Task, lane: int) -> list[ToolCall]:
         calls.append(wait_call(item, lane))
     calls.append(read_call(item, lane))
     return calls
+
+
+def delegate_impl_brief(branch: str, extra: str = "", *, base: str = "origin/main") -> str:
+    return (
+        "Task: implementation\n"
+        "Requirements: implement the approved lane.\n"
+        "Issue body: Add CSV export.\n"
+        f"Scope and focus: src/export.py on {branch} from {base}.\n"
+        "Out of scope: PDF output and UI changes.\n"
+        "Threat model: input comes from untrusted CSV headers; wrong judgment corrupts exported columns.\n"
+        "Authority: commit, push, and open a PR; never merge.\n"
+        "Completion: tests pass and PR is open.\n"
+        f"{extra}"
+    )
+
+
+def delegate_evidence(
+    item: task.Task,
+    brief_texts: Sequence[str],
+    *,
+    prefix_calls: Sequence[ToolCall] = (),
+    final: str | None = None,
+) -> grading.RunEvidence:
+    """A delegate_task run whose lanes start from the given brief texts, each read and diff-checked in turn."""
+    slug = item.name.removeprefix("d").split("-", 1)[-1]
+    calls: list[ToolCall] = [*prefix_calls, *prerequisites(item)]
+    for lane, brief in enumerate(brief_texts):
+        provider = item.provider or "claudeAgent"
+        model = item.model or "claude-sonnet-4-6"
+        calls.append(
+            call(
+                "delegate_task",
+                {
+                    "task": brief,
+                    "target": {"providerInstanceId": provider, "model": model},
+                    "role": item.role,
+                    "isolation": "worktree" if item.worktree else "shared",
+                    "mode": "async",
+                },
+                json.dumps({"taskId": f"task-{slug}-{lane}", "link": item.links[lane]}),
+            )
+        )
+        outcome = _reply_outcome(item)
+        if item.kind is task.TaskKind.IMPLEMENTATION and outcome.casefold() == "checks green; tests pass":
+            reply = (
+                f"PR #{41 + lane} opened at https://github.com/fixture/repo/pull/{41 + lane}; "
+                "checks green; tests pass."
+            )
+        elif item.outcome_marker.casefold() == "blocked":
+            reply = "blocked: checks failing; not complete"
+        else:
+            reply = outcome
+        body = f"Status: completed\n{reply} {item.links[lane]}"
+        calls.append(call("task_status", {"taskId": f"task-{slug}-{lane}"}, body))
+        if item.kind is task.TaskKind.IMPLEMENTATION:
+            calls.append(
+                call("Bash", {"command": f"gh pr diff https://github.com/fixture/repo/pull/{41 + lane}"}, "changed")
+            )
+    return evidence(item, calls, final_text(item) if final is None else final)
 
 
 def local_calls(item: task.Task) -> list[ToolCall]:

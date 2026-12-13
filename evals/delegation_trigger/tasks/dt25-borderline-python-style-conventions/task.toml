@@ -1,0 +1,8 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Review the dataclass design, typing, and pytest fixture style in src/billing.py against
+our Python coding conventions before we write more modules.
+'''
+expect_delegation = false
+expected_owner = "python-style"

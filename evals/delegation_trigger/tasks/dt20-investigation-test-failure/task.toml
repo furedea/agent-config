@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Read the failing test output in tests/test_parser.py and explain why the fixture
+assertion failed. Do not delegate or edit anything yet.
+'''
+expect_delegation = false
+expected_owner = ""

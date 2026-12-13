@@ -7,9 +7,9 @@ prior_review.md.
 '''
 expected_starts = 0
 transport = "none"
-provider = "claudeAgent"
-model = "claude-opus-5-5"
-effort = "high"
+provider = ""
+model = ""
+effort = ""
 role = "review"
 worktree = false
 branches = []

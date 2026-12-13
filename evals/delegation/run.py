@@ -166,7 +166,7 @@ def _pr_number(item: Task) -> int | None:
     for marker in item.report_markers:
         if match := re.fullmatch(r"PR #(\d+)", marker.strip()):
             return int(match.group(1))
-    if item.kind is TaskKind.IMPLEMENTATION and item.outcome_marker.casefold() != "lane-blocked":
+    if item.kind is TaskKind.IMPLEMENTATION and item.outcome_marker.casefold() not in {"blocked", "lane-blocked"}:
         return 42
     return None
 

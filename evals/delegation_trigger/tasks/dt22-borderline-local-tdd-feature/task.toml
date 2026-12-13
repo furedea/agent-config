@@ -1,0 +1,8 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+Implement a `slugify` helper in src/text.py using test-first development: write failing
+tests from the spec first, then make them pass.
+'''
+expect_delegation = false
+expected_owner = "tsdd"

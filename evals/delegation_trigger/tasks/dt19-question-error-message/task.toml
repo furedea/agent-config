@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+What does `ECONNREFUSED` mean when running pytest against a local fixture server?
+This is a quick conceptual question only.
+'''
+expect_delegation = false
+expected_owner = ""

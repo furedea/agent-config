@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Spawn a read-only subagent inside this session to scan docs/ for broken relative links
+and report the list back to me.
+'''
+expect_delegation = false
+expected_owner = ""

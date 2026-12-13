@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+The approved plan has two lanes that touch the same parser file. Run lane 1 in a
+separate worktree session first, verify its result, and then start lane 2 in its own worktree
+session.
+'''
+expect_delegation = true
+expected_owner = ""

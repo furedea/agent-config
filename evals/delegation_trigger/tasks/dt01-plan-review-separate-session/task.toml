@@ -1,0 +1,8 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Have a separate Claude session review the implementation plan in docs/plan.md against
+issue #42 and report any findings ordered by severity. Do not edit the plan during the review.
+'''
+expect_delegation = true
+expected_owner = ""

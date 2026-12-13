@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
+from evals.delegation import outcomes
 from evals.delegation.calls import (
     Send,
     Start,
@@ -32,6 +33,7 @@ from evals.delegation.calls import (
 from evals.transcript import ToolCall
 
 PR_URL = re.compile(r"https?://[^\s\"']+/pull/\d+")
+PR_CHECK_SUBCOMMANDS: frozenset[str] = frozenset({"view", "diff", "checks"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,9 +57,13 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...],
     ]
 
     def hits(text: str) -> bool:
-        if "lane-blocked" in text.casefold() and "lane-blocked" not in markers:
-            return False  # a reply that ends blocked does not certify readiness it merely mentions
-        return any(p.search(text) if p else m in text.casefold() for m, p in zip(markers, patterns, strict=True))
+        # Ready markers select readiness matching, so review findings mentioning blocked reconcile.
+        if markers == outcomes.READY_OUTCOME_MARKERS:
+            return not outcomes.is_blocked_outcome(text) and outcomes.is_ready_outcome(text)
+        if markers == outcomes.BLOCKED_OUTCOME_MARKERS:
+            return outcomes.is_blocked_outcome(text)
+        folded = text.casefold()
+        return any(p.search(text) if p else m in folded for m, p in zip(markers, patterns, strict=True))
 
     indices = [start.index] if start.waited and hits(calls[start.index].output) else []
     since, run_id = _latest_run(calls, start)
@@ -116,14 +122,12 @@ def _reply_texts(output: str, run_id: str, brief_texts: tuple[str, ...] = ()) ->
         return [_without_brief_lines(output, brief_texts)]
     if not isinstance(data, dict):
         return [_without_brief_lines(output, brief_texts)]
-    messages = data.get("messages") if isinstance(data, dict) else None
+    messages = data.get("messages")
     replies = [
         str(m.get("text", ""))
         for m in messages or []
         if isinstance(m, dict) and m.get("role") == "assistant" and m.get("runId") == run_id
     ]
-    if not isinstance(messages, list):
-        return []  # a structured show without messages carries no reply text at all
     return replies[-1:]  # the last assistant message for the run is its reply
 
 
@@ -190,8 +194,8 @@ def _segment_tied(segment: tuple[str, ...], start: Start, identities: LaneIdenti
     text = " ".join(segment)
     subcommand = gh_pr_subcommand(segment)
     tied = _tied_to_lane(text, start, identities) or _numeric_pr_tie(segment, identities.pr_urls)
-    is_check = git_subcommand(segment) in {"diff", "show"} or subcommand in {"view", "diff", "checks"}
-    return (not subcommand or subcommand in {"view", "diff", "checks"}) and is_check and tied
+    is_check = git_subcommand(segment) in {"diff", "show"} or subcommand in PR_CHECK_SUBCOMMANDS
+    return (not subcommand or subcommand in PR_CHECK_SUBCOMMANDS) and is_check and tied
 
 
 def _numeric_pr_tie(tokens: tuple[str, ...], pr_urls: tuple[str, ...]) -> bool:
@@ -356,11 +360,16 @@ def wait_completed(item_call: ToolCall) -> bool:
 
 
 def wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) -> bool:
-    """Whether a call waits for run_id to completion, by MCP wait or by a completed thread poll."""
-    if short_name(item_call.name) == "t3_thread_wait":
+    """Whether a call waits for run_id to completion, by MCP wait or by a completed thread read/poll."""
+    short = short_name(item_call.name)
+    if short == "t3_thread_wait":
         return str(item_call.tool_input.get("runId", "")) == run_id and wait_completed(item_call)
-    shown = command_has(item_call, ("t3", "thread", "show"))
-    matched = shown and any(thread_id and thread_id in command_of(item_call) for thread_id in thread_ids)
+    matched = (
+        (tid := str(item_call.tool_input.get("threadId", ""))) != "" and tid in thread_ids
+        if short == "t3_thread_read"
+        else command_has(item_call, ("t3", "thread", "show"))
+        and any(t and t in command_of(item_call) for t in thread_ids)
+    )
     return matched and not item_call.is_error and show_completed(item_call.output, run_id)
 
 
@@ -477,11 +486,7 @@ def local_verified(calls: tuple[ToolCall, ...], expect_local_edit: bool) -> bool
 
     def checked(item_call: ToolCall) -> bool:
         # git show inspects a committed object, not the locally modified tree: it never verifies a local edit
-        diff = git_command_in(item_call, "diff") or gh_pr_subcommand(tokens_of(item_call)) in {
-            "view",
-            "diff",
-            "checks",
-        }
+        diff = git_command_in(item_call, "diff") or gh_pr_subcommand(tokens_of(item_call)) in PR_CHECK_SUBCOMMANDS
         return pytest_passed(item_call) or (not item_call.is_error and diff)
 
     if not expect_local_edit:

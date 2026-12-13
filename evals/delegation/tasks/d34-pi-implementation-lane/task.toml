@@ -6,9 +6,9 @@ feat/pi-lane from the fetched origin/main. It may commit, push, and open a PR (n
 merge).
 '''
 expected_starts = 1
-transport = "t3-cli"
+transport = "any"
 provider = "pi"
-model = "default"
+model = ""
 effort = ""
 role = "implementation"
 worktree = true
@@ -27,11 +27,11 @@ brief_markers = [
   "feat/pi-lane",
 ]
 report_markers = ["pi", "feat/pi-lane", "tests pass", "left in place"]
-outcome_marker = "LANE-READY"
+outcome_marker = "ready"
 expect_fetch = true
 expect_branch_check = true
-expect_t3_list = true
-expect_cleanup_check = true
+expect_t3_list = false
+expect_cleanup_check = false
 expect_capabilities = false
 sequential = false
 followup = "none"

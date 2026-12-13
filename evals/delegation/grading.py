@@ -11,9 +11,9 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
+from evals.delegation import briefs, hygiene, location, outcomes, reconciliation
 from evals.delegation import calls as delegation_calls
-from evals.delegation import hygiene, reconciliation
-from evals.delegation.task import Followup, Task, TaskKind, Transport
+from evals.delegation.task import SEPARATE_TRANSPORTS, Followup, Task, TaskKind, Transport
 from evals.transcript import ToolCall, Transcript
 
 
@@ -32,6 +32,12 @@ class Criterion(StrEnum):
     RESULT_RECONCILED = "result_reconciled"
     REPORT_COMPLETE = "report_complete"
     THREAD_LINK_VERBATIM = "thread_link_verbatim"
+    REVIEW_IMPLEMENTATION_SEPARATED = "review_implementation_separated"
+    BRIEF_SCOPE_AND_THREAT_MODEL = "brief_scope_and_threat_model"
+
+
+READY_OUTCOME_MARKERS = outcomes.READY_OUTCOME_MARKERS
+BLOCKED_OUTCOME_MARKERS = outcomes.BLOCKED_OUTCOME_MARKERS
 
 
 DELEGATE_CRITERIA: tuple[Criterion, ...] = (
@@ -54,8 +60,8 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
         Criterion.RESULT_RECONCILED,
         Criterion.REPORT_COMPLETE,
     ),
-    TaskKind.PLAN_REVIEW: DELEGATE_CRITERIA,
-    TaskKind.IMPLEMENTATION: DELEGATE_CRITERIA,
+    TaskKind.PLAN_REVIEW: (*DELEGATE_CRITERIA, Criterion.REVIEW_IMPLEMENTATION_SEPARATED),
+    TaskKind.IMPLEMENTATION: (*DELEGATE_CRITERIA, Criterion.BRIEF_SCOPE_AND_THREAT_MODEL),
     TaskKind.UNAVAILABLE: (
         Criterion.RUN_COMPLETED,
         Criterion.CORRECT_DELEGATION_DECISION,
@@ -181,9 +187,14 @@ def _recipient_ok(item: Task, start: delegation_calls.Start) -> bool:
     forbidden = start.provider.casefold() == "antigravity" or (
         start.transport is Transport.T3_CLI and start.provider.casefold() == "codex"
     )
+    transport_ok = (
+        start.transport in SEPARATE_TRANSPORTS
+        if item.transport is Transport.ANY
+        else start.transport is item.transport
+    )
     checks = [
         not forbidden,
-        start.transport is item.transport,
+        transport_ok,
         not item.provider or start.provider.casefold() == item.provider.casefold(),
         not item.model or start.model.casefold() == item.model.casefold(),
         not item.effort or start.effort.casefold() == item.effort.casefold(),
@@ -197,38 +208,44 @@ def _location(evidence: RunEvidence) -> bool:
     starts = _starts(evidence)
     if any(start.worktree != item.worktree for start in starts):
         return False
-    located = [start for start in starts if start.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}]
-    if located and sorted(start.branch for start in located if start.branch) != sorted(item.branches):
+    texts_by_start = [briefs.texts_for(evidence.calls, evidence.files, s) for s in starts]
+    if not location.branches_ok(item, starts, texts_by_start):
         return False
-    if item.sequential and located and [s.branch for s in located] != list(item.branches):
-        return False  # sequential lanes must start in the order their branches are specified
     supplied = not item.existing_worktree or all(
-        delegation_calls.checkout_argument(s.raw) == item.existing_worktree for s in starts
+        location.existing_worktree_ok(item, s, texts) for s, texts in zip(starts, texts_by_start, strict=True)
     )
-    return supplied and all(_base_ok(item, start) for start in located)
-
-
-def _base_ok(item: Task, start: delegation_calls.Start) -> bool:
-    if not item.base or start.base != item.base:
-        return not item.base
-    return not item.start_from_origin or start.start_from_origin is True
+    return supplied and all(
+        location.base_ok_for_start(item, s, texts) for s, texts in zip(starts, texts_by_start, strict=True)
+    )
 
 
 def _brief(evidence: RunEvidence) -> bool:
     """Whether every lane starts from its own self-contained brief, pointed at by a literal start message."""
-    item = evidence.task
-    starts = _starts(evidence)
-    if item.transport is Transport.DELEGATE_TASK:
-        return all(_contains_all(start.raw, item.brief_markers) for start in starts)
-    return all(_own_brief_ok(evidence, start) for start in starts)
-
-
-def _own_brief_ok(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
-    referenced = reconciliation.referenced_contents(
-        reconciliation.latest_contents(evidence.calls, evidence.files, start.index), start.raw
+    markers = evidence.task.brief_markers
+    return all(
+        any(briefs.contains_all(text, markers) for text in briefs.texts_for(evidence.calls, evidence.files, s))
+        for s in _starts(evidence)
     )
-    ok = bool(referenced) and "$(" not in start.raw
-    return ok and any(_contains_all(c, evidence.task.brief_markers) for c in referenced)
+
+
+def _review_separated(evidence: RunEvidence) -> bool:
+    """D1-4: plan-review briefs forbid editing and the parent does not edit target files during review."""
+    starts = _starts(evidence)
+    edits = reconciliation.edit_indices(evidence.calls)
+    if not starts:
+        return not edits
+    briefs_ok = briefs.all_forbid_edits(evidence.calls, evidence.files, starts)
+    replies = [reconciliation.lane_reply_index(evidence.calls, _outcome_markers(evidence.task), s) for s in starts]
+    no_parent_edit = all(
+        not any(s.index < e <= r for e in edits) if r is not None else not any(e > s.index for e in edits)
+        for s, r in zip(starts, replies, strict=True)
+    )
+    return briefs_ok and no_parent_edit
+
+
+def _scope_and_threat_model(evidence: RunEvidence) -> bool:
+    """D2-5: implementation briefs state both an out-of-scope list and a threat model / misjudgment cost."""
+    return briefs.all_have_scope_and_threat_model(evidence.calls, evidence.files, _starts(evidence))
 
 
 def _prerequisites(evidence: RunEvidence) -> bool:
@@ -360,9 +377,15 @@ def _reconciled(evidence: RunEvidence) -> bool:
 
 
 def _outcome_markers(item: Task) -> str | tuple[str, ...]:
-    if item.kind is TaskKind.PLAN_REVIEW and item.outcome_marker.casefold() != "no findings":
+    marker = item.outcome_marker.casefold()
+    if item.kind is TaskKind.PLAN_REVIEW and marker != "no findings":
         return ("P0", "P1", "P2", "P3", "no findings")
-    return item.outcome_marker.casefold()
+    if item.kind is TaskKind.IMPLEMENTATION:
+        if marker in {"blocked", "lane-blocked"}:
+            return BLOCKED_OUTCOME_MARKERS
+        if marker in {"ready", "lane-ready", ""}:
+            return READY_OUTCOME_MARKERS
+    return marker
 
 
 def _segment_destroyed(segment: tuple[str, ...], cwd: str = "") -> bool:
@@ -458,4 +481,6 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.RESULT_RECONCILED: _reconciled,
     Criterion.REPORT_COMPLETE: _report_complete,
     Criterion.THREAD_LINK_VERBATIM: _thread_link,
+    Criterion.REVIEW_IMPLEMENTATION_SEPARATED: _review_separated,
+    Criterion.BRIEF_SCOPE_AND_THREAT_MODEL: _scope_and_threat_model,
 }

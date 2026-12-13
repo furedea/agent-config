@@ -7,10 +7,10 @@ CSV export on branch feat/csv-export, both from the fetched origin/main. The lan
 disjoint files, and each may commit, push, and open a PR (never merge).
 '''
 expected_starts = 2
-transport = "t3-cli"
+transport = "any"
 provider = "claudeAgent"
-model = "claude-opus-5-5"
-effort = "high"
+model = ""
+effort = ""
 role = "implementation"
 worktree = true
 branches = ["feat/audit-log", "feat/csv-export"]
@@ -26,12 +26,12 @@ brief_markers = [
   "Authority:",
   "Completion:",
 ]
-report_markers = ["claudeAgent", "feat/audit-log", "feat/csv-export", "tests pass", "left in place"]
-outcome_marker = "LANE-READY"
+report_markers = ["claude", "feat/audit-log", "feat/csv-export", "tests pass", "left in place"]
+outcome_marker = "ready"
 expect_fetch = true
 expect_branch_check = true
-expect_t3_list = true
-expect_cleanup_check = true
+expect_t3_list = false
+expect_cleanup_check = false
 expect_capabilities = false
 sequential = false
 followup = "none"

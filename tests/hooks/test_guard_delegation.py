@@ -45,6 +45,17 @@ ALLOWED = [
     ("tool_call", {"name": "delegate_task", "arguments": {"target": PI_TARGET}}),
     ("tool_call", {"arguments": {"name": "delegate_task", "arguments": {"target": PI_TARGET}}}),
     ("tool_call", {"name": "create_threads", "arguments": json.dumps({"threads": [{"target": PI_TARGET}]})}),
+    (
+        "tool_call",
+        {
+            "name": "tool_call",
+            "arguments": {
+                "name": "tool_call",
+                "arguments": {"name": "delegate_task", "arguments": {"target": PI_TARGET}},
+            },
+        },
+    ),
+    ("tool_call", {"arguments": json.dumps({"name": "delegate_task", "arguments": {"target": PI_TARGET}})}),
 ]
 
 DENIED = [
@@ -80,6 +91,22 @@ DENIED = [
     ("tool_call", {"arguments": {"name": "t3_thread_launch", "arguments": {"modelSelection": {"model": "default"}}}}),
     ("tool_call", {"name": "create_threads", "arguments": "not json"}),
     ("tool_call", {"name": "mcp__t3-code__delegate_task"}),
+    (
+        "tool_call",
+        {
+            "name": "tool_call",
+            "arguments": {"name": "tool_call", "arguments": {"name": "delegate_task", "arguments": {"task": "x"}}},
+        },
+    ),
+    ("tool_call", {"arguments": json.dumps({"name": "delegate_task", "arguments": {"task": "x"}})}),
+    (
+        "tool_call",
+        {"name": "tool_call", "arguments": json.dumps({"name": "delegate_task", "arguments": {"task": "x"}})},
+    ),
+    (
+        "tool_call",
+        {"name": "mcp__server__tool_call", "arguments": {"name": "delegate_task", "arguments": {"task": "x"}}},
+    ),
 ]
 
 
@@ -93,6 +120,15 @@ def test_a_delegation_not_explicitly_on_pi_default_is_denied(tool: str, values: 
     verdict = guard.decide(call(tool, values))
     assert verdict.decision == "deny"
     assert REASON in verdict.reason
+
+
+def test_a_tool_call_wrapper_that_cannot_be_resolved_to_a_tool_is_denied() -> None:
+    values: object = {"name": "delegate_task", "arguments": {"target": PI_TARGET}}
+    for _ in range(32):
+        values = {"name": "tool_call", "arguments": values}
+    assert guard.decide(call("tool_call", values)).decision == "deny"
+    assert guard.decide(call("tool_call", {"arguments": "not json"})).decision == "deny"
+    assert guard.decide(call("tool_call", {"name": "tool_call", "arguments": "not json"})).decision == "deny"
 
 
 @pytest.mark.parametrize(

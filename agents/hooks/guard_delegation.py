@@ -25,6 +25,9 @@ MODEL = "default"
 REASON = "Sub-threads and delegates must explicitly use provider 'pi' with model 'default'."
 TOOL_PATTERN = re.compile(r"(?:^|[._-])(delegate_task|t3_thread_launch|create_threads)$")
 WRAPPER_TOOL = "tool_call"
+WRAPPER_PATTERN = re.compile(r"(?:^|[._-])tool_call$")
+MAX_WRAPPER_DEPTH = 8
+UNRESOLVED_WRAPPER_HINT = "Name the wrapped tool explicitly so the call can be checked."
 # The fields through which each tool actually selects its provider; a lookalike field the tool
 # ignores does not stop it inheriting the caller's provider, so it is not evidence either.
 TARGET_PROVIDERS = ("providerInstanceId", "driverKind")
@@ -49,6 +52,8 @@ def decide(payload: dict) -> Verdict:
     tool, values = _call(payload)
     if tool is None:
         return hook_decision.ALLOW
+    if tool == WRAPPER_TOOL:
+        return hook_decision.deny(f"BLOCKED: {REASON} {UNRESOLVED_WRAPPER_HINT}", tool)
     if _allowed(tool, values):
         return hook_decision.ALLOW
     return hook_decision.deny(f"BLOCKED: {REASON} {HINTS[tool]}", tool)
@@ -89,15 +94,19 @@ def _call(payload: object) -> tuple[str | None, object]:
     """The canonical delegation tool a payload calls and its arguments, or no tool for any other call.
 
     A `tool_call` wrapper names the real tool inside its arguments, under `name`, either beside the
-    wrapped arguments or one level further in; the wrapped arguments may also arrive as a JSON text.
+    wrapped arguments or further in; the wrapped arguments may also arrive as a JSON text. A wrapper
+    that resolves to no concrete tool is returned as `WRAPPER_TOOL`, so the caller refuses it.
     """
     name, values = _named(payload)
     tool = _canonical(name)
     if tool is not None:
         return tool, values
-    if name != WRAPPER_TOOL or not isinstance(values, dict):
+    if not _is_wrapper(name):
         return None, values
-    return _wrapped(values, depth=0)
+    parsed = _parsed(values)
+    if not isinstance(parsed, dict):
+        return WRAPPER_TOOL, values
+    return _wrapped(parsed)
 
 
 def _named(payload: object) -> tuple[object, object]:
@@ -113,16 +122,35 @@ def _named(payload: object) -> tuple[object, object]:
     return payload.get("tool_name"), values
 
 
-def _wrapped(values: dict, depth: int) -> tuple[str | None, object]:
-    """Unwrap one `tool_call` layer: its named tool when it is a delegation, otherwise no tool."""
-    name = next((values[field] for field in ("name", "tool_name", "tool") if isinstance(values.get(field), str)), None)
-    inner = _arguments(values)
-    tool = _canonical(name)
-    if tool is not None:
-        return tool, _parsed(inner)
-    if depth == 0 and isinstance(inner, dict):
-        return _wrapped(inner, depth=1)
-    return None, values
+def _wrapped(values: dict) -> tuple[str | None, object]:
+    """Unwrap `tool_call` layers to the concrete tool they name, within `MAX_WRAPPER_DEPTH` layers.
+
+    Each layer's arguments are decoded with `_parsed` before descending, so a layer nested inside a
+    JSON text is seen like any other. A layer naming a concrete non-delegation tool ends the unwrap
+    with no tool; a wrapper still unresolved at the depth limit, or whose arguments cannot be
+    decoded to the next layer, is returned as `WRAPPER_TOOL` so the caller refuses it.
+    """
+    current = values
+    for _ in range(MAX_WRAPPER_DEPTH):
+        name = next(
+            (current[field] for field in ("name", "tool_name", "tool") if isinstance(current.get(field), str)),
+            None,
+        )
+        inner = _parsed(_arguments(current))
+        tool = _canonical(name)
+        if tool is not None:
+            return tool, inner
+        if name and not _is_wrapper(name):
+            return None, inner
+        if not isinstance(inner, dict) or inner is current:
+            return WRAPPER_TOOL, current
+        current = inner
+    return WRAPPER_TOOL, current
+
+
+def _is_wrapper(name: object) -> bool:
+    """Whether `name` is the generic `tool_call` wrapper, ignoring an MCP or namespace prefix."""
+    return isinstance(name, str) and WRAPPER_PATTERN.search(name) is not None
 
 
 def _arguments(values: dict) -> object:

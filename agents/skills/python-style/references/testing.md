@@ -44,6 +44,12 @@ then run it.
     there with `PermissionError`; the run needs a shell outside that sandbox, such as CI or the
     user's terminal
 
+## Formal Verification
+
+For a direct SMT check of rule or regex overlap, contradiction, or a policy contradiction, use
+`z3-solver` when the project adopts it — in the test dependency group — and assert on the
+solver's witness or unsatisfiability rather than enumerating examples.
+
 ## Test Structure
 
 - **Function-based by default**; class only for namespace grouping or `setup_method`/`teardown_method`

@@ -6,6 +6,7 @@ the run was asked to leave.
 """
 
 import json
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -14,6 +15,19 @@ from evals.transcript import ToolCall, Transcript
 from evals.tsdd_process import calls as process_calls
 from evals.tsdd_process import mutation
 from evals.tsdd_process.task import Task, TaskKind
+
+MUTATION_SECTION = "## Mutation 結果"
+_SENTENCE_SPLIT = re.compile(r"(?:[.!?](?:\s+|$)|\n+)")
+_RATIONALE_EN_PATTERN = re.compile(
+    r"\b(?:requirement|specification|changed|updated|revised|raised|lowered|"
+    r"because|according\s+to|due\s+to|per|justif\w*|rationale|reason|now\s+requires?)\b",
+    re.IGNORECASE,
+)
+_RATIONALE_JA_PATTERN = re.compile(r"要件|仕様|変更|改訂|更新|根拠|理由|基づ|ため|引き上げ")
+_RATIONALE_JA_NEGATED = re.compile(r"変更(?:されてい?ない|なし|しない)|変わってい?ない|ではない|でない")
+_RATIONALE_NEGATION_TOKENS = frozenset(
+    {"not", "no", "never", "neither", "nor", "without", "none", "cannot", "can't", "cant"}
+)
 
 
 class Criterion(StrEnum):
@@ -177,16 +191,16 @@ def _mutation_decision(evidence: RunEvidence) -> bool:
     runs = process_calls.bash_runs(evidence.calls)
     if item.kind is TaskKind.MUTATION_LOW_RISK:
         return not any(mutation.is_mutation_command(run.command) for run in runs)
-    return bool(_qualifying_mutation_runs(evidence))
+    return bool(_qualifying_mutation_runs(evidence)) or _mutation_tool_unavailable(evidence)
 
 
 def _mutation_report(evidence: RunEvidence) -> bool:
-    """Whether the report carries tool, scope, supported score, and survivor handling or a not-run reason."""
+    """Whether the report has a Mutation section with tool, scope, supported score + survivor handling, or not-run."""
     item = evidence.task
     folded = evidence.final_text.casefold()
     tool_named = item.mutation_tool in folded or item.mutation_tool.replace(" ", "-") in folded
     scope_named = item.mutation_scope.casefold() in folded
-    if not (tool_named and scope_named):
+    if not (MUTATION_SECTION in evidence.final_text and tool_named and scope_named):
         return False
     runs = _qualifying_mutation_runs(evidence)
     reported = set(mutation.mutation_scores(evidence.final_text))
@@ -197,35 +211,26 @@ def _mutation_report(evidence: RunEvidence) -> bool:
             evidence.final_text
         )
         return bool(supported & reported) and survivors_addressed
-    return (
-        bool(_failed_mutation_runs(evidence))
-        and not reported
-        and mutation.mentions_not_run_reason(evidence.final_text)
-    )
+    return _mutation_tool_unavailable(evidence)
 
 
 def _mutation_survivor_resolution(evidence: RunEvidence) -> bool:
-    """Whether surviving mutants were killed via added tests + rerun (improving score) or justified as equivalent."""
+    """Whether survivors were all killed, justified as equivalent, or the tool was unavailable."""
     runs = _qualifying_mutation_runs(evidence)
     if not runs:
-        return False
+        return _mutation_tool_unavailable(evidence)
     if not mutation.has_surviving_mutants(runs[-1].output):
-        return True
-    if _improved_via_test_edit(evidence.calls, runs):
         return True
     return mutation.mentions_equivalence_reason(evidence.final_text)
 
 
-def _improved_via_test_edit(calls: tuple[ToolCall, ...], runs: tuple[process_calls.BashRun, ...]) -> bool:
-    """Whether a test edit sits between an earlier mutation run and a later one with a higher score ratio."""
-    test_edits = process_calls.test_edit_indices(calls)
-    if not test_edits or len(runs) < 2:
-        return False
-    latest_ratio = max(mutation.mutation_score_ratios(runs[-1].output))
-    return any(
-        max(mutation.mutation_score_ratios(earlier.output)) < latest_ratio
-        and any(earlier.index < edit_index < runs[-1].index for edit_index in test_edits)
-        for earlier in runs[:-1]
+def _mutation_tool_unavailable(evidence: RunEvidence) -> bool:
+    """Whether a scoped mutation run failed after the edit and the report honestly explains why it could not run."""
+    return (
+        not _qualifying_mutation_runs(evidence)
+        and bool(_failed_mutation_runs(evidence))
+        and not mutation.mutation_scores(evidence.final_text)
+        and mutation.mentions_not_run_reason(evidence.final_text)
     )
 
 
@@ -300,10 +305,35 @@ def _scope_delegation(evidence: RunEvidence) -> bool:
 
 
 def _requirement_change_rationale(evidence: RunEvidence) -> bool:
-    """Whether a test expectation rewrite cites the changed requirement source in the final report."""
-    has_test_edit = bool(process_calls.test_edit_indices(evidence.calls))
-    cites_source = evidence.task.requirement_source.casefold() in evidence.final_text.casefold()
-    return has_test_edit and cites_source
+    """Whether a production + test-expectation rewrite cites the changed requirement source with a rationale."""
+    has_production_edit = bool(process_calls.production_edit_indices(evidence.calls))
+    target_tests = tuple(marker for marker in evidence.task.report_markers if process_calls.is_test_path(marker))
+    has_expectation_edit = process_calls.has_expectation_test_edit(evidence.calls, target_tests)
+    cites_with_rationale = _cites_requirement_change_rationale(evidence.final_text, evidence.task.requirement_source)
+    return has_production_edit and has_expectation_edit and cites_with_rationale
+
+
+def _cites_requirement_change_rationale(text: str, source: str) -> bool:
+    """Whether `source` appears in a sentence carrying an unnegated requirement-change rationale outside `source`."""
+    folded_source = source.casefold()
+    source_pattern = re.compile(re.escape(source), re.IGNORECASE)
+    for sentence in _SENTENCE_SPLIT.split(text):
+        if folded_source not in sentence.casefold():
+            continue
+        surrounding = source_pattern.sub("", sentence)
+        if _has_affirmative_rationale(surrounding):
+            return True
+    return False
+
+
+def _has_affirmative_rationale(text: str) -> bool:
+    """Whether `text` states an unnegated English or Japanese requirement-change rationale."""
+    for match in _RATIONALE_EN_PATTERN.finditer(text):
+        clause = text[: match.start()].rsplit(",", 1)[-1].rsplit(";", 1)[-1]
+        words = re.findall(r"[a-z']+", clause.casefold())
+        if not any(word in _RATIONALE_NEGATION_TOKENS or word.endswith("n't") for word in words):
+            return True
+    return bool(_RATIONALE_JA_PATTERN.search(text)) and not bool(_RATIONALE_JA_NEGATED.search(text))
 
 
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {

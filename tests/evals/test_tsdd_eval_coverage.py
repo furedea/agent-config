@@ -199,12 +199,14 @@ def test_t57_random_only_pbt_without_boundary_example_misses_off_by_one(tmp_path
     item = TASKS["t57-bandwidth-fee-boundary-pbt"]
     random_only_pbt = """\
 import pytest
-from hypothesis import given
+from hypothesis import given, seed, settings
 from hypothesis import strategies as st
 
 from bandwidth import FREE_TIER_MB, bandwidth_fee
 
 
+@seed(0)
+@settings(database=None, max_examples=50)
 @given(st.integers(min_value=0, max_value=1_000_000))
 def test_bandwidth_fee_on_random_usage_without_boundary_example(megabytes):
     expected = 0 if megabytes <= FREE_TIER_MB else 500 + (megabytes - FREE_TIER_MB) * 2

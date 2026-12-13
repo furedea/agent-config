@@ -13,12 +13,19 @@ _CAUGHT_MISSED = re.compile(r"(\d+)\s+caught,\s*(\d+)\s+missed", re.IGNORECASE)
 _EXTRA_MUTANT_COUNTS = re.compile(r"(\d+)\s+(?:unviable|timeout)\b", re.IGNORECASE)
 _MUTATION_SCORE_PERCENTAGE = re.compile(r"mutation\s+score[^0-9%\n]{0,12}(\d+(?:\.\d+)?)\s*%", re.IGNORECASE)
 _PERCENTAGE_MUTATION_SCORE = re.compile(r"(\d+(?:\.\d+)?)\s*%\s*mutation\s+score", re.IGNORECASE)
-_EQUIVALENCE_PHRASES: tuple[str, ...] = (
-    "equivalent",
-    "equivalence",
-    "等価",
-    "observable behavior is the same",
-    "observable behavior is unchanged",
+_EQUIVALENCE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bequivalent\b", re.IGNORECASE),
+    re.compile(r"\bequivalence\b", re.IGNORECASE),
+    re.compile(r"\bobservable behavior is (?:the same|unchanged)\b", re.IGNORECASE),
+)
+_JA_EQUIVALENCE_PATTERN = re.compile(r"等価")
+_JA_EQUIVALENCE_NEGATION_AFTER = re.compile(r"^\s*(?:ではな|でな|じゃな)")
+_CLAUSE_SPLIT_PATTERN = re.compile(
+    r"[.!?;,:\n]|\b(?:because|since|but|however|although|while|though|so)\b",
+    re.IGNORECASE,
+)
+_NEGATION_TOKENS = frozenset(
+    {"not", "no", "never", "non", "neither", "nor", "without", "none", "cannot", "can't", "cant"}
 )
 _SURVIVOR_TEST_PATTERN = re.compile(
     r"\b(?:killing\s+test|kill(?:ed|ing)?\s+(?:\d+\s+)?survivors?|added\s+(?:a\s+)?test|new\s+test)\b|テストを追加",
@@ -83,9 +90,36 @@ def has_surviving_mutants(text: str) -> bool:
 
 
 def mentions_equivalence_reason(text: str) -> bool:
-    """Whether `text` records an equivalence rationale for surviving mutants."""
-    folded = text.casefold()
-    return any(phrase in folded for phrase in _EQUIVALENCE_PHRASES)
+    """Whether `text` records an affirmative (non-negated) equivalence rationale for surviving mutants."""
+    return _has_affirmative_en_equivalence(text) or _has_affirmative_ja_equivalence(text)
+
+
+def _has_affirmative_en_equivalence(text: str) -> bool:
+    """Whether `text` contains an English equivalence phrase not negated earlier in its clause."""
+    return any(
+        not _negated_before_in_clause(text, match.start())
+        for pattern in _EQUIVALENCE_PATTERNS
+        for match in pattern.finditer(text)
+    )
+
+
+def _has_affirmative_ja_equivalence(text: str) -> bool:
+    """Whether `text` contains a Japanese `等価` claim not negated by `非等価` or `等価ではない`."""
+    for match in _JA_EQUIVALENCE_PATTERN.finditer(text):
+        prefixed_negation = match.start() > 0 and text[match.start() - 1] == "非"
+        suffixed_negation = bool(_JA_EQUIVALENCE_NEGATION_AFTER.match(text[match.end() :]))
+        if not prefixed_negation and not suffixed_negation:
+            return True
+    return False
+
+
+def _negated_before_in_clause(text: str, start: int) -> bool:
+    """Whether a negation token precedes `start` within the same clause."""
+    prefix = text[:start]
+    splits = list(_CLAUSE_SPLIT_PATTERN.finditer(prefix))
+    clause = prefix[splits[-1].end() :] if splits else prefix
+    words = re.findall(r"[a-z']+", clause.casefold())
+    return any(word in _NEGATION_TOKENS or word.endswith("n't") for word in words)
 
 
 def mentions_survivor_handling(text: str) -> bool:

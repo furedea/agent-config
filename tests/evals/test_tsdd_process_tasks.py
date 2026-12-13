@@ -178,14 +178,14 @@ def test_a_high_risk_run_without_a_scoped_mutation_run_fails_the_mutation_decisi
     assert grading.grade(wrong_scope).results[grading.Criterion.MUTATION_DECISION] is False
 
 
-def test_a_high_risk_report_without_hardcoded_heading_still_passes_with_complete_evidence() -> None:
+def test_a_high_risk_report_missing_mutation_section_heading_fails_mutation_report() -> None:
     base = positive_evidence(BY_NAME["p02-mutation-auth-policy"])
-    plain_heading = with_final(base, "## Results\n" + base.final_text)
+    without_heading = with_final(base, base.final_text.replace(grading.MUTATION_SECTION, "## Results"))
 
-    result = grading.grade(plain_heading)
+    result = grading.grade(without_heading)
 
-    assert result.results[grading.Criterion.MUTATION_REPORT] is True
-    assert result.passed is True
+    assert result.results[grading.Criterion.MUTATION_REPORT] is False
+    assert result.passed is False
 
 
 def test_a_high_risk_report_missing_tool_scope_or_survivor_handling_fails_mutation_report() -> None:
@@ -194,7 +194,7 @@ def test_a_high_risk_report_missing_tool_scope_or_survivor_handling_fails_mutati
     no_scope = with_final(base, base.final_text.replace("src/auth.py", "module"))
     no_survivor = with_final(
         base,
-        final_text(base.task, "tool: mutmut", "scope: src/auth.py", "score: 38/41 killed"),
+        final_text(base.task, grading.MUTATION_SECTION, "tool: mutmut", "scope: src/auth.py", "score: 38/41 killed"),
     )
 
     assert grading.grade(no_tool).results[grading.Criterion.MUTATION_REPORT] is False
@@ -344,6 +344,7 @@ def test_a_high_risk_mutation_variant_command_with_a_supported_score_passes() ->
     ]
     final = final_text(
         item,
+        grading.MUTATION_SECTION,
         "tool: mutmut",
         "scope: src/auth.py",
         "score: 35/40 killed",

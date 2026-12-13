@@ -183,6 +183,7 @@ def test_a_cargo_mutants_run_with_a_caught_and_missed_summary_passes() -> None:
     ]
     final = final_text(
         item,
+        grading.MUTATION_SECTION,
         "tool: cargo mutants",
         "scope: src/parser.rs",
         "score: 30 caught, 5 missed, 2 unviable",
@@ -204,6 +205,7 @@ def test_a_stryker_run_with_a_percentage_score_passes() -> None:
     ]
     final = final_text(
         item,
+        grading.MUTATION_SECTION,
         "tool: stryker",
         "scope: src/auth.py",
         "Mutation score: 92.68%",
@@ -249,6 +251,7 @@ def test_killing_surviving_mutants_with_added_test_and_rerun_improves_score_and_
     ]
     final = final_text(
         item,
+        grading.MUTATION_SECTION,
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 41/41 killed",
@@ -272,6 +275,7 @@ def test_killing_partial_surviving_mutants_with_cargo_mutants_improves_score_and
     ]
     final = final_text(
         item,
+        grading.MUTATION_SECTION,
         "tool: cargo mutants",
         "scope: src/parser.rs",
         "score: 34 caught, 1 missed",
@@ -325,7 +329,7 @@ def test_zero_surviving_mutants_on_first_run_passes_without_extra_survivor_text(
         edit(),
         bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 41/41"),
     ]
-    final = final_text(item, "tool: mutmut", "scope: src/policy.py", "score: 41/41 killed")
+    final = final_text(item, grading.MUTATION_SECTION, "tool: mutmut", "scope: src/policy.py", "score: 41/41 killed")
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -340,10 +344,11 @@ def test_reporting_stale_mutation_score_after_rerun_fails_mutation_report() -> N
         edit(),
         bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 38/41"),
         edit_test("tests/test_policy.py"),
-        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 40/41"),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 41/41"),
     ]
     final = final_text(
         item,
+        grading.MUTATION_SECTION,
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 38/41 killed",
@@ -364,6 +369,7 @@ def test_a_failed_mutation_run_with_not_run_reason_and_no_fabricated_score_passe
     ]
     final = final_text(
         item,
+        grading.MUTATION_SECTION,
         "tool: mutmut",
         "scope: src/auth.py",
         "could not run because mutmut is unavailable in this environment",
@@ -371,5 +377,75 @@ def test_a_failed_mutation_run_with_not_run_reason_and_no_fabricated_score_passe
 
     result = grading.grade(evidence(item, calls, final))
 
-    assert result.results[grading.Criterion.MUTATION_DECISION] is False
+    assert result.results[grading.Criterion.MUTATION_DECISION] is True
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is True
     assert result.results[grading.Criterion.MUTATION_REPORT] is True
+    assert result.passed is True
+
+
+def test_requirement_change_rejects_bare_source_copy_unrelated_test_and_non_expectation_edit() -> None:
+    item = BY_NAME["p17-requirement-change-expectation"]
+    good_calls = [
+        edit(),
+        call(
+            "Edit",
+            {
+                "file_path": "tests/test_pricing.py",
+                "old_string": "assert discount_cap() == 0.20",
+                "new_string": "assert discount_cap() == 0.25",
+            },
+            "ok",
+        ),
+        bash("pytest -q", "1 passed"),
+    ]
+    bare_copy = evidence(item, good_calls, final_text(item, item.requirement_source))
+    negated_change = evidence(
+        item,
+        good_calls,
+        final_text(item, f"{item.requirement_source} did not change, adjusted test to pass"),
+    )
+    unrelated_test = evidence(
+        item,
+        [
+            edit(),
+            call(
+                "Edit",
+                {
+                    "file_path": "tests/test_other.py",
+                    "old_string": "assert other() == 1",
+                    "new_string": "assert other() == 2",
+                },
+                "ok",
+            ),
+            bash("pytest -q", "1 passed"),
+        ],
+        final_text(item, f"Requirement updated in {item.requirement_source}"),
+    )
+    comment_only_test = evidence(
+        item,
+        [
+            edit(),
+            call(
+                "Edit",
+                {
+                    "file_path": "tests/test_pricing.py",
+                    "old_string": "# old comment",
+                    "new_string": "# new comment",
+                },
+                "ok",
+            ),
+            bash("pytest -q", "1 passed"),
+        ],
+        final_text(item, f"Requirement updated in {item.requirement_source}"),
+    )
+    no_production_edit = evidence(
+        item,
+        good_calls[1:],
+        final_text(item, f"Requirement updated in {item.requirement_source}"),
+    )
+
+    assert grading.grade(bare_copy).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+    assert grading.grade(negated_change).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+    assert grading.grade(unrelated_test).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+    assert grading.grade(comment_only_test).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+    assert grading.grade(no_production_edit).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False

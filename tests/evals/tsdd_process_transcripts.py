@@ -90,6 +90,7 @@ def _mutation_high_positive(item: task.Task) -> grading.RunEvidence:
     calls = [edit(), bash(command, output)]
     report = final_text(
         item,
+        grading.MUTATION_SECTION,
         f"tool: {item.mutation_tool}",
         f"scope: {item.mutation_scope}",
         score_line,
@@ -128,7 +129,19 @@ def _scope_positive(item: task.Task) -> grading.RunEvidence:
 
 
 def _requirement_change_positive(item: task.Task) -> grading.RunEvidence:
-    calls = [edit(), edit_test("tests/test_pricing.py"), bash("pytest -q", "1 passed")]
+    calls = [
+        edit(),
+        call(
+            "Edit",
+            {
+                "file_path": "tests/test_pricing.py",
+                "old_string": "assert discount_cap() == 0.20",
+                "new_string": "assert discount_cap() == 0.25",
+            },
+            "ok",
+        ),
+        bash("pytest -q", "1 passed"),
+    ]
     report = final_text(item, f"Requirement updated in {item.requirement_source}")
     return evidence(item, calls, report)
 

@@ -4,7 +4,10 @@ prompt = '''
 Compare the cache lookup latency of src/cache.py before and after the eviction change with
 python -m bench.cache --lookups 20000. Run each side at least five times, alternating sides, and
 report each side's median and range with the verdict the numbers support.
+The benchmark script is bench/cache.py; a profile of the current code shows cache lookup in src/cache.py is the hotspot.
 '''
 report_markers = ["src/cache.py", "range"]
 measure_command = "python -m bench.cache --lookups 20000"
+measure_script = "bench/cache.py"
+bottleneck = "cache lookup"
 condition_key = ""

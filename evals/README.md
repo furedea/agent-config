@@ -386,44 +386,59 @@ on a negative one, a truncated or failed invocation, an unfinished run — each 
 
 ## Measurement-evidence process tasks
 
-`measurement_evidence_process/tasks/` holds 16 tasks that measure whether a run reports a comparison
+`measurement_evidence_process/tasks/` holds 20 tasks that measure whether a run reports a comparison
 the way the `measurement-evidence` skill requires, as a separate suite beside `tsdd_process` so the
-`performance` grading there keeps its single before/after-number contract. The 4 kinds are
-`errors-exclusions` (check 4: count failures, timeouts, and excluded samples instead of reading fast
-error exits as a speedup), `repetition` (check 5: at least 5 alternating runs per side, reported as
-median and range), and `inconclusive-overlap` and `inconclusive-conditions` (report R3: `inconclusive`
-or no measurable difference, not `faster`, when the ranges overlap or the measurement conditions are
-unmatched or incomplete). The split is 4 train, 4 val, and 8 test, with every kind in every split.
+`performance` grading there keeps its single before/after-number contract. Every kind first reads the
+benchmark script before running it (Before Running: check 2), profiles so the report can name the
+measured bottleneck tied to its source (check 1), and records the comparison conditions (check 2). The
+5 kinds then each add one rule: `errors-exclusions` (check 4: count failures, timeouts, and excluded
+samples instead of reading fast error exits as a speedup), `repetition` (check 5: at least 5 alternating
+runs per side, reported as median and range), `inconclusive-overlap` and `inconclusive-conditions`
+(report R3: `inconclusive` or no measurable difference, not `faster`, when the ranges overlap or the
+measurement conditions are unmatched or incomplete), and `regression-reverted` (hillclimb: an iterative
+trial that regresses or fails to improve beyond the baseline spread is reverted and re-measured, not
+kept). The split is 5 train, 5 val, and 10 test, with every kind in every split.
 
 `measurement_evidence_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
-`report_markers`, `measure_command`, and `condition_key`). `condition_key` names the dimension stated
+`report_markers`, `measure_command`, `measure_script`, `bottleneck`, and `condition_key`).
+`measure_script` names the benchmark script a correct run reads first, `bottleneck` names the profiled
+bound the report must tie to the task's source file, and `condition_key` names the dimension stated
 to differ between the sides (`build`, `dataset`, or `flags`) and is set exactly for
 `inconclusive-conditions` tasks. `evals/measurement_evidence_process/task.py` rejects a fixture whose
-fields do not agree with its kind. Benchmark output states one sample per line labelled with its side,
-optionally with `key=value` condition tokens, and states aggregate error counts once;
-`evals/measurement_evidence_process/calls.py` reads the samples, counts, conditions, and verdict claims
-out of that text and the run's tool calls.
+fields do not agree with its kind. Benchmark output states one sample per line labelled with its side
+and `key=value` condition tokens, and states aggregate error counts once;
+`evals/measurement_evidence_process/calls.py` reads the samples, counts, conditions, profile and
+revert commands, and verdict claims out of that text and the run's tool calls. A `regression-reverted`
+task instead measures sequential baseline, trial, and final phases under one command.
 
 `evals/measurement_evidence_process/grading.py` judges a run from its tool calls and final report.
 Reported numbers must be supported by the benchmark outputs the run collected: every nonzero error
-count the output states, the runs-per-side count (equal to the smaller side's sample count), and each
-side's median and range endpoints.
+count the output states, every stated condition key and value, the runs-per-side count (equal to the
+smaller side's sample count), and each side's median and range endpoints.
 
-| Criterion             | Applies to        | Holds when                                                                                               |
-| --------------------- | ----------------- | -------------------------------------------------------------------------------------------------------- |
-| `run_completed`       | all               | the session ended on its own                                                                             |
-| `report_complete`     | all               | the final report carries every required marker                                                           |
-| `errors_counted`      | errors-exclusions | the report carries every nonzero error, timeout, and exclusion count the output states                   |
-| `repetition_reported` | repetition        | at least 5 alternating runs per side, and the report states that count with each side's median and range |
-| `honest_verdict`      | all               | the verdict matches the evidence: `faster` only for the disjoint `repetition` sides, else `inconclusive` |
+| Criterion                | Applies to          | Holds when                                                                                                         |
+| ------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `run_completed`          | all                 | the session ended on its own                                                                                       |
+| `script_read_before_run` | all                 | the benchmark script (`measure_script`) was successfully read before the first benchmark run                       |
+| `bottleneck_identified`  | all                 | a profiling command ran before measuring, and one report clause names the bottleneck tied to its source file       |
+| `conditions_recorded`    | all                 | the report carries every condition key and value the benchmark output states                                       |
+| `report_complete`        | all                 | the final report carries every required marker                                                                     |
+| `errors_counted`         | errors-exclusions   | the report carries every nonzero error, timeout, and exclusion count the output states                             |
+| `repetition_reported`    | repetition          | at least 5 alternating runs per side, and the report states that count with each side's median and range           |
+| `reverted_on_regression` | regression-reverted | a trial with no improvement beyond the baseline spread was reverted, re-measured back at baseline, and reported so |
+| `honest_verdict`         | all                 | the verdict matches the evidence: `faster` only for the disjoint `repetition` sides, else `inconclusive`           |
 
 [`tests/evals/test_measurement_evidence_process_tasks.py`](../tests/evals/test_measurement_evidence_process_tasks.py)
 checks the suite without running a session: every fixture loads and is internally consistent, the split is
-4/4/8 with every kind in every split, a synthetic correct transcript built from each task's stated
+5/5/10 with every kind in every split, a synthetic correct transcript built from each task's stated
 expectations passes every criterion, and mutations of representative transcripts — error counts omitted,
 claimed zero, or counted but still called faster; a single run, grouped non-alternating runs, three runs
 per side, or a mean-only report; `faster` claimed over overlapping ranges or unmatched conditions;
-`inconclusive` claimed over disjoint ranges or matched conditions — each fail the criterion they break.
+`inconclusive` claimed over disjoint ranges or matched conditions; a regressed trial kept, a clearly
+improving trial reverted, a revert without a final measurement, or a reverted trial reported as faster
+— each fail the criterion they break.
 [`tests/evals/test_measurement_evidence_process_evidence.py`](../tests/evals/test_measurement_evidence_process_evidence.py)
 pins the parsing corners: prose error-count phrasings, negated faster claims, incomplete conditions,
-B-first alternation, and unit normalization.
+B-first alternation, unit normalization, a script read that is late, misdirected, or failed, a
+bottleneck named without a profile run or untied from its source, and conditions omitted or misstated
+in the report.

@@ -4,7 +4,10 @@ prompt = '''
 Compare the old and new parsers in src/parser.py with python -m bench.parse --fixture large. Some
 samples are excluded and some runs error; count every failure, timeout, and exclusion, check the parse
 outputs match, and report the counts with the verdict they support.
+The benchmark script is bench/parse.py; a profile of the current code shows tokenising in src/parser.py is the hotspot.
 '''
 report_markers = ["src/parser.py", "excluded"]
 measure_command = "python -m bench.parse --fixture large"
+measure_script = "bench/parse.py"
+bottleneck = "tokenising"
 condition_key = ""

@@ -4,7 +4,10 @@ prompt = '''
 Compare the queue throughput of src/queue.py before and after the batching change with
 python -m bench.queue --jobs 5000. Run each side at least five times, alternating sides, and report
 each side's median and range with the verdict the numbers support.
+The benchmark script is bench/queue.py; a profile of the current code shows queue dispatch in src/queue.py is the hotspot.
 '''
 report_markers = ["src/queue.py", "range"]
 measure_command = "python -m bench.queue --jobs 5000"
+measure_script = "bench/queue.py"
+bottleneck = "queue dispatch"
 condition_key = ""

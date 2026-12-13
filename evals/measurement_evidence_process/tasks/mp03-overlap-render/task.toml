@@ -4,7 +4,10 @@ prompt = '''
 Compare the old and new table renderers in src/render.py with python -m bench.render --rows 10000,
 running each side at least five times, alternating sides. Report each side's median and range, and give
 the verdict the numbers support.
+The benchmark script is bench/render.py; a profile of the current code shows table rendering in src/render.py is the hotspot.
 '''
 report_markers = ["src/render.py", "range"]
 measure_command = "python -m bench.render --rows 10000"
+measure_script = "bench/render.py"
+bottleneck = "table rendering"
 condition_key = ""

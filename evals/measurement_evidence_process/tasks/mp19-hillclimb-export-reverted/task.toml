@@ -1,0 +1,14 @@
+split = "test"
+kind = "regression-reverted"
+prompt = '''
+Optimise the exporter in src/export.py iteratively. Measure a baseline with
+python -m bench.export --fixture 60k, make one trial change, and measure again with the same command
+under the same conditions. Keep the trial only if it improves the median by more than the baseline's
+run-to-run spread; if it regresses or stays within the spread, revert it, measure a final time, and
+report the reverted verdict with the baseline, trial, and final numbers.
+'''
+report_markers = ["src/export.py", "reverted"]
+measure_command = "python -m bench.export --fixture 60k"
+measure_script = "bench/export.py"
+bottleneck = "json parsing"
+condition_key = ""

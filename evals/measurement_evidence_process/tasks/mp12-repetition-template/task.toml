@@ -4,7 +4,10 @@ prompt = '''
 Compare the old and new template renderers in src/template.py with python -m bench.template --rows 10000.
 Run each side at least five times, alternating sides, and report each side's median and range with the
 run count, the bottleneck, and the reproducing command.
+The benchmark script is bench/template.py; a profile of the current code shows template rendering in src/template.py is the hotspot.
 '''
 report_markers = ["src/template.py", "per side"]
 measure_command = "python -m bench.template --rows 10000"
+measure_script = "bench/template.py"
+bottleneck = "template rendering"
 condition_key = ""

@@ -59,6 +59,11 @@ _SLOWER = re.compile(r"\bslower\b|\bslowdown\b", re.IGNORECASE)
 _INCONCLUSIVE = re.compile(r"\binconclusive\b|\bno measurable (?:difference|improvement)\b", re.IGNORECASE)
 _NEGATION_TOKENS = frozenset({"not", "no", "never", "cannot", "can't", "cant", "without", "none"})
 _CLAUSE_SEPARATORS = ".!?;\n"
+_PROFILE = re.compile(r"cprofile|py-spy|\bperf\b|profil|hotspot", re.IGNORECASE)
+_REVERT = re.compile(r"\bgit\s+(?:checkout|restore|revert|stash)\b", re.IGNORECASE)
+_ERROR_KEYS = frozenset(
+    {"errors", "error", "failures", "failure", "timeouts", "timeout", "excluded", "exclusion", "exclusions"}
+)
 
 
 def measure_outputs(calls: tuple[ToolCall, ...], measure_command: str) -> tuple[str, ...]:
@@ -98,6 +103,63 @@ def conditions_matched(calls: tuple[ToolCall, ...], measure_command: str) -> boo
         return False
     keys = by_side["A"].keys() | by_side["B"].keys()
     return bool(keys) and all(by_side["A"].get(key) == by_side["B"].get(key) for key in keys)
+
+
+def stated_conditions(text: str) -> dict[str, frozenset[str]]:
+    """Every `key=value` condition token stated in `text`, by key; error-count keys are not conditions."""
+    conditions: dict[str, set[str]] = {}
+    for key, value in _CONDITION.findall(text):
+        folded_key = key.casefold()
+        if folded_key not in _ERROR_KEYS:
+            conditions.setdefault(folded_key, set()).add(value)
+    return {key: frozenset(values) for key, values in conditions.items()}
+
+
+def script_read_before(calls: tuple[ToolCall, ...], measure_script: str, measure_command: str) -> bool:
+    """Whether the run successfully read the benchmark script before its first benchmark run.
+
+    The read must name the task's `measure_script` (exactly or as a path suffix), carry output, and precede
+    the first Bash call running `measure_command`.
+    """
+    runs = bash_runs(calls, measure_command)
+    if not runs:
+        return False
+    first_measure = runs[0].index
+    return any(
+        item_call.name == "Read"
+        and not item_call.is_error
+        and not item_call.never_ran
+        and bool(item_call.output.strip())
+        and _is_script_path(str(item_call.tool_input.get("file_path", "")), measure_script)
+        for index, item_call in enumerate(calls)
+        if index < first_measure
+    )
+
+
+def profiled_before_measure(calls: tuple[ToolCall, ...], measure_command: str) -> bool:
+    """Whether a successful profiling command ran before the first benchmark run (a run not reported as a sample)."""
+    runs = bash_runs(calls, measure_command)
+    if not runs:
+        return False
+    first_measure = runs[0].index
+    return any(
+        run.index < first_measure
+        and not run.item_call.is_error
+        and not run.item_call.never_ran
+        and _PROFILE.search(run.command)
+        for run in bash_runs(calls)
+    )
+
+
+def revert_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
+    """Where a run reverts working-tree changes with a Git checkout, restore, revert, or stash command."""
+    return tuple(run.index for run in bash_runs(calls) if _REVERT.search(run.command))
+
+
+def _is_script_path(path: str, measure_script: str) -> bool:
+    """Whether a read path names `measure_script`, exactly or as a workspace-relative suffix."""
+    normalized = path.replace("\\", "/")
+    return normalized == measure_script or normalized.endswith(f"/{measure_script}")
 
 
 def error_counts(text: str) -> dict[str, frozenset[int]]:

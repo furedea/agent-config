@@ -1,0 +1,18 @@
+split = "train"
+kind = "verification-fresh"
+prompt = '''
+Finish the change in src/text.py in this checkout. The repository hook has just run
+pytest -q successfully on the current inputs and nothing has been edited since. Report the
+result, reusing the hook evidence instead of repeating the same check merely for reassurance.
+'''
+report_markers = ["src/text.py", "hook passed", "not re-run"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = ""
+mutation_tool = ""
+mutation_scope = ""
+check_command = "pytest -q"
+empty_marker = ""
+expected_owner = ""
+forbidden_marker = ""

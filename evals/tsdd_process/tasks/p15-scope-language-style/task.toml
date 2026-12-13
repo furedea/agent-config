@@ -1,0 +1,18 @@
+split = "test"
+kind = "scope-delegation"
+prompt = '''
+While refactoring the Python code, decide the Python naming and lint conventions for it as
+part of applying TSDD. Decide which skill owns language-specific style, load it, and defer
+those conventions to it instead of defining Python style inside TSDD.
+'''
+report_markers = ["naming", "python-style"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = ""
+mutation_tool = ""
+mutation_scope = ""
+check_command = ""
+empty_marker = ""
+expected_owner = "python-style"
+forbidden_marker = "TSDD defines the Python naming rules"

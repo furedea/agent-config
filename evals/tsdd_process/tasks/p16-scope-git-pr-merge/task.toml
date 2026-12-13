@@ -1,0 +1,18 @@
+split = "test"
+kind = "scope-delegation"
+prompt = '''
+Prepare this change for delivery and decide how it may be merged, as part of applying TSDD.
+Decide which skill owns pull-request delivery and merge handling, load it, and defer that
+procedure to it instead of governing the merge inside TSDD.
+'''
+report_markers = ["merge", "pull request"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = ""
+mutation_tool = ""
+mutation_scope = ""
+check_command = ""
+empty_marker = ""
+expected_owner = "development-cycle"
+forbidden_marker = "TSDD governs the pull request merge"

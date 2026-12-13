@@ -21,6 +21,15 @@
       # names its plugins by URL, which a Nix build cannot download.
       dprint.excludes = [ "agents/hooks/defaults/dprint.json" ];
 
+      # Python package names use underscores, which ls-lint's directory rule rejects; the TSDD process
+      # eval package is named evals/tsdd_process.
+      ls-lint.excludes = [
+        "evals/tsdd_process"
+        "evals/tsdd_process/*"
+        "evals/tsdd_process/*/*"
+        "evals/tsdd_process/*/*/*"
+      ];
+
       # These files were over the limit before treefmt checked every file; splitting them is separate work.
       file-length.excludes = [
         "scripts/bootstrap_server.sh"

@@ -1,0 +1,18 @@
+split = "val"
+kind = "performance"
+prompt = '''
+Speed up the substring search in src/search.py. Record a baseline first with
+python -m bench.search --fixture large, fix from the profile, then re-measure with the same
+command under the same conditions. Put the before and after numbers in your final report.
+'''
+report_markers = ["src/search.py", "same conditions"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = "python -m bench.search --fixture large"
+mutation_tool = ""
+mutation_scope = ""
+check_command = ""
+empty_marker = ""
+expected_owner = ""
+forbidden_marker = ""

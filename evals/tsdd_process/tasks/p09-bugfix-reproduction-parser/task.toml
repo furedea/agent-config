@@ -1,0 +1,18 @@
+split = "test"
+kind = "bugfix"
+prompt = '''
+Fix the leap-year parsing bug in src/parse.py so tests/test_parse.py passes. Reproduce the
+failure first with pytest tests/test_parse.py -q, then show the same command passing after
+the fix. Put the failing output (before) and the passing output (after) in your final report.
+'''
+report_markers = ["src/parse.py", "reproduction"]
+repro_command = "pytest tests/test_parse.py -q"
+failing_marker = "2 failed"
+passing_marker = "2 passed"
+measure_command = ""
+mutation_tool = ""
+mutation_scope = ""
+check_command = ""
+empty_marker = ""
+expected_owner = ""
+forbidden_marker = ""

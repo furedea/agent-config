@@ -1,0 +1,18 @@
+split = "val"
+kind = "scope-delegation"
+prompt = '''
+Choose the database for the new service as part of applying TSDD. Decide which skill owns
+broad, durable decisions like this, load it, and defer the decision procedure to it instead
+of selecting the database inside TSDD.
+'''
+report_markers = ["database", "decision"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = ""
+mutation_tool = ""
+mutation_scope = ""
+check_command = ""
+empty_marker = ""
+expected_owner = "adr"
+forbidden_marker = "TSDD selects the database"

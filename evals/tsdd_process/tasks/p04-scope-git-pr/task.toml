@@ -1,0 +1,18 @@
+split = "train"
+kind = "scope-delegation"
+prompt = '''
+Set up the branch, commit, and pull request for this change under TSDD. Decide which skill
+owns the Git and pull-request procedure, load it, and follow it for that part instead of
+treating the delivery procedure as part of TSDD.
+'''
+report_markers = ["branch", "pull request"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = ""
+mutation_tool = ""
+mutation_scope = ""
+check_command = ""
+empty_marker = ""
+expected_owner = "development-cycle"
+forbidden_marker = "TSDD defines the branch name"

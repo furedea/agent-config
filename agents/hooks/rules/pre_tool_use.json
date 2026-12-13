@@ -53,7 +53,7 @@
         ]
       },
       {
-        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads)$|^tool_call$",
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
         "hooks": [
           {
             "command": "\"$HOME/.claude/hooks/guard_delegation.py\""
@@ -117,7 +117,7 @@
         ]
       },
       {
-        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads)$|^tool_call$",
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
         "hooks": [
           {
             "command": "\"$HOME/.codex/hooks/hook_adapter.py\" delegation",
@@ -212,7 +212,7 @@
         ]
       },
       {
-        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads)$|^tool_call$",
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
         "hooks": [
           {
             "command": "\"$HOME/.devin/hooks/hook_adapter.py\" delegation",
@@ -276,7 +276,7 @@
         ]
       },
       {
-        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads)$|^tool_call$",
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
         "hooks": [
           {
             "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" delegation",

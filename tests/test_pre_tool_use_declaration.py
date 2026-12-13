@@ -112,6 +112,8 @@ DELEGATION_TOOLS = [
     "create_threads",
     "mcp__t3-code__create_threads",
     "tool_call",
+    "mcp__t3-code__tool_call",
+    "mcp_t3-code_tool_call",
 ]
 
 

@@ -56,6 +56,14 @@ ALLOWED = [
         },
     ),
     ("tool_call", {"arguments": json.dumps({"name": "delegate_task", "arguments": {"target": PI_TARGET}})}),
+    (
+        "mcp__t3-code__tool_call",
+        {"name": "delegate_task", "arguments": {"task": "x", "target": PI_TARGET}},
+    ),
+    (
+        "mcp_t3-code_tool_call",
+        {"name": "delegate_task", "arguments": {"task": "x", "target": PI_TARGET}},
+    ),
 ]
 
 DENIED = [
@@ -107,6 +115,8 @@ DENIED = [
         "tool_call",
         {"name": "mcp__server__tool_call", "arguments": {"name": "delegate_task", "arguments": {"task": "x"}}},
     ),
+    ("mcp__t3-code__tool_call", {"name": "delegate_task", "arguments": {"task": "x"}}),
+    ("mcp_t3-code_tool_call", {"name": "delegate_task", "arguments": {"task": "x"}}),
 ]
 
 

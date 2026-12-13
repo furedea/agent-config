@@ -243,24 +243,65 @@ def test_declared_hooks_run_from_the_harness_root_when_one_is_set(
 
 @pytest.mark.stateful
 @pytest.mark.parametrize(
-    ("provider", "call", "values", "allowed"),
+    ("provider", "call", "tool", "values", "allowed"),
     [
-        ("claude", claude_call, {"task": "x"}, False),
-        ("claude", claude_call, {"task": "x", "target": {"providerInstanceId": "pi", "model": "default"}}, True),
-        ("antigravity", antigravity_call, {"task": "x"}, False),
+        ("claude", claude_call, "mcp__t3-code__delegate_task", {"task": "x"}, False),
+        (
+            "claude",
+            claude_call,
+            "mcp__t3-code__delegate_task",
+            {"task": "x", "target": {"providerInstanceId": "pi", "model": "default"}},
+            True,
+        ),
+        ("antigravity", antigravity_call, "mcp__t3-code__delegate_task", {"task": "x"}, False),
         (
             "antigravity",
             antigravity_call,
+            "mcp__t3-code__delegate_task",
             {"task": "x", "target": {"driverKind": "pi", "model": "default"}},
+            True,
+        ),
+        (
+            "claude",
+            claude_call,
+            "mcp__t3-code__tool_call",
+            {"name": "delegate_task", "arguments": {"task": "x"}},
+            False,
+        ),
+        (
+            "claude",
+            claude_call,
+            "mcp__t3-code__tool_call",
+            {
+                "name": "delegate_task",
+                "arguments": {"task": "x", "target": {"providerInstanceId": "pi", "model": "default"}},
+            },
+            True,
+        ),
+        (
+            "claude",
+            claude_call,
+            "mcp_t3-code_tool_call",
+            {"name": "delegate_task", "arguments": {"task": "x"}},
+            False,
+        ),
+        (
+            "claude",
+            claude_call,
+            "mcp_t3-code_tool_call",
+            {
+                "name": "delegate_task",
+                "arguments": {"task": "x", "target": {"providerInstanceId": "pi", "model": "default"}},
+            },
             True,
         ),
     ],
 )
 def test_the_dispatcher_enforces_the_pi_default_delegation_guard(
-    home: Path, worktree: Path, provider: str, call: Call, values: dict, allowed: bool
+    home: Path, worktree: Path, provider: str, call: Call, tool: str, values: dict, allowed: bool
 ) -> None:
     register(home, provider, worktree)
-    payload = call(worktree, "mcp__t3-code__delegate_task", values)
+    payload = call(worktree, tool, values)
 
     status, stdout, stderr = run(home, DISPATCHER, provider, payload=payload, cwd=worktree)
 

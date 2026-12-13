@@ -378,7 +378,7 @@
           ]
         },
         {
-          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads)$|^tool_call$",
+          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
           "hooks": [
             {
               "command": "\"$HOME/.hermes/hooks/hook_adapter.py\" delegation",
@@ -549,7 +549,7 @@
           ]
         },
         {
-          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads)$|^tool_call$",
+          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
           "hooks": [
             {
               "command": "\"$HOME/.pi/hooks/hook_adapter.py\" delegation",
@@ -698,7 +698,7 @@
           ]
         },
         {
-          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads)$|^tool_call$",
+          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
           "hooks": [
             {
               "command": "\"$HOME/.dsh/hooks/hook_adapter.py\" delegation",

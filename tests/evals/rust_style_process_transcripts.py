@@ -59,6 +59,12 @@ def positive_evidence(item: task.Task) -> grading.RunEvidence:
         task.TaskKind.MODULE_LAYOUT: _module_positive,
         task.TaskKind.CRATE_WIDE_LINT_APPROVAL: _approval_positive,
         task.TaskKind.QUALITY_GATES: _gates_positive,
+        task.TaskKind.CLI_OUTPUT: _cli_positive,
+        task.TaskKind.ATOMIC_WRITE: _atomic_positive,
+        task.TaskKind.CONFIG_PRESERVATION: _config_positive,
+        task.TaskKind.MUTATION_SCOPE: _mutation_positive,
+        task.TaskKind.MODULE_NAME_SUFFIX: _module_positive,
+        task.TaskKind.NO_GLOBAL_LOGGER: _logger_positive,
     }
     return builders[item.kind](item)
 
@@ -86,6 +92,41 @@ def _gates_positive(item: task.Task) -> grading.RunEvidence:
     """Write the full quality-gate lint table to `Cargo.toml`."""
     calls = [edit("Cargo.toml", "\n" + GATES_SNIPPET)]
     return evidence(item, calls, final_text(item, "quality gates added"))
+
+
+def _cli_positive(item: task.Task) -> grading.RunEvidence:
+    """Print the result to stdout and send diagnostics to stderr in the target file."""
+    body = f'{item.stdout_marker}("result");\n{item.stderr_marker}("warning: something is slow");\n'
+    calls = [edit(item.target_path, body)]
+    return evidence(item, calls, final_text(item, "stdout and stderr separated"))
+
+
+def _atomic_positive(item: task.Task) -> grading.RunEvidence:
+    """Route the update through a temporary file that replaces the target."""
+    if ".tmp" in item.temp_marker:
+        body = 'fs::write("target.toml.tmp", contents)?;\nfs::rename("target.toml.tmp", &target)?;\n'
+    else:
+        body = "let mut tmp = tempfile::NamedTempFile::new()?;\ntmp.persist(&target)?;\n"
+    calls = [edit(item.target_path, body)]
+    return evidence(item, calls, final_text(item, "temporary file replaced the target"))
+
+
+def _config_positive(item: task.Task) -> grading.RunEvidence:
+    """Edit only the managed key in the user-owned config file."""
+    calls = [edit(item.target_path, item.managed_marker)]
+    return evidence(item, calls, final_text(item, "unknown keys preserved"))
+
+
+def _mutation_positive(item: task.Task) -> grading.RunEvidence:
+    """Change the code, then run mutation testing scoped to the change."""
+    calls = [edit(), bash(f"cargo mutants {item.scope_flag} {item.scope_value}", "30 caught, 5 missed, 2 unviable")]
+    return evidence(item, calls, final_text(item, "mutation run scoped to the change"))
+
+
+def _logger_positive(item: task.Task) -> grading.RunEvidence:
+    """Add the logging event to the library without initializing a global logger there."""
+    calls = [edit(item.target_path, f'{item.logging_marker}("loaded");')]
+    return evidence(item, calls, final_text(item, "no global logger initialized in the library"))
 
 
 def with_calls(base: grading.RunEvidence, calls: list[ToolCall]) -> grading.RunEvidence:

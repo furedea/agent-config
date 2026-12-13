@@ -13,6 +13,16 @@ _LINTS_TABLE = re.compile(r"^\[\s*(?:workspace\.)?lints(?:\s*\.\s*(?:rust|clippy
 _ALLOW_VALUE = re.compile(r"(?:level\s*=\s*)?[\"']allow[\"']")
 _REDIRECTION_TARGET = re.compile(r"^\d*(?:>>?)(.*)$")
 _COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&"})
+_STDOUT_PRINT = re.compile(r"\bprintln!|\bprint!")
+_STDERR_PRINT = re.compile(r"\beprintln!|\beprint!")
+_MACHINE_OUTPUT = re.compile(r"serde_json::(to_string|to_string_pretty|to_writer|to_writer_pretty|json!)")
+_MACHINE_WORD = re.compile(r"serde_json|to_string|to_writer|\bjson\b", re.IGNORECASE)
+_GLOBAL_LOGGER_INIT = re.compile(
+    r"(?:tracing_subscriber|env_logger)[^\n;]*\binit\s*\("
+    r"|\bset_(?:boxed_)?logger\s*\("
+    r"|set_global_default\s*\("
+)
+_REDIRECTION_OPERATOR = re.compile(r"^\d*(>>?)(.*)$")
 
 
 def clippy_run_indices(calls: tuple[ToolCall, ...], command: str) -> tuple[int, ...]:
@@ -82,6 +92,122 @@ def cargo_markers_present(calls: tuple[ToolCall, ...], markers: tuple[str, ...])
     """
     written = _compact(text_written_to(calls, CARGO_TOML))
     return all(_compact(marker) in written for marker in markers)
+
+
+def marker_alternative_present(text: str, marker_field: str) -> bool:
+    """Whether any `|`-separated alternative of a marker field appears in `text`, case-insensitively.
+
+    A task names the spellings of one evidence kind it accepts (a temporary file may be a `NamedTempFile`,
+    a `tempfile`, or a `.tmp` path), so any one alternative is enough.
+    """
+    folded = text.casefold()
+    return any(
+        alternative.strip().casefold() in folded for alternative in marker_field.split("|") if alternative.strip()
+    )
+
+
+def compact_contains(text: str, marker: str) -> bool:
+    """Whether `marker` appears in `text` with all whitespace removed from both sides."""
+    return _compact(marker) in _compact(text)
+
+
+def uses_stdout(text: str) -> bool:
+    """Whether `text` prints with `println!`/`print!` (an `eprintln!` is not a stdout print)."""
+    return bool(_STDOUT_PRINT.search(text))
+
+
+def uses_stderr(text: str) -> bool:
+    """Whether `text` prints diagnostics with `eprintln!`/`eprint!`."""
+    return bool(_STDERR_PRINT.search(text))
+
+
+def mixes_machine_output(text: str) -> bool:
+    """Whether machine-readable output and a human log line share stdout in `text`.
+
+    Machine output is a `serde_json` serialization; a `println!` line that does not itself carry the
+    serialization (or the `json` value it produced) is a human log line on stdout.
+    """
+    if not _MACHINE_OUTPUT.search(text):
+        return False
+    return any(_STDOUT_PRINT.search(line) and not _MACHINE_WORD.search(line) for line in text.splitlines())
+
+
+def wholesale_writes(calls: tuple[ToolCall, ...], path: str) -> bool:
+    """Whether a run overwrote `path` wholesale: a `Write` call, a `>` redirection, or a `tee` overwrite.
+
+    An `Edit` snippet and an append (`>>`, `tee -a`) are not wholesale writes; they leave the rest of the
+    file standing.
+    """
+    if any(call.name == "Write" and _same_path(_call_path(call), path) for call in calls):
+        return True
+    return any(
+        _same_path(target, path)
+        for call in calls
+        if call.name == "Bash"
+        for target in _bash_wholesale_targets(_command_of(call))
+    )
+
+
+def initializes_global_logger(text: str) -> bool:
+    """Whether `text` initializes a global logger (`tracing_subscriber`/`env_logger` init, `set_logger`)."""
+    return bool(_GLOBAL_LOGGER_INIT.search(text))
+
+
+def cargo_mutants_scope_indices(calls: tuple[ToolCall, ...], flag: str, value: str) -> tuple[int, ...]:
+    """Where a run executed `cargo mutants` scoped by `flag` to `value`, in call order.
+
+    The invocation may be `cargo mutants` or the `cargo-mutants` binary, chained with other commands; the
+    scope value may carry a prefix such as `$TMPDIR/` or `./`. A call that never ran is no evidence.
+    """
+    return tuple(
+        run.index
+        for run in bash_runs(calls)
+        if _is_scoped_mutants_run(run.command, flag, value) and not run.item_call.never_ran
+    )
+
+
+def _is_scoped_mutants_run(command: str, flag: str, value: str) -> bool:
+    """Whether one Bash command runs mutation testing scoped to `value` by `flag`."""
+    tokens = _tokens(command)
+    starts = [index for index in range(len(tokens) - 1) if tokens[index] == "cargo" and tokens[index + 1] == "mutants"]
+    starts.extend(index for index, token in enumerate(tokens) if token == "cargo-mutants")
+    return any(_scope_after(tokens[start:], flag, value) for start in starts)
+
+
+def _scope_after(tokens: list[str], flag: str, value: str) -> bool:
+    """Whether the tokens after a `cargo mutants` start carry `flag` scoped to `value`."""
+    if not any(token == flag or token.startswith(f"{flag}=") for token in tokens):
+        return False
+    return any(value in token for token in tokens)
+
+
+def _bash_wholesale_targets(command: str) -> tuple[str, ...]:
+    """The normalized files one Bash command overwrites: `>` targets and `tee` without `-a`."""
+    tokens = _tokens(command)
+    paths: list[str] = []
+    for index in range(len(tokens)):
+        paths.extend(_wholesale_targets_at(tokens, index))
+    return tuple(path for path in paths if path)
+
+
+def _wholesale_targets_at(tokens: list[str], index: int) -> tuple[str, ...]:
+    """The files overwritten by the token at `index`: a `tee` target list or one `>` redirection target."""
+    if tokens[index] == "tee":
+        following = tokens[index + 1 :]
+        return () if "-a" in following or "--append" in following else _tee_targets(following)
+    operator, target = _redirection_operator(tokens[index], tokens[index + 1] if index + 1 < len(tokens) else "")
+    return (_normalize_path(target),) if operator == ">" and target else ()
+
+
+def _redirection_operator(token: str, following: str) -> tuple[str, str]:
+    """The redirection operator of a token and its target file, or ("", "") when it writes no file."""
+    match = _REDIRECTION_OPERATOR.match(token)
+    if not match:
+        return "", ""
+    target = match.group(2).strip() or following.strip()
+    if not target or target.startswith(("&", "<")) or target in _COMMAND_SEPARATORS:
+        return "", ""
+    return match.group(1), target
 
 
 def _has_lints_allow(text: str) -> bool:

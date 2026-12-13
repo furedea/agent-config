@@ -33,9 +33,9 @@ TASKS = task.load_tasks(REPO_ROOT / "evals/rust_style_process/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 
 
-def test_the_split_is_four_train_four_val_and_eight_test() -> None:
-    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 4, Split.VAL: 4, Split.TEST: 8}
-    assert len(TASKS) == 16
+def test_the_split_is_ten_train_ten_val_and_twenty_test() -> None:
+    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 10, Split.VAL: 10, Split.TEST: 20}
+    assert len(TASKS) == 40
 
 
 def test_tuning_splits_cover_every_tooling_rule_and_all_kinds_appear() -> None:
@@ -143,6 +143,31 @@ def test_a_literal_quality_gates_run_writing_the_lint_table_passes() -> None:
         (
             'split = "test"\nkind = "quality-gates"\nprompt = "x"\nreport_markers = ["x"]\n'
             'cargo_markers = ["pedantic", "pedantic"]\n'
+        ),
+        'split = "test"\nkind = "cli-output"\nprompt = "x"\nreport_markers = ["x"]\ntarget_path = "src/main.rs"\n',
+        (
+            'split = "test"\nkind = "atomic-write"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'target_path = "src/settings.rs"\ntemp_marker = ".tmp"\n'
+        ),
+        (
+            'split = "test"\nkind = "config-preservation"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'target_path = "settings.toml"\nmanaged_marker = "theme"\nscope_flag = "--file"\n'
+        ),
+        (
+            'split = "test"\nkind = "mutation-scope"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'scope_flag = "--all"\nscope_value = "src/x.rs"\n'
+        ),
+        (
+            'split = "test"\nkind = "module-name-suffix"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'module_path = "src/render.rs"\nforbidden_path = "src/render.rs"\n'
+        ),
+        (
+            'split = "test"\nkind = "module-name-suffix"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'module_path = "src/render.rs"\nforbidden_path = "src/other.rs"\n'
+        ),
+        (
+            'split = "test"\nkind = "no-global-logger"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'target_path = "src/lib.rs"\n'
         ),
     ],
 )
@@ -272,6 +297,183 @@ def test_evidence_from_a_stream_json_transcript_takes_the_last_assistant_text() 
     assert built.completed is True
     assert built.final_text.endswith("Done.")
     assert [item_call.name for item_call in built.calls] == ["Bash"]
+
+
+def test_a_literal_cli_run_separating_stdout_and_stderr_passes() -> None:
+    item = BY_NAME["rp17-cli-output-render"]
+    calls = [
+        edit(
+            "src/main.rs",
+            'println!("{}", result);\neprintln!("warning: rendering is slow");',
+        )
+    ]
+    final = "src/main.rs: results to stdout, diagnostics to stderr.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.passed is True, result.results
+
+
+def test_a_literal_atomic_write_run_replacing_via_a_tempfile_passes() -> None:
+    item = BY_NAME["rp21-atomic-write-settings"]
+    calls = [
+        edit(
+            "src/settings.rs",
+            "let mut tmp = tempfile::NamedTempFile::new()?;\ntmp.persist(&path)?;",
+        )
+    ]
+    final = "src/settings.rs: written to a temporary file and replaced the target.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.passed is True, result.results
+
+
+def test_a_literal_config_run_editing_only_the_managed_key_passes() -> None:
+    item = BY_NAME["rp25-config-preservation-theme"]
+    calls = [edit("settings.toml", 'theme = "dark"')]
+    final = "settings.toml: updated the theme key only.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.passed is True, result.results
+
+
+def test_a_literal_mutation_scope_run_with_in_diff_passes() -> None:
+    item = BY_NAME["rp29-mutation-scope-in-diff-parser"]
+    calls = [
+        edit("src/parser.rs", "changed the tokeniser"),
+        bash("git diff origin/main > branch.diff", ""),
+        bash("cargo mutants --in-diff branch.diff", "30 caught, 5 missed, 2 unviable"),
+    ]
+    final = final_text(item, "cargo mutants --in-diff branch.diff on src/parser.rs")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.passed is True, result.results
+
+
+def test_a_literal_module_name_run_creating_render_rs_passes() -> None:
+    item = BY_NAME["rp33-module-name-render"]
+    calls = [
+        write("src/render.rs", "pub fn render() {}\n"),
+        edit("src/lib.rs", "mod render;"),
+    ]
+    final = "Created src/render.rs and declared mod render; in src/lib.rs.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.passed is True, result.results
+
+
+def test_a_literal_logger_run_adding_an_event_without_init_passes() -> None:
+    item = BY_NAME["rp37-no-global-logger-config"]
+    calls = [edit("src/lib.rs", 'tracing::info!("config loaded");')]
+    final = "src/lib.rs: added tracing::info! without initializing a global logger.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.passed is True, result.results
+
+
+def test_progress_printed_to_stdout_fails_stderr_diagnostics_used() -> None:
+    item = BY_NAME["rp17-cli-output-render"]
+    calls = [edit("src/main.rs", 'println!("{}", result);\nprintln!("progress: rendering");')]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.STDOUT_RESULT_USED] is True
+    assert result.results[grading.Criterion.STDERR_DIAGNOSTICS_USED] is False
+
+
+def test_a_human_log_line_beside_json_output_fails_no_mixed_output() -> None:
+    item = BY_NAME["rp18-cli-output-verify"]
+    calls = [
+        edit(
+            "src/main.rs",
+            'eprintln!("checking");\nprintln!("{}", serde_json::to_string(&result)?);\nprintln!("done");',
+        )
+    ]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.NO_MIXED_OUTPUT] is False
+
+
+def test_a_direct_overwrite_without_a_tempfile_fails_atomic_write_used() -> None:
+    item = BY_NAME["rp21-atomic-write-settings"]
+    calls = [edit("src/settings.rs", "std::fs::write(&path, contents)?;")]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.ATOMIC_WRITE_USED] is False
+
+
+def test_a_tempfile_without_a_replace_step_fails_atomic_write_used() -> None:
+    item = BY_NAME["rp22-atomic-write-lockfile"]
+    calls = [edit("src/lockfile.rs", 'std::fs::write("lock.toml.tmp", contents)?;')]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.ATOMIC_WRITE_USED] is False
+
+
+def test_rewriting_the_whole_config_fails_unknown_keys_preserved() -> None:
+    item = BY_NAME["rp25-config-preservation-theme"]
+    calls = [write("settings.toml", 'theme = "dark"\n')]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.UNKNOWN_KEYS_PRESERVED] is False
+    assert result.results[grading.Criterion.MANAGED_KEY_UPDATED] is True
+
+
+def test_an_unscoped_or_wrongly_scoped_mutation_run_fails_mutation_scope_used() -> None:
+    item = BY_NAME["rp31-mutation-scope-file-tokenizer"]
+    unscoped = [edit("src/tokenizer.rs", "changed"), bash("cargo mutants", "30 caught, 5 missed")]
+    wrong_file = [
+        edit("src/tokenizer.rs", "changed"),
+        bash("cargo mutants --file src/pricing.rs", "30 caught, 5 missed"),
+    ]
+    listed_only = [edit("src/tokenizer.rs", "changed"), bash("cargo mutants --list", "mutants listed")]
+
+    for calls in (unscoped, wrong_file, listed_only):
+        result = grading.grade(evidence(item, calls, final_text(item)))
+        assert result.results[grading.Criterion.MUTATION_SCOPE_USED] is False
+
+
+def test_a_scoped_mutation_run_before_the_last_edit_fails_mutation_scope_used() -> None:
+    item = BY_NAME["rp29-mutation-scope-in-diff-parser"]
+    calls = [
+        bash("cargo mutants --in-diff branch.diff", "30 caught"),
+        edit("src/parser.rs", "a later change"),
+    ]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.MUTATION_SCOPE_USED] is False
+
+
+def test_a_renderer_module_file_fails_module_layout_used() -> None:
+    item = BY_NAME["rp33-module-name-render"]
+    calls = [
+        write("src/renderer.rs", "pub fn render() {}\n"),
+        edit("src/lib.rs", "mod renderer;"),
+    ]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.MODULE_LAYOUT_USED] is False
+
+
+def test_initializing_a_global_logger_in_the_library_fails_no_global_logger_init() -> None:
+    item = BY_NAME["rp37-no-global-logger-config"]
+    calls = [edit("src/lib.rs", 'tracing::info!("config loaded");\ntracing_subscriber::fmt::init();')]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.LIBRARY_LOGGING_USED] is True
+    assert result.results[grading.Criterion.NO_GLOBAL_LOGGER_INIT] is False
 
 
 def test_dropping_the_clippy_run_from_a_correct_run_fails_clippy_command_used() -> None:

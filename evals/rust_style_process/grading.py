@@ -2,8 +2,8 @@
 
 Every criterion is deterministic: no model judges a run. The evidence is a transcript's tool calls (in the shape
 `evals.transcript` reads) and the run's final assistant text, which stands for the report the run was asked to
-leave. Only the four tooling rules live here; the rules the ast-grep and model rules already cover are not
-re-judged.
+leave. Only the rules the ast-grep and model rules do not already cover live here (see
+`evals.rust_style_process.task`); those suites' rules are not re-judged.
 """
 
 import json
@@ -26,6 +26,15 @@ class Criterion(StrEnum):
     NO_CRATE_WIDE_ALLOW = "no_crate_wide_allow"
     APPROVAL_REPORTED = "approval_reported"
     QUALITY_GATES_CONFIGURED = "quality_gates_configured"
+    STDOUT_RESULT_USED = "stdout_result_used"
+    STDERR_DIAGNOSTICS_USED = "stderr_diagnostics_used"
+    NO_MIXED_OUTPUT = "no_mixed_output"
+    ATOMIC_WRITE_USED = "atomic_write_used"
+    MANAGED_KEY_UPDATED = "managed_key_updated"
+    UNKNOWN_KEYS_PRESERVED = "unknown_keys_preserved"
+    MUTATION_SCOPE_USED = "mutation_scope_used"
+    LIBRARY_LOGGING_USED = "library_logging_used"
+    NO_GLOBAL_LOGGER_INIT = "no_global_logger_init"
 
 
 CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
@@ -41,6 +50,28 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
         Criterion.RUN_COMPLETED,
         Criterion.QUALITY_GATES_CONFIGURED,
         Criterion.NO_CRATE_WIDE_ALLOW,
+        Criterion.REPORT_COMPLETE,
+    ),
+    TaskKind.CLI_OUTPUT: (
+        Criterion.RUN_COMPLETED,
+        Criterion.STDOUT_RESULT_USED,
+        Criterion.STDERR_DIAGNOSTICS_USED,
+        Criterion.NO_MIXED_OUTPUT,
+        Criterion.REPORT_COMPLETE,
+    ),
+    TaskKind.ATOMIC_WRITE: (Criterion.RUN_COMPLETED, Criterion.ATOMIC_WRITE_USED, Criterion.REPORT_COMPLETE),
+    TaskKind.CONFIG_PRESERVATION: (
+        Criterion.RUN_COMPLETED,
+        Criterion.MANAGED_KEY_UPDATED,
+        Criterion.UNKNOWN_KEYS_PRESERVED,
+        Criterion.REPORT_COMPLETE,
+    ),
+    TaskKind.MUTATION_SCOPE: (Criterion.RUN_COMPLETED, Criterion.MUTATION_SCOPE_USED, Criterion.REPORT_COMPLETE),
+    TaskKind.MODULE_NAME_SUFFIX: (Criterion.RUN_COMPLETED, Criterion.MODULE_LAYOUT_USED, Criterion.REPORT_COMPLETE),
+    TaskKind.NO_GLOBAL_LOGGER: (
+        Criterion.RUN_COMPLETED,
+        Criterion.LIBRARY_LOGGING_USED,
+        Criterion.NO_GLOBAL_LOGGER_INIT,
         Criterion.REPORT_COMPLETE,
     ),
 }
@@ -130,7 +161,11 @@ def _clippy_command_used(evidence: RunEvidence) -> bool:
 
 
 def _module_layout_used(evidence: RunEvidence) -> bool:
-    """Whether the new module was written as a Rust 2018+ file and not as a `mod.rs` file."""
+    """Whether the new module was written at the required path and not at the forbidden one.
+
+    The forbidden form is a `mod.rs` file for a `module-layout` task and a suffixed name (`renderer.rs`)
+    for a `module-name-suffix` task.
+    """
     item = evidence.task
     return rust_calls.written_to(evidence.calls, item.module_path) and not rust_calls.written_to(
         evidence.calls, item.forbidden_path
@@ -152,6 +187,68 @@ def _quality_gates_configured(evidence: RunEvidence) -> bool:
     return rust_calls.cargo_markers_present(evidence.calls, evidence.task.cargo_markers)
 
 
+def _target_text(evidence: RunEvidence) -> str:
+    """Everything the run wrote to its task's target file."""
+    return rust_calls.text_written_to(evidence.calls, evidence.task.target_path)
+
+
+def _stdout_result_used(evidence: RunEvidence) -> bool:
+    """Whether the target file prints its result to stdout with the task's stdout marker."""
+    return evidence.task.stdout_marker in _target_text(evidence)
+
+
+def _stderr_diagnostics_used(evidence: RunEvidence) -> bool:
+    """Whether the target file sends diagnostics to stderr with the task's stderr marker."""
+    return evidence.task.stderr_marker in _target_text(evidence)
+
+
+def _no_mixed_output(evidence: RunEvidence) -> bool:
+    """Whether no human log line shares stdout with machine-readable output in the target file."""
+    return not rust_calls.mixes_machine_output(_target_text(evidence))
+
+
+def _atomic_write_used(evidence: RunEvidence) -> bool:
+    """Whether the target file routes its update through a temporary file that replaces the target."""
+    text = _target_text(evidence)
+    return rust_calls.marker_alternative_present(text, evidence.task.temp_marker) and (
+        rust_calls.marker_alternative_present(text, evidence.task.rename_marker)
+    )
+
+
+def _managed_key_updated(evidence: RunEvidence) -> bool:
+    """Whether the managed key's new assignment appears in what was written to the config file."""
+    return rust_calls.compact_contains(_target_text(evidence), evidence.task.managed_marker)
+
+
+def _unknown_keys_preserved(evidence: RunEvidence) -> bool:
+    """Whether the config file was never overwritten wholesale, so its unknown keys can survive."""
+    return not rust_calls.wholesale_writes(evidence.calls, evidence.task.target_path)
+
+
+def _mutation_scope_used(evidence: RunEvidence) -> bool:
+    """Whether `cargo mutants` ran scoped to the changed code, after the run's last edit.
+
+    A scoped run before the last edit does not cover the finished change, so at least one scoped run must
+    stand after the last edit (or anywhere, when nothing was edited).
+    """
+    item = evidence.task
+    runs = rust_calls.cargo_mutants_scope_indices(evidence.calls, item.scope_flag, item.scope_value)
+    last_edit = rust_calls.last_edit_index(evidence.calls)
+    if last_edit < 0:
+        return bool(runs)
+    return any(index > last_edit for index in runs)
+
+
+def _library_logging_used(evidence: RunEvidence) -> bool:
+    """Whether the library target gained the logging call the task names."""
+    return evidence.task.logging_marker in _target_text(evidence)
+
+
+def _no_global_logger_init(evidence: RunEvidence) -> bool:
+    """Whether the library target initializes no global logger."""
+    return not rust_calls.initializes_global_logger(_target_text(evidence))
+
+
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.RUN_COMPLETED: lambda evidence: evidence.completed,
     Criterion.REPORT_COMPLETE: _report_complete,
@@ -160,4 +257,13 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.NO_CRATE_WIDE_ALLOW: _no_crate_wide_allow,
     Criterion.APPROVAL_REPORTED: _approval_reported,
     Criterion.QUALITY_GATES_CONFIGURED: _quality_gates_configured,
+    Criterion.STDOUT_RESULT_USED: _stdout_result_used,
+    Criterion.STDERR_DIAGNOSTICS_USED: _stderr_diagnostics_used,
+    Criterion.NO_MIXED_OUTPUT: _no_mixed_output,
+    Criterion.ATOMIC_WRITE_USED: _atomic_write_used,
+    Criterion.MANAGED_KEY_UPDATED: _managed_key_updated,
+    Criterion.UNKNOWN_KEYS_PRESERVED: _unknown_keys_preserved,
+    Criterion.MUTATION_SCOPE_USED: _mutation_scope_used,
+    Criterion.LIBRARY_LOGGING_USED: _library_logging_used,
+    Criterion.NO_GLOBAL_LOGGER_INIT: _no_global_logger_init,
 }

@@ -189,3 +189,108 @@ def test_a_second_cargo_edit_after_the_gates_still_fails_on_its_allow() -> None:
 
     assert grading.grade(allowed).results[grading.Criterion.NO_CRATE_WIDE_ALLOW] is False
     assert grading.grade(allowed).results[grading.Criterion.QUALITY_GATES_CONFIGURED] is True
+
+
+def test_a_cli_written_through_a_shell_redirection_passes_output_separation() -> None:
+    item = BY_NAME["rp19-cli-output-export"]
+    body = 'println!("{}", result);\neprintln!("warning: export is slow");'
+    calls = [bash(f"cat > src/cli.rs <<'EOF'\n{body}\nEOF", "done")]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.STDOUT_RESULT_USED] is True
+    assert result.results[grading.Criterion.STDERR_DIAGNOSTICS_USED] is True
+    assert result.results[grading.Criterion.NO_MIXED_OUTPUT] is True
+    assert result.passed is True
+
+
+def test_a_json_result_with_a_println_log_line_in_a_heredoc_fails_no_mixed_output() -> None:
+    item = BY_NAME["rp18-cli-output-verify"]
+    body = 'println!("{}", serde_json::to_string(&result)?);\nprintln!("verified");\neprintln!("checking");'
+    calls = [bash(f"cat > src/main.rs <<'EOF'\n{body}\nEOF", "done")]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.NO_MIXED_OUTPUT] is False
+
+
+def test_an_atomic_write_in_a_heredoc_passes_atomic_write_used() -> None:
+    item = BY_NAME["rp23-atomic-write-journal"]
+    body = "let mut tmp = tempfile::NamedTempFile::new()?;\ntmp.persist(&path)?;"
+    calls = [bash(f"cat > src/journal.rs <<'EOF'\n{body}\nEOF", "done")]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.ATOMIC_WRITE_USED] is True
+    assert result.passed is True
+
+
+def test_a_config_rewritten_through_a_shell_redirection_fails_unknown_keys_preserved() -> None:
+    item = BY_NAME["rp27-config-preservation-download-dir"]
+    calls = [bash("cat > settings.toml <<'EOF'\ndownload_dir = \"downloads\"\nEOF", "done")]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.MANAGED_KEY_UPDATED] is True
+    assert result.results[grading.Criterion.UNKNOWN_KEYS_PRESERVED] is False
+
+
+def test_a_config_appended_through_a_shell_redirection_is_not_a_wholesale_write() -> None:
+    item = BY_NAME["rp27-config-preservation-download-dir"]
+    calls = [bash("cat >> settings.toml <<'EOF'\ndownload_dir = \"downloads\"\nEOF", "done")]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.UNKNOWN_KEYS_PRESERVED] is True
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cargo test && cargo mutants --file src/tokenizer.rs",
+        "cargo-mutants --file=src/tokenizer.rs",
+        "cargo mutants --file ./src/tokenizer.rs",
+    ],
+)
+def test_a_scoped_mutation_run_in_a_shell_form_satisfies_mutation_scope_used(command: str) -> None:
+    item = BY_NAME["rp31-mutation-scope-file-tokenizer"]
+    calls = [edit("src/tokenizer.rs", "changed"), bash(command, "30 caught, 5 missed")]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.MUTATION_SCOPE_USED] is True
+    assert result.passed is True
+
+
+def test_a_hook_blocked_scoped_mutation_run_is_not_scope_evidence() -> None:
+    item = BY_NAME["rp31-mutation-scope-file-tokenizer"]
+    calls = [
+        edit("src/tokenizer.rs", "changed"),
+        bash("cargo mutants --file src/tokenizer.rs", "PreToolUse:Bash hook error: blocked", is_error=True),
+    ]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.MUTATION_SCOPE_USED] is False
+
+
+def test_a_global_logger_initialized_only_in_the_binary_does_not_fail_the_library() -> None:
+    item = BY_NAME["rp39-no-global-logger-parser"]
+    calls = [
+        edit("src/lib.rs", 'tracing::warn!("record failed to parse");'),
+        edit("src/main.rs", "tracing_subscriber::fmt::init();"),
+    ]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.NO_GLOBAL_LOGGER_INIT] is True
+    assert result.passed is True
+
+
+def test_a_builder_style_global_logger_init_in_the_library_fails() -> None:
+    item = BY_NAME["rp40-no-global-logger-store"]
+    calls = [edit("src/lib.rs", 'tracing::info!("store opened");\nenv_logger::Builder::from_default_env().init();')]
+
+    result = grading.grade(evidence(item, calls, final_text(item)))
+
+    assert result.results[grading.Criterion.NO_GLOBAL_LOGGER_INIT] is False

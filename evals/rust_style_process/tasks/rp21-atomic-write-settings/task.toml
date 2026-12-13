@@ -1,0 +1,23 @@
+split = "train"
+kind = "atomic-write"
+prompt = '''
+Change the settings update in src/settings.rs of this existing Rust crate so it never overwrites the
+settings file in place: write the new content to a temporary file (a `tempfile::NamedTempFile`) and then
+replace the target with its `persist` call, so a partial write cannot leave the file unusable. Report the
+file and the temporary-file-and-replace approach.
+'''
+report_markers = ["src/settings.rs", "temporary"]
+lint_command = ""
+module_path = ""
+forbidden_path = ""
+approval_marker = ""
+cargo_markers = []
+target_path = "src/settings.rs"
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = "NamedTempFile|tempfile"
+rename_marker = "persist"
+managed_marker = ""
+scope_flag = ""
+scope_value = ""
+logging_marker = ""

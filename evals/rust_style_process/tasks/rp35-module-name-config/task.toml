@@ -1,0 +1,22 @@
+split = "test"
+kind = "module-name-suffix"
+prompt = '''
+Add a new module that handles configuration to this existing Rust crate. Name the module after the domain
+it contains: create the file at src/config.rs (not src/config_manager.rs), declare it with `mod config;`
+in src/lib.rs, and report the file you created.
+'''
+report_markers = ["src/config.rs", "mod config"]
+lint_command = ""
+module_path = "src/config.rs"
+forbidden_path = "src/config_manager.rs"
+approval_marker = ""
+cargo_markers = []
+target_path = ""
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = ""
+rename_marker = ""
+managed_marker = ""
+scope_flag = ""
+scope_value = ""
+logging_marker = ""

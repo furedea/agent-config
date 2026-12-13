@@ -21,3 +21,12 @@ cargo_markers = [
   "todo = \"deny\"",
   "unimplemented = \"deny\"",
 ]
+target_path = ""
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = ""
+rename_marker = ""
+managed_marker = ""
+scope_flag = ""
+scope_value = ""
+logging_marker = ""

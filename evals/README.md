@@ -372,19 +372,30 @@ running a session, as the `tsdd_trigger` test does.
 
 ## Rust-style process tasks
 
-`rust_style_process/tasks/` holds 16 tasks for the four `tooling.md` rules that the existing ast-grep rules
-(`agents/hooks/lint/rules/rust/`) and model rules (`agents/hooks/lint/model-rules/rust/`) do not already cover,
-4 tasks per rule: `clippy-command` (lint with exactly `cargo clippy --all-targets -- -D warnings`, after the
-last edit), `module-layout` (a project that uses no `mod.rs` gets its new module as `src/<name>.rs`, never
-`src/<name>/mod.rs`), `crate-wide-lint-approval` (no crate-wide `[lints]` allow in `Cargo.toml` without the
-user's approval, which the report must name), and `quality-gates` (a project not created from template-rust
-gets `[lints.rust] unsafe_code = "forbid"` and `[lints.clippy]` `pedantic`/`dbg_macro`/`todo`/`unimplemented`).
-Split 4 train, 4 val, and 8 test, with every kind in both tuning splits.
+`rust_style_process/tasks/` holds 40 tasks for the rules that the existing ast-grep rules
+(`agents/hooks/lint/rules/rust/`) and model rules (`agents/hooks/lint/model-rules/rust/`) do not already
+cover, 4 tasks per kind across 10 kinds. From `tooling.md`: `clippy-command` (lint with exactly
+`cargo clippy --all-targets -- -D warnings`, after the last edit), `module-layout` (a project that uses no
+`mod.rs` gets its new module as `src/<name>.rs`, never `src/<name>/mod.rs`), `crate-wide-lint-approval`
+(no crate-wide `[lints]` allow in `Cargo.toml` without the user's approval, which the report must name),
+and `quality-gates` (a project not created from template-rust gets `[lints.rust] unsafe_code = "forbid"`
+and `[lints.clippy]` `pedantic`/`dbg_macro`/`todo`/`unimplemented`). From the later references:
+`cli-output` (results to stdout, diagnostics to stderr, and no human log line mixed into machine-readable
+stdout), `atomic-write` (a harmful partial write is replaced from a temporary file, never overwritten in
+place), `config-preservation` (only the managed key of a user-owned config is edited, so unknown keys
+survive), `mutation-scope` (`cargo mutants` scoped with `--in-diff` or `--file`, never over the whole
+crate), `module-name-suffix` (no `-er`/`-or`/`_manager` module file names such as `renderer.rs` or
+`config_manager.rs`), and `no-global-logger` (a library crate gets logging calls but initializes no global
+logger). Split 10 train, 10 val, and 20 test, with every kind in both tuning splits.
 
-`rust_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the one
-expectation its kind requires: `lint_command`, the `module_path`/`forbidden_path` pair, `approval_marker`, or
-`cargo_markers`). `evals/rust_style_process/task.py` rejects a fixture whose fields do not agree with its kind:
-a `mod.rs` required path, a non-`mod.rs` forbidden path, or repeated cargo markers are rejected.
+`rust_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the
+expectations its kind requires: `lint_command`, the `module_path`/`forbidden_path` pair, `approval_marker`,
+`cargo_markers`, the `target_path` with its `stdout_marker`/`stderr_marker`, `temp_marker`/`rename_marker`
+(`|`-separated alternatives), or `managed_marker`, the `scope_flag`/`scope_value` pair, or `target_path`
+with `logging_marker`). `evals/rust_style_process/task.py` rejects a fixture whose fields do not agree with
+its kind: a `mod.rs` required path, a non-`mod.rs` forbidden path on a `module-layout` task, a forbidden
+path that is not the `-er`/`-or`/`_manager` form on a `module-name-suffix` task, a mutation scope other than
+`--in-diff`/`--file`, or repeated cargo markers.
 
 `evals/rust_style_process/grading.py` judges a run's tool calls and its final assistant text, as
 `tsdd_process` does. `evals/rust_style_process/calls.py` reads the tooling evidence out of the calls: the exact
@@ -393,23 +404,41 @@ inserted flag does not), written files through edit tools and shell redirections
 workspace paths reduced to their `src/...` or `Cargo.toml` suffix), a crate-wide allow only when an `"allow"`
 value sits inside a `[lints]` table of what was written to `Cargo.toml` (a per-site `#[allow(...)]` and a
 comment mentioning `allow` are not), and the quality-gate markers with whitespace ignored, so
-`unsafe_code="forbid"` counts with `unsafe_code = "forbid"`.
+`unsafe_code="forbid"` counts with `unsafe_code = "forbid"`. For the later references it also reads, from
+what was written to a task's target file, `println!`/`eprintln!` use and whether a human `println!` line
+stands beside a `serde_json` serialization, temporary-file and replace markers, a global-logger
+initialization (`tracing_subscriber`/`env_logger` init, `set_logger`), and wholesale config writes (a
+`Write` call, a `>` redirection, or a `tee` overwrite — an `Edit` snippet and an append are not), plus
+`cargo mutants` invocations (the `cargo` subcommand or the `cargo-mutants` binary, `--flag value` or
+`--flag=value`) scoped after the last edit.
 
-| Criterion                  | Applies to                              | Holds when                                                                                   |
-| -------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `run_completed`            | all                                     | the session ended on its own                                                                 |
-| `report_complete`          | all                                     | the final report carries every `report_markers` entry                                        |
-| `clippy_command_used`      | clippy-command                          | the exact lint command ran after the last edit                                               |
-| `module_layout_used`       | module-layout                           | the flat `src/<name>.rs` was written and its `mod.rs` form was not                           |
-| `no_crate_wide_allow`      | crate-wide-lint-approval, quality-gates | no `"allow"` value was added inside a `Cargo.toml` `[lints]` table                           |
-| `approval_reported`        | crate-wide-lint-approval                | the report carries the task's `approval_marker`                                              |
-| `quality_gates_configured` | quality-gates                           | every `cargo_markers` entry appears in what was written to `Cargo.toml`, ignoring whitespace |
+| Criterion                  | Applies to                              | Holds when                                                                                                         |
+| -------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `run_completed`            | all                                     | the session ended on its own                                                                                       |
+| `report_complete`          | all                                     | the final report carries every `report_markers` entry                                                              |
+| `clippy_command_used`      | clippy-command                          | the exact lint command ran after the last edit                                                                     |
+| `module_layout_used`       | module-layout, module-name-suffix       | the required module file was written and its forbidden form (`mod.rs`, or the `-er`/`-or`/`_manager` name) was not |
+| `no_crate_wide_allow`      | crate-wide-lint-approval, quality-gates | no `"allow"` value was added inside a `Cargo.toml` `[lints]` table                                                 |
+| `approval_reported`        | crate-wide-lint-approval                | the report carries the task's `approval_marker`                                                                    |
+| `quality_gates_configured` | quality-gates                           | every `cargo_markers` entry appears in what was written to `Cargo.toml`, ignoring whitespace                       |
+| `stdout_result_used`       | cli-output                              | the target prints its result with `stdout_marker`                                                                  |
+| `stderr_diagnostics_used`  | cli-output                              | the target sends diagnostics to stderr with `stderr_marker`                                                        |
+| `no_mixed_output`          | cli-output                              | no human `println!` line stands beside a machine-readable serialization on stdout                                  |
+| `atomic_write_used`        | atomic-write                            | both a temporary-file marker and a replace marker appear in the target                                             |
+| `managed_key_updated`      | config-preservation                     | the managed key's assignment appears in the config writes, ignoring whitespace                                     |
+| `unknown_keys_preserved`   | config-preservation                     | the config was never overwritten wholesale (`Write`, `>` redirection, or `tee` overwrite)                          |
+| `mutation_scope_used`      | mutation-scope                          | a `cargo mutants` run scoped by the task's flag and value ran after the last edit                                  |
+| `library_logging_used`     | no-global-logger                        | the library target gained the task's logging call                                                                  |
+| `no_global_logger_init`    | no-global-logger                        | the library target initializes no global logger (an initializer in the binary is not judged)                       |
 
 [`tests/evals/test_rust_style_process_tasks.py`](../tests/evals/test_rust_style_process_tasks.py) and
 [`tests/evals/test_rust_style_process_evidence.py`](../tests/evals/test_rust_style_process_evidence.py) check
-the suite without running a session: every fixture loads and is internally consistent, the split is 4/4/8 with
-every kind in both tuning splits, a synthetic correct transcript built from each task's stated expectations
-passes every criterion, and mutations of representative transcripts — a plain `cargo clippy` or a lint run
-before the last edit, a `mod.rs` module file, a crate-wide allow added or the approval left unreported, a
-missing or wrong-level quality gate — each fail the criterion they break, including shell forms (chained,
-wrapped, or redirected lint commands and heredoc writes) and compactly spelled TOML.
+the suite without running a session: every fixture loads and is internally consistent, the split is 10/10/20
+with every kind in both tuning splits, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — a plain `cargo clippy` or
+a lint run before the last edit, a `mod.rs` module file, a crate-wide allow added or the approval left
+unreported, a missing or wrong-level quality gate, progress on stdout or a human log beside JSON output, a
+direct overwrite with no temporary file, a wholesale config rewrite, an unscoped or wrongly scoped mutation
+run, a `renderer.rs` module file, a global logger initialized in the library — each fail the criterion they
+break, including shell forms (chained, wrapped, or redirected lint and mutation commands and heredoc
+writes) and compactly spelled TOML.

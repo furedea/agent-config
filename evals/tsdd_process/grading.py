@@ -375,7 +375,7 @@ def _en_clause_is_negated(text: str, match: re.Match[str]) -> bool:
     """Whether the clause containing `match` contains a negation token anywhere, before or after the cue."""
     clause_start = max(text.rfind(separator, 0, match.start()) for separator in ",;\uff1b") + 1
     following = _RATIONALE_CLAUSE_END.search(text, match.end())
-    clause_end = match.end() + following.start() if following else len(text)
+    clause_end = following.start() if following else len(text)
     words = re.findall(r"[a-z']+", text[clause_start:clause_end].casefold())
     return any(word in _RATIONALE_NEGATION_TOKENS or word.endswith("n't") for word in words)
 

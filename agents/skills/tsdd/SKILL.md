@@ -241,6 +241,10 @@ bypasses mandatory CI, pre-commit, or review.
 Direct execution of narrow tests for intermediate decisions is allowed. Report evidence sources and known coverage
 limits.
 
+Choose the earliest tier that can decide a property sufficiently; see
+[Verification tiers](references/verification_tiers.md) for when to escalate from static and dynamic checks to
+formal verification or judgment.
+
 ## Enforcement Mechanisms
 
 Only when the user asks to establish or revise TSDD's development workflow, read

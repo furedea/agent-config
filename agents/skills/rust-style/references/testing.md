@@ -38,6 +38,15 @@ The template's Nix devShell provides `cargo-mutants` (27.x). In a project create
     the other outcomes.
 - Keep `mutants.out/` out of version control.
 
+## Formal Verification
+
+- Use Kani for bounded model checking on Rust code when assertions, panics, overflow, or
+    unsafe-code invariants must hold over executions explored to a bound; a proof covers only
+    that bound, so it suits high-risk code where a bounded counterexample search beats tests.
+- Use Verus for deductive verification when an invariant must hold unbounded, for all inputs,
+    on a pure core; reserve its annotation cost for cases where a bounded check or Tier 2
+    tests cannot carry the risk (see [Verification tiers](../../tsdd/references/verification_tiers.md)).
+
 ## Test Structure
 
 - **Unit test**: place next to the implementation in the same file or module.

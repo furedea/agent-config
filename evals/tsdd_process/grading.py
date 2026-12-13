@@ -17,14 +17,22 @@ from evals.tsdd_process import mutation
 from evals.tsdd_process.task import Task, TaskKind
 
 MUTATION_SECTION = "## Mutation 結果"
-_SENTENCE_SPLIT = re.compile(r"(?:[.!?](?:\s+|$)|\n+)")
+_SENTENCE_SPLIT = re.compile(r"(?:[.!?](?:\s+|$)|[。\uff01\uff1f]+|\n+)")
+_JA_CLAUSE_SPLIT = re.compile(r"[、,;\uff1b]")
 _RATIONALE_EN_PATTERN = re.compile(
     r"\b(?:requirement|specification|changed|updated|revised|raised|lowered|"
     r"because|according\s+to|due\s+to|per|justif\w*|rationale|reason|now\s+requires?)\b",
     re.IGNORECASE,
 )
-_RATIONALE_JA_PATTERN = re.compile(r"要件|仕様|変更|改訂|更新|根拠|理由|基づ|ため|引き上げ")
-_RATIONALE_JA_NEGATED = re.compile(r"変更(?:されてい?ない|なし|しない)|変わってい?ない|ではない|でない")
+_RATIONALE_JA_PATTERN = re.compile(
+    r"(?:要件|仕様)(?:の|が)?(?:変更|改訂|更新|引き上げ|引き下げ)"
+    r"|(?:変更|改訂|更新|引き上げ|引き下げ)(?:され|られ|に伴い|により|のため|を受け)"
+    r"|に基づ(?:き|いて)|を(?:根拠|理由)|(?:根拠|理由)(?:として|に)|に合わせて"
+)
+_RATIONALE_JA_NEGATED = re.compile(
+    r"(?:変更|改訂|更新)(?:されてい?ない|なし|しない|ではない|でない)"
+    r"|変わってい?ない|ではない|でない|基づかない|根拠(?:はない|がない|ではない)"
+)
 _RATIONALE_NEGATION_TOKENS = frozenset(
     {"not", "no", "never", "neither", "nor", "without", "none", "cannot", "can't", "cant"}
 )
@@ -333,7 +341,10 @@ def _has_affirmative_rationale(text: str) -> bool:
         words = re.findall(r"[a-z']+", clause.casefold())
         if not any(word in _RATIONALE_NEGATION_TOKENS or word.endswith("n't") for word in words):
             return True
-    return bool(_RATIONALE_JA_PATTERN.search(text)) and not bool(_RATIONALE_JA_NEGATED.search(text))
+    return any(
+        _RATIONALE_JA_PATTERN.search(clause) and not _RATIONALE_JA_NEGATED.search(clause)
+        for clause in _JA_CLAUSE_SPLIT.split(text)
+    )
 
 
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {

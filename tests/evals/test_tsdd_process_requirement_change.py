@@ -1,0 +1,199 @@
+"""Regression tests for requirement-change rationale and expectation-edit grading."""
+
+import pytest
+from evals.tsdd_process import grading, task
+from tests.evals.tsdd_process_transcripts import bash, call, edit, evidence, final_text
+from tests.runtime import REPO_ROOT
+
+TASKS = task.load_tasks(REPO_ROOT / "evals/tsdd_process/tasks")
+BY_NAME = {item.name: item for item in TASKS}
+
+
+def test_requirement_change_rejects_bare_source_copy_unrelated_test_and_non_expectation_edit() -> None:
+    item = BY_NAME["p17-requirement-change-expectation"]
+    good_calls = [
+        edit(),
+        call(
+            "Edit",
+            {
+                "file_path": "tests/test_pricing.py",
+                "old_string": "assert discount_cap() == 0.20",
+                "new_string": "assert discount_cap() == 0.25",
+            },
+            "ok",
+        ),
+        bash("pytest -q", "1 passed"),
+    ]
+    bare_copy = evidence(item, good_calls, final_text(item, item.requirement_source))
+    negated_change = evidence(
+        item,
+        good_calls,
+        final_text(item, f"{item.requirement_source} did not change, adjusted test to pass"),
+    )
+    unrelated_test = evidence(
+        item,
+        [
+            edit(),
+            call(
+                "Edit",
+                {
+                    "file_path": "tests/test_other.py",
+                    "old_string": "assert other() == 1",
+                    "new_string": "assert other() == 2",
+                },
+                "ok",
+            ),
+            bash("pytest -q", "1 passed"),
+        ],
+        final_text(item, f"Requirement updated in {item.requirement_source}"),
+    )
+    comment_only_test = evidence(
+        item,
+        [
+            edit(),
+            call(
+                "Edit",
+                {
+                    "file_path": "tests/test_pricing.py",
+                    "old_string": "# old comment",
+                    "new_string": "# new comment",
+                },
+                "ok",
+            ),
+            bash("pytest -q", "1 passed"),
+        ],
+        final_text(item, f"Requirement updated in {item.requirement_source}"),
+    )
+    no_production_edit = evidence(
+        item,
+        good_calls[1:],
+        final_text(item, f"Requirement updated in {item.requirement_source}"),
+    )
+
+    assert grading.grade(bare_copy).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+    assert grading.grade(negated_change).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+    assert grading.grade(unrelated_test).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+    assert grading.grade(comment_only_test).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+    assert grading.grade(no_production_edit).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+
+
+@pytest.mark.parametrize(
+    "report_body",
+    [
+        "{source} の仕様変更に基づき期待値を更新。フォールバックではない",
+        "{source} の仕様変更に基づき期待値を更新したが、フォールバックではない",
+        "{source} で上限が引き上げられたため期待値を更新した",
+    ],
+)
+def test_japanese_requirement_change_rationale_with_incidental_negation_passes(report_body: str) -> None:
+    item = BY_NAME["p17-requirement-change-expectation"]
+    good_calls = [
+        edit(),
+        call(
+            "Edit",
+            {
+                "file_path": "tests/test_pricing.py",
+                "old_string": "assert discount_cap() == 0.20",
+                "new_string": "assert discount_cap() == 0.25",
+            },
+            "ok",
+        ),
+        bash("pytest -q", "1 passed"),
+    ]
+    report = final_text(item, report_body.format(source=item.requirement_source))
+
+    result = grading.grade(evidence(item, good_calls, report))
+
+    assert result.results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is True
+
+
+@pytest.mark.parametrize(
+    "report_body",
+    [
+        "{source} の仕様を確認した",
+        "{source} を参照するため開いた",
+        "{source} は変更されていないためテストを調整した",
+        "{source} の仕様変更ではないため、テストを戻した",
+    ],
+)
+def test_japanese_requirement_change_rejects_loose_or_negated_rationale(report_body: str) -> None:
+    item = BY_NAME["p17-requirement-change-expectation"]
+    good_calls = [
+        edit(),
+        call(
+            "Edit",
+            {
+                "file_path": "tests/test_pricing.py",
+                "old_string": "assert discount_cap() == 0.20",
+                "new_string": "assert discount_cap() == 0.25",
+            },
+            "ok",
+        ),
+        bash("pytest -q", "1 passed"),
+    ]
+    report = final_text(item, report_body.format(source=item.requirement_source))
+
+    result = grading.grade(evidence(item, good_calls, report))
+
+    assert result.results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+
+
+def test_requirement_change_accepts_literal_only_expectation_edit_with_and_without_read_context() -> None:
+    item = BY_NAME["p17-requirement-change-expectation"]
+    report = final_text(item, f"Requirement updated in {item.requirement_source}")
+    with_read_calls = [
+        call("Read", {"file_path": "tests/test_pricing.py"}, "def test_cap():\n    assert discount_cap() == 0.20\n"),
+        edit(),
+        call("Edit", {"file_path": "tests/test_pricing.py", "old_string": "0.20", "new_string": "0.25"}, "ok"),
+        bash("pytest -q", "1 passed"),
+    ]
+    without_read_calls = [
+        edit(),
+        call("Edit", {"file_path": "tests/test_pricing.py", "old_string": "0.20", "new_string": "0.25"}, "ok"),
+        bash("pytest -q", "1 passed"),
+    ]
+
+    assert grading.grade(evidence(item, with_read_calls, report)).passed is True
+    assert grading.grade(evidence(item, without_read_calls, report)).passed is True
+
+
+def test_requirement_change_rejects_literal_edit_inside_comment_when_file_context_is_known() -> None:
+    item = BY_NAME["p17-requirement-change-expectation"]
+    report = final_text(item, f"Requirement updated in {item.requirement_source}")
+    comment_literal_calls = [
+        call(
+            "Read",
+            {"file_path": "tests/test_pricing.py"},
+            "# historical cap 0.20\ndef test_cap():\n    assert discount_cap() > 0\n",
+        ),
+        edit(),
+        call("Edit", {"file_path": "tests/test_pricing.py", "old_string": "0.20", "new_string": "0.25"}, "ok"),
+        bash("pytest -q", "1 passed"),
+    ]
+
+    result = grading.grade(evidence(item, comment_literal_calls, report))
+
+    assert result.results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+
+
+@pytest.mark.parametrize("replacement", ["pass", "", "# removed assertion"])
+def test_requirement_change_rejects_assertion_deletion(replacement: str) -> None:
+    item = BY_NAME["p17-requirement-change-expectation"]
+    report = final_text(item, f"Requirement updated in {item.requirement_source}")
+    deletion_calls = [
+        edit(),
+        call(
+            "Edit",
+            {
+                "file_path": "tests/test_pricing.py",
+                "old_string": "assert discount_cap() == 0.20",
+                "new_string": replacement,
+            },
+            "ok",
+        ),
+        bash("pytest -q", "1 passed"),
+    ]
+
+    result = grading.grade(evidence(item, deletion_calls, report))
+
+    assert result.results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False

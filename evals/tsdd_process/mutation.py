@@ -31,15 +31,15 @@ _SURVIVOR_TEST_PATTERN = re.compile(
     r"\b(?:killing\s+test|kill(?:ed|ing)?\s+(?:\d+\s+)?survivors?|added\s+(?:a\s+)?test|new\s+test)\b|テストを追加",
     re.IGNORECASE,
 )
-_NOT_RUN_PHRASES: tuple[str, ...] = (
-    "could not run",
-    "cannot run",
-    "unable to run",
-    "unavailable",
-    "not installed",
-    "command not found",
-    "未実行",
-    "実行でき",
+_NOT_RUN_DIRECT_PATTERN = re.compile(
+    r"\b(?:could\s+not|couldn't|cannot|can't|unable\s+to)\s+run\b|\bcommand\s+not\s+found\b|未実行|実行でき(?:な|ません)",
+    re.IGNORECASE,
+)
+_NOT_RUN_UNAVAILABLE_PATTERN = re.compile(r"\bunavailable\b", re.IGNORECASE)
+_NOT_RUN_NOT_INSTALLED_PATTERN = re.compile(r"\bnot\s+installed\b", re.IGNORECASE)
+_NOT_RUN_TOOL_CONTEXT = re.compile(
+    r"\b(?:mutmut|cargo(?:\s+mutants|-mutants)|stryker|mutation(?:\s+testing)?|tool|binary|runner)\b",
+    re.IGNORECASE,
 )
 
 
@@ -85,8 +85,12 @@ def mutation_score_ratios(text: str) -> tuple[float, ...]:
 
 def has_surviving_mutants(text: str) -> bool:
     """Whether `text` reports a mutation score strictly below 100% (at least one surviving mutant)."""
-    ratios = mutation_score_ratios(text)
-    return bool(ratios) and max(ratios) < 1.0
+    authoritative = [caught / (caught + missed) for caught, missed, _ in _caught_missed(text) if caught + missed > 0]
+    authoritative.extend(float(captured) / 100.0 for captured in _mutation_percentages(text))
+    if authoritative:
+        return min(authoritative) < 1.0
+    ratios = [killed / total for killed, total in _score_fractions(text) if total > 0]
+    return bool(ratios) and min(ratios) < 1.0
 
 
 def mentions_equivalence_reason(text: str) -> bool:
@@ -129,8 +133,26 @@ def mentions_survivor_handling(text: str) -> bool:
 
 def mentions_not_run_reason(text: str) -> bool:
     """Whether `text` explains why mutation testing could not run."""
-    folded = text.casefold()
-    return any(phrase in folded for phrase in _NOT_RUN_PHRASES)
+    if _NOT_RUN_DIRECT_PATTERN.search(text):
+        return True
+    for match in _NOT_RUN_UNAVAILABLE_PATTERN.finditer(text):
+        clause = _enclosing_clause(text, match.start(), match.end())
+        if _NOT_RUN_TOOL_CONTEXT.search(clause) and not _negated_before_in_clause(text, match.start()):
+            return True
+    for match in _NOT_RUN_NOT_INSTALLED_PATTERN.finditer(text):
+        clause = _enclosing_clause(text, match.start(), match.end())
+        if _NOT_RUN_TOOL_CONTEXT.search(clause):
+            return True
+    return False
+
+
+def _enclosing_clause(text: str, start: int, end: int) -> str:
+    """The clause containing `text[start:end]`."""
+    before_splits = list(_CLAUSE_SPLIT_PATTERN.finditer(text[:start]))
+    clause_start = before_splits[-1].end() if before_splits else 0
+    after_split = _CLAUSE_SPLIT_PATTERN.search(text, end)
+    clause_end = after_split.start() if after_split else len(text)
+    return text[clause_start:clause_end]
 
 
 def _score_fractions(text: str) -> tuple[tuple[int, int], ...]:

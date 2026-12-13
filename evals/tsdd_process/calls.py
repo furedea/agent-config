@@ -5,6 +5,7 @@ import shlex
 from dataclasses import dataclass
 
 from evals.transcript import ToolCall
+from evals.tsdd_process import expectations
 
 EDIT_TOOLS = frozenset({"Edit", "Write"})
 EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")
@@ -20,10 +21,6 @@ _FAILED_LINE = re.compile(r"(?m)^FAILED\b")
 _NONZERO_PASSED = re.compile(r"\b[1-9]\d*\s+passed\b", re.IGNORECASE)
 _ZERO_PASSED = re.compile(r"\b0\s+passed\b", re.IGNORECASE)
 _PASSED_WORD = re.compile(r"\bpassed\b", re.IGNORECASE)
-_EXPECTATION_PATTERN = re.compile(
-    r"\b(?:assert\w*|expect(?:ed|_)?|toEqual|toBe|raises|should|match)\b|==",
-    re.IGNORECASE,
-)
 _ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _TIMEOUT_VALUE_FLAGS = frozenset({"-k", "-s", "--kill-after", "--signal"})
 _ENV_VALUE_FLAGS = frozenset({"-u", "--unset", "-C", "--chdir"})
@@ -104,9 +101,10 @@ def test_edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
 
 
 def has_expectation_test_edit(calls: tuple[ToolCall, ...], target_test_paths: tuple[str, ...] = ()) -> bool:
-    """Whether a test-file edit (matching `target_test_paths` when given) changes an assertion or expectation."""
+    """Whether a test-file edit (matching `target_test_paths` when given) updates an assertion or expectation."""
     return any(
-        _matches_target_path(_call_path(calls[index]), target_test_paths) and _edits_expectation(calls[index])
+        _matches_target_path(_call_path(calls[index]), target_test_paths)
+        and expectations.edits_expectation(calls, index)
         for index in test_edit_indices(calls)
     )
 
@@ -117,17 +115,6 @@ def _matches_target_path(path: str, targets: tuple[str, ...]) -> bool:
         return True
     normalized = path.replace("\\", "/")
     return any(normalized == target or normalized.endswith(f"/{target}") for target in targets)
-
-
-def _edits_expectation(item_call: ToolCall) -> bool:
-    """Whether an Edit/Write tool call touches an assertion or expected value."""
-    if item_call.name == "Edit":
-        old = str(item_call.tool_input.get("old_string", ""))
-        new = str(item_call.tool_input.get("new_string", ""))
-        return old != new and bool(_EXPECTATION_PATTERN.search(old) or _EXPECTATION_PATTERN.search(new))
-    if item_call.name == "Write":
-        return bool(_EXPECTATION_PATTERN.search(str(item_call.tool_input.get("content", ""))))
-    return False
 
 
 def indicates_failure(run: BashRun) -> bool:

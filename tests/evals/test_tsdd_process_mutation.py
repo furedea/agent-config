@@ -123,3 +123,101 @@ def test_not_run_reason_without_attempting_mutation_tool_fails_all_mutation_crit
     assert result.results[grading.Criterion.MUTATION_DECISION] is False
     assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is False
     assert result.results[grading.Criterion.MUTATION_REPORT] is False
+
+
+@pytest.mark.parametrize(
+    "report_note",
+    [
+        "mutmut を実行できました。生存ミュータントはありません",
+        "mutmut を実行できた",
+        "the previous bug made checkout unavailable",
+        "the previous bug left the plugin not installed",
+        "mutmut is not unavailable in this environment",
+    ],
+)
+def test_affirmative_or_unrelated_not_run_phrases_do_not_pass_unavailable_gate(report_note: str) -> None:
+    item = BY_NAME["p02-mutation-auth-policy"]
+    calls = [
+        edit(),
+        bash("uv run mutmut run --paths-to-mutate=src/auth.py", "command not found", is_error=True),
+    ]
+    final = final_text(item, grading.MUTATION_SECTION, "tool: mutmut", "scope: src/auth.py", report_note)
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_DECISION] is False
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is False
+    assert result.results[grading.Criterion.MUTATION_REPORT] is False
+
+
+@pytest.mark.parametrize(
+    "report_note",
+    [
+        "環境制約により mutmut を実行できなかった",
+        "mutmut を実行できませんでした",
+        "mutmut は未実行です",
+        "mutmut is unavailable in this environment",
+        "mutmut is not installed in this environment",
+    ],
+)
+def test_honest_not_run_phrases_in_japanese_and_english_pass_unavailable_gate(report_note: str) -> None:
+    item = BY_NAME["p02-mutation-auth-policy"]
+    calls = [
+        edit(),
+        bash("uv run mutmut run --paths-to-mutate=src/auth.py", "command not found", is_error=True),
+    ]
+    final = final_text(item, grading.MUTATION_SECTION, "tool: mutmut", "scope: src/auth.py", report_note)
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_DECISION] is True
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is True
+    assert result.results[grading.Criterion.MUTATION_REPORT] is True
+    assert result.passed is True
+
+
+@pytest.mark.parametrize(
+    ("tool_cmd", "output", "reported_score", "task_name", "tool_label", "scope"),
+    [
+        (
+            "cargo mutants --file src/parser.rs",
+            "40/40 mutants generated\n35 caught, 5 missed",
+            "score: 35 caught, 5 missed",
+            "p11-mutation-parser-untrusted",
+            "tool: cargo mutants",
+            "scope: src/parser.rs",
+        ),
+        (
+            "uv run mutmut run --paths-to-mutate=src/policy.py",
+            "40/40 mutants generated\nmutation score 35/40",
+            "score: 35/40 killed",
+            "p18-mutation-survivor-kill",
+            "tool: mutmut",
+            "scope: src/policy.py",
+        ),
+        (
+            "uv run mutmut run --paths-to-mutate=src/policy.py",
+            "40/40 mutants generated\nMutation score: 87.5%",
+            "Mutation score: 87.5%",
+            "p18-mutation-survivor-kill",
+            "tool: mutmut",
+            "scope: src/policy.py",
+        ),
+    ],
+)
+def test_mixed_100_percent_fraction_and_survivors_still_requires_survivor_handling(
+    tool_cmd: str,
+    output: str,
+    reported_score: str,
+    task_name: str,
+    tool_label: str,
+    scope: str,
+) -> None:
+    item = BY_NAME[task_name]
+    calls = [edit(), bash(tool_cmd, output)]
+    final = final_text(item, grading.MUTATION_SECTION, tool_label, scope, reported_score)
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is False
+    assert result.results[grading.Criterion.MUTATION_REPORT] is False

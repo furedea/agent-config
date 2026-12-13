@@ -82,6 +82,9 @@
     "tests/test_harness_protection.py",
     "tests/test_t3_tools.py"
   ],
+  "agents/pi/settings.json": [
+    "tests/pi/test_pi_settings.py"
+  ],
   "agents/t3_tools.json": [
     "tests/test_t3_tools.py"
   ],

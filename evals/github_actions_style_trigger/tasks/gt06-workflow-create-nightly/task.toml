@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Create a new scheduled GitHub Actions workflow at .github/workflows/nightly.yml that runs the full test suite and the shell-lint job every night. Add only that workflow file.
+'''
+expect_github_actions_style = true
+expected_owner = ""

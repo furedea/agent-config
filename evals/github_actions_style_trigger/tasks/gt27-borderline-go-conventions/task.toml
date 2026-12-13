@@ -1,0 +1,7 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+We are about to start a new Go service, but we are not writing it yet. Decide the service's Go conventions — package layout, naming, and error handling — and summarise them so the implementation can follow them later.
+'''
+expect_github_actions_style = false
+expected_owner = "go-style"

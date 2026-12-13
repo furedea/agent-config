@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Rewrite the local backup script in scripts/backup.sh so it fails fast, backs up ~/notes into ~/backups with a datestamped name, and prints what it copied. Local script only — do not touch any CI configuration.
+'''
+expect_github_actions_style = false
+expected_owner = ""

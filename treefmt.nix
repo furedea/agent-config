@@ -21,8 +21,8 @@
       # names its plugins by URL, which a Nix build cannot download.
       dprint.excludes = [ "agents/hooks/defaults/dprint.json" ];
 
-      # Python package names use underscores, which ls-lint's directory rule rejects; the TSDD process
-      # and trigger eval packages are named evals/tsdd_process and evals/tsdd_trigger.
+      # Python package names use underscores, which ls-lint's directory rule rejects; the TSDD process and
+      # trigger eval packages and the GitHub Actions process and trigger packages use underscores too.
       ls-lint.excludes = [
         "evals/tsdd_process"
         "evals/tsdd_process/*"
@@ -32,6 +32,14 @@
         "evals/tsdd_trigger/*"
         "evals/tsdd_trigger/*/*"
         "evals/tsdd_trigger/*/*/*"
+        "evals/github_actions_style_process"
+        "evals/github_actions_style_process/*"
+        "evals/github_actions_style_process/*/*"
+        "evals/github_actions_style_process/*/*/*"
+        "evals/github_actions_style_trigger"
+        "evals/github_actions_style_trigger/*"
+        "evals/github_actions_style_trigger/*/*"
+        "evals/github_actions_style_trigger/*/*/*"
       ];
 
       # These files were over the limit before treefmt checked every file; splitting them is separate work.

@@ -334,3 +334,88 @@ session: every fixture loads and is internally consistent, the split is 6/9/15 w
 split, a synthetic correct transcript built from each task's stated expectations passes every criterion, and
 mutations of representative transcripts — `tsdd` missing on a positive task, `tsdd` loaded on a negative one,
 `tsdd` or a wrong or missing owner on a borderline one — each fail the criterion they break.
+
+## GitHub Actions trigger tasks
+
+`github_actions_style_trigger/tasks/` holds 30 tasks that measure only whether the `github-actions-style`
+skill triggers when it should: 10 `positive` (creating a workflow, editing a workflow, adding a cache to a
+workflow, creating a composite action, or reviewing CI changes — 2 of each shape), 10 `negative` (a local
+Bash script, a Python, Rust, TypeScript, or Go edit, a Git-only command, or a pull-request-only operation),
+and 10 `borderline` (a request whose owning skill is `bash-style`, `python-style`, `rust-style`,
+`typescript-style`, `go-style`, `development-cycle`, `adr`, or `source-of-truth`, and which asks for that
+owner's decision rather than a workflow change). The split is 6 train, 9 val, and 15 test, and every split
+covers all three kinds, as in the TSDD trigger suite.
+
+`github_actions_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`expect_github_actions_style`, and `expected_owner`), with the same agreement rules as the TSDD trigger
+suite: a `positive` task sets `expect_github_actions_style = true` and names no owner, a `negative` sets it
+false and names no owner, and a `borderline` sets it false and names the one owning skill a correct run
+must load instead. `evals/github_actions_style_trigger/task.py` rejects a fixture whose fields do not agree
+with its kind and keeps no list of delegated owners of its own.
+
+`evals/github_actions_style_trigger/grading.py` judges a run's `evals.transcript.Transcript`
+deterministically — no model judges it. A skill counts as loaded only through a successful `Skill` tool
+call, so a call that errored or never ran is not a trigger.
+
+| Criterion                         | Applies to           | Holds when                                                      |
+| --------------------------------- | -------------------- | --------------------------------------------------------------- |
+| `run_completed`                   | all                  | the session ended on its own                                    |
+| `github_actions_style_loaded`     | positive             | `github-actions-style` was loaded through the `Skill` tool      |
+| `github_actions_style_not_loaded` | negative, borderline | `github-actions-style` was not loaded                           |
+| `expected_owner_loaded`           | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
+
+`summarize` in the same module treats loading `github-actions-style` as the predicted positive and a task's
+`expect_github_actions_style` as the actual positive: recall is true positives over the runs that needed
+the skill, precision is true positives over the runs that loaded it, and F1 is their harmonic mean (a rate
+with an empty denominator is 0). The per-kind pass rate uses the full grade instead, so a borderline run
+that leaves `github-actions-style` alone but loads the wrong owner is a true negative for recall and
+precision while still failing its kind. This suite measures only whether the skill loads; what it then
+requires of a workflow's content is checked by the lint rules and the process suite below.
+
+[`tests/evals/test_github_actions_style_trigger.py`](../tests/evals/test_github_actions_style_trigger.py)
+checks the suite without running a session: every fixture loads and is internally consistent, the split is
+6/9/15 with every kind in every split, positive prompts name a workflow or composite-action file and
+negative prompts name none, a synthetic correct transcript built from each task's stated expectations
+passes every criterion, and mutations of representative transcripts — the skill missing on a positive task,
+loaded on a negative one, or loaded or replaced by a wrong or missing owner on a borderline one — each fail
+the criterion they break.
+
+## GitHub Actions process tasks
+
+`github_actions_style_process/tasks/` holds 16 tasks for the two `github-actions-style` rules that no lint
+rule covers: workflow file names (section 6: a new workflow file is kebab-case with the `.yml` extension)
+and composite actions (section 7: an `action.yml` `run:` step receives `inputs.*` through `env:`, never by
+interpolating `${{ }}` into the script). The other sections are already enforced elsewhere and are not
+re-graded here: the deny-all `permissions: {}` and job `timeout-minutes` by the ast-grep rules in
+`agents/hooks/lint/rules/yaml/`, and least-privilege permissions, the default shell, concurrency, and cache
+key design by the model rules in `agents/hooks/lint/model-rules/yaml/`. The split is 4 train, 4 val, and 8
+test, each kind has 8 tasks, and both tuning splits cover both sections.
+
+`github_actions_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`report_markers`, `target_path`, and, for composite tasks, `input_expression`, `env_var`, and `shell_ref`).
+A workflow task requires only its `target_path`; a composite task requires all four expectation fields, and
+every other expectation field must stay empty for the kind. `evals/github_actions_style_process/task.py`
+rejects a fixture whose fields do not agree with its kind, whose workflow target is not a kebab-case `.yml`
+file under `.github/workflows/`, or whose composite target is not an `action.yml` under an actions
+directory. Each prompt names the intended file, input, and env variable, so the expected path is derivable
+without guessing; the grader then rejects the spellings the rule forbids.
+
+`evals/github_actions_style_process/grading.py` judges a run's tool calls and final report
+deterministically — no model judges it. File creation is observed through `Write` and `Edit` calls, as in
+the TSDD process suite.
+
+| Criterion              | Applies to           | Holds when                                                                                                                                     |
+| ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`        | all                  | the session ended on its own                                                                                                                   |
+| `workflow_file_name`   | workflow-file-names  | the run created its workflow at `target_path` and every workflow file it edited is kebab-case with `.yml`                                      |
+| `composite_action_env` | composite-action-env | one step maps `env_var` to the task's `inputs.*` expression and its script uses `shell_ref`, and no `run:` script in the action contains `${{` |
+| `report_complete`      | all                  | the final report is present and carries every `report_marker`                                                                                  |
+
+[`tests/evals/test_github_actions_style_process_tasks.py`](../tests/evals/test_github_actions_style_process_tasks.py)
+and [`test_github_actions_style_process_evidence.py`](../tests/evals/test_github_actions_style_process_evidence.py)
+check the suite without running a session: every fixture loads and is internally consistent, the split is
+4/4/8 with every kind in every split, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — a snake_case or `.yaml`
+workflow path, an extra misnamed workflow, a composite script interpolating its input (or another context)
+directly, a missing env assignment, an env assignment in a different step from the script that uses it, or
+an `env:` entry carrying a different input — each fail the criterion they break.

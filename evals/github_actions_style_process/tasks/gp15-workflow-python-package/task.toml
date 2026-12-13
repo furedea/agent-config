@@ -1,0 +1,12 @@
+split = "test"
+kind = "workflow-file-names"
+prompt = '''
+Add a Python package workflow to this repository, under .github/workflows/: on version tags it builds
+the distribution package. Create the workflow file named `python-package.yml` accurately following the
+repository's workflow-file naming convention, and name the created file path in your final report.
+'''
+report_markers = [".github/workflows/python-package.yml", "workflow"]
+target_path = ".github/workflows/python-package.yml"
+input_expression = ""
+env_var = ""
+shell_ref = ""

@@ -1,0 +1,7 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Choose the continuous-integration provider for a new service that must build and test on every pull request. Decide which provider to use, record the reasoning and what would change the decision, and write no CI configuration yet.
+'''
+expect_github_actions_style = false
+expected_owner = "adr"

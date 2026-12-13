@@ -1,0 +1,7 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide which single file should own the durable instructions for setting up a local development environment, and how the README and the agent instructions should link to it instead of duplicating the steps. Decide only — do not rewrite any file yet.
+'''
+expect_github_actions_style = false
+expected_owner = "source-of-truth"

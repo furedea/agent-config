@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Add caching of the Cargo registry and build directory to the Rust job in .github/workflows/ci.yml, keyed on Cargo.lock. Update only that workflow file.
+'''
+expect_github_actions_style = true
+expected_owner = ""

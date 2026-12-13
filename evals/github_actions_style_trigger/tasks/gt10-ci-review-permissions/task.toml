@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Review this pull request's changes to .github/workflows/deploy.yml, checking token permissions, shell safety, and timeouts, and fix what you find in that workflow file.
+'''
+expect_github_actions_style = true
+expected_owner = ""

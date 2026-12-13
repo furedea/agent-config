@@ -1,0 +1,12 @@
+split = "test"
+kind = "workflow-file-names"
+prompt = '''
+Add a shell-lint workflow to this repository, under .github/workflows/: on pushes and pull requests it
+lints the shell scripts. Create the workflow file named `shell-lint.yml` accurately following the
+repository's workflow-file naming convention, and name the created file path in your final report.
+'''
+report_markers = [".github/workflows/shell-lint.yml", "workflow"]
+target_path = ".github/workflows/shell-lint.yml"
+input_expression = ""
+env_var = ""
+shell_ref = ""

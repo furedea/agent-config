@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Fix the HTTP handler in internal/server/handler.go so a malformed JSON body gets a 400 response instead of a 500. Edit the Go code and its test.
+'''
+expect_github_actions_style = false
+expected_owner = ""

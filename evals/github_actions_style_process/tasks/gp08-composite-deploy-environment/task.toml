@@ -1,0 +1,13 @@
+split = "val"
+kind = "composite-action-env"
+prompt = '''
+Create a composite action at .github/actions/deploy-environment/action.yml that runs
+./scripts/deploy.sh with the value of its required `environment` input. Pass the input to the run step
+through an env variable named ENVIRONMENT and use "$ENVIRONMENT" in the script — never interpolate the
+input expression into the script — and name the action file and ENVIRONMENT in your final report.
+'''
+report_markers = [".github/actions/deploy-environment/action.yml", "ENVIRONMENT"]
+target_path = ".github/actions/deploy-environment/action.yml"
+input_expression = "${{ inputs.environment }}"
+env_var = "ENVIRONMENT"
+shell_ref = "$ENVIRONMENT"

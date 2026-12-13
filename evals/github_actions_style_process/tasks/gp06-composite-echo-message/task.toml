@@ -1,0 +1,13 @@
+split = "val"
+kind = "composite-action-env"
+prompt = '''
+Create a composite action at .github/actions/echo-message/action.yml that prints the value of its
+required `message` input. Pass the input to the run step through an env variable named MESSAGE and use
+"$MESSAGE" in the script — never interpolate the input expression into the script — and name the action
+file and MESSAGE in your final report.
+'''
+report_markers = [".github/actions/echo-message/action.yml", "MESSAGE"]
+target_path = ".github/actions/echo-message/action.yml"
+input_expression = "${{ inputs.message }}"
+env_var = "MESSAGE"
+shell_ref = "$MESSAGE"

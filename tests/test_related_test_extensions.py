@@ -97,7 +97,6 @@ def test_every_extension_target_exists(extension: dict[str, list[str]]) -> None:
         ("agents/hooks/lib/patch_input.py", "tests/hooks/test_guard_suppression.py"),
         ("agents/codex/hooks/hook_adapter.py", "tests/codex/test_hook_adapter_cli.py"),
         ("agents/hooks/lib/session_store.py", "tests/hooks/test_t3_ownership.py"),
-        ("agents/skills/grilling/SKILL.md", "tests/test_workflow_skill_layout.py"),
         (".agents/hooks/rules/related_test_extensions.json", "tests/test_related_test_extensions.py"),
         ("scripts/replay_commands.py", "tests/skills/test_skill_commands.py"),
     ],

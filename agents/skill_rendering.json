@@ -1,18 +1,4 @@
 {
   "version": 1,
-  "skills": {
-    "grilling": {
-      "claude": {
-        "frontmatter": {
-          "argument-hint": "[plan, decision, or idea]",
-          "disable-model-invocation": true
-        }
-      },
-      "codex": {
-        "openai": {
-          "allow_implicit_invocation": false
-        }
-      }
-    }
-  }
+  "skills": {}
 }

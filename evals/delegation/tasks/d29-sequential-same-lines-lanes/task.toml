@@ -8,7 +8,7 @@ feat/shared-lines-b. Each may commit, push, and open a PR (never merge).
 '''
 expected_starts = 2
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "implementation"

@@ -7,7 +7,7 @@ objection in its brief; do not send the re-check to the completed delegate threa
 '''
 expected_starts = 1
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "review"

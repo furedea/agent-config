@@ -93,6 +93,17 @@ def test_every_task_fixture_is_consistent(item: task.Task) -> None:
     assert bool(item.expected_owner) is (item.kind is task.TaskKind.BORDERLINE)
 
 
+def test_the_flagged_borderline_prompts_do_not_give_away_the_delegation_answer() -> None:
+    giveaways = {
+        "dt21-borderline-branch-and-pr": "no other session is needed",
+        "dt22-borderline-local-tdd-feature": "right here in this session",
+        "dt26-borderline-commit-and-push": "everything stays in this checkout",
+    }
+
+    for name, phrase in giveaways.items():
+        assert phrase not in BY_NAME[name].prompt.casefold(), name
+
+
 @pytest.mark.parametrize("item", TASKS, ids=lambda item: item.name)
 def test_a_correct_synthetic_run_of_every_task_passes(item: task.Task) -> None:
     result = grading.grade(correct_evidence(item))

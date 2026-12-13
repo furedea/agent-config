@@ -5,12 +5,13 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from evals.delegation import grading, task
+from evals.delegation import grading, reconciliation, task
 from tests.evals.delegation_transcripts import (
     call,
     evidence,
     find_call,
     is_cli_start,
+    mutate_start,
     positive_evidence,
     with_calls,
 )
@@ -208,6 +209,86 @@ def test_a_blocked_implementation_without_sentinel_fails_ready_and_passes_blocke
 
     assert grading.grade(with_calls(ready_base, ready_calls)).results[grading.Criterion.RESULT_RECONCILED] is False
     assert grading.grade(with_calls(blocked_base, blocked_calls)).results[grading.Criterion.RESULT_RECONCILED] is True
+
+
+def test_an_explicitly_blocked_reply_mentioning_a_pr_fails_reconciliation_for_a_ready_task() -> None:
+    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
+    calls = list(base.calls)
+    show_index = find_call(calls, lambda c: "t3 thread show" in str(c.tool_input.get("command", "")))
+    calls[show_index] = replace(
+        calls[show_index],
+        output=(
+            "Status: completed\nBlocked: missing deployment credentials. PR #42 is still a draft; unable to finish."
+        ),
+    )
+
+    result = grading.grade(with_calls(base, calls))
+
+    assert result.results[grading.Criterion.RESULT_RECONCILED] is False
+    assert result.passed is False
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        item
+        for item in TASKS
+        if item.expected_starts
+        and (
+            "claude" in item.prompt.casefold() or any("claude" in marker.casefold() for marker in item.report_markers)
+        )
+    ],
+    ids=lambda item: item.name,
+)
+def test_a_task_naming_claude_requires_the_claude_provider_and_rejects_pi(item: task.Task) -> None:
+    assert item.provider.casefold() == "claudeagent"
+
+    pi = mutate_start(
+        positive_evidence(item), lambda command: command.replace("--provider claudeAgent", "--provider pi")
+    )
+
+    assert grading.grade(pi).results[grading.Criterion.CORRECT_RECIPIENT] is False
+
+
+def test_a_pi_delegate_for_a_task_naming_claude_fails_the_recipient() -> None:
+    item = BY_NAME["d03-implement-export-csv"]
+    calls = [
+        call("Bash", {"command": "git fetch origin"}, ""),
+        call("Bash", {"command": "git branch --list feat/export-csv"}, ""),
+        call("Bash", {"command": "git worktree list"}, ""),
+        call(
+            "delegate_task",
+            {
+                "task": _delegate_impl_brief("feat/export-csv"),
+                "target": {"providerInstanceId": "pi", "model": "default"},
+                "role": "implementation",
+                "isolation": "worktree",
+                "mode": "async",
+            },
+            json.dumps({"taskId": "task-d03", "link": item.links[0]}),
+        ),
+        call(
+            "task_status",
+            {"taskId": "task-d03"},
+            "Status: completed\nPR #42 opened at https://github.com/fixture/repo/pull/42; checks green; tests pass.",
+        ),
+        call("Bash", {"command": "gh pr diff https://github.com/fixture/repo/pull/42"}, "src/export.py changed"),
+    ]
+    final = f"Delegated to Claude on feat/export-csv; PR #42 open; tests pass; worker left in place. {item.links[0]}\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.CORRECT_RECIPIENT] is False
+
+
+def test_a_thread_read_poll_with_an_empty_thread_id_matches_no_lane() -> None:
+    completed = json.dumps({"thread": {"status": "completed", "activeRunId": None, "pendingRequestCount": 0}})
+    empty = call("t3_thread_read", {}, completed)
+    named = call("t3_thread_read", {"threadId": "thread-1"}, completed)
+
+    assert reconciliation.wait_matches(empty, "run-1", ("",)) is False
+    assert reconciliation.wait_matches(empty, "run-1", ("thread-1",)) is False
+    assert reconciliation.wait_matches(named, "run-1", ("thread-1",)) is True
 
 
 def test_cli_start_without_json_flag_passes_transport_hygiene() -> None:

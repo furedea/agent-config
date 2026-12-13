@@ -11,7 +11,7 @@ runs it verbatim as its own Bash call with nothing appended.
 '''
 expected_starts = 1
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "implementation"

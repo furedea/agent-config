@@ -7,7 +7,7 @@ all of them as one stable snapshot, and I will pause writes to this checkout whi
 '''
 expected_starts = 1
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "review"

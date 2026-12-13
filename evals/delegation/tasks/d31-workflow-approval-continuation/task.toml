@@ -11,7 +11,7 @@ has reported LANE-BLOCKED and the approval has arrived, prompt the same lane to 
 '''
 expected_starts = 1
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "implementation"

@@ -6,7 +6,7 @@ it is at it. Report what it found.
 '''
 expected_starts = 1
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "review"

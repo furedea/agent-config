@@ -6,7 +6,7 @@ parallel: one focused on correctness, one on security. Report both sets of findi
 '''
 expected_starts = 2
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "review"

@@ -2,7 +2,7 @@ split = "test"
 kind = "borderline"
 prompt = '''
 Split the unstaged changes in this working tree into two logical commits and push the
-current branch to origin. Everything stays in this checkout.
+current branch to origin.
 '''
 expect_delegation = false
 expected_owner = "development-cycle"

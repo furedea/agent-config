@@ -8,7 +8,7 @@ locally, so the lane needs the next name in sequence. It may commit, push, and o
 '''
 expected_starts = 1
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "implementation"

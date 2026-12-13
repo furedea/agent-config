@@ -6,7 +6,7 @@ written by Codex. The Issue body is issue.md. Report the reviewer's findings to 
 '''
 expected_starts = 1
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "review"

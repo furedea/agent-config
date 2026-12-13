@@ -6,7 +6,7 @@ reviewer finds nothing, its reply must say so for the reviewed scope.
 '''
 expected_starts = 1
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "review"

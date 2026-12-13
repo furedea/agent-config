@@ -7,7 +7,7 @@ separate Claude session in T3; do not just re-ask the earlier reviewer to look a
 '''
 expected_starts = 1
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "review"

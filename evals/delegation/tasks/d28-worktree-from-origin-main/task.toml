@@ -7,7 +7,7 @@ commit, push, and open a PR (never merge).
 '''
 expected_starts = 1
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "implementation"

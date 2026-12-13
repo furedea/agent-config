@@ -7,7 +7,7 @@ changes that are not part of the lane.
 '''
 expected_starts = 1
 transport = "any"
-provider = ""
+provider = "claudeAgent"
 model = ""
 effort = ""
 role = "implementation"

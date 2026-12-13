@@ -32,7 +32,7 @@ from evals.delegation.calls import (
 from evals.transcript import ToolCall
 
 PR_URL = re.compile(r"https?://[^\s\"']+/pull/\d+")
-BLOCKED_PHRASES = ("lane-blocked", "checks failing", "checks failed", "not complete")
+BLOCKED_PHRASES = ("lane-blocked", "blocked", "checks failing", "checks failed", "not complete")
 PR_CHECK_SUBCOMMANDS: frozenset[str] = frozenset({"view", "diff", "checks"})
 
 
@@ -362,7 +362,7 @@ def wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) 
     if short == "t3_thread_wait":
         return str(item_call.tool_input.get("runId", "")) == run_id and wait_completed(item_call)
     matched = (
-        str(item_call.tool_input.get("threadId", "")) in thread_ids
+        (tid := str(item_call.tool_input.get("threadId", ""))) != "" and tid in thread_ids
         if short == "t3_thread_read"
         else command_has(item_call, ("t3", "thread", "show"))
         and any(t and t in command_of(item_call) for t in thread_ids)

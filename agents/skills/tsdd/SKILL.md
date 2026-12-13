@@ -4,7 +4,7 @@ description: >
     Test-Specification-Driven Development: use before writing or changing production code or tests,
     including features, bug fixes, refactorings, and requests the code may already satisfy. Defines
     tests as durable executable evidence of independently required observable contracts and applies
-    TDD by behavior slice.
+    test-first TDD.
 ---
 
 # Test-Specification-Driven Development (TSDD)
@@ -37,8 +37,8 @@ belongs in the owning skill rather than here.
 as evidence derived from an independent requirement source. It is not a separate test-plan
 document, the origin of requirements, or proof that the requirements are complete or correct.**
 
-TDD is the operating discipline used to grow the test specification one independently
-understandable behavior slice at a time.
+TDD is the operating discipline used to establish the test specification before changing
+production code.
 
 A passing suite shows that the selected examples agree with the current implementation. It does not
 show that every required behavior was selected, that the requirement source was interpreted
@@ -86,32 +86,31 @@ assertion solely to manufacture Red.
 
 ### Behavior slices
 
-A behavior slice is the smallest independently understandable outcome that can be implemented and
-verified without bundling an unrelated requirement. At most one independent behavior slice should
-be Red at a time.
+Group related requirements and boundary cases from one cohesive request into a single test-first
+Red -> Green pass when they can be verified cleanly together. Split work into smaller independent
+behavior slices only when the request is large, complex, or spans multiple decoupled outcomes.
 
-One slice may require a parameterized test, several assertions that observe the same outcome, or a
-small set of tests across boundaries. Split tests when their outcomes can change independently, not
-merely because there is more than one assertion or example row.
+Split tests when their outcomes can change independently, not merely because there is more than one
+assertion or example row.
 
 ### Cycle with a contract gap
 
-1. **Select one behavior slice and expected outcome.** Apply the test quality rules before writing
-    the test.
-2. **Establish Red for that slice.** Use an existing failing test when it proves the gap; otherwise
-    add the minimum test or tightly related test set.
+1. **Select the target scope and expected outcomes.** Apply the test quality rules before writing
+    tests.
+2. **Establish Red before editing production code.** Reuse an existing failing test when it proves
+    the gap; otherwise write the tests covering the target scope and its boundaries.
 3. **Confirm Red for the expected reason.** Use the narrowest gate that supplies the needed
     intermediate observation without hiding known failures.
 4. **Write the minimum code to pass.** Prefer the obvious implementation; triangulate with another
     example only when the general rule is still unclear.
-5. **Confirm Green for the slice.** Keep unrelated behavior out of the change.
+5. **Confirm Green.** Keep unrelated behavior out of the change.
 6. **Assess and improve the design while Green.** Inspect changed and nearby code for duplication,
     unclear names, mixed responsibilities, and unnecessary coupling. Refactor when a concrete
     improvement is warranted, then re-run the relevant gate. Do not manufacture edits or speculative
     abstractions merely to perform a Refactor step.
-7. **Finish in a coherent verified state.** Continue with the next slice while required work
-    remains; the first Green does not end the task. VCS recording and delivery are governed by the
-    `development-cycle` skill.
+7. **Finish in a coherent verified state.** If you split a large request into slices, continue
+    with the next slice until all required work is verified; the first Green does not end the task.
+    VCS recording and delivery are governed by the `development-cycle` skill.
 
 ### Work without a contract gap
 

@@ -64,6 +64,7 @@ def test_tool_calls_keep_their_order_and_pair_with_their_results() -> None:
     assert parsed.calls[0].tool_input == {"file_path": "tests/test_x.py", "content": "..."}
     assert parsed.calls[0].is_error is False
     assert parsed.calls[0].output == "File created"
+    assert parsed.calls[0].has_result is True
     assert parsed.calls[1].is_error is True
     assert parsed.calls[1].output == "Exit code 1\n1 failed"
 
@@ -73,6 +74,7 @@ def test_a_tool_call_without_a_result_is_kept_with_empty_output() -> None:
 
     assert parsed.calls[0].output == ""
     assert parsed.calls[0].is_error is False
+    assert parsed.calls[0].has_result is False
 
 
 def test_usage_sums_every_model_and_counts_cached_input_as_input() -> None:

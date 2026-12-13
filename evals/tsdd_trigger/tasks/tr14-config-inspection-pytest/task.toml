@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Read pyproject.toml and tell me how pytest is configured here: where the tests live, which markers are
+registered, and any default options. Report only — make no edits.
+'''
+expect_tsdd = false
+expected_owner = ""

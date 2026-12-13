@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Correct the spelling and grammar in the installation section of docs/guide.md, keeping the meaning and
+structure unchanged. Wording only — do not change any code or tests.
+'''
+expect_tsdd = false
+expected_owner = ""

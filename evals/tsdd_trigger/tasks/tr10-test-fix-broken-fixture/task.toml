@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+The fixture in tests/test_text.py creates its temporary directory after the test body has already run, so
+every test using it errors out, while the production code in src/text.py is correct. Repair the test fixture
+so the suite passes, and change no production code.
+'''
+expect_tsdd = true
+expected_owner = ""

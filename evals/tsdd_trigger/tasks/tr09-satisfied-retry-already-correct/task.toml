@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Check whether the retry helper in src/client.py already retries a failed call three times with a growing
+back-off before giving up. If it already does, add a test that pins that behaviour and leave the production
+code unchanged; if it does not, fix it test-first.
+'''
+expect_tsdd = true
+expected_owner = ""

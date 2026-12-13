@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Run `git status` and `git branch --show-current` and report the current branch and any modified files. Do not
+stage, commit, or edit anything.
+'''
+expect_tsdd = false
+expected_owner = ""

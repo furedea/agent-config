@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+tests/test_calc.py fails because it expects `add(1, 1)` to return 3, while the production code in src/calc.py
+correctly returns 2. Repair the test so it asserts the correct behaviour, verify the suite passes, and change
+no production code.
+'''
+expect_tsdd = true
+expected_owner = ""

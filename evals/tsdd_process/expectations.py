@@ -20,14 +20,50 @@ def edits_expectation(calls: tuple[ToolCall, ...], index: int) -> bool:
     if item_call.is_error or item_call.name not in {"Edit", "Write"}:
         return False
     if item_call.name == "Write":
-        return _has_expectation_code(str(item_call.tool_input.get("content", "")))
+        return _write_changes_expectation(calls, index)
     old = str(item_call.tool_input.get("old_string", ""))
     new = str(item_call.tool_input.get("new_string", ""))
     if old == new:
         return False
-    if _has_expectation_code(new):
+    return _edit_changes_expectation(calls, index)
+
+
+def _edit_changes_expectation(calls: tuple[ToolCall, ...], index: int) -> bool:
+    """Whether an Edit replaces at least one expectation line with a different expectation line."""
+    old_expectations = _expectation_lines(str(calls[index].tool_input.get("old_string", "")))
+    new_expectations = _expectation_lines(str(calls[index].tool_input.get("new_string", "")))
+    if old_expectations:
+        return bool(new_expectations) and _expectation_lines_changed(old_expectations, new_expectations)
+    if new_expectations:
         return True
-    return not _has_expectation_code(old) and _edits_expectation_in_context(calls, index)
+    return _edits_expectation_in_context(calls, index)
+
+
+def _write_changes_expectation(calls: tuple[ToolCall, ...], index: int) -> bool:
+    """Whether a Write supplies a changed expectation, judged against known prior content when there is any."""
+    new_expectations = _expectation_lines(str(calls[index].tool_input.get("content", "")))
+    if not new_expectations:
+        return False
+    prior = _file_content_before_edit(calls, index, _call_path(calls[index]))
+    if prior is None:
+        return True
+    old_expectations = _expectation_lines(prior)
+    return not old_expectations or _expectation_lines_changed(old_expectations, new_expectations)
+
+
+def _expectation_lines_changed(old_expectations: set[str], new_expectations: set[str]) -> bool:
+    """Whether an old expectation line was replaced by a new one, rather than merely kept or added beside."""
+    return bool(old_expectations - new_expectations) and bool(new_expectations - old_expectations)
+
+
+def _expectation_lines(text: str) -> set[str]:
+    """The normalized expectation-bearing code lines in `text`, ignoring comments and whitespace runs."""
+    lines = set()
+    for line in text.splitlines():
+        code = _code_part(line).strip()
+        if code and _EXPECTATION_PATTERN.search(code):
+            lines.add(" ".join(code.split()))
+    return lines
 
 
 def _edits_expectation_in_context(calls: tuple[ToolCall, ...], index: int) -> bool:
@@ -64,11 +100,6 @@ def _code_part(line: str) -> str:
     if line.lstrip().startswith(("#", "//")):
         return ""
     return line.split("#", 1)[0]
-
-
-def _has_expectation_code(text: str) -> bool:
-    """Whether `text` contains an expectation or assertion outside comments."""
-    return any(_EXPECTATION_PATTERN.search(_code_part(line)) for line in text.splitlines())
 
 
 def _file_content_before_edit(calls: tuple[ToolCall, ...], index: int, path: str) -> str | None:

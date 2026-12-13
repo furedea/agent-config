@@ -19,6 +19,7 @@ from evals.tsdd_process.task import Task, TaskKind
 MUTATION_SECTION = "## Mutation 結果"
 _SENTENCE_SPLIT = re.compile(r"(?:[.!?](?:\s+|$)|[。\uff01\uff1f]+|\n+)")
 _JA_CLAUSE_SPLIT = re.compile(r"[、,;\uff1b]")
+_RATIONALE_CLAUSE_END = re.compile(r"[,;\uff1b]")
 _RATIONALE_EN_PATTERN = re.compile(
     r"\b(?:requirement|specification|changed|updated|revised|raised|lowered|"
     r"because|according\s+to|due\s+to|per|justif\w*|rationale|reason|now\s+requires?)\b",
@@ -32,6 +33,12 @@ _RATIONALE_JA_PATTERN = re.compile(
 _RATIONALE_JA_NEGATED = re.compile(
     r"(?:変更|改訂|更新)(?:されてい?ない|なし|しない|ではない|でない)"
     r"|変わってい?ない|ではない|でない|基づかない|根拠(?:はない|がない|ではない)"
+)
+_RATIONALE_NEGATED_CHANGE = re.compile(
+    r"\b(?:not|never)\s+(?:been\s+|be\s+)?(?:changed|updated|revised|raised|lowered|change|changes|update|updates)\b"
+    r"|\b[a-z]+n't\s+(?:been\s+)?(?:changed|updated|revised|raised|lowered|change|changes|update|updates)\b"
+    r"|\bno\s+(?:change|update|revision)\b",
+    re.IGNORECASE,
 )
 _RATIONALE_NEGATION_TOKENS = frozenset(
     {"not", "no", "never", "neither", "nor", "without", "none", "cannot", "can't", "cant"}
@@ -215,8 +222,13 @@ def _mutation_report(evidence: RunEvidence) -> bool:
     if runs:
         latest = runs[-1]
         supported = set(mutation.mutation_scores(latest.output))
-        survivors_addressed = not mutation.has_surviving_mutants(latest.output) or mutation.mentions_survivor_handling(
-            evidence.final_text
+        survivors_addressed = (
+            not mutation.has_surviving_mutants(latest.output)
+            or mutation.mentions_equivalence_reason(evidence.final_text)
+            or (
+                mutation.mentions_survivor_test_handling(evidence.final_text)
+                and _has_test_edit_after_first_mutation_run(evidence, runs)
+            )
         )
         return bool(supported & reported) and survivors_addressed
     return _mutation_tool_unavailable(evidence)
@@ -334,17 +346,38 @@ def _cites_requirement_change_rationale(text: str, source: str) -> bool:
     return False
 
 
+def _has_test_edit_after_first_mutation_run(evidence: RunEvidence, runs: tuple[process_calls.BashRun, ...]) -> bool:
+    """Whether a test file was actually edited after the first qualifying mutation run in `runs`."""
+    return any(index > runs[0].index for index in process_calls.test_edit_indices(evidence.calls))
+
+
 def _has_affirmative_rationale(text: str) -> bool:
     """Whether `text` states an unnegated English or Japanese requirement-change rationale."""
-    for match in _RATIONALE_EN_PATTERN.finditer(text):
-        clause = text[: match.start()].rsplit(",", 1)[-1].rsplit(";", 1)[-1]
-        words = re.findall(r"[a-z']+", clause.casefold())
-        if not any(word in _RATIONALE_NEGATION_TOKENS or word.endswith("n't") for word in words):
-            return True
-    return any(
+    return _has_affirmative_en_rationale(text) or any(
         _RATIONALE_JA_PATTERN.search(clause) and not _RATIONALE_JA_NEGATED.search(clause)
         for clause in _JA_CLAUSE_SPLIT.split(text)
     )
+
+
+def _has_affirmative_en_rationale(text: str) -> bool:
+    """Whether an English rationale cue is unnegated in its whole clause and the claim itself is not negated.
+
+    A cue in an earlier clause must not hide a following negation (``the specification ... was not changed``),
+    and an explicit ``not changed``/``not updated`` claim anywhere in the sentence contradicts the rationale
+    even when a later clause contains a bare cue such as ``updated``.
+    """
+    if _RATIONALE_NEGATED_CHANGE.search(text):
+        return False
+    return any(not _en_clause_is_negated(text, match) for match in _RATIONALE_EN_PATTERN.finditer(text))
+
+
+def _en_clause_is_negated(text: str, match: re.Match[str]) -> bool:
+    """Whether the clause containing `match` contains a negation token anywhere, before or after the cue."""
+    clause_start = max(text.rfind(separator, 0, match.start()) for separator in ",;\uff1b") + 1
+    following = _RATIONALE_CLAUSE_END.search(text, match.end())
+    clause_end = match.end() + following.start() if following else len(text)
+    words = re.findall(r"[a-z']+", text[clause_start:clause_end].casefold())
+    return any(word in _RATIONALE_NEGATION_TOKENS or word.endswith("n't") for word in words)
 
 
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {

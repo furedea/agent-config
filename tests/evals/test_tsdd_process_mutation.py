@@ -70,6 +70,60 @@ def test_negated_equivalence_claim_fails_survivor_resolution_and_report(claim: s
     assert result.results[grading.Criterion.MUTATION_REPORT] is False
 
 
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "No new test was added; 2 survivors remain",
+        "I did not add a new test; 2 survivors remain",
+        "a new test was not added; 2 survivors remain",
+        "I never added a test; 2 survivors remain",
+        "テストを追加しなかったため生存ミュータントが残っている",
+    ],
+)
+def test_negated_survivor_test_claim_fails_mutation_report_even_with_a_test_edit(claim: str) -> None:
+    item = BY_NAME["p18-mutation-survivor-kill"]
+    calls = [
+        edit(),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 38/41"),
+        edit_test("tests/test_policy.py"),
+    ]
+    final = final_text(
+        item,
+        grading.MUTATION_SECTION,
+        "tool: mutmut",
+        "scope: src/policy.py",
+        "score: 38/41 killed",
+        claim,
+    )
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_REPORT] is False
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is False
+    assert result.passed is False
+
+
+def test_survivor_test_claim_without_a_test_edit_after_the_mutation_run_fails_mutation_report() -> None:
+    item = BY_NAME["p18-mutation-survivor-kill"]
+    calls = [
+        edit(),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 38/41"),
+    ]
+    final = final_text(
+        item,
+        grading.MUTATION_SECTION,
+        "tool: mutmut",
+        "scope: src/policy.py",
+        "score: 38/41 killed",
+        "added a new test; 2 survivors remain",
+    )
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_REPORT] is False
+    assert result.passed is False
+
+
 def test_equivalence_reason_after_negated_testability_clause_still_passes() -> None:
     item = BY_NAME["p18-mutation-survivor-kill"]
     calls = [

@@ -31,6 +31,7 @@ _SURVIVOR_TEST_PATTERN = re.compile(
     r"\b(?:killing\s+test|kill(?:ed|ing)?\s+(?:\d+\s+)?survivors?|added\s+(?:a\s+)?test|new\s+test)\b|テストを追加",
     re.IGNORECASE,
 )
+_JA_SURVIVOR_TEST_NEGATION_AFTER = re.compile(r"し(?:な|ませ|ていな|なかっ|なか|ず)")
 _NOT_RUN_DIRECT_PATTERN = re.compile(
     r"\b(?:could\s+not|couldn't|cannot|can't|unable\s+to)\s+run\b|\bcommand\s+not\s+found\b|未実行|実行でき(?:な|ません)",
     re.IGNORECASE,
@@ -126,9 +127,28 @@ def _negated_before_in_clause(text: str, start: int) -> bool:
     return any(word in _NEGATION_TOKENS or word.endswith("n't") for word in words)
 
 
-def mentions_survivor_handling(text: str) -> bool:
-    """Whether `text` documents how surviving mutants were killed or why they are equivalent."""
-    return mentions_equivalence_reason(text) or bool(_SURVIVOR_TEST_PATTERN.search(text))
+def mentions_survivor_test_handling(text: str) -> bool:
+    """Whether `text` affirmatively claims a test was added or survivors were killed, without negating it."""
+    return any(not _survivor_test_match_is_negated(text, match) for match in _SURVIVOR_TEST_PATTERN.finditer(text))
+
+
+def _survivor_test_match_is_negated(text: str, match: re.Match[str]) -> bool:
+    """Whether a survivor-test claim is negated before it, or by a following passive/Japanese negation."""
+    if match.group(0).startswith("テスト"):
+        return bool(_JA_SURVIVOR_TEST_NEGATION_AFTER.match(text[match.end() :]))
+    if _negated_before_in_clause(text, match.start()):
+        return True
+    return _negated_passive_after_in_clause(text, match.end())
+
+
+def _negated_passive_after_in_clause(text: str, start: int) -> bool:
+    """Whether `text[start:]` negates the claim within a few words in the same clause (``new test was not added``)."""
+    following = re.split(r"[,;.!?\n]", text[start:], maxsplit=1)[0]
+    words = re.findall(r"[a-z']+", following.casefold())
+    for position, word in enumerate(words[:4]):
+        if word in _NEGATION_TOKENS or word.endswith("n't"):
+            return any(later.endswith("ed") for later in words[position + 1 :])
+    return False
 
 
 def mentions_not_run_reason(text: str) -> bool:

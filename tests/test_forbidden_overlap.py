@@ -42,6 +42,10 @@ CARGO = "^cargo mutants .*--in-place"
 MUTMUT = "^uv run .*mutmut apply"
 STRYKER = "^pnpm exec stryker .*--inPlace"
 VENV_PYTHON = r"(^|[[:space:]])([^[:space:]]*/)?\.venv/bin/python([0-9.]*)?([[:space:]]|$)"
+GH_CHECKS = r"gh[[:space:]]+pr[[:space:]]+checks([[:space:]].*)?[[:space:]]+--required(=[^[:space:]]*)?([[:space:]]|$)"
+UV_ADD_DEV = (
+    r"uv([[:space:]]+-[^[:space:]]+)*[[:space:]]+add([[:space:]].*)?[[:space:]]+--dev(=[^[:space:]]*)?([[:space:]]|$)"
+)
 BROWSER_URL = "(^|[^a-z0-9+.-])(file|chrome):"
 DESKTOP_APP = (
     "(^|[ =/.])(ghostty|terminal|iterm2?|warp(-stable)?|alacritty|kitty|wezterm(-gui)?|hyper|tabby"
@@ -59,6 +63,8 @@ REVIEWED = {
     ("git add", "(^|[[:space:]])" + GIT_ADD),
     ("git commit", "^" + GIT_COMMIT),
     ("git commit", "(^|[[:space:]])" + GIT_COMMIT),
+    ("gh pr checks", "^" + GH_CHECKS),
+    ("gh pr checks", "(^|[[:space:]])" + GH_CHECKS),
     ("uv run python", PIP),
     ("uv run python", MUTMUT),
     ("uv run --frozen python", PIP),
@@ -78,6 +84,9 @@ REVIEWED = {
     ("xargs", "(^|[[:space:]])" + GIT_ADD),
     ("xargs", "^" + GIT_COMMIT),
     ("xargs", "(^|[[:space:]])" + GIT_COMMIT),
+    ("xargs", "^" + GH_CHECKS),
+    ("xargs", "(^|[[:space:]])" + GH_CHECKS),
+    ("xargs", "^" + UV_ADD_DEV),
     ("xargs", PIP),
     ("xargs", FIND),
     ("xargs", CARGO),

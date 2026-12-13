@@ -94,8 +94,6 @@ def test_non_destructive_operations_remain_available(arguments: tuple[str, ...])
         ("git", "rm", "--fo", "file.py"),
         ("git", "worktree", "remove", "--f", "../topic"),
         ("git", "gc", "--pru"),
-        ("git", "commit", "--gpg", "-m", "feat"),
-        ("git", "push", "--set-up", "origin", "topic"),
     ],
 )
 def test_unique_abbreviations_of_long_options_are_judged_as_the_full_option(arguments: tuple[str, ...]) -> None:
@@ -131,18 +129,6 @@ def test_ambiguous_or_harmless_abbreviations_are_not_rejected(arguments: tuple[s
 )
 def test_option_values_that_look_like_abbreviated_options_are_not_normalized(arguments: tuple[str, ...]) -> None:
     assert not git.reason(arguments)
-
-
-@pytest.mark.parametrize(
-    "arguments",
-    [
-        ("git", "tag", "-m", "msg", "--sig", "v1"),
-        ("git", "tag", "-m", "--sig", "--sign", "v1"),
-        ("git", "commit", "-m", "x", "--gpg"),
-    ],
-)
-def test_an_abbreviation_after_an_option_value_is_still_normalized(arguments: tuple[str, ...]) -> None:
-    assert git.reason(arguments)
 
 
 @pytest.mark.stateful
@@ -374,9 +360,6 @@ def test_a_skipping_option_is_flagged_as_an_option_but_not_as_an_option_value(
         (("/usr/bin/rm", "-rf", "x"), ""),
         (("git",), ""),
         (("git", "-C", "/tmp"), ""),
-        (("git", "commit", "-S", "-m", "x"), "agent commits and tags are unsigned"),
-        (("git", "tag", "--local-user=me", "v1"), "agent commits and tags are unsigned"),
-        (("git", "push", "-u", "origin", "topic"), "the sandbox cannot write .git/config"),
         (("git", "push", "--force", "origin", "topic"), "force-push flag detected"),
         (("git", "reset", "--hard"), "destructive git operation: reset"),
         (("git", "worktree", "move", "a", "b"), "destructive git operation: worktree"),

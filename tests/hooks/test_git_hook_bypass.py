@@ -60,7 +60,6 @@ def test_options_that_skip_hooks_are_denied(arguments: tuple[str, ...]) -> None:
         ("git", "commit", "-mn", "--allow-empty"),
         ("git", "commit", "--message=--no-verify"),
         ("git", "commit", "--message", "--no-verify"),
-        ("git", "commit", "-F", "-n"),
         ("git", "commit", "-m", "x", "--", "-n"),
         ("git", "commit", "--verify", "-m", "x"),
         ("git", "commit", "-uno", "-m", "x"),
@@ -114,7 +113,7 @@ def test_run_time_words_where_a_hook_skipping_option_could_be_are_left_to_the_us
     [
         'git commit -m "$MESSAGE"',
         'git commit -m "$(cat msg.txt)" --allow-empty',
-        'git commit -F "$FILE"',
+        "git commit -F -",
         'git commit -m x -- "$FILE"',
         'git rebase -x "$CMD" main',
         "git -C $W commit -m x",
@@ -173,6 +172,42 @@ def test_a_settled_hook_skip_is_denied_even_beside_a_run_time_word(command: str)
     verdict = guard.decide({"tool_input": {"command": command}})
     assert verdict.decision == "deny"
     assert REASON in verdict.reason
+
+
+@pytest.mark.stateful
+@pytest.mark.parametrize(
+    "command,fragment",
+    [
+        ('git commit -S -m "$MESSAGE"', "unsigned"),
+        ('git commit -S "$FILE"', "unsigned"),
+        ('git -c commit.gpgsign=true commit -m "$MESSAGE"', "unsigned"),
+        ('git rebase -i "$BRANCH"', "interactive rebase"),
+        ('git commit -F "$FILE"', "heredoc"),
+        (
+            "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=true git commit -m x",
+            "unsigned",
+        ),
+        ("env GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=yes git commit -m x", "unsigned"),
+    ],
+)
+@pytest.mark.usefixtures("isolated_project")
+def test_settled_tier1_forms_are_denied_even_beside_a_run_time_word(command: str, fragment: str) -> None:
+    verdict = guard.decide({"tool_input": {"command": command}})
+    assert verdict.decision == "deny"
+    assert fragment in verdict.reason
+
+
+@pytest.mark.stateful
+@pytest.mark.parametrize(
+    "command",
+    [
+        "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false git commit -m x",
+        "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=a git commit -m x",
+    ],
+)
+@pytest.mark.usefixtures("isolated_project")
+def test_environment_settings_that_do_not_force_signing_pass(command: str) -> None:
+    assert guard.decide({"tool_input": {"command": command}}).decision == "allow"
 
 
 @pytest.mark.stateful

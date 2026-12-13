@@ -376,6 +376,16 @@
               "type": "command"
             }
           ]
+        },
+        {
+          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+          "hooks": [
+            {
+              "command": "\"$HOME/.hermes/hooks/hook_adapter.py\" delegation",
+              "timeout": 30,
+              "type": "command"
+            }
+          ]
         }
       ],
       "post_tool_call": [
@@ -537,6 +547,16 @@
               "type": "command"
             }
           ]
+        },
+        {
+          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+          "hooks": [
+            {
+              "command": "\"$HOME/.pi/hooks/hook_adapter.py\" delegation",
+              "timeout": 30,
+              "type": "command"
+            }
+          ]
         }
       ],
       "tool_result": [
@@ -672,6 +692,16 @@
             },
             {
               "command": "\"$HOME/.dsh/hooks/hook_adapter.py\" content suppression",
+              "timeout": 30,
+              "type": "command"
+            }
+          ]
+        },
+        {
+          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+          "hooks": [
+            {
+              "command": "\"$HOME/.dsh/hooks/hook_adapter.py\" delegation",
               "timeout": 30,
               "type": "command"
             }

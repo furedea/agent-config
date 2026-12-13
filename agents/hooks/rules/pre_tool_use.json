@@ -51,6 +51,14 @@
             "command": "\"$HOME/.claude/hooks/guard_test_first.py\" pre"
           }
         ]
+      },
+      {
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.claude/hooks/guard_delegation.py\""
+          }
+        ]
       }
     ],
     "codex": [
@@ -105,6 +113,15 @@
           },
           {
             "command": "\"$HOME/.codex/hooks/hook_adapter.py\" content suppression"
+          }
+        ]
+      },
+      {
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" delegation",
+            "timeout": 30
           }
         ]
       }
@@ -193,6 +210,15 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" delegation",
+            "timeout": 30
+          }
+        ]
       }
     ],
     "antigravity": [
@@ -245,6 +271,15 @@
         "hooks": [
           {
             "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" content read",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" delegation",
             "timeout": 30
           }
         ]

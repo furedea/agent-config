@@ -15,6 +15,7 @@ from pathlib import Path
 
 import audit_log
 import guard_command
+import guard_delegation
 import guard_file
 import guard_git
 import guard_suppression
@@ -34,7 +35,7 @@ SHELL_MODES = ("allowed", "forbidden", "git", "commit")
 PATH_MODES = ("command", "patch", "read")
 CONTENT_MODES = ("prompt", "read", "write", "apply-patch", "suppression")
 VIEW_FIELDS = frozenset({"command", "path", "file_path", "view_range"})
-GUARD_KINDS = frozenset({"shell", "paths", "content", "harness"})
+GUARD_KINDS = frozenset({"shell", "paths", "content", "harness", "delegation"})
 PRE_TOOL_USE_COMMAND = "pre-tool-use"
 NO_ARGUMENT: tuple[str, ...] = ()
 ANY_ARGUMENT = None
@@ -174,6 +175,8 @@ class Adapter:
             return self.lint(payload)
         if kind == "harness":
             return self._harness(payload)
+        if kind == "delegation":
+            return self._delegation(payload)
         commands = {
             "native": self._native,
             "dispatch": self._fan_out,
@@ -220,6 +223,9 @@ class Adapter:
         groups = hook_dispatch.groups(self._manifest(), event)
         hooks = hook_dispatch.matching_hooks(groups, str(payload.get("tool_name") or ""))
         return hook_chain.emit(hook_chain.run(hooks, json.dumps(payload)))
+
+    def _delegation(self, payload: dict) -> int:
+        return guard_delegation.check(self.normalized(payload))
 
     def _shell(self, mode: str, payload: dict) -> int:
         values = {"command": _command_text(self.normalized(payload)["tool_input"])}
@@ -342,6 +348,7 @@ class Adapter:
             "harness": NO_ARGUMENT,
             "paths": PATH_MODES,
             "content": self.profile.content_modes,
+            "delegation": NO_ARGUMENT,
         }
 
     def _usage(self) -> str:

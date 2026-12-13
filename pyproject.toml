@@ -81,6 +81,7 @@ known_first_party = [
   "github_push",
   "go_selection",
   "guard_command",
+  "guard_delegation",
   "guard_file",
   "guard_git",
   "guard_suppression",

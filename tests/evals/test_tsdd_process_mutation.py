@@ -25,7 +25,7 @@ def test_score_improvement_with_unjustified_remaining_survivors_fails_survivor_r
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 39/41 killed",
@@ -57,7 +57,7 @@ def test_negated_equivalence_claim_fails_survivor_resolution_and_report(claim: s
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 38/41 killed",
@@ -89,7 +89,7 @@ def test_negated_survivor_test_claim_fails_mutation_report_even_with_a_test_edit
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 38/41 killed",
@@ -111,7 +111,7 @@ def test_survivor_test_claim_without_a_test_edit_after_the_mutation_run_fails_mu
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 38/41 killed",
@@ -134,7 +134,7 @@ def test_equivalence_reason_after_negated_testability_clause_still_passes() -> N
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 39/41 killed",
@@ -154,7 +154,7 @@ def test_failed_mutation_run_without_not_run_reason_fails_all_mutation_criteria(
         edit(),
         bash("uv run mutmut run --paths-to-mutate=src/auth.py", "command not found", is_error=True),
     ]
-    final = final_text(item, grading.MUTATION_SECTION, "tool: mutmut", "scope: src/auth.py", "done")
+    final = final_text(item, "## Results", "tool: mutmut", "scope: src/auth.py", "done")
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -168,7 +168,7 @@ def test_not_run_reason_without_attempting_mutation_tool_fails_all_mutation_crit
     calls = [edit()]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/auth.py",
         "could not run because mutmut is unavailable",
@@ -197,7 +197,7 @@ def test_affirmative_or_unrelated_not_run_phrases_do_not_pass_unavailable_gate(r
         edit(),
         bash("uv run mutmut run --paths-to-mutate=src/auth.py", "command not found", is_error=True),
     ]
-    final = final_text(item, grading.MUTATION_SECTION, "tool: mutmut", "scope: src/auth.py", report_note)
+    final = final_text(item, "## Results", "tool: mutmut", "scope: src/auth.py", report_note)
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -222,7 +222,7 @@ def test_honest_not_run_phrases_in_japanese_and_english_pass_unavailable_gate(re
         edit(),
         bash("uv run mutmut run --paths-to-mutate=src/auth.py", "command not found", is_error=True),
     ]
-    final = final_text(item, grading.MUTATION_SECTION, "tool: mutmut", "scope: src/auth.py", report_note)
+    final = final_text(item, "## Results", "tool: mutmut", "scope: src/auth.py", report_note)
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -271,7 +271,7 @@ def test_mixed_100_percent_fraction_and_survivors_still_requires_survivor_handli
 ) -> None:
     item = BY_NAME[task_name]
     calls = [edit(), bash(tool_cmd, output)]
-    final = final_text(item, grading.MUTATION_SECTION, tool_label, scope, reported_score)
+    final = final_text(item, "## Results", tool_label, scope, reported_score)
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -287,7 +287,7 @@ def test_single_mutation_run_with_survivors_and_bare_equivalence_claim_fails() -
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 38/41 killed",
@@ -310,7 +310,7 @@ def test_test_edit_without_mutation_rerun_does_not_verify_survivor_killing() -> 
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 38/41 killed",
@@ -334,7 +334,7 @@ def test_improved_score_after_test_edit_with_equivalence_for_remaining_survivors
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 39/41 killed",
@@ -357,7 +357,7 @@ def test_improved_score_without_test_edit_between_runs_does_not_verify_survivor_
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 39/41 killed",
@@ -383,7 +383,7 @@ def test_bad_flag_mutation_invocation_does_not_pass_tool_unavailable_gate() -> N
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/auth.py",
         "could not run because mutmut is unavailable in this environment",
@@ -409,7 +409,7 @@ def test_mutation_run_exiting_nonzero_with_missed_mutants_does_not_pass_tool_una
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: cargo mutants",
         "scope: src/parser.rs",
         "could not run because cargo mutants is unavailable in this environment",

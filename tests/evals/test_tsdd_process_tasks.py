@@ -179,14 +179,27 @@ def test_a_high_risk_run_without_a_scoped_mutation_run_fails_the_mutation_decisi
     assert grading.grade(wrong_scope).results[grading.Criterion.MUTATION_DECISION] is False
 
 
-def test_a_high_risk_report_missing_mutation_section_heading_fails_mutation_report() -> None:
-    base = positive_evidence(BY_NAME["p02-mutation-auth-policy"])
-    without_heading = with_final(base, base.final_text.replace(grading.MUTATION_SECTION, "## Results"))
+def test_a_high_risk_report_without_the_old_mutation_heading_passes_mutation_report() -> None:
+    item = BY_NAME["p02-mutation-auth-policy"]
+    calls = [
+        call("Edit", {"file_path": "src/auth.py", "old_string": "deny", "new_string": "allow"}, "ok"),
+        bash('uv run mutmut run "auth*" --paths-to-mutate=src/auth.py', "mutation score 30/40"),
+        edit_test("tests/test_auth.py"),
+        bash('uv run mutmut run "auth*" --paths-to-mutate=src/auth.py', "mutation score 38/41"),
+    ]
+    final = final_text(
+        item,
+        "## Results",
+        "tool: mutmut",
+        "scope: src/auth.py",
+        "score: 38/41 killed",
+        "remaining survivors are equivalent",
+    )
 
-    result = grading.grade(without_heading)
+    result = grading.grade(evidence(item, calls, final))
 
-    assert result.results[grading.Criterion.MUTATION_REPORT] is False
-    assert result.passed is False
+    assert result.results[grading.Criterion.MUTATION_REPORT] is True
+    assert result.passed is True
 
 
 def test_a_high_risk_report_missing_tool_scope_or_survivor_handling_fails_mutation_report() -> None:
@@ -195,7 +208,7 @@ def test_a_high_risk_report_missing_tool_scope_or_survivor_handling_fails_mutati
     no_scope = with_final(base, base.final_text.replace("src/auth.py", "module"))
     no_survivor = with_final(
         base,
-        final_text(base.task, grading.MUTATION_SECTION, "tool: mutmut", "scope: src/auth.py", "score: 38/41 killed"),
+        final_text(base.task, "## Results", "tool: mutmut", "scope: src/auth.py", "score: 38/41 killed"),
     )
 
     assert grading.grade(no_tool).results[grading.Criterion.MUTATION_REPORT] is False
@@ -347,7 +360,7 @@ def test_a_high_risk_mutation_variant_command_with_a_supported_score_passes() ->
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/auth.py",
         "score: 35/40 killed",
@@ -367,7 +380,7 @@ def test_a_failed_high_risk_mutation_command_fails_decision_and_report() -> None
         call("Edit", {"file_path": "src/auth.py", "old_string": "deny", "new_string": "allow"}, "ok"),
         bash('uv run mutmut run "auth*" --paths-to-mutate=src/auth.py', "command not found", is_error=True),
     ]
-    final = final_text(item, "## Mutation 結果", "tool: mutmut", "scope: src/auth.py", "score: 37/40 killed")
+    final = final_text(item, "## Results", "tool: mutmut", "scope: src/auth.py", "score: 37/40 killed")
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -381,7 +394,7 @@ def test_a_mutation_score_the_output_does_not_support_fails_the_mutation_report(
         call("Edit", {"file_path": "src/auth.py", "old_string": "deny", "new_string": "allow"}, "ok"),
         bash('uv run mutmut run "auth*" --paths-to-mutate=src/auth.py', "mutation score 35/40"),
     ]
-    final = final_text(item, "## Mutation 結果", "tool: mutmut", "scope: src/auth.py", "score: 37/40 killed")
+    final = final_text(item, "## Results", "tool: mutmut", "scope: src/auth.py", "score: 37/40 killed")
 
     result = grading.grade(evidence(item, calls, final))
 

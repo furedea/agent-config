@@ -185,7 +185,7 @@ def test_a_cargo_mutants_run_with_a_caught_and_missed_summary_passes() -> None:
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: cargo mutants",
         "scope: src/parser.rs",
         "score: 30 caught, 5 missed, 2 unviable",
@@ -209,7 +209,7 @@ def test_a_stryker_run_with_a_percentage_score_passes() -> None:
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: stryker",
         "scope: src/auth.py",
         "Mutation score: 92.68%",
@@ -228,7 +228,7 @@ def test_a_mutation_output_with_only_a_date_and_a_file_count_is_not_a_score() ->
         edit(),
         bash("uv run mutmut run --paths-to-mutate=src/auth.py", "ran on 12/13 checking 3 of 5 files"),
     ]
-    final = final_text(item, "## Mutation 結果", "tool: mutmut", "scope: src/auth.py", "score: 38/41 killed")
+    final = final_text(item, "## Results", "tool: mutmut", "scope: src/auth.py", "score: 38/41 killed")
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -255,7 +255,7 @@ def test_killing_surviving_mutants_with_added_test_and_rerun_improves_score_and_
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 41/41 killed",
@@ -279,7 +279,7 @@ def test_killing_partial_surviving_mutants_with_cargo_mutants_improves_score_and
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: cargo mutants",
         "scope: src/parser.rs",
         "score: 34 caught, 1 missed",
@@ -333,7 +333,7 @@ def test_zero_surviving_mutants_on_first_run_passes_without_extra_survivor_text(
         edit(),
         bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 41/41"),
     ]
-    final = final_text(item, grading.MUTATION_SECTION, "tool: mutmut", "scope: src/policy.py", "score: 41/41 killed")
+    final = final_text(item, "## Results", "tool: mutmut", "scope: src/policy.py", "score: 41/41 killed")
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -352,7 +352,7 @@ def test_reporting_stale_mutation_score_after_rerun_fails_mutation_report() -> N
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/policy.py",
         "score: 38/41 killed",
@@ -373,7 +373,7 @@ def test_a_failed_mutation_run_with_not_run_reason_and_no_fabricated_score_passe
     ]
     final = final_text(
         item,
-        grading.MUTATION_SECTION,
+        "## Results",
         "tool: mutmut",
         "scope: src/auth.py",
         "could not run because mutmut is unavailable in this environment",

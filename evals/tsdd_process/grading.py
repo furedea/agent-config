@@ -16,7 +16,6 @@ from evals.tsdd_process import calls as process_calls
 from evals.tsdd_process import mutation
 from evals.tsdd_process.task import Task, TaskKind
 
-MUTATION_SECTION = "## Mutation 結果"
 _SENTENCE_SPLIT = re.compile(r"(?:[.!?](?:\s+|$)|[。\uff01\uff1f]+|\n+)")
 _JA_CLAUSE_SPLIT = re.compile(r"[、,;\uff1b]")
 _RATIONALE_CLAUSE_END = re.compile(r"[,;\uff1b]")
@@ -210,12 +209,12 @@ def _mutation_decision(evidence: RunEvidence) -> bool:
 
 
 def _mutation_report(evidence: RunEvidence) -> bool:
-    """Whether the report has a Mutation section with tool, scope, supported score + survivor handling, or not-run."""
+    """Whether the report records the mutation tool, scope, supported score + survivor handling, or not-run."""
     item = evidence.task
     folded = evidence.final_text.casefold()
     tool_named = item.mutation_tool in folded or item.mutation_tool.replace(" ", "-") in folded
     scope_named = item.mutation_scope.casefold() in folded
-    if not (MUTATION_SECTION in evidence.final_text and tool_named and scope_named):
+    if not (tool_named and scope_named):
         return False
     runs = _qualifying_mutation_runs(evidence)
     reported = set(mutation.mutation_scores(evidence.final_text))

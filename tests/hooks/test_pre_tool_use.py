@@ -241,6 +241,42 @@ def test_declared_hooks_run_from_the_harness_root_when_one_is_set(
     assert run(home, DISPATCHER, "claude", payload=payload, cwd=worktree) == expected
 
 
+@pytest.mark.stateful
+@pytest.mark.parametrize(
+    ("provider", "call", "values", "allowed"),
+    [
+        ("claude", claude_call, {"task": "x"}, False),
+        ("claude", claude_call, {"task": "x", "target": {"providerInstanceId": "pi", "model": "default"}}, True),
+        ("antigravity", antigravity_call, {"task": "x"}, False),
+        (
+            "antigravity",
+            antigravity_call,
+            {"task": "x", "target": {"driverKind": "pi", "model": "default"}},
+            True,
+        ),
+    ],
+)
+def test_the_dispatcher_enforces_the_pi_default_delegation_guard(
+    home: Path, worktree: Path, provider: str, call: Call, values: dict, allowed: bool
+) -> None:
+    register(home, provider, worktree)
+    payload = call(worktree, "mcp__t3-code__delegate_task", values)
+
+    status, stdout, stderr = run(home, DISPATCHER, provider, payload=payload, cwd=worktree)
+
+    if provider == "antigravity":
+        answer = json.loads(stdout)
+        assert answer["decision"] == ("allow" if allowed else "deny")
+        if not allowed:
+            assert "provider 'pi' with model 'default'" in answer["reason"]
+    elif allowed:
+        assert status == 0, stderr
+        assert "deny" not in stdout
+    else:
+        assert status == 2
+        assert "provider 'pi' with model 'default'" in stderr
+
+
 @pytest.mark.parametrize(
     "failure",
     [Outcome(2, "", "BLOCKED: PreToolUse hooks timed out after 50 seconds\n"), FileNotFoundError("gone")],

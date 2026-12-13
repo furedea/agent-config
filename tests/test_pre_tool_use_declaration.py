@@ -103,6 +103,45 @@ def test_claude_edits_wait_for_a_test_run(tool: str) -> None:
     assert any(command.endswith('guard_test_first.py" pre') for command in commands("claude", tool))
 
 
+DELEGATION_TOOLS = [
+    "delegate_task",
+    "mcp__t3-code__delegate_task",
+    "mcp_t3-code_delegate_task",
+    "t3_thread_launch",
+    "mcp__t3-code__t3_thread_launch",
+    "create_threads",
+    "mcp__t3-code__create_threads",
+    "tool_call",
+]
+
+
+@pytest.mark.parametrize("provider", sorted(DECLARATION))
+@pytest.mark.parametrize("tool", DELEGATION_TOOLS)
+def test_every_dispatcher_provider_declares_the_delegation_guard(provider: str, tool: str) -> None:
+    assert any(
+        "guard_delegation.py" in command or command.endswith(" delegation") for command in commands(provider, tool)
+    )
+
+
+@pytest.mark.parametrize("provider", sorted(DECLARATION))
+@pytest.mark.parametrize("tool", ["Bash", "mcp__server__tool", "delegate_tasks"])
+def test_no_provider_declares_the_delegation_guard_for_other_tools(provider: str, tool: str) -> None:
+    assert not any(
+        "guard_delegation.py" in command or command.endswith(" delegation") for command in commands(provider, tool)
+    )
+
+
+@pytest.mark.parametrize(
+    ("provider", "event"),
+    [("pi", "tool_call"), ("hermes", "pre_tool_call"), ("dsh", "tools/pre-execute")],
+)
+@pytest.mark.parametrize("tool", DELEGATION_TOOLS)
+def test_adapter_providers_declare_the_delegation_guard(provider: str, event: str, tool: str) -> None:
+    groups = json.loads((REPO_ROOT / "agents/hooks.json").read_text())[provider]["hooks"][event]
+    declared = [hook["command"] for hook in hook_dispatch.matching_hooks(groups, tool) if isinstance(hook, dict)]
+    assert any(command.endswith('hook_adapter.py" delegation') for command in declared)
+
+
 @pytest.mark.parametrize("event", ["PostToolUse", "PostToolUseFailure"])
 def test_claude_bash_calls_are_recorded_for_the_test_run_guard_whatever_their_exit_status(event: str) -> None:
     groups = json.loads((REPO_ROOT / "agents/hooks.json").read_text())["claude"][event]

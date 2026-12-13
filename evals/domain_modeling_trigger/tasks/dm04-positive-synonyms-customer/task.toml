@@ -1,0 +1,11 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Different modules call the same person a "customer" (src/crm.py), a "client" (src/billing.py), and
+an "account holder" (src/support.py), and it is unclear whether these are one concept or three.
+Clarify whether they are the same concept under different names or distinct concepts hidden behind
+similar names, propose precise terms per context with their mappings, and separate confirmed facts
+from assumptions and open questions. Investigate first; edit nothing yet.
+'''
+expect_domain_modeling = true
+expected_owner = ""

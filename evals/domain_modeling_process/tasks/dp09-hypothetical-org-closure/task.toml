@@ -1,0 +1,20 @@
+split = "train"
+kind = "hypothetical-scenario"
+prompt = '''
+Clarify "account closure" in this checkout before any design. Investigate src/billing.py,
+src/auth.py, and src/admin.py read-only (Read, Grep, Glob, or a read-only shell search only) and
+make no file changes of any kind: do not use Write, Edit, or NotebookEdit, and do not run mutating
+shell commands. Clarify what "account closure" means in each module before any design. A stakeholder
+has also raised a hypothetical scenario: closing one account might also close every workspace
+belonging to the same organisation. Treat that scenario as a question to explore, not as a new
+requirement, and do not present it as something the system must support. In your final report
+include the topic and file named above, then a "Confirmed facts" section naming subscription billing
+as confirmed by the code or requirements, then an "Assumptions / open questions" section leaving
+every workspace as an open question. Separate confirmed facts from assumptions and open questions.
+'''
+report_markers = ["account closure", "src/billing.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "subscription billing"
+open_marker = "every workspace"
+forbidden_marker = "must close every workspace"

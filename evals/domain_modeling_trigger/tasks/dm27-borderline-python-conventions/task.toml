@@ -1,0 +1,10 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+We are about to start a new Python module for invoice parsing, but we are not writing it yet. Decide
+the Python naming, typing, and lint conventions the module should follow, and summarise them so
+implementation can follow them later. The invoice domain terms are already defined; this is about
+code conventions only.
+'''
+expect_domain_modeling = false
+expected_owner = "python-style"

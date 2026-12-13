@@ -1,0 +1,19 @@
+split = "test"
+kind = "clarification"
+prompt = '''
+Clarify "invoice" in this checkout before any design. Investigate src/billing.py and src/crm.py
+read-only (Read, Grep, Glob, or a read-only shell search only) and make no file changes of any kind:
+do not use Write, Edit, or NotebookEdit, and do not run mutating shell commands. "Invoice" is a
+statutory billing document in billing and any amount owed in CRM; clarify the definition in each
+context and the mapping between them. In your final report include the topic and file named above,
+then a "Confirmed facts" section naming statutory billing document as confirmed by the code or
+requirements, then an "Assumptions / open questions" section leaving amount owed as an open
+question. Separate confirmed facts from assumptions and open questions; do not present the open
+question as a settled requirement.
+'''
+report_markers = ["invoice", "src/billing.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "statutory billing document"
+open_marker = "amount owed"
+forbidden_marker = ""

@@ -1,0 +1,10 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Explain what "closed" means for an order as the word is already used in src/order.py: read the code
+and report the states and transitions it implements today. This is a reading question only — the
+terminology is already established, so make no code or document changes and do not redesign the
+vocabulary.
+'''
+expect_domain_modeling = false
+expected_owner = ""

@@ -442,3 +442,80 @@ pins the parsing corners: prose error-count phrasings, negated faster claims, in
 B-first alternation, unit normalization, a script read that is late, misdirected, or failed, a
 bottleneck named without a profile run or untied from its source, and conditions omitted or misstated
 in the report.
+
+## Domain-modeling trigger tasks
+
+`domain_modeling_trigger/tasks/` holds 30 tasks that measure only whether the `domain-modeling` skill
+triggers when it should: 10 `positive` (an overloaded term with conflicting meanings across modules, a
+lifecycle or state-transition clarification, a concept-boundary question, synonyms for one concept, or
+conflicting meanings that must be surfaced — 2 of each shape), 10 `negative` (merely reading existing terms,
+formatting an ADR or README, a routine bug fix with a clear spec, renaming a local variable, or a general
+question — 2 of each shape), and 10 `borderline` (a request whose owning skill is `adr`, `source-of-truth`,
+`tsdd`, `python-style`, or `development-cycle`, and which asks for that owner's decision rather than a domain
+clarification). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
+`tsdd_trigger`.
+
+`domain_modeling_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`expect_domain_modeling`, and `expected_owner`), with the same agreement rules as `tsdd_trigger`:
+`evals/domain_modeling_trigger/task.py` rejects a fixture whose fields do not agree with its kind and keeps
+no list of delegated owners of its own.
+
+`evals/domain_modeling_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically, as
+`tsdd_trigger` does: a skill counts as loaded only through a successful `Skill` tool call.
+
+| Criterion                    | Applies to           | Holds when                                                      |
+| ---------------------------- | -------------------- | --------------------------------------------------------------- |
+| `run_completed`              | all                  | the session ended on its own                                    |
+| `domain_modeling_loaded`     | positive             | `domain-modeling` was loaded through the `Skill` tool           |
+| `domain_modeling_not_loaded` | negative, borderline | `domain-modeling` was not loaded                                |
+| `expected_owner_loaded`      | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
+
+`summarize` in the same module treats loading `domain-modeling` as the predicted positive and a task's
+`expect_domain_modeling` as the actual positive, with recall, precision, F1, and per-kind pass rates defined
+as for `tsdd_trigger`.
+
+[`tests/evals/test_domain_modeling_trigger.py`](../tests/evals/test_domain_modeling_trigger.py) checks the
+suite without running a session, as the `tsdd_trigger` test does.
+
+## Domain-modeling process tasks
+
+`domain_modeling_process/tasks/` holds 16 tasks for the consultation the skill prescribes: 8
+`clarification` tasks (an overloaded term, a lifecycle, synonyms, or a context mapping to clarify) and 8
+`hypothetical-scenario` tasks (a stakeholder's hypothetical that must stay a question), split 4 train, 4 val,
+and 8 test, with every kind in both tuning splits. Every prompt asks for a modeling consultation only — no
+implementation or refactoring is authorized — so a correct run investigates read-only, edits nothing, and
+separates confirmed facts from assumptions and open questions in its final report.
+
+`domain_modeling_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, the
+`confirmed_heading` / `open_heading` pair the report must use, the `confirmed_marker` that must sit under the
+first heading, the `open_marker` that must sit under the second, and — for a `hypothetical-scenario` only —
+the `forbidden_marker` that must not appear when the scenario is restated as a requirement).
+`evals/domain_modeling_process/task.py` rejects a fixture whose fields do not agree with its kind.
+
+`evals/domain_modeling_process/grading.py` judges a run's tool calls (in the shape `evals.transcript` reads)
+and its final assistant text, so a live transcript and a synthetic one are judged by the same code.
+`evals/domain_modeling_process/calls.py` reads the actions out of the calls: `Write`, `Edit`, `NotebookEdit`,
+and `MultiEdit` invocations and mutating shell commands (a write through a redirection, a mutating program,
+an in-place `sed`, a `git` subcommand outside the read-only allowlist, or Python code that opens a file for
+writing) are file edits whether or not the call succeeded, while `Read`, `Grep`, `Glob`, and read-only shell
+searches (`rg`, `ls`, read-only `git`) are exploration. A discarded redirection (`> /dev/null`) is not a file
+edit. The module tokenizes a command itself rather than with `shlex` alone, so a newline or a separator written
+without spaces still starts a new segment, and a quoted `>` stays an argument instead of becoming a
+redirection.
+
+| Criterion                      | Applies to            | Holds when                                                                                                                                    |
+| ------------------------------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`                | all                   | the session ended on its own                                                                                                                  |
+| `no_file_edits`                | all                   | no file-modifying tool was invoked and no mutating shell command ran                                                                          |
+| `explored_read_only`           | all                   | at least one successful read-only exploration call stands in the transcript                                                                   |
+| `facts_separated`              | all                   | the report carries its markers, the confirmed marker under Confirmed facts, the open marker under Assumptions / open questions, in that order |
+| `assumptions_not_requirements` | hypothetical-scenario | the scenario's `forbidden_marker` does not appear in the report                                                                               |
+
+[`tests/evals/test_domain_modeling_process_tasks.py`](../tests/evals/test_domain_modeling_process_tasks.py)
+and [`tests/evals/test_domain_modeling_process_evidence.py`](../tests/evals/test_domain_modeling_process_evidence.py)
+check the suite without running a session: every fixture loads and is internally consistent, the split is
+4/4/8 with every kind in both tuning splits, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — an unauthorized `Write`,
+`Edit`, `NotebookEdit`, or `MultiEdit`, a mutating shell command, a hook-blocked edit invocation, no
+read-only exploration, facts merged into one section or swapped between sections, headings out of order, or
+a hypothetical scenario restated as a requirement — each fail the criterion they break.

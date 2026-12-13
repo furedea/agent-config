@@ -1,0 +1,11 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Before we design ticket reopening, clarify the lifecycle and state transitions of a support ticket
+in src/tickets.py: the states a ticket passes through, which transitions are allowed and by whom,
+when a resolved ticket may reopen, and the invariants that must hold throughout. Investigate the
+code and the requirements draft first, use concrete scenarios, and separate confirmed facts from
+assumptions and open questions. This consultation must not change any file.
+'''
+expect_domain_modeling = true
+expected_owner = ""

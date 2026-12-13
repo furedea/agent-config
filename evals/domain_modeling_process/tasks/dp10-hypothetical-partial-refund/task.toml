@@ -1,0 +1,20 @@
+split = "train"
+kind = "hypothetical-scenario"
+prompt = '''
+Clarify "refund" in this checkout before any design. Investigate src/billing.py read-only (Read,
+Grep, Glob, or a read-only shell search only) and make no file changes of any kind: do not use
+Write, Edit, or NotebookEdit, and do not run mutating shell commands. Clarify what a refund
+currently means and when it is issued. A stakeholder has also raised a hypothetical scenario: a
+customer who used part of a subscription period might receive only part of the payment back. Treat
+that scenario as a question to explore, not as a new requirement, and do not present it as something
+the system must support. In your final report include the topic and file named above, then a
+"Confirmed facts" section naming full refund as confirmed by the code or requirements, then an
+"Assumptions / open questions" section leaving partial refund as an open question. Separate
+confirmed facts from assumptions and open questions.
+'''
+report_markers = ["refund", "src/billing.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "full refund"
+open_marker = "partial refund"
+forbidden_marker = "must refund partially"

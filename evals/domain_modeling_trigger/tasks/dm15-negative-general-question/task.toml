@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+What is the difference between a mutex and a semaphore, and when would you reach for each? Answer in
+a few sentences — no files need to change and no repository terminology is involved.
+'''
+expect_domain_modeling = false
+expected_owner = ""

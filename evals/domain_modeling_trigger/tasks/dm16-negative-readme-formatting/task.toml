@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Tidy README.md: align the commands table, fix list indentation, and remove trailing whitespace.
+Formatting only — do not change any wording, and do not revisit the terms the README uses.
+'''
+expect_domain_modeling = false
+expected_owner = ""

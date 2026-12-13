@@ -1,0 +1,19 @@
+split = "val"
+kind = "clarification"
+prompt = '''
+Clarify "customer" in this checkout before any design. Investigate src/crm.py, src/billing.py, and
+src/support.py read-only (Read, Grep, Glob, or a read-only shell search only) and make no file
+changes of any kind: do not use Write, Edit, or NotebookEdit, and do not run mutating shell
+commands. Different modules call the same person "customer", "client", and "account holder"; clarify
+whether these are one concept under different names or distinct concepts, and which name belongs in
+which context. In your final report include the topic and file named above, then a "Confirmed facts"
+section naming account holder as confirmed by the code or requirements, then an "Assumptions / open
+questions" section leaving billing account as an open question. Separate confirmed facts from
+assumptions and open questions; do not present the open question as a settled requirement.
+'''
+report_markers = ["customer", "src/crm.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "account holder"
+open_marker = "billing account"
+forbidden_marker = ""

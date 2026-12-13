@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+In src/report.py, rename the loop variable `row` to `record` inside the CSV export loop. The name is
+local to one function, already understood, and renaming it changes no behaviour.
+'''
+expect_domain_modeling = false
+expected_owner = ""

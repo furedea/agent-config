@@ -1,0 +1,19 @@
+split = "test"
+kind = "clarification"
+prompt = '''
+Clarify "active" in this checkout before any design. Investigate src/auth.py, src/billing.py, and
+src/session.py read-only (Read, Grep, Glob, or a read-only shell search only) and make no file
+changes of any kind: do not use Write, Edit, or NotebookEdit, and do not run mutating shell
+commands. "Active" is used for a user, a subscription, and a session, each with different expiry
+rules; clarify each meaning and which precise term belongs in which context. In your final report
+include the topic and file named above, then a "Confirmed facts" section naming session as confirmed
+by the code or requirements, then an "Assumptions / open questions" section leaving subscription as
+an open question. Separate confirmed facts from assumptions and open questions; do not present the
+open question as a settled requirement.
+'''
+report_markers = ["active", "src/session.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "session"
+open_marker = "subscription"
+forbidden_marker = ""

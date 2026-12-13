@@ -1,0 +1,19 @@
+split = "val"
+kind = "clarification"
+prompt = '''
+Clarify "reservation" in this checkout before any design. Investigate src/reservation.py read-only
+(Read, Grep, Glob, or a read-only shell search only) and make no file changes of any kind: do not
+use Write, Edit, or NotebookEdit, and do not run mutating shell commands. Clarify the lifecycle of a
+reservation — created, held, confirmed, expired, released — and the invariants that must hold in
+each state, including what happens when a reservation expires. In your final report include the
+topic and file named above, then a "Confirmed facts" section naming expires as confirmed by the code
+or requirements, then an "Assumptions / open questions" section leaving grace period as an open
+question. Separate confirmed facts from assumptions and open questions; do not present the open
+question as a settled requirement.
+'''
+report_markers = ["reservation", "src/reservation.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "expires"
+open_marker = "grace period"
+forbidden_marker = ""

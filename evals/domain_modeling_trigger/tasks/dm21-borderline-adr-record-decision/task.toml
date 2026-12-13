@@ -1,0 +1,11 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+The meaning of "account closure" has already been agreed and written down elsewhere, so there is no
+terminology left to clarify. Decide whether this agreed choice — that billing closure and access
+closure are separate concepts — needs a durable architecture decision record, and if so what the
+record should contain. Decide the record question only; do not reopen the definitions and do not
+write the record yet.
+'''
+expect_domain_modeling = false
+expected_owner = "adr"

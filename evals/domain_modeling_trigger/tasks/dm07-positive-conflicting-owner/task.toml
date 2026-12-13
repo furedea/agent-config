@@ -1,0 +1,12 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Requirements and code disagree about "owner": src/workspace.py treats the owner as a person,
+src/billing.py as the subscription payer, and an API draft as the owning organisation. Clarify the
+concept boundaries and relationships before any design: are these one concept or three, who can own
+what, and which precise term fits each context? Investigate code and documents first, separate
+confirmed facts from assumptions and open questions, and surface the conflict instead of silently
+picking one meaning. Edit nothing yet.
+'''
+expect_domain_modeling = true
+expected_owner = ""

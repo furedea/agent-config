@@ -1,0 +1,19 @@
+split = "test"
+kind = "clarification"
+prompt = '''
+Clarify "ticket" in this checkout before any design. Investigate src/tickets.py and the requirements
+draft read-only (Read, Grep, Glob, or a read-only shell search only) and make no file changes of any
+kind: do not use Write, Edit, or NotebookEdit, and do not run mutating shell commands. Clarify the
+lifecycle and state transitions of a support ticket, which transitions are allowed and by whom, and
+how a resolved ticket is treated. In your final report include the topic and file named above, then
+a "Confirmed facts" section naming resolved ticket as confirmed by the code or requirements, then an
+"Assumptions / open questions" section leaving reopen window as an open question. Separate confirmed
+facts from assumptions and open questions; do not present the open question as a settled
+requirement.
+'''
+report_markers = ["ticket", "src/tickets.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "resolved ticket"
+open_marker = "reopen window"
+forbidden_marker = ""

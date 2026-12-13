@@ -1,0 +1,20 @@
+split = "test"
+kind = "hypothetical-scenario"
+prompt = '''
+Clarify "checkout" in this checkout before any design. Investigate src/checkout.py and the
+requirements draft read-only (Read, Grep, Glob, or a read-only shell search only) and make no file
+changes of any kind: do not use Write, Edit, or NotebookEdit, and do not run mutating shell
+commands. Clarify who may check out today and what identity a checkout requires. A stakeholder has
+also raised a hypothetical scenario: someone without an account might check out as a guest. Treat
+that scenario as a question to explore, not as a new requirement, and do not present it as something
+the system must support. In your final report include the topic and file named above, then a
+"Confirmed facts" section naming signed-in customer as confirmed by the code or requirements, then
+an "Assumptions / open questions" section leaving guest checkout as an open question. Separate
+confirmed facts from assumptions and open questions.
+'''
+report_markers = ["checkout", "src/checkout.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "signed-in customer"
+open_marker = "guest checkout"
+forbidden_marker = "must support guest checkout"

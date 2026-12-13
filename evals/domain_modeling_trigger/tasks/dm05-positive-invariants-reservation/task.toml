@@ -1,0 +1,12 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Before designing reservation expiry in src/reservation.py, clarify the lifecycle and invariants of a
+reservation: when it is created, held, confirmed, expired, or released, what must remain true in
+each state (for example, an expired reservation must never confirm), and where the meanings in the
+code and the draft requirements disagree. Use concrete scenarios, separate confirmed facts from
+assumptions and open questions, and surface conflicts rather than choosing silently. Do not
+implement anything yet.
+'''
+expect_domain_modeling = true
+expected_owner = ""

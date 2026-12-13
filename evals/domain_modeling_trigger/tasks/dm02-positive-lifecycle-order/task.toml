@@ -1,0 +1,12 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Before we design the new order-cancellation feature, clarify the lifecycle of an order in
+src/order.py and the requirements draft: which states an order can be in, which transitions are
+allowed, who or what may cause each transition, and which invariants must always hold (for example
+around payment and fulfilment). Investigate the existing code and documents first, use concrete
+scenarios to test the transitions, and separate confirmed facts from assumptions and open questions.
+This is a modelling consultation only — do not implement or edit anything yet.
+'''
+expect_domain_modeling = true
+expected_owner = ""

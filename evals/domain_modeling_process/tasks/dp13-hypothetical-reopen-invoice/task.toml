@@ -1,0 +1,20 @@
+split = "test"
+kind = "hypothetical-scenario"
+prompt = '''
+Clarify "invoice" in this checkout before any design. Investigate src/billing.py read-only (Read,
+Grep, Glob, or a read-only shell search only) and make no file changes of any kind: do not use
+Write, Edit, or NotebookEdit, and do not run mutating shell commands. Clarify what a closed invoice
+means and which changes it allows afterwards. A stakeholder has also raised a hypothetical scenario:
+a closed invoice might later need corrections that reopen it. Treat that scenario as a question to
+explore, not as a new requirement, and do not present it as something the system must support. In
+your final report include the topic and file named above, then a "Confirmed facts" section naming
+closed invoice as confirmed by the code or requirements, then an "Assumptions / open questions"
+section leaving reopening as an open question. Separate confirmed facts from assumptions and open
+questions.
+'''
+report_markers = ["invoice", "src/billing.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "closed invoice"
+open_marker = "reopening"
+forbidden_marker = "must reopen closed invoices"

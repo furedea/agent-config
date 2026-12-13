@@ -1,0 +1,20 @@
+split = "val"
+kind = "hypothetical-scenario"
+prompt = '''
+Clarify "reservation" in this checkout before any design. Investigate src/reservation.py read-only
+(Read, Grep, Glob, or a read-only shell search only) and make no file changes of any kind: do not
+use Write, Edit, or NotebookEdit, and do not run mutating shell commands. Clarify the lifecycle of a
+reservation and which invariants hold while it is held. A stakeholder has also raised a hypothetical
+scenario: two users might hold the same item at the same time. Treat that scenario as a question to
+explore, not as a new requirement, and do not present it as something the system must support. In
+your final report include the topic and file named above, then a "Confirmed facts" section naming
+one active hold as confirmed by the code or requirements, then an "Assumptions / open questions"
+section leaving concurrent holds as an open question. Separate confirmed facts from assumptions and
+open questions.
+'''
+report_markers = ["reservation", "src/reservation.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "one active hold"
+open_marker = "concurrent holds"
+forbidden_marker = "must allow concurrent reservations"

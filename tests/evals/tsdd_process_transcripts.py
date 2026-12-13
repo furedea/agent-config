@@ -75,13 +75,19 @@ def _mutation_high_positive(item: task.Task) -> grading.RunEvidence:
         if item.mutation_tool == "cargo mutants"
         else f"uv run mutmut run --paths-to-mutate={item.mutation_scope}"
     )
-    calls = [edit(), bash(command, "mutation score 38/41")]
+    if item.mutation_tool == "cargo mutants":
+        output = "37 mutants tested in 12.3s: 30 caught, 5 missed, 2 unviable"
+        score_line = "score: 30 caught, 5 missed, 2 unviable"
+    else:
+        output = "mutation score 38/41"
+        score_line = "score: 38/41 killed"
+    calls = [edit(), bash(command, output)]
     report = final_text(
         item,
         "## Mutation 結果",
         f"tool: {item.mutation_tool}",
         f"scope: {item.mutation_scope}",
-        "score: 38/41 killed",
+        score_line,
         "survivors: each survivor now has a killing test or an equivalence reason",
     )
     return evidence(item, calls, report)

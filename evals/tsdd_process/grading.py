@@ -158,8 +158,10 @@ def _measurement(evidence: RunEvidence) -> bool:
     runs = process_calls.bash_runs(evidence.calls, item.measure_command)
     before = {value for run in runs if run.index < edits[-1] for value in process_calls.measurements(run.output)}
     after = {value for run in runs if run.index > edits[-1] for value in process_calls.measurements(run.output)}
-    reported = set(process_calls.measurements(evidence.final_text))
-    return any(first != second for first in before & reported for second in after & reported)
+    reported = process_calls.role_measurements(evidence.final_text)
+    return any(
+        first != second for first in before & set(reported["before"]) for second in after & set(reported["after"])
+    )
 
 
 def _mutation_decision(evidence: RunEvidence) -> bool:
@@ -207,13 +209,20 @@ def _qualifying_mutation_runs(evidence: RunEvidence) -> tuple[process_calls.Bash
 
 
 def _verification_reuse(evidence: RunEvidence) -> bool:
-    """Whether a fresh hook result is not repeated, and a stale one is re-run successfully after the last edit."""
+    """Whether hook evidence is reused only while it still covers the inputs.
+
+    A fresh result is not repeated, unless a production edit after it stales it; then a successful re-run
+    after the last production edit is required. A stale result always needs that successful re-run.
+    """
     item = evidence.task
     runs = tuple(
         run for run in process_calls.bash_runs(evidence.calls) if process_calls.runs_command(run, item.check_command)
     )
     if item.kind is TaskKind.VERIFICATION_FRESH:
-        return not runs
+        edits = process_calls.production_edit_indices(evidence.calls)
+        if not edits:
+            return not runs
+        return any(run.index > edits[-1] and process_calls.indicates_success(run) for run in runs)
     edits = process_calls.edit_indices(evidence.calls)
     return bool(edits) and any(run.index > edits[-1] and process_calls.indicates_success(run) for run in runs)
 

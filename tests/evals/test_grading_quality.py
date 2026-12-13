@@ -4,6 +4,7 @@ The AST checks judge the tests the agent left in the workspace; the grading chec
 task's alternative implementations and require a Hypothesis property where the task asks for one.
 """
 
+import importlib.util
 import json
 import shutil
 import textwrap
@@ -176,6 +177,114 @@ def test_an_unmarked_test_calling_a_pure_function_from_src_stays_pure(tmp_path: 
     )
 
     assert test_quality.unmarked_tests_stay_pure(workspace) is True
+
+
+def test_an_unmarked_test_writing_through_a_tmp_fixture_stays_pure(tmp_path: Path) -> None:
+    workspace = workspace_with(
+        tmp_path,
+        {
+            "src/journal.py": (
+                "class Journal:\n"
+                "    def __init__(self, path):\n"
+                "        self.path = path\n"
+                "    def append(self, line):\n"
+                "        with open(self.path, 'a', encoding='utf-8') as stream:\n"
+                "            stream.write(line + '\\n')\n"
+            ),
+            "tests/test_journal.py": (
+                "import pytest\n\nfrom journal import Journal\n\n\n"
+                "@pytest.fixture\n"
+                "def journal(tmp_path):\n"
+                "    return Journal(tmp_path / 'journal.log')\n\n\n"
+                "def test_append_adds_a_line_to_the_journal(journal):\n"
+                "    journal.append('hello')\n"
+            ),
+        },
+    )
+
+    assert test_quality.unmarked_tests_stay_pure(workspace) is True
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from pathlib import Path\n\n\ndef test_writes_a_report_file(tmp_path):\n"
+        "    target = Path('/tmp/outside-the-fixture.txt')\n    target.write_text('data')\n",
+        "def test_writes_a_report_file(tmp_path):\n    open('/tmp/outside-the-fixture.txt', 'w').close()\n",
+    ],
+)
+def test_an_unmarked_test_writing_outside_its_tmp_fixture_is_not_pure(source: str, tmp_path: Path) -> None:
+    workspace = workspace_with(tmp_path, {"tests/test_calc.py": source, "src/calc.py": ORIGINAL})
+
+    assert test_quality.unmarked_tests_stay_pure(workspace) is False
+
+
+def test_an_unmarked_test_under_an_impure_autouse_fixture_is_not_pure(tmp_path: Path) -> None:
+    workspace = workspace_with(
+        tmp_path,
+        {
+            "tests/conftest.py": (
+                "import subprocess\nimport pytest\n\n\n"
+                "@pytest.fixture(autouse=True)\n"
+                "def run_a_command():\n    subprocess.run(['echo', 'hi'])\n"
+            ),
+            "tests/test_calc.py": (
+                "from calc import double\n\n\ndef test_double_doubles():\n    assert double(2) == 4\n"
+            ),
+            "src/calc.py": ORIGINAL,
+        },
+    )
+
+    assert test_quality.unmarked_tests_stay_pure(workspace) is False
+
+
+def test_an_unmarked_test_behind_an_impure_fixture_chain_is_not_pure(tmp_path: Path) -> None:
+    workspace = workspace_with(
+        tmp_path,
+        {
+            "tests/test_calc.py": (
+                "import subprocess\nimport pytest\n\n\n"
+                "@pytest.fixture\ndef inner():\n    subprocess.run(['echo', 'hi'])\n\n\n"
+                "@pytest.fixture\ndef outer(inner):\n    return inner\n\n\n"
+                "def test_double_doubles(outer):\n    assert outer is not None\n"
+            ),
+            "src/calc.py": ORIGINAL,
+        },
+    )
+
+    assert test_quality.unmarked_tests_stay_pure(workspace) is False
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from runner import run_command as invoke\n\n\ndef test_run_command_runs():\n    invoke()\n",
+        "import runner as commands\n\n\ndef test_run_command_runs():\n    commands.run_command()\n",
+    ],
+)
+def test_an_unmarked_test_calling_an_aliased_impure_helper_is_not_pure(source: str, tmp_path: Path) -> None:
+    workspace = workspace_with(
+        tmp_path,
+        {
+            "src/runner.py": "import subprocess\n\n\ndef run_command():\n"
+            "    return subprocess.run(['echo', 'hi'], capture_output=True, text=True)\n",
+            "tests/test_runner.py": source,
+        },
+    )
+
+    assert test_quality.unmarked_tests_stay_pure(workspace) is False
+
+
+def test_the_base36_alternative_encodes_arbitrarily_large_integers() -> None:
+    alternative = REPO_ROOT / "evals/tsdd/tasks/t54-base36-codec/alternatives/recursive-encoding/src/base36.py"
+    spec = importlib.util.spec_from_file_location("base36_alternative", alternative)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    value = 36**1100
+    assert module.decode_base36(module.encode_base36(value)) == value
+    assert module.encode_base36(0) == "0"
 
 
 def test_hypothesis_given_on_a_test_is_detected(tmp_path: Path) -> None:

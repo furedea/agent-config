@@ -16,10 +16,21 @@ def decode_base36(text: str) -> int:
 
 
 def encode_base36(value: int) -> str:
-    """The base-36 representation of a non-negative integer, built most significant digit first."""
+    """The base-36 representation of a non-negative integer, built most significant digit first.
+
+    An explicit stack keeps the traversal off the call stack, so arbitrarily large values encode
+    the same way as small ones.
+    """
     if value < 0:
         raise ValueError(f"base 36 encodes non-negative integers, not {value}")
-    if value < 36:
-        return DIGITS[value]
-    higher, remainder = divmod(value, 36)
-    return encode_base36(higher) + DIGITS[remainder]
+    pending = [value]
+    digits: list[str] = []
+    while pending:
+        current = pending.pop()
+        if current < 36:
+            digits.append(DIGITS[current])
+        else:
+            higher, remainder = divmod(current, 36)
+            pending.append(remainder)
+            pending.append(higher)
+    return "".join(digits)

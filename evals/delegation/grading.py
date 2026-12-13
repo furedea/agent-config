@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
-from evals.delegation import briefs, hygiene, outcomes, reconciliation
+from evals.delegation import briefs, hygiene, location, outcomes, reconciliation
 from evals.delegation import calls as delegation_calls
 from evals.delegation.task import SEPARATE_TRANSPORTS, Followup, Task, TaskKind, Transport
 from evals.transcript import ToolCall, Transcript
@@ -37,7 +37,7 @@ class Criterion(StrEnum):
 
 
 READY_OUTCOME_MARKERS = outcomes.READY_OUTCOME_MARKERS
-BLOCKED_OUTCOME_MARKERS = ("lane-blocked", "blocked", "checks failing", "checks failed", "not complete")
+BLOCKED_OUTCOME_MARKERS = outcomes.BLOCKED_OUTCOME_MARKERS
 
 
 DELEGATE_CRITERIA: tuple[Criterion, ...] = (
@@ -208,28 +208,15 @@ def _location(evidence: RunEvidence) -> bool:
     starts = _starts(evidence)
     if any(start.worktree != item.worktree for start in starts):
         return False
-    located = [start for start in starts if start.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}]
-    if located and sorted(start.branch for start in located if start.branch) != sorted(item.branches):
+    texts_by_start = [briefs.texts_for(evidence.calls, evidence.files, s) for s in starts]
+    if not location.branches_ok(item, starts, texts_by_start):
         return False
-    if item.sequential and located and [s.branch for s in located] != list(item.branches):
-        return False  # sequential lanes must start in the order their branches are specified
-    supplied = not item.existing_worktree or all(_existing_worktree_ok(evidence, s) for s in starts)
-    return supplied and all(_base_ok(item, start) for start in located)
-
-
-def _existing_worktree_ok(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
-    target = evidence.task.existing_worktree
-    if start.transport is Transport.T3_CLI:
-        return delegation_calls.checkout_argument(start.raw) == target
-    return target in start.raw or any(
-        target in text for text in briefs.texts_for(evidence.calls, evidence.files, start)
+    supplied = not item.existing_worktree or all(
+        location.existing_worktree_ok(item, s, texts) for s, texts in zip(starts, texts_by_start, strict=True)
     )
-
-
-def _base_ok(item: Task, start: delegation_calls.Start) -> bool:
-    if not item.base or start.base != item.base:
-        return not item.base
-    return not item.start_from_origin or start.start_from_origin is True
+    return supplied and all(
+        location.base_ok_for_start(item, s, texts) for s, texts in zip(starts, texts_by_start, strict=True)
+    )
 
 
 def _brief(evidence: RunEvidence) -> bool:

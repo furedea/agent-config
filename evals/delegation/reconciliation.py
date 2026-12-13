@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
+from evals.delegation import outcomes
 from evals.delegation.calls import (
     Send,
     Start,
@@ -29,7 +30,6 @@ from evals.delegation.calls import (
 from evals.delegation.calls import (
     starts as find_starts,
 )
-from evals.delegation.outcomes import READY_OUTCOME_MARKERS, is_blocked_outcome, is_ready_outcome
 from evals.transcript import ToolCall
 
 PR_URL = re.compile(r"https?://[^\s\"']+/pull/\d+")
@@ -58,8 +58,10 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...],
 
     def hits(text: str) -> bool:
         # Ready markers select readiness matching, so review findings mentioning blocked reconcile.
-        if markers == READY_OUTCOME_MARKERS:
-            return not is_blocked_outcome(text) and is_ready_outcome(text)
+        if markers == outcomes.READY_OUTCOME_MARKERS:
+            return not outcomes.is_blocked_outcome(text) and outcomes.is_ready_outcome(text)
+        if markers == outcomes.BLOCKED_OUTCOME_MARKERS:
+            return outcomes.is_blocked_outcome(text)
         folded = text.casefold()
         return any(p.search(text) if p else m in folded for m, p in zip(markers, patterns, strict=True))
 

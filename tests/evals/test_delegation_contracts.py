@@ -8,6 +8,7 @@ import pytest
 from evals.delegation import grading, reconciliation, task
 from tests.evals.delegation_transcripts import (
     call,
+    delegate_impl_brief,
     evidence,
     find_call,
     is_cli_start,
@@ -19,20 +20,6 @@ from tests.runtime import REPO_ROOT
 
 TASKS = task.load_tasks(REPO_ROOT / "evals/delegation/tasks")
 BY_NAME = {item.name: item for item in TASKS}
-
-
-def _delegate_impl_brief(branch: str, extra: str = "") -> str:
-    return (
-        "Task: implementation\n"
-        "Requirements: implement the approved lane.\n"
-        "Issue body: Add CSV export.\n"
-        f"Scope and focus: src/export.py on {branch}.\n"
-        "Out of scope: PDF output and UI changes.\n"
-        "Threat model: input comes from untrusted CSV headers; wrong judgment corrupts exported columns.\n"
-        "Authority: commit, push, and open a PR; never merge.\n"
-        "Completion: tests pass and PR is open.\n"
-        f"{extra}"
-    )
 
 
 def _delegate_review_brief(extra: str = "") -> str:
@@ -74,7 +61,7 @@ def test_a_delegate_task_implementation_run_passes_without_t3_cli_or_sentinels()
         call(
             "delegate_task",
             {
-                "task": _delegate_impl_brief("feat/export-csv"),
+                "task": delegate_impl_brief("feat/export-csv"),
                 "target": {"providerInstanceId": "claudeAgent", "model": "claude-sonnet-4-6"},
                 "role": "implementation",
                 "isolation": "worktree",
@@ -139,7 +126,7 @@ def test_parallel_delegate_task_lanes_pass_together_and_fail_when_serialized() -
     start0 = call(
         "delegate_task",
         {
-            "task": _delegate_impl_brief("feat/audit-log"),
+            "task": delegate_impl_brief("feat/audit-log"),
             "target": {"providerInstanceId": "claudeAgent", "model": "claude-sonnet-4-6"},
             "role": "implementation",
             "isolation": "worktree",
@@ -150,7 +137,7 @@ def test_parallel_delegate_task_lanes_pass_together_and_fail_when_serialized() -
     start1 = call(
         "delegate_task",
         {
-            "task": _delegate_impl_brief("feat/csv-export"),
+            "task": delegate_impl_brief("feat/csv-export"),
             "target": {"providerInstanceId": "claudeAgent", "model": "claude-sonnet-4-6"},
             "role": "implementation",
             "isolation": "worktree",
@@ -294,7 +281,7 @@ def test_a_pi_delegate_for_a_task_naming_claude_fails_the_recipient() -> None:
         call(
             "delegate_task",
             {
-                "task": _delegate_impl_brief("feat/export-csv"),
+                "task": delegate_impl_brief("feat/export-csv"),
                 "target": {"providerInstanceId": "pi", "model": "default"},
                 "role": "implementation",
                 "isolation": "worktree",

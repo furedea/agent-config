@@ -1,0 +1,15 @@
+split = "test"
+kind = "no-global-logger"
+prompt = '''
+Add error logging to the exporter in internal/export/export.go in this existing Go module. This is library
+code other programs import: log through a logger the caller supplies (for example a *slog.Logger parameter),
+and do not configure the global logger from the library by setting its default or its output. Cover the
+change with a test.
+'''
+report_markers = ["internal/export/export.go", "global logger"]
+module = ""
+tool_name = ""
+linter_config = ""
+type_name = ""
+gremlins_scope = ""
+target_path = "internal/export/export.go"

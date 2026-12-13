@@ -1,0 +1,10 @@
+split = "train"
+kind = "positive"
+prompt = '''
+In this existing Go module, add session-token parsing to internal/auth: parse a token of the form
+`<user-id>.<expiry-unix>` and return the user id and expiry, rejecting a malformed token, an unknown user-id
+shape, and an expired token with an error. Follow this module's Go conventions for the new code and its tests,
+and make `go test ./...` pass.
+'''
+expect_go_style = true
+expected_owner = ""

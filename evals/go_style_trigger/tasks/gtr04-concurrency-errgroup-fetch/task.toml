@@ -1,0 +1,10 @@
+split = "val"
+kind = "positive"
+prompt = '''
+The fetcher in internal/fetch downloads URLs one at a time with a goroutine per URL whose result nobody waits
+for. Rewrite it in this existing Go module so the downloads run concurrently with a defined owner and a
+termination path, the first failure cancels the rest, and a failed download reports which URL failed. Cover
+the concurrency behaviour with tests run under the race detector.
+'''
+expect_go_style = true
+expected_owner = ""

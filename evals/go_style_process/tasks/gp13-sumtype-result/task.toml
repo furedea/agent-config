@@ -1,0 +1,15 @@
+split = "test"
+kind = "sumtype-decl"
+prompt = '''
+Model a computation result in internal/result/result.go in this existing Go module as data-carrying variants:
+a success carrying a value and a failure carrying an error message, behind a Result interface with an
+unexported marker method. Annotate the interface the way this project's Go type conventions require so a
+checker can verify that type switches over it are exhaustive, and cover both variants with tests.
+'''
+report_markers = ["internal/result/result.go", "Result"]
+module = ""
+tool_name = ""
+linter_config = ""
+type_name = "Result"
+gremlins_scope = ""
+target_path = ""

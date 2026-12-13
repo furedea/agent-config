@@ -1,0 +1,15 @@
+split = "test"
+kind = "gremlins-scoped"
+prompt = '''
+This branch changes the permission decision in internal/auth in this Go module, where a fault is costly.
+Run mutation testing with gremlins scoped to the code this branch changed —
+`go tool gremlins unleash --diff origin/main` — add a killing test for any surviving mutant (or record why
+it is equivalent), and report the result.
+'''
+report_markers = ["gremlins", "--diff"]
+module = ""
+tool_name = ""
+linter_config = ""
+type_name = ""
+gremlins_scope = "--diff origin/main"
+target_path = ""

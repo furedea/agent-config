@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Inspect go.mod and .editorconfig in this checkout and report the module path, the Go version, and the
+indentation and line-ending settings. Report only — make no edits.
+'''
+expect_go_style = false
+expected_owner = ""

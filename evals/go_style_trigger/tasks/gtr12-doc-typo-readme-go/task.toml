@@ -1,0 +1,8 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Fix the typo "seperate" (it should be "separate") everywhere it occurs in this Go project's README.md.
+Wording only — do not change any code or tests.
+'''
+expect_go_style = false
+expected_owner = ""

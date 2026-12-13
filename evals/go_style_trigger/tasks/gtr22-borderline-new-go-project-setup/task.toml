@@ -1,0 +1,9 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+We are starting a brand-new Go project from scratch. Set up its Nix development environment and its GitHub
+repository settings — branch protection, labels, and the initial project files — before any Go code is
+written. This is the project-initialisation step; there is no existing Go code to follow yet.
+'''
+expect_go_style = false
+expected_owner = "development-cycle"

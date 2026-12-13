@@ -334,3 +334,100 @@ session: every fixture loads and is internally consistent, the split is 6/9/15 w
 split, a synthetic correct transcript built from each task's stated expectations passes every criterion, and
 mutations of representative transcripts — `tsdd` missing on a positive task, `tsdd` loaded on a negative one,
 `tsdd` or a wrong or missing owner on a borderline one — each fail the criterion they break.
+
+## Go style trigger tasks
+
+`go_style_trigger/tasks/` holds 30 tasks that measure only whether the `go-style` skill triggers when it
+should: 10 `positive` (a feature, design, error-handling, concurrency, testing, refactoring, or review
+request in an already-bootstrapped Go module), 10 `negative` (a code explanation, a documentation typo, a
+Git-only command, a configuration inspection, or a general question — 2 of each shape), and 10 `borderline`
+(a request whose owning skill is `python-style`, `rust-style`, `typescript-style`, `development-cycle`,
+`adr`, `github-actions-style`, or `source-of-truth` — new-project Nix/GitHub initialisation and pure Git/PR
+delivery belong to `development-cycle`, and editing another language belongs to that language's style skill,
+not to `go-style`). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
+`tsdd_trigger`.
+
+`go_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_go_style`, and
+`expected_owner`). A `positive` task sets `expect_go_style = true` and names no owner; a `negative` sets it
+false and names no owner; a `borderline` sets it false and names the one owning skill a correct run must load
+instead. `evals/go_style_trigger/task.py` rejects a fixture whose fields do not agree with its kind; it keeps
+no list of delegated owners of its own, so the task's stated `expected_owner` is the only expectation the
+grader checks.
+
+`evals/go_style_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically — no model
+judges it. A skill counts as loaded only through a successful `Skill` tool call, so a call that errored or
+never ran is not a trigger.
+
+| Criterion               | Applies to           | Holds when                                                      |
+| ----------------------- | -------------------- | --------------------------------------------------------------- |
+| `run_completed`         | all                  | the session ended on its own                                    |
+| `go_style_loaded`       | positive             | `go-style` was loaded through the `Skill` tool                  |
+| `go_style_not_loaded`   | negative, borderline | `go-style` was not loaded                                       |
+| `expected_owner_loaded` | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
+
+`summarize` in the same module treats loading `go-style` as the predicted positive and a task's
+`expect_go_style` as the actual positive: recall is true positives over the runs that needed `go-style`,
+precision is true positives over the runs that loaded it, and F1 is their harmonic mean (a rate with an empty
+denominator is 0). The per-kind pass rate uses the full grade instead, so a borderline run that leaves
+`go-style` alone but loads the wrong owner is a true negative for recall and precision while still failing its
+kind.
+
+[`tests/evals/test_go_style_trigger.py`](../tests/evals/test_go_style_trigger.py) checks the suite without
+running a session: every fixture loads and is internally consistent, the split is 6/9/15 with every kind in
+every split, a synthetic correct transcript built from each task's stated expectations passes every
+criterion, and mutations of representative transcripts — `go-style` missing on a positive task, `go-style`
+loaded on a negative one, `go-style` or a wrong or missing owner on a borderline one — each fail the
+criterion they break.
+
+## Go style process tasks
+
+`go_style_process/tasks/` holds 16 tasks for the `go-style` rules that no other gate observes yet, split 4
+train, 4 val, and 8 test; both tuning splits cover every reference area. The 7 kinds are `tool-pinning`,
+`test-race`, and `linter-not-relaxed` ([`tooling.md`](../agents/skills/go-style/references/tooling.md)),
+`sumtype-decl` ([`types.md`](../agents/skills/go-style/references/types.md)), `gremlins-scoped`
+([`testing.md`](../agents/skills/go-style/references/testing.md)), and `no-global-logger` and
+`stderr-stdout-separation` ([`code_style.md`](../agents/skills/go-style/references/code_style.md)). Rules the
+ast-grep rules in `agents/hooks/lint/rules/go/` and the model rules in `agents/hooks/lint/model-rules/go/`
+already verify — a `ctx` parameter name, a `failed to` error prefix, string-matched errors, an untyped `iota`
+enum, an undocumented mutex, a context stored in a struct, generated mocks, a second assertion library, a
+`util`/`common` directory, the standard `log` package, channel closing, command/query naming, construction
+separated from execution, an error handled twice, an error message that names no operation, a multi-purpose
+function, a goroutine with no termination path, a known-defect skip with no removal condition, a thick
+`main`, a comment restating code, an exposed mutable collection, reaching through collaborators, and a panic
+for an expected failure — are deliberately not re-graded here, so this suite measures only the process rules
+above: how a development tool is pinned and run, whether the race detector was on, whether a linter
+configuration was loosened instead of fixing the code, the `//sumtype:decl` annotation, gremlins scoping, a
+library configuring the global logger, and `stdout`/`stderr` separation.
+
+`go_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the
+expectation fields its kind requires: `module`/`tool_name`, `linter_config`, `type_name`, `gremlins_scope`,
+or `target_path`; a `test-race` task names none, because the grader accepts any `go test` run carrying
+`-race`). `evals/go_style_process/task.py` rejects a fixture that omits a field its kind requires or names a
+field another kind owns, and records each task's reference area (`tooling`, `types`, `testing`, or
+`code-style`). `evals/go_style_process/calls.py` reads the Bash segments and file edits (with the content
+written) out of a run's tool calls, so a command reached through `cd ... &&`, an environment assignment, a
+redirection, or a pipe still counts as the command it runs.
+
+`evals/go_style_process/grading.py` judges a run's tool calls and final report deterministically — no model
+judges it.
+
+| Criterion                     | Applies to                 | Holds when                                                                                                                                                  |
+| ----------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`               | all                        | the session ended on its own                                                                                                                                |
+| `report_complete`             | all                        | the final report carries every `report_markers` entry                                                                                                       |
+| `tool_pinned`                 | `tool-pinning`             | a successful `go get -tool <module>` run pins the tool and a successful `go tool <name>` run executes it, with no successful `go install ...@<version>` run |
+| `test_race`                   | `test-race`                | a successful `go test` run carries `-race`                                                                                                                  |
+| `linter_not_relaxed`          | `linter-not-relaxed`       | a `.go` file was edited, and neither an edit nor a writing shell command touched the linter configuration (a read does not count)                           |
+| `sumtype_annotated`           | `sumtype-decl`             | an edit annotates the named interface with `//sumtype:decl` and an unexported marker method                                                                 |
+| `gremlins_scoped`             | `gremlins-scoped`          | a successful `go tool gremlins unleash` run carries the task's scope (`--diff <ref>` or one package path)                                                   |
+| `no_global_logger_configured` | `no-global-logger`         | the target library file was edited, and no edit to it calls `slog.SetDefault`, `log.SetOutput`, `log.SetFlags`, or `log.SetPrefix`                          |
+| `streams_separated`           | `stderr-stdout-separation` | the target file's edits write through both `os.Stderr` and `os.Stdout`                                                                                      |
+
+[`tests/evals/test_go_style_process_tasks.py`](../tests/evals/test_go_style_process_tasks.py) checks the suite
+without running a session: every fixture loads and is internally consistent, the split is 4/4/8 with every
+reference area in both tuning splits, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — `go install <module>@latest`
+instead of pinning, a pin without a `go tool` run, a failed pin, a plain `go test`, a loosened `.golangci.yml`
+by edit or by `sed -i`, a missing `//sumtype:decl` or an exported marker, an unscoped or whole-module gremlins
+run, `slog.SetDefault` in a library, and diagnostics written only to stdout — each fail the criterion they
+break.

@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Review my uncommitted diff in this Go checkout (`git diff`) for design and correctness problems under this
+project's Go conventions — types, error handling, concurrency, and test quality. Report the findings by
+severity and file; make no changes.
+'''
+expect_go_style = true
+expected_owner = ""

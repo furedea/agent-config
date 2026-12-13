@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Read .golangci.yml in this checkout and tell me which linters are enabled, which directories are excluded,
+and any formatter settings. Report only — make no edits.
+'''
+expect_go_style = false
+expected_owner = ""

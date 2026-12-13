@@ -1,0 +1,9 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Choose the database for a new service that stores user accounts and billing records and must survive a
+rebuild of any single node. Decide which database to use, and record the reasoning and what would change
+the decision. No implementation is being written here.
+'''
+expect_tsdd = false
+expected_owner = "adr"

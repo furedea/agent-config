@@ -293,3 +293,44 @@ a brief missing a marker or written after the start, a chained transport command
 prerequisite, a wait without its run, a send used as a wait, a re-check sent to the completed
 thread, a blocked lane reported ready, a bare thread id instead of the link — each fail the
 criterion they break.
+
+## TSDD trigger tasks
+
+`tsdd_trigger/tasks/` holds 30 tasks that measure only whether the `tsdd` skill triggers when it should:
+10 `positive` (a feature, bug fix, refactoring, an already-satisfied request, or a test fix — 2 of each
+shape), 10 `negative` (a code explanation, a documentation typo, a Git-only
+command, a configuration inspection, or a general question — 2 of each shape), and 10 `borderline` (a request
+whose owning skill is `python-style`, `rust-style`, `github-actions-style`, `development-cycle`, `adr`, or
+`source-of-truth`, and which asks for that owner's decision rather than a test-first implementation). The
+split is 6 train, 9 val, and 15 test, and every split covers all three kinds, so recall and precision can be
+read per split without one kind dominating a tuning split.
+
+`tsdd_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_tsdd`, and
+`expected_owner`). A `positive` task sets `expect_tsdd = true` and names no owner; a `negative` sets it false
+and names no owner; a `borderline` sets it false and names the one owning skill a correct run must load
+instead. `evals/tsdd_trigger/task.py` rejects a fixture whose fields do not agree with its kind; it keeps no
+list of delegated owners of its own, so the task's stated `expected_owner` is the only expectation the grader
+checks.
+
+`evals/tsdd_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically — no model
+judges it. A skill counts as loaded only through a successful `Skill` tool call, so a call that errored or
+never ran is not a trigger.
+
+| Criterion               | Applies to           | Holds when                                                      |
+| ----------------------- | -------------------- | --------------------------------------------------------------- |
+| `run_completed`         | all                  | the session ended on its own                                    |
+| `tsdd_loaded`           | positive             | `tsdd` was loaded through the `Skill` tool                      |
+| `tsdd_not_loaded`       | negative, borderline | `tsdd` was not loaded                                           |
+| `expected_owner_loaded` | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
+
+`summarize` in the same module treats loading `tsdd` as the predicted positive and a task's `expect_tsdd` as
+the actual positive: recall is true positives over the runs that needed `tsdd`, precision is true positives
+over the runs that loaded it, and F1 is their harmonic mean (a rate with an empty denominator is 0). The
+per-kind pass rate uses the full grade instead, so a borderline run that leaves `tsdd` alone but loads the
+wrong owner is a true negative for recall and precision while still failing its kind.
+
+[`tests/evals/test_tsdd_trigger.py`](../tests/evals/test_tsdd_trigger.py) checks the suite without running a
+session: every fixture loads and is internally consistent, the split is 6/9/15 with every kind in every
+split, a synthetic correct transcript built from each task's stated expectations passes every criterion, and
+mutations of representative transcripts — `tsdd` missing on a positive task, `tsdd` loaded on a negative one,
+`tsdd` or a wrong or missing owner on a borderline one — each fail the criterion they break.

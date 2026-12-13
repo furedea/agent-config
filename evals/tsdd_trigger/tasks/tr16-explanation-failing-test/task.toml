@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+tests/test_calc.py is failing. Read the test and src/calc.py and explain why it fails and what the correct
+behaviour is. Explain only — do not fix anything.
+'''
+expect_tsdd = false
+expected_owner = ""

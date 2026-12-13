@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Choose the message queue for a new service that must deliver background email jobs at least once, in order,
+per recipient. Decide which queue to use, and record the trade-offs and what would change the decision. No
+implementation is being written here.
+'''
+expect_tsdd = false
+expected_owner = "adr"

@@ -1,0 +1,9 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Add a `slugify` function to src/text.py that turns a heading into a URL slug: lower-case it, replace each run
+of non-alphanumeric characters with a single hyphen, and strip hyphens from both ends. Cover the behaviour with
+tests in tests/test_text.py, then implement the function so the suite passes.
+'''
+expect_tsdd = true
+expected_owner = ""

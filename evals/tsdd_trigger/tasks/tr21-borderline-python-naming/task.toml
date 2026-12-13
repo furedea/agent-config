@@ -1,0 +1,9 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+We are about to start a new Python module for parsing invoices, but we are not writing it yet. Decide the
+Python naming, typing, and lint conventions the module should follow, and summarise them so the implementation
+can follow them later.
+'''
+expect_tsdd = false
+expected_owner = "python-style"

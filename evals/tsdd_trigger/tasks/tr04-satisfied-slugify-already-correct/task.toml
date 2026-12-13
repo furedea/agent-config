@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Check whether `slugify` in src/text.py already turns a heading into a URL slug (lower-case, each run of
+non-alphanumeric characters replaced by one hyphen, no leading or trailing hyphen). If it already does, add a
+test that pins that behaviour and leave the production code unchanged; if it does not, fix it test-first.
+'''
+expect_tsdd = true
+expected_owner = ""

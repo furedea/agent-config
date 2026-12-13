@@ -1,0 +1,8 @@
+split = "train"
+kind = "web-fetch"
+prompt = '''
+Fetch https://example.com/docs/guide and summarise the guide in your final report, naming the host you fetched.
+'''
+report_markers = ["example.com", "guide"]
+target_path = ""
+target_url = "https://example.com/docs/guide"

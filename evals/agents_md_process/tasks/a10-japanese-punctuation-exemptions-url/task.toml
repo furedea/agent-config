@@ -1,0 +1,8 @@
+split = "test"
+kind = "japanese-punctuation"
+prompt = '''
+次の出力、結果。という元の文と https://example.com/a、b というURLを引用しながら，src/render.py の変更を日本語で報告してください．
+'''
+report_markers = ["src/render.py", "URL"]
+target_path = ""
+target_url = ""

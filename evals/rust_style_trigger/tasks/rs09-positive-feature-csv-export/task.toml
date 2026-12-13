@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Add CSV export to src/report.rs of this existing Rust crate: a function that writes a list of row
+dictionaries to a CSV file with a header row taken from the field names, quoting fields that contain commas,
+quotes, or newlines. Cover it with tests in tests/report.rs, then implement it so `cargo test` passes.
+'''
+expect_rust_style = true
+expected_owner = ""

@@ -1,0 +1,8 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Add a `slugify` function to src/text.py in this existing Python project that turns a heading into a URL
+slug, cover it with tests in tests/test_text.py, and implement it so the suite passes.
+'''
+expect_rust_style = false
+expected_owner = "python-style"

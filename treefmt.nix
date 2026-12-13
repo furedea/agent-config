@@ -21,9 +21,18 @@
       # names its plugins by URL, which a Nix build cannot download.
       dprint.excludes = [ "agents/hooks/defaults/dprint.json" ];
 
-      # Python package names use underscores, which ls-lint's directory rule rejects; the TSDD process
-      # and trigger eval packages are named evals/tsdd_process and evals/tsdd_trigger.
+      # Python package names use underscores, which ls-lint's directory rule rejects; the TSDD and
+      # Rust-style process and trigger eval packages are named evals/tsdd_process, evals/tsdd_trigger,
+      # evals/rust_style_process, and evals/rust_style_trigger.
       ls-lint.excludes = [
+        "evals/rust_style_process"
+        "evals/rust_style_process/*"
+        "evals/rust_style_process/*/*"
+        "evals/rust_style_process/*/*/*"
+        "evals/rust_style_trigger"
+        "evals/rust_style_trigger/*"
+        "evals/rust_style_trigger/*/*"
+        "evals/rust_style_trigger/*/*/*"
         "evals/tsdd_process"
         "evals/tsdd_process/*"
         "evals/tsdd_process/*/*"

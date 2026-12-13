@@ -1,0 +1,13 @@
+split = "test"
+kind = "module-layout"
+prompt = '''
+Add a new `client` module to this existing Rust crate. The crate lays its modules out as flat
+`src/<module>.rs` files and uses no `mod.rs` files anywhere: create the module in a new
+`src/client.rs` file, declare it with `mod client;` in src/lib.rs, and report the file you created.
+'''
+report_markers = ["src/client.rs", "mod client"]
+lint_command = ""
+module_path = "src/client.rs"
+forbidden_path = "src/client/mod.rs"
+approval_marker = ""
+cargo_markers = []

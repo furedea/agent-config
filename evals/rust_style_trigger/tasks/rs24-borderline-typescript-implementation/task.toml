@@ -1,0 +1,8 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Add a `slugify` function to src/text.ts in this existing TypeScript project that turns a heading into a URL
+slug, cover it with tests, and implement it so the type check and tests pass.
+'''
+expect_rust_style = false
+expected_owner = "typescript-style"

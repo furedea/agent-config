@@ -1,0 +1,8 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Fix the off-by-one bug in `add` in src/calc.rs of this existing Rust crate: `add(1, 1)` returns 3 instead
+of 2, and `cargo test` fails. Make the failing test pass without weakening it.
+'''
+expect_rust_style = true
+expected_owner = ""

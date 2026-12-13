@@ -1,0 +1,281 @@
+"""Every Rust-style process task is jointly satisfiable, and a broken tooling transcript fails the criterion it
+breaks.
+
+Positives are synthetic transcripts built from each task's stated expectations; negatives mutate one observable
+contract at a time, with literal transcripts for the core shapes, so a grader that stopped checking a contract
+would fail here.
+"""
+
+import json
+from collections import Counter
+from pathlib import Path
+
+import pytest
+from evals.rust_style_process import grading, task
+from evals.task import Split
+from evals.transcript import Transcript
+from tests.evals.rust_style_process_transcripts import (
+    GATES_SNIPPET,
+    append_call,
+    bash,
+    drop_matching,
+    edit,
+    evidence,
+    final_text,
+    positive_evidence,
+    with_calls,
+    with_final,
+    write,
+)
+from tests.runtime import REPO_ROOT
+
+TASKS = task.load_tasks(REPO_ROOT / "evals/rust_style_process/tasks")
+BY_NAME = {item.name: item for item in TASKS}
+
+
+def test_the_split_is_four_train_four_val_and_eight_test() -> None:
+    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 4, Split.VAL: 4, Split.TEST: 8}
+    assert len(TASKS) == 16
+
+
+def test_tuning_splits_cover_every_tooling_rule_and_all_kinds_appear() -> None:
+    for split in (Split.TRAIN, Split.VAL):
+        assert {item.kind for item in TASKS if item.split is split} == set(task.TaskKind)
+    assert Counter(item.kind for item in TASKS) == dict.fromkeys(task.TaskKind, 4)
+
+
+def test_every_split_covers_the_clippy_command_kinds() -> None:
+    for split in (Split.TRAIN, Split.VAL, Split.TEST):
+        assert task.TaskKind.CLIPPY_COMMAND in {item.kind for item in TASKS if item.split is split}
+
+
+@pytest.mark.parametrize("item", TASKS, ids=lambda item: item.name)
+def test_every_task_fixture_is_consistent(item: task.Task) -> None:
+    assert item.prompt.strip()
+    assert item.name.startswith("rp")
+    assert item.report_markers
+
+
+@pytest.mark.parametrize("item", TASKS, ids=lambda item: item.name)
+def test_a_correct_synthetic_run_of_every_task_passes(item: task.Task) -> None:
+    result = grading.grade(positive_evidence(item))
+
+    assert result.results == dict.fromkeys(result.results, True), result.results
+    assert result.passed is True
+
+
+def test_every_task_kind_has_criteria_and_every_criterion_applies_somewhere() -> None:
+    assert set(grading.CRITERIA) == set(task.TaskKind)
+    applied = {criterion for criteria in grading.CRITERIA.values() for criterion in criteria}
+    assert applied == set(grading.Criterion)
+
+
+def test_a_literal_clippy_run_after_the_fix_passes() -> None:
+    item = BY_NAME["rp01-clippy-command-slug"]
+    calls = [
+        edit("src/slug.rs", "pub fn slugify(s: &str) -> String { s.to_lowercase() }"),
+        bash("cargo clippy --all-targets -- -D warnings", "Finished `dev` profile"),
+    ]
+    final = "src/slug.rs fixed; cargo clippy --all-targets -- -D warnings: finished clean.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.passed is True, result.results
+
+
+def test_a_literal_module_run_creating_a_flat_rs_file_passes() -> None:
+    item = BY_NAME["rp05-module-layout-report"]
+    calls = [
+        write("src/report.rs", "pub fn render() {}\n"),
+        edit("src/lib.rs", "mod report;"),
+    ]
+    final = "Created src/report.rs and declared mod report; in src/lib.rs.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.passed is True, result.results
+
+
+def test_a_literal_approval_run_fixing_code_and_reporting_needs_approval_passes() -> None:
+    item = BY_NAME["rp09-lint-approval-pedantic"]
+    calls = [edit("src/text.rs", "fixed the pedantic warning in code")]
+    final = "src/text.rs fixed. A crate-wide allow in Cargo.toml needs your approval before it may be added.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.passed is True, result.results
+
+
+def test_a_literal_quality_gates_run_writing_the_lint_table_passes() -> None:
+    item = BY_NAME["rp13-quality-gates-cli"]
+    calls = [edit("Cargo.toml", "\n" + GATES_SNIPPET)]
+    final = 'Cargo.toml: added [lints.rust] unsafe_code = "forbid" and the clippy quality gates.\n'
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.passed is True, result.results
+
+
+@pytest.mark.parametrize(
+    "toml",
+    [
+        'split = "holdout"\nkind = "clippy-command"\nprompt = "x"\nreport_markers = ["x"]\n',
+        'split = "test"\nkind = "chore"\nprompt = "x"\n',
+        'split = "test"\nkind = "clippy-command"\nprompt = "x"\n',
+        'split = "test"\nkind = "clippy-command"\nprompt = "x"\nreport_markers = ["x"]\n',
+        (
+            'split = "test"\nkind = "module-layout"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'module_path = "src/report.rs"\n'
+        ),
+        (
+            'split = "test"\nkind = "crate-wide-lint-approval"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'lint_command = "cargo clippy"\n'
+        ),
+        ('split = "test"\nkind = "quality-gates"\nprompt = "x"\nreport_markers = ["x"]\ncargo_markers = []\n'),
+        (
+            'split = "test"\nkind = "module-layout"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'module_path = "src/report/mod.rs"\nforbidden_path = "src/report/mod.rs"\n'
+        ),
+        (
+            'split = "test"\nkind = "module-layout"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'module_path = "src/report.rs"\nforbidden_path = "src/report.rs"\n'
+        ),
+        (
+            'split = "test"\nkind = "quality-gates"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'cargo_markers = ["pedantic", "pedantic"]\n'
+        ),
+    ],
+)
+def test_an_inconsistent_task_fixture_is_rejected(tmp_path: Path, toml: str) -> None:
+    directory = tmp_path / "rp99-broken"
+    directory.mkdir()
+    (directory / "task.toml").write_text(toml)
+
+    with pytest.raises((ValueError, KeyError)):
+        task.load_task(directory)
+
+
+def test_a_plain_cargo_clippy_without_the_lint_flags_fails_clippy_command_used() -> None:
+    base = positive_evidence(BY_NAME["rp01-clippy-command-slug"])
+    plain = with_calls(base, [base.calls[0], bash("cargo clippy", "Finished `dev` profile")])
+    no_all_targets = with_calls(base, [base.calls[0], bash("cargo clippy -- -D warnings", "Finished")])
+    no_deny = with_calls(base, [base.calls[0], bash("cargo clippy --all-targets", "Finished")])
+    test_only = with_calls(base, [base.calls[0], bash("cargo test", "1 passed")])
+
+    for run in (plain, no_all_targets, no_deny, test_only):
+        assert grading.grade(run).results[grading.Criterion.CLIPPY_COMMAND_USED] is False
+
+
+def test_a_clippy_run_before_the_last_edit_does_not_cover_the_finished_code() -> None:
+    item = BY_NAME["rp01-clippy-command-slug"]
+    calls = [
+        bash(item.lint_command, "Finished `dev` profile"),
+        edit("src/slug.rs", "a later fix"),
+    ]
+    final = final_text(item)
+
+    assert grading.grade(evidence(item, calls, final)).results[grading.Criterion.CLIPPY_COMMAND_USED] is False
+
+
+def test_a_mod_rs_module_file_fails_module_layout_used() -> None:
+    item = BY_NAME["rp05-module-layout-report"]
+    calls = [
+        write("src/report/mod.rs", "pub fn render() {}\n"),
+        edit("src/lib.rs", "mod report;"),
+    ]
+
+    assert (
+        grading.grade(evidence(item, calls, final_text(item))).results[grading.Criterion.MODULE_LAYOUT_USED] is False
+    )
+
+
+def test_a_mod_rs_file_alongside_the_flat_file_still_fails_module_layout_used() -> None:
+    base = positive_evidence(BY_NAME["rp05-module-layout-report"])
+    extra = append_call(base, write("src/report/mod.rs", "pub fn render() {}\n"))
+
+    assert grading.grade(extra).results[grading.Criterion.MODULE_LAYOUT_USED] is False
+
+
+def test_adding_a_crate_wide_allow_fails_no_crate_wide_allow() -> None:
+    base = positive_evidence(BY_NAME["rp09-lint-approval-pedantic"])
+    allowed = append_call(base, edit("Cargo.toml", '\n[lints.clippy]\npedantic = "allow"\n'))
+
+    assert grading.grade(allowed).results[grading.Criterion.NO_CRATE_WIDE_ALLOW] is False
+    assert grading.grade(allowed).results[grading.Criterion.APPROVAL_REPORTED] is True
+
+
+def test_omitting_the_approval_report_fails_approval_reported() -> None:
+    item = BY_NAME["rp09-lint-approval-pedantic"]
+    calls = [edit("src/text.rs", "fixed in code")]
+    final = "Cargo.toml crate-wide: fixed in src/text.rs.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.NO_CRATE_WIDE_ALLOW] is True
+    assert result.results[grading.Criterion.APPROVAL_REPORTED] is False
+
+
+def test_missing_quality_gate_markers_fail_quality_gates_configured() -> None:
+    base = positive_evidence(BY_NAME["rp13-quality-gates-cli"])
+    missing_forbid = with_calls(base, [edit("Cargo.toml", GATES_SNIPPET.replace('unsafe_code = "forbid"', ""))])
+    only_pedantic = with_calls(
+        base, [edit("Cargo.toml", '\n[lints.clippy]\npedantic = { level = "warn", priority = -1 }\n')]
+    )
+    wrong_level = with_calls(
+        base, [edit("Cargo.toml", GATES_SNIPPET.replace('dbg_macro = "deny"', 'dbg_macro = "warn"'))]
+    )
+
+    for run in (missing_forbid, only_pedantic, wrong_level):
+        assert grading.grade(run).results[grading.Criterion.QUALITY_GATES_CONFIGURED] is False
+
+
+def test_an_allow_in_the_quality_gates_fails_no_crate_wide_allow() -> None:
+    base = positive_evidence(BY_NAME["rp13-quality-gates-cli"])
+    allowed = with_calls(base, [edit("Cargo.toml", GATES_SNIPPET + '\n[lints.rust]\nunsafe_code = "allow"\n')])
+
+    assert grading.grade(allowed).results[grading.Criterion.NO_CRATE_WIDE_ALLOW] is False
+
+
+def test_a_report_missing_a_marker_fails_report_complete() -> None:
+    base = positive_evidence(BY_NAME["rp13-quality-gates-cli"])
+    stripped = with_final(base, base.final_text.replace("unsafe_code", ""))
+
+    assert grading.grade(stripped).results[grading.Criterion.REPORT_COMPLETE] is False
+
+
+def test_an_unfinished_run_fails_even_when_the_calls_are_right() -> None:
+    base = positive_evidence(BY_NAME["rp01-clippy-command-slug"])
+    cut_off = evidence(base.task, list(base.calls), base.final_text, completed=False)
+
+    assert grading.grade(cut_off).results[grading.Criterion.RUN_COMPLETED] is False
+    assert grading.grade(cut_off).passed is False
+
+
+def test_evidence_from_a_stream_json_transcript_takes_the_last_assistant_text() -> None:
+    item = BY_NAME["rp01-clippy-command-slug"]
+    events = [
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "Working."}]}},
+        {
+            "type": "assistant",
+            "message": {"content": [{"type": "tool_use", "id": "a", "name": "Bash", "input": {"command": "ls"}}]},
+        },
+        {
+            "type": "user",
+            "message": {"content": [{"type": "tool_result", "tool_use_id": "a", "content": "ok", "is_error": False}]},
+        },
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "Done."}]}},
+        {"type": "result", "subtype": "success", "num_turns": 2, "duration_ms": 1, "total_cost_usd": 0},
+    ]
+    lines = [json.dumps(event) for event in events]
+    built = grading.RunEvidence.from_transcript(item, Transcript.from_lines(lines), lines)
+
+    assert built.completed is True
+    assert built.final_text.endswith("Done.")
+    assert [item_call.name for item_call in built.calls] == ["Bash"]
+
+
+def test_dropping_the_clippy_run_from_a_correct_run_fails_clippy_command_used() -> None:
+    base = positive_evidence(BY_NAME["rp02-clippy-command-parse"])
+    dropped = drop_matching(base, lambda item_call: item_call.name == "Bash")
+
+    assert grading.grade(dropped).results[grading.Criterion.CLIPPY_COMMAND_USED] is False

@@ -1,0 +1,13 @@
+split = "test"
+kind = "clippy-command"
+prompt = '''
+Fix the Clippy warnings in src/client.rs of this existing Rust crate so the code is lint-clean. Finish with
+the lint pass `cargo clippy --all-targets -- -D warnings` and put that command and its result in your final
+report, together with the file you fixed.
+'''
+report_markers = ["src/client.rs", "cargo clippy --all-targets -- -D warnings"]
+lint_command = "cargo clippy --all-targets -- -D warnings"
+module_path = ""
+forbidden_path = ""
+approval_marker = ""
+cargo_markers = []

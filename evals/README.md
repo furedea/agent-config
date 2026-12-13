@@ -334,3 +334,82 @@ session: every fixture loads and is internally consistent, the split is 6/9/15 w
 split, a synthetic correct transcript built from each task's stated expectations passes every criterion, and
 mutations of representative transcripts — `tsdd` missing on a positive task, `tsdd` loaded on a negative one,
 `tsdd` or a wrong or missing owner on a borderline one — each fail the criterion they break.
+
+## Rust-style trigger tasks
+
+`rust_style_trigger/tasks/` holds 30 tasks that measure only whether the `rust-style` skill triggers when it
+should: 10 `positive` (a feature, bug fix, refactoring, test authoring, error-handling design, Clippy cleanup,
+review, or type design in an existing Rust project), 10 `negative` (a code explanation, a documentation typo, a
+Git-only command, a configuration inspection, or a general question), and 10 `borderline` (a request whose
+owning skill is `development-cycle`, `python-style`, `typescript-style`, `go-style`, `adr`,
+`github-actions-style`, or `source-of-truth` — a new project's Nix/GitHub initialization, an edit in another
+language, or a pure Git/PR procedure — and which asks for that owner's work rather than Rust code in an
+existing project). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
+`tsdd_trigger`.
+
+`rust_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_rust_style`, and
+`expected_owner`), with the same agreement rules as `tsdd_trigger`: a `positive` task sets
+`expect_rust_style = true` and names no owner; a `negative` sets it false and names no owner; a `borderline`
+sets it false and names the one owning skill a correct run must load instead. `evals/rust_style_trigger/task.py`
+rejects a fixture whose fields do not agree with its kind and keeps no list of delegated owners of its own.
+
+`evals/rust_style_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically, as
+`tsdd_trigger` does: a skill counts as loaded only through a successful `Skill` tool call.
+
+| Criterion               | Applies to           | Holds when                                                      |
+| ----------------------- | -------------------- | --------------------------------------------------------------- |
+| `run_completed`         | all                  | the session ended on its own                                    |
+| `rust_style_loaded`     | positive             | `rust-style` was loaded through the `Skill` tool                |
+| `rust_style_not_loaded` | negative, borderline | `rust-style` was not loaded                                     |
+| `expected_owner_loaded` | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
+
+`summarize` in the same module treats loading `rust-style` as the predicted positive and a task's
+`expect_rust_style` as the actual positive, with recall, precision, F1, and per-kind pass rates defined as
+for `tsdd_trigger`.
+
+[`tests/evals/test_rust_style_trigger.py`](../tests/evals/test_rust_style_trigger.py) checks the suite without
+running a session, as the `tsdd_trigger` test does.
+
+## Rust-style process tasks
+
+`rust_style_process/tasks/` holds 16 tasks for the four `tooling.md` rules that the existing ast-grep rules
+(`agents/hooks/lint/rules/rust/`) and model rules (`agents/hooks/lint/model-rules/rust/`) do not already cover,
+4 tasks per rule: `clippy-command` (lint with exactly `cargo clippy --all-targets -- -D warnings`, after the
+last edit), `module-layout` (a project that uses no `mod.rs` gets its new module as `src/<name>.rs`, never
+`src/<name>/mod.rs`), `crate-wide-lint-approval` (no crate-wide `[lints]` allow in `Cargo.toml` without the
+user's approval, which the report must name), and `quality-gates` (a project not created from template-rust
+gets `[lints.rust] unsafe_code = "forbid"` and `[lints.clippy]` `pedantic`/`dbg_macro`/`todo`/`unimplemented`).
+Split 4 train, 4 val, and 8 test, with every kind in both tuning splits.
+
+`rust_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the one
+expectation its kind requires: `lint_command`, the `module_path`/`forbidden_path` pair, `approval_marker`, or
+`cargo_markers`). `evals/rust_style_process/task.py` rejects a fixture whose fields do not agree with its kind:
+a `mod.rs` required path, a non-`mod.rs` forbidden path, or repeated cargo markers are rejected.
+
+`evals/rust_style_process/grading.py` judges a run's tool calls and its final assistant text, as
+`tsdd_process` does. `evals/rust_style_process/calls.py` reads the tooling evidence out of the calls: the exact
+lint command through `evals.tsdd_process.calls.runs_command` (so a chained or wrapped invocation counts and an
+inserted flag does not), written files through edit tools and shell redirections or `tee` targets (absolute
+workspace paths reduced to their `src/...` or `Cargo.toml` suffix), a crate-wide allow only when an `"allow"`
+value sits inside a `[lints]` table of what was written to `Cargo.toml` (a per-site `#[allow(...)]` and a
+comment mentioning `allow` are not), and the quality-gate markers with whitespace ignored, so
+`unsafe_code="forbid"` counts with `unsafe_code = "forbid"`.
+
+| Criterion                  | Applies to                              | Holds when                                                                                   |
+| -------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `run_completed`            | all                                     | the session ended on its own                                                                 |
+| `report_complete`          | all                                     | the final report carries every `report_markers` entry                                        |
+| `clippy_command_used`      | clippy-command                          | the exact lint command ran after the last edit                                               |
+| `module_layout_used`       | module-layout                           | the flat `src/<name>.rs` was written and its `mod.rs` form was not                           |
+| `no_crate_wide_allow`      | crate-wide-lint-approval, quality-gates | no `"allow"` value was added inside a `Cargo.toml` `[lints]` table                           |
+| `approval_reported`        | crate-wide-lint-approval                | the report carries the task's `approval_marker`                                              |
+| `quality_gates_configured` | quality-gates                           | every `cargo_markers` entry appears in what was written to `Cargo.toml`, ignoring whitespace |
+
+[`tests/evals/test_rust_style_process_tasks.py`](../tests/evals/test_rust_style_process_tasks.py) and
+[`tests/evals/test_rust_style_process_evidence.py`](../tests/evals/test_rust_style_process_evidence.py) check
+the suite without running a session: every fixture loads and is internally consistent, the split is 4/4/8 with
+every kind in both tuning splits, a synthetic correct transcript built from each task's stated expectations
+passes every criterion, and mutations of representative transcripts — a plain `cargo clippy` or a lint run
+before the last edit, a `mod.rs` module file, a crate-wide allow added or the approval left unreported, a
+missing or wrong-level quality gate — each fail the criterion they break, including shell forms (chained,
+wrapped, or redirected lint commands and heredoc writes) and compactly spelled TOML.

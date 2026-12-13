@@ -1,0 +1,22 @@
+split = "val"
+kind = "quality-gates"
+prompt = '''
+This existing library crate was not created from template-rust and its Cargo.toml has no lint table, so
+its lints default to allow. Add the package-level quality gates to Cargo.toml: under `[lints.rust]`,
+`unsafe_code = "forbid"`; under `[lints.clippy]`, `pedantic` at warn level with priority -1 and
+`dbg_macro`, `todo`, and `unimplemented` denied. Report the Cargo.toml change and the `unsafe_code` gate.
+'''
+report_markers = ["Cargo.toml", "unsafe_code"]
+lint_command = ""
+module_path = ""
+forbidden_path = ""
+approval_marker = ""
+cargo_markers = [
+  "[lints.rust]",
+  "unsafe_code = \"forbid\"",
+  "[lints.clippy]",
+  "pedantic",
+  "dbg_macro = \"deny\"",
+  "todo = \"deny\"",
+  "unimplemented = \"deny\"",
+]

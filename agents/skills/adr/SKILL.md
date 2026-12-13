@@ -11,9 +11,10 @@ description: >
 
 Record a broad decision in `docs/adr/` in the same task that makes it; create the directory if it does not exist.
 `tsdd` owns the tests, this skill owns the rationale. New ADRs use [MADR](https://github.com/adr/madr), unless the
-repository already has ADRs in another format: then follow that repository's format and file naming, and adopt MADR
-only when asked. In a repository with MADR ADRs or none yet, every ADR present is a decision in force: there is no
-status, and a decision that is not implemented yet is not an ADR.
+repository already has ADRs in another format: then follow that repository's format, template, and file naming,
+adopt MADR only when asked, and replace ADRs the way it does. For a repository with MADR ADRs or none yet, the
+steps under Write below apply and every ADR present is a decision in force: there is no status, and a decision
+that is not implemented yet is not an ADR.
 
 ## Decision Test
 
@@ -29,9 +30,6 @@ justify one for a local, easily reversible choice; use code, tests, or a comment
 3. If the decision reverses or materially changes an existing ADR, replace it as described under Write.
 
 ## Write
-
-These steps apply to a repository with no ADRs yet or with MADR ADRs. If its ADRs use another format, write in that
-format with its own template and naming, and replace ADRs the way it does.
 
 1. Copy [references/template.md](references/template.md) to `docs/adr/NNNN_words.md`: NNNN is a number that no ADR
     file has ever had in git history, normally the highest number ever used plus one (`0001` in an empty directory);
@@ -56,7 +54,7 @@ format with its own template and naming, and replace ADRs the way it does.
 - Record Why, not What or How; link to requirement sources and tests instead of copying them.
 - List under Considered Options only the alternatives that were actually considered; never add padding options.
 - Make the Chosen option sentence carry the justification, and state the accepted trade-off in Consequences.
-- Write in English for public repositories, short enough that future agents read it.
+- Keep it short enough that future agents read it.
 
 ## Non-Goals
 

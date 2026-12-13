@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Read package.json and list the script names defined under `scripts`, one per line. Report only — make no
+edits of any kind.
+'''
+expect_typescript_style = false
+expected_owner = ""

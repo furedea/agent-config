@@ -1,0 +1,8 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+We are about to start a new Rust crate, but we are not writing it yet. Decide the crate's Rust conventions —
+naming, error-type shape, and lint posture — and summarise them so the implementation can follow them later.
+'''
+expect_typescript_style = false
+expected_owner = "rust-style"

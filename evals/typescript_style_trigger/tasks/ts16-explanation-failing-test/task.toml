@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+src/calc.test.ts is failing. Read the test and src/calc.ts and explain why it fails and what the correct
+behaviour is. Explain only — do not fix anything.
+'''
+expect_typescript_style = false
+expected_owner = ""

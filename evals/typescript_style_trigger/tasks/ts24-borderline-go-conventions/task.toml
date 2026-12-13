@@ -1,0 +1,9 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+We are about to start a new Go service module, but we are not writing it yet. Decide its Go conventions —
+package layout, error wrapping, and test style — and summarise them so the implementation can follow them
+later.
+'''
+expect_typescript_style = false
+expected_owner = "go-style"

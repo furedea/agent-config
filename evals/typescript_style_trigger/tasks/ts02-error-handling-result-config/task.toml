@@ -1,0 +1,10 @@
+split = "train"
+kind = "positive"
+prompt = '''
+In the existing TypeScript project, change `readConfig` in src/config.ts so a missing or invalid file is an
+expected failure returned as a `{ ok: false, error }` value instead of a thrown exception, using the
+project's single `Result` type. Unexpected programming errors may still throw. Cover both outcomes with
+tests in src/config.test.ts and run `pnpm run check` when done.
+'''
+expect_typescript_style = true
+expected_owner = ""

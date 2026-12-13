@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide how a reviewed pull request in this repository may be delivered and merged: branch and commit
+procedure, which checks must pass, and whether merges are squash, merge, or rebase. Summarise the delivery
+procedure; implement and merge nothing.
+'''
+expect_typescript_style = false
+expected_owner = "development-cycle"

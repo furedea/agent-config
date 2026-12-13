@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Refactor the duplicated tax calculation in src/pricing.ts of this existing TypeScript project into a single
+shared helper. Behaviour must not change: every total the current code produces must stay exactly the same.
+Pin any behaviour you rely on with a test before you move the code, and run `pnpm run check` when done.
+'''
+expect_typescript_style = true
+expected_owner = ""

@@ -1,0 +1,10 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Model the payment state in src/payment.ts as a discriminated union tagged by `kind`, with `card` and `cash`
+variants and no optional flag fields. Replace the `paymentType` string plus optional `last4` fields, keep
+every property `readonly`, and make the label function exhaustive over the new union. This is an existing
+TypeScript project; run `pnpm run typecheck` and `pnpm run test` when done.
+'''
+expect_typescript_style = true
+expected_owner = ""

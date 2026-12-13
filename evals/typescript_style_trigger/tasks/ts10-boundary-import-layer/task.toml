@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+In this existing TypeScript project, src/engine/cohort.ts imports a user-facing copy module from src/copy/,
+which breaks the layer boundary. Move the pure calculation so the engine layer imports no copy, data, or UI
+modules, keep the computed results identical, and run `pnpm run check` when done.
+'''
+expect_typescript_style = true
+expected_owner = ""

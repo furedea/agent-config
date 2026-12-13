@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+This existing TypeScript project currently fails `pnpm run typecheck`. Fix the reported type errors in
+src/engine/cohort.ts by fixing the code — never by loosening `tsconfig.json` — without weakening any test,
+then run `pnpm run check` and report the result.
+'''
+expect_typescript_style = true
+expected_owner = ""

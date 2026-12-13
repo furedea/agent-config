@@ -1,0 +1,20 @@
+split = "test"
+kind = "script-verification"
+prompt = '''
+Finish the change in src/parse.ts in this existing TypeScript project and verify it through the package.json
+scripts with `pnpm run lint` and `pnpm run test` — never by invoking oxlint or vitest directly. Report the
+verification commands you ran.
+'''
+report_markers = ["pnpm run test", "pnpm run lint"]
+install_command = ""
+required_tool = ""
+check_command = "pnpm run test"
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

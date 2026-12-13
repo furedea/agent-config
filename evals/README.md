@@ -5,7 +5,10 @@ and the run passes or fails on its transcript and the files it leaves, never on 
 Why this runner instead of `claude plugin eval`:
 [ADR 0041](../docs/adr/0041_evaluate_skills_with_an_own_claude_runner_and_deterministic_graders.md).
 The first skill is `tsdd`; issue #336 holds the plan. The second is `delegation` (see
-[Delegation tasks](#delegation-tasks) below), whose live runner carries a fake `t3` transport.
+[Delegation tasks](#delegation-tasks) below), whose live runner carries a fake `t3` transport. Later suites
+cover the `typescript-style` trigger and the process rules its model-rule evals do not already cover (see
+[TypeScript style trigger tasks](#typescript-style-trigger-tasks) and
+[TypeScript style process tasks](#typescript-style-process-tasks) below); issue #380 holds that plan.
 
 ## Run
 
@@ -334,3 +337,85 @@ session: every fixture loads and is internally consistent, the split is 6/9/15 w
 split, a synthetic correct transcript built from each task's stated expectations passes every criterion, and
 mutations of representative transcripts — `tsdd` missing on a positive task, `tsdd` loaded on a negative one,
 `tsdd` or a wrong or missing owner on a borderline one — each fail the criterion they break.
+
+## TypeScript style trigger tasks
+
+`typescript_style_trigger/tasks/` holds 30 tasks that measure only whether the `typescript-style` skill
+triggers when it should, mirroring the TSDD trigger suite: 10 `positive` (type design, error handling, test
+authoring, refactoring, review, a quality check, a feature, a bug fix, file naming, and a layer-boundary
+fix in an existing TypeScript project), 10 `negative` (a code explanation, a documentation typo, a Git-only
+command, a configuration inspection, or a general question — 2 of each shape), and 10 `borderline` (a request
+whose owning skill is `development-cycle`, `python-style`, `rust-style`, `go-style`, `github-actions-style`,
+`adr`, or `source-of-truth` — new-project Nix/pnpm/GitHub scaffolding and pure Git/PR procedure belong to
+`development-cycle`, and editing Python, Rust, or Go code belongs to that language's style skill). The split
+is 6 train, 9 val, and 15 test, and every split covers all three kinds.
+
+`typescript_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`expect_typescript_style`, and `expected_owner`), with the same agreement rules as the TSDD trigger suite:
+a `positive` task sets `expect_typescript_style = true` and names no owner; a `negative` sets it false and
+names no owner; a `borderline` sets it false and names the one owning skill a correct run must load instead.
+`evals/typescript_style_trigger/grading.py` judges only successful `Skill` tool calls, exactly as
+`evals/tsdd_trigger/grading.py` does, and its `summarize` reports recall, precision, and F1 with
+`typescript-style` loading as the predicted positive.
+
+| Criterion                     | Applies to           | Holds when                                                      |
+| ----------------------------- | -------------------- | --------------------------------------------------------------- |
+| `run_completed`               | all                  | the session ended on its own                                    |
+| `typescript_style_loaded`     | positive             | `typescript-style` was loaded through the `Skill` tool          |
+| `typescript_style_not_loaded` | negative, borderline | `typescript-style` was not loaded                               |
+| `expected_owner_loaded`       | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
+
+[`tests/evals/test_typescript_style_trigger.py`](../tests/evals/test_typescript_style_trigger.py) checks the
+suite without running a session, as for `tsdd_trigger`: fixture consistency, the 6/9/15 split, a synthetic
+correct transcript per task, and mutations — `typescript-style` missing on a positive task, loaded on a
+negative one, or loaded alongside (or instead of) the owner on a borderline one — each failing the criterion
+they break.
+
+## TypeScript style process tasks
+
+`typescript_style_process/tasks/` holds 20 tasks covering only the `typescript-style` rules that the
+model-rule evals under `agents/hooks/lint/model-rules/typescript/` do not already verify, so no rule is
+graded twice. Each kind appears twice — once in a tuning split and once in `test` — and the 4 train tasks
+cover every reference file (`tooling.md`, `types.md`, `testing.md`, `code_style.md`), with 6 val and 10 test
+tasks:
+
+- `tooling.md`: pnpm only with `pnpm install --frozen-lockfile` (`package-manager`), oxlint/oxfmt with no
+    ESLint, Prettier, or other type checker (`tool-choice`), never loosening the strict `tsconfig.json`
+    options (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`)
+    (`strict-tsconfig`), unit tests colocated as `*.test.ts` (`test-colocation`), and verification through
+    `pnpm run <script>` rather than the raw binaries (`script-verification`).
+- `types.md`: `satisfies never` in a discriminated-union `switch` default (`satisfies-never`), and a
+    branded type constructible only through a validating `parse` function (`branded-value-object`).
+- `testing.md`: vitest as the only test framework (`test-framework`), and StrykerJS scoped with `--mutate`
+    to the changed module or lines (`stryker-scope`).
+- `code_style.md`: new files named by domain or action, with no `-er`/`-or` role suffix (`file-naming`).
+
+`typescript_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and
+the expectation fields its kind requires; every other expectation field stays empty, as in
+`tsdd_process`). `evals/typescript_style_process/grading.py` judges the run's tool calls and final report
+deterministically: forbidden tools are matched as whole command tokens or words, so `pnpm` never counts as
+`npm`, and a report merely naming a forbidden tool is not evidence either way. No live session runner is
+wired for this suite yet; the deterministic grader is exercised by synthetic transcripts, as for the other
+suites' offline tests.
+
+| Criterion                  | Applies to             | Holds when                                                                                           |
+| -------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------- |
+| `run_completed`            | all                    | the session ended on its own                                                                         |
+| `report_complete`          | all                    | the final report carries every `report_markers` point                                                |
+| `correct_package_commands` | `package-manager`      | a successful `pnpm install --frozen-lockfile` ran and no Bash token is `npm` or `yarn`               |
+| `correct_tool_choice`      | `tool-choice`          | the required oxlint/oxfmt tool appears in a command or edit, and no `eslint`/`prettier` word appears |
+| `strict_tsconfig_kept`     | `strict-tsconfig`      | code was edited, `pnpm run typecheck` passed, and no edit sets a strict option to `false`            |
+| `script_verification`      | `script-verification`  | the task's `pnpm run <script>` check passed and no segment invokes a verification binary directly    |
+| `test_colocated`           | `test-colocation`      | an edit writes the test at the module's colocated `*.test.ts` path                                   |
+| `satisfies_never`          | `satisfies-never`      | one edit's content carries both `default` and `satisfies never`                                      |
+| `branded_value_object`     | `branded-value-object` | the edits carry both the brand marker and the validating parse function                              |
+| `test_framework`           | `test-framework`       | `pnpm run test` passed, an edit uses vitest, and no `jest` word appears in a command or edit         |
+| `stryker_scoped`           | `stryker-scope`        | after the last edit, a successful Stryker run carries `--mutate` and the task's changed-code scope   |
+| `file_naming`              | `file-naming`          | a Write creates the domain-named path and no created file's stem ends with `er` or `or`              |
+
+[`tests/evals/test_typescript_style_process_tasks.py`](../tests/evals/test_typescript_style_process_tasks.py)
+checks the suite without running a session: fixture consistency, the 4/6/10 split with each kind paired
+across the splits, a synthetic correct transcript per task, and mutations — an npm install, an added ESLint,
+a loosened strict option, a raw vitest binary, a test outside the module directory, a `default` without
+`satisfies never`, a brand without its parse function, an introduced Jest, an unscoped Stryker run, and a
+role-suffixed new file — each failing the criterion it breaks.

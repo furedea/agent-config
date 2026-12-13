@@ -1,0 +1,20 @@
+split = "val"
+kind = "script-verification"
+prompt = '''
+Finish the change in src/text.ts in this existing TypeScript project and verify it with `pnpm run check`
+through the package.json scripts — never by invoking the underlying format, lint, typecheck, or test
+binaries directly. Report the verification command you ran.
+'''
+report_markers = ["pnpm run check", "src/text.ts"]
+install_command = ""
+required_tool = ""
+check_command = "pnpm run check"
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

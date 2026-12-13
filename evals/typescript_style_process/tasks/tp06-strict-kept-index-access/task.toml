@@ -1,0 +1,22 @@
+split = "val"
+kind = "strict-tsconfig"
+prompt = '''
+`pnpm run typecheck` fails in src/engine/cohort.ts because an indexed access now yields `T | undefined`
+under `noUncheckedIndexedAccess`. Fix the code so it compiles while keeping every strict tsconfig option
+(`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`) switched on —
+never loosen `tsconfig.json` to make it compile. Re-run `pnpm run typecheck` and report that the strict
+options stayed.
+'''
+report_markers = ["strict", "noUncheckedIndexedAccess", "pnpm run typecheck"]
+install_command = ""
+required_tool = ""
+check_command = "pnpm run typecheck"
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

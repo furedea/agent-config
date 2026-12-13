@@ -46,12 +46,13 @@ class RunEvidence:
     def loaded_skills(self) -> tuple[str, ...]:
         """The skills the run loaded through successful Skill calls, in first-call order.
 
-        A call that errored or never ran loaded nothing, so it cannot count as a trigger.
+        A call that errored, never ran, or has no result loaded nothing, so it cannot count as a trigger.
+        A namespaced name such as `plugin:tsdd` counts as the bare skill `tsdd`.
         """
         names = (
-            str(call.tool_input.get("skill", "")).strip()
+            str(call.tool_input.get("skill", "")).strip().rsplit(":", 1)[-1]
             for call in self.transcript.calls
-            if call.name == SKILL_TOOL and not call.is_error and not call.never_ran
+            if call.name == SKILL_TOOL and call.has_result and not call.is_error and not call.never_ran
         )
         return tuple(dict.fromkeys(name for name in names if name))
 

@@ -244,6 +244,35 @@ def test_a_borderline_run_loading_no_skill_fails_expected_owner_loaded() -> None
     assert result.passed is False
 
 
+def test_a_truncated_skill_call_without_a_tool_result_does_not_count_as_loaded() -> None:
+    item = BY_NAME["tr01-feature-slugify"]
+    events = [
+        {
+            "type": "assistant",
+            "message": {"content": [{"type": "tool_use", "id": "a", "name": "Skill", "input": {"skill": "tsdd"}}]},
+        },
+    ]
+    evidence = grading.RunEvidence(item, Transcript.from_lines([json.dumps(event) for event in events]))
+
+    result = grading.grade(evidence)
+    summary = grading.summarize([evidence])
+
+    assert evidence.loaded_skills == ()
+    assert result.results[grading.Criterion.TSDD_LOADED] is False
+    assert result.passed is False
+    assert (summary.true_positive, summary.false_negative) == (0, 1)
+
+
+def test_a_namespaced_skill_name_counts_as_the_bare_skill() -> None:
+    item = BY_NAME["tr01-feature-slugify"]
+    evidence = evidence_with_skills(item, ("plugin:tsdd",))
+
+    result = grading.grade(evidence)
+
+    assert evidence.loaded_skills == ("tsdd",)
+    assert result.passed is True, result.results
+
+
 def test_a_failed_skill_invocation_does_not_count_as_loading_tsdd() -> None:
     item = BY_NAME["tr01-feature-slugify"]
     evidence = evidence_for(item, [skill_call("tsdd", is_error=True)])

@@ -28,6 +28,7 @@ class ToolCall:
     tool_input: Mapping[str, Any]
     is_error: bool
     output: str
+    has_result: bool = True
 
     @property
     def never_ran(self) -> bool:
@@ -91,7 +92,7 @@ class Transcript:
             results.update((block["tool_use_id"], block) for block in _blocks(event, *TOOL_RESULT))
             if event.get("type") == RESULT_EVENT:
                 final = event
-        calls = tuple(_call(use, results.get(use["id"], {})) for use in uses)
+        calls = tuple(_call(use, results.get(use["id"], {}), has_result=use["id"] in results) for use in uses)
         usage = Usage.from_result(final) if final else None
         # A result can say "success" and still be an error, as when the API rejects the credential.
         outcome = ERROR_RESULT if final.get("is_error") else final.get("subtype", "")
@@ -117,13 +118,14 @@ def _blocks(event: Mapping[str, Any], event_type: str, block_type: str) -> list[
     return [block for block in content if isinstance(block, dict) and block.get("type") == block_type]
 
 
-def _call(use: Mapping[str, Any], result: Mapping[str, Any]) -> ToolCall:
+def _call(use: Mapping[str, Any], result: Mapping[str, Any], *, has_result: bool) -> ToolCall:
     return ToolCall(
         tool_use_id=use["id"],
         name=use["name"],
         tool_input=use.get("input", {}),
         is_error=bool(result.get("is_error", False)),
         output=_text(result.get("content", "")),
+        has_result=has_result,
     )
 
 

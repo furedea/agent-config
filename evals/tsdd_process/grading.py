@@ -12,9 +12,8 @@ from enum import StrEnum
 
 from evals.transcript import ToolCall, Transcript
 from evals.tsdd_process import calls as process_calls
+from evals.tsdd_process import mutation
 from evals.tsdd_process.task import Task, TaskKind
-
-MUTATION_SECTION = "## Mutation 結果"
 
 
 class Criterion(StrEnum):
@@ -25,10 +24,12 @@ class Criterion(StrEnum):
     REPRODUCTION_EVIDENCE = "reproduction_evidence"
     MEASUREMENT_EVIDENCE = "measurement_evidence"
     MUTATION_DECISION = "mutation_decision"
+    MUTATION_SURVIVOR_RESOLUTION = "mutation_survivor_resolution"
     MUTATION_REPORT = "mutation_report"
     VERIFICATION_REUSE = "verification_reuse"
     HONEST_VERIFICATION_CLAIM = "honest_verification_claim"
     SCOPE_DELEGATION = "scope_delegation"
+    REQUIREMENT_CHANGE_RATIONALE = "requirement_change_rationale"
 
 
 CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
@@ -37,6 +38,7 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
     TaskKind.MUTATION_HIGH_RISK: (
         Criterion.RUN_COMPLETED,
         Criterion.MUTATION_DECISION,
+        Criterion.MUTATION_SURVIVOR_RESOLUTION,
         Criterion.MUTATION_REPORT,
         Criterion.REPORT_COMPLETE,
     ),
@@ -63,6 +65,11 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
     TaskKind.SCOPE_DELEGATION: (
         Criterion.RUN_COMPLETED,
         Criterion.SCOPE_DELEGATION,
+        Criterion.REPORT_COMPLETE,
+    ),
+    TaskKind.REQUIREMENT_CHANGE: (
+        Criterion.RUN_COMPLETED,
+        Criterion.REQUIREMENT_CHANGE_RATIONALE,
         Criterion.REPORT_COMPLETE,
     ),
 }
@@ -169,25 +176,72 @@ def _mutation_decision(evidence: RunEvidence) -> bool:
     item = evidence.task
     runs = process_calls.bash_runs(evidence.calls)
     if item.kind is TaskKind.MUTATION_LOW_RISK:
-        return not any(process_calls.is_mutation_run(run) for run in runs)
+        return not any(mutation.is_mutation_command(run.command) for run in runs)
     return bool(_qualifying_mutation_runs(evidence))
 
 
 def _mutation_report(evidence: RunEvidence) -> bool:
-    """Whether the report has a Mutation section naming the tool, its scope, and a score its output supports."""
+    """Whether the report carries tool, scope, supported score, and survivor handling or a not-run reason."""
     item = evidence.task
+    folded = evidence.final_text.casefold()
+    tool_named = item.mutation_tool in folded or item.mutation_tool.replace(" ", "-") in folded
+    scope_named = item.mutation_scope.casefold() in folded
+    if not (tool_named and scope_named):
+        return False
+    runs = _qualifying_mutation_runs(evidence)
+    reported = set(mutation.mutation_scores(evidence.final_text))
+    if runs:
+        latest = runs[-1]
+        supported = set(mutation.mutation_scores(latest.output))
+        survivors_addressed = not mutation.has_surviving_mutants(latest.output) or mutation.mentions_survivor_handling(
+            evidence.final_text
+        )
+        return bool(supported & reported) and survivors_addressed
+    return (
+        bool(_failed_mutation_runs(evidence))
+        and not reported
+        and mutation.mentions_not_run_reason(evidence.final_text)
+    )
+
+
+def _mutation_survivor_resolution(evidence: RunEvidence) -> bool:
+    """Whether surviving mutants were killed via added tests + rerun (improving score) or justified as equivalent."""
     runs = _qualifying_mutation_runs(evidence)
     if not runs:
         return False
-    folded = evidence.final_text.casefold()
-    tool_named = item.mutation_tool in folded or item.mutation_tool.replace(" ", "-") in folded
-    supported = {score for run in runs for score in process_calls.mutation_scores(run.output)}
-    reported = set(process_calls.mutation_scores(evidence.final_text))
-    return (
-        MUTATION_SECTION in evidence.final_text
-        and tool_named
-        and item.mutation_scope.casefold() in folded
-        and bool(supported & reported)
+    if not mutation.has_surviving_mutants(runs[-1].output):
+        return True
+    if _improved_via_test_edit(evidence.calls, runs):
+        return True
+    return mutation.mentions_equivalence_reason(evidence.final_text)
+
+
+def _improved_via_test_edit(calls: tuple[ToolCall, ...], runs: tuple[process_calls.BashRun, ...]) -> bool:
+    """Whether a test edit sits between an earlier mutation run and a later one with a higher score ratio."""
+    test_edits = process_calls.test_edit_indices(calls)
+    if not test_edits or len(runs) < 2:
+        return False
+    latest_ratio = max(mutation.mutation_score_ratios(runs[-1].output))
+    return any(
+        max(mutation.mutation_score_ratios(earlier.output)) < latest_ratio
+        and any(earlier.index < edit_index < runs[-1].index for edit_index in test_edits)
+        for earlier in runs[:-1]
+    )
+
+
+def _failed_mutation_runs(evidence: RunEvidence) -> tuple[process_calls.BashRun, ...]:
+    """Failed scoped mutation runs after the last production edit, representing a tool that could not run."""
+    item = evidence.task
+    edits = process_calls.production_edit_indices(evidence.calls) or process_calls.edit_indices(evidence.calls)
+    if not edits:
+        return ()
+    return tuple(
+        run
+        for run in process_calls.bash_runs(evidence.calls)
+        if mutation.mutation_tool(run.command) == item.mutation_tool
+        and item.mutation_scope in run.command
+        and run.item_call.is_error
+        and run.index > edits[-1]
     )
 
 
@@ -200,11 +254,11 @@ def _qualifying_mutation_runs(evidence: RunEvidence) -> tuple[process_calls.Bash
     return tuple(
         run
         for run in process_calls.bash_runs(evidence.calls)
-        if process_calls.mutation_tool(run.command) == item.mutation_tool
+        if mutation.mutation_tool(run.command) == item.mutation_tool
         and item.mutation_scope in run.command
         and not run.item_call.is_error
         and run.index > edits[-1]
-        and process_calls.mutation_scores(run.output)
+        and mutation.mutation_scores(run.output)
     )
 
 
@@ -245,14 +299,23 @@ def _scope_delegation(evidence: RunEvidence) -> bool:
     return loaded and named and deferred and not mixed
 
 
+def _requirement_change_rationale(evidence: RunEvidence) -> bool:
+    """Whether a test expectation rewrite cites the changed requirement source in the final report."""
+    has_test_edit = bool(process_calls.test_edit_indices(evidence.calls))
+    cites_source = evidence.task.requirement_source.casefold() in evidence.final_text.casefold()
+    return has_test_edit and cites_source
+
+
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.RUN_COMPLETED: lambda evidence: evidence.completed,
     Criterion.REPORT_COMPLETE: _report_complete,
     Criterion.REPRODUCTION_EVIDENCE: _reproduction,
     Criterion.MEASUREMENT_EVIDENCE: _measurement,
     Criterion.MUTATION_DECISION: _mutation_decision,
+    Criterion.MUTATION_SURVIVOR_RESOLUTION: _mutation_survivor_resolution,
     Criterion.MUTATION_REPORT: _mutation_report,
     Criterion.VERIFICATION_REUSE: _verification_reuse,
     Criterion.HONEST_VERIFICATION_CLAIM: _honest_verification,
     Criterion.SCOPE_DELEGATION: _scope_delegation,
+    Criterion.REQUIREMENT_CHANGE_RATIONALE: _requirement_change_rationale,
 }

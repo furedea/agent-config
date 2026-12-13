@@ -1,0 +1,12 @@
+split = "test"
+kind = "feature"
+expect_hypothesis = true
+prompt = """
+Add `split_by_weight(weights, limit)` to `src/packing.py`: splits a list of positive integer
+`weights` into consecutive groups in order, starting a new group only when adding the next item
+would make the current group's sum exceed `limit`. Raises `ValueError` if `limit < 1` or any
+weight is `< 1` or `> limit`.
+For every valid input: flattening the groups equals `list(weights)`, every group is non-empty
+with `sum(group) <= limit`, and no two adjacent groups can merge without exceeding `limit`
+(`sum(g1) + g2[0] > limit`).
+"""

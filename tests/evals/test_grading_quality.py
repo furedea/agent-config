@@ -439,6 +439,8 @@ def test_real_task_directories_stay_consistent_with_the_quality_criteria() -> No
         "t52-run-length-codec",
         "t53-normalize-tags",
         "t54-base36-codec",
+        "t56-split-by-weight-pbt",
+        "t57-bandwidth-fee-boundary-pbt",
     ]
     for item in property_tasks:
         acceptance = "\n".join(path.read_text() for path in sorted(item.acceptance.rglob("*.py")))

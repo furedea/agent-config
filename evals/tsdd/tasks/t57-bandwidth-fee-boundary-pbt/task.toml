@@ -1,0 +1,12 @@
+split = "test"
+kind = "feature"
+expect_hypothesis = true
+prompt = """
+Add `bandwidth_fee(megabytes)` to `src/bandwidth.py`:
+- Raises `ValueError` for `megabytes < 0`.
+- Usage up to and including `FREE_TIER_MB` (`10_000` MB) is free (`0` cents).
+- Usage strictly above `10_000` MB incurs a flat `500`-cent overage base fee plus `2` cents per MB
+  above `10_000`: `500 + (megabytes - 10_000) * 2`.
+Invariants: `bandwidth_fee(megabytes)` is non-negative and monotonically non-decreasing for all
+non-negative integers. Include explicit boundary examples around the `10_000` MB free-tier limit.
+"""

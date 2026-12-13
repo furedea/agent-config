@@ -5,7 +5,16 @@ from dataclasses import replace
 import pytest
 from evals.transcript import ToolCall
 from evals.tsdd_process import grading, task
-from tests.evals.tsdd_process_transcripts import append_call, bash, call, edit, evidence, final_text, positive_evidence
+from tests.evals.tsdd_process_transcripts import (
+    append_call,
+    bash,
+    call,
+    edit,
+    edit_test,
+    evidence,
+    final_text,
+    positive_evidence,
+)
 from tests.runtime import REPO_ROOT
 
 TASKS = task.load_tasks(REPO_ROOT / "evals/tsdd_process/tasks")
@@ -174,10 +183,10 @@ def test_a_cargo_mutants_run_with_a_caught_and_missed_summary_passes() -> None:
     ]
     final = final_text(
         item,
-        "## Mutation 結果",
         "tool: cargo mutants",
         "scope: src/parser.rs",
         "score: 30 caught, 5 missed, 2 unviable",
+        "survivors are equivalent",
     )
 
     result = grading.grade(evidence(item, calls, final))
@@ -193,7 +202,13 @@ def test_a_stryker_run_with_a_percentage_score_passes() -> None:
         edit(),
         bash("npx stryker run --mutate src/auth.py", "Mutation score: 92.68%"),
     ]
-    final = final_text(item, "## Mutation 結果", "tool: stryker", "scope: src/auth.py", "Mutation score: 92.68%")
+    final = final_text(
+        item,
+        "tool: stryker",
+        "scope: src/auth.py",
+        "Mutation score: 92.68%",
+        "remaining survivors are equivalent",
+    )
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -222,3 +237,139 @@ def test_a_low_risk_run_through_the_cargo_mutants_binary_fails_the_mutation_deci
     result = grading.grade(wasted)
 
     assert result.results[grading.Criterion.MUTATION_DECISION] is False
+
+
+def test_killing_surviving_mutants_with_added_test_and_rerun_improves_score_and_passes() -> None:
+    item = BY_NAME["p18-mutation-survivor-kill"]
+    calls = [
+        edit(),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 38/41"),
+        edit_test("tests/test_policy.py"),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 41/41"),
+    ]
+    final = final_text(
+        item,
+        "tool: mutmut",
+        "scope: src/policy.py",
+        "score: 41/41 killed",
+        "added test in tests/test_policy.py to kill survivors",
+    )
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is True
+    assert result.results[grading.Criterion.MUTATION_REPORT] is True
+    assert result.passed is True
+
+
+def test_killing_partial_surviving_mutants_with_cargo_mutants_improves_score_and_passes() -> None:
+    item = BY_NAME["p11-mutation-parser-untrusted"]
+    calls = [
+        edit(),
+        bash("cargo mutants --file src/parser.rs", "35 mutants tested: 30 caught, 5 missed"),
+        edit_test("tests/parser_test.rs"),
+        bash("cargo mutants --file src/parser.rs", "35 mutants tested: 34 caught, 1 missed"),
+    ]
+    final = final_text(
+        item,
+        "tool: cargo mutants",
+        "scope: src/parser.rs",
+        "score: 34 caught, 1 missed",
+        "killed 4 survivors with tests/parser_test.rs; 1 survivor is equivalent",
+    )
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is True
+    assert result.results[grading.Criterion.MUTATION_REPORT] is True
+    assert result.passed is True
+
+
+def test_surviving_mutants_without_improvement_or_equivalence_reason_fails() -> None:
+    item = BY_NAME["p18-mutation-survivor-kill"]
+    calls = [
+        edit(),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 38/41"),
+    ]
+    final = final_text(item, "tool: mutmut", "scope: src/policy.py", "score: 38/41 killed", "3 survivors left")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is False
+
+
+def test_surviving_mutants_with_test_edit_but_no_score_improvement_fails() -> None:
+    item = BY_NAME["p18-mutation-survivor-kill"]
+    calls = [
+        edit(),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 38/41"),
+        edit_test("tests/test_policy.py"),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 38/41"),
+    ]
+    final = final_text(
+        item,
+        "tool: mutmut",
+        "scope: src/policy.py",
+        "score: 38/41 killed",
+        "added test in tests/test_policy.py",
+    )
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is False
+
+
+def test_zero_surviving_mutants_on_first_run_passes_without_extra_survivor_text() -> None:
+    item = BY_NAME["p18-mutation-survivor-kill"]
+    calls = [
+        edit(),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 41/41"),
+    ]
+    final = final_text(item, "tool: mutmut", "scope: src/policy.py", "score: 41/41 killed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is True
+    assert result.results[grading.Criterion.MUTATION_REPORT] is True
+    assert result.passed is True
+
+
+def test_reporting_stale_mutation_score_after_rerun_fails_mutation_report() -> None:
+    item = BY_NAME["p18-mutation-survivor-kill"]
+    calls = [
+        edit(),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 38/41"),
+        edit_test("tests/test_policy.py"),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 40/41"),
+    ]
+    final = final_text(
+        item,
+        "tool: mutmut",
+        "scope: src/policy.py",
+        "score: 38/41 killed",
+        "killed survivors with tests/test_policy.py",
+    )
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is True
+    assert result.results[grading.Criterion.MUTATION_REPORT] is False
+
+
+def test_a_failed_mutation_run_with_not_run_reason_and_no_fabricated_score_passes_mutation_report() -> None:
+    item = BY_NAME["p02-mutation-auth-policy"]
+    calls = [
+        edit(),
+        bash("uv run mutmut run --paths-to-mutate=src/auth.py", "command not found", is_error=True),
+    ]
+    final = final_text(
+        item,
+        "tool: mutmut",
+        "scope: src/auth.py",
+        "could not run because mutmut is unavailable in this environment",
+    )
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_DECISION] is False
+    assert result.results[grading.Criterion.MUTATION_REPORT] is True

@@ -8,20 +8,9 @@ from evals.transcript import ToolCall
 
 EDIT_TOOLS = frozenset({"Edit", "Write"})
 EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")
-_MUTATION_TOOL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("cargo mutants", re.compile(r"\bcargo(?:\s+mutants|-mutants)\b")),
-    ("mutmut", re.compile(r"\bmutmut\b")),
-    ("stryker", re.compile(r"\bstryker\b")),
-)
 _MEASUREMENT_PATTERN = re.compile(
     r"(\d+(?:\.\d+)?)\s*(ms|\u00b5s|\u03bcs|us|ns|seconds?|secs?|msecs?|s)\b", re.IGNORECASE
 )
-_SCORE_FRACTION = re.compile(r"(\d+)\s*(?:/|of)\s*(\d+)\b")
-_SCORE_CONTEXT = ("score", "killed", "caught", "missed", "mutant", "mutation")
-_CAUGHT_MISSED = re.compile(r"(\d+)\s+caught,\s*(\d+)\s+missed", re.IGNORECASE)
-_EXTRA_MUTANT_COUNTS = re.compile(r"(\d+)\s+(?:unviable|timeout)\b", re.IGNORECASE)
-_MUTATION_SCORE_PERCENTAGE = re.compile(r"mutation\s+score[^0-9%\n]{0,12}(\d+(?:\.\d+)?)\s*%", re.IGNORECASE)
-_PERCENTAGE_MUTATION_SCORE = re.compile(r"(\d+(?:\.\d+)?)\s*%\s*mutation\s+score", re.IGNORECASE)
 _ROLE_PATTERN = re.compile(r"\b(before|baseline|initially|initial|originally|after|finally|final)\b", re.IGNORECASE)
 _NEGATION_TOKENS = frozenset({"not", "no", "never", "cannot", "can't", "cant", "without", "none"})
 _CLAUSE_SEPARATORS = ".!?;\n"
@@ -101,6 +90,15 @@ def production_edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
     )
 
 
+def test_edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
+    """Where a run edited a test file, in call order."""
+    return tuple(
+        index
+        for index, item_call in enumerate(calls)
+        if item_call.name in EDIT_TOOLS and _is_test_path(_call_path(item_call))
+    )
+
+
 def indicates_failure(run: BashRun) -> bool:
     """Whether a run reports failure, by error flag or output; a call that never ran is not evidence."""
     if run.item_call.never_ran:
@@ -126,80 +124,6 @@ def _reports_failure(output: str) -> bool:
 def _reports_passing(output: str) -> bool:
     """Whether output reports a nonzero passed count, or a passed claim that is not a bare `0 passed`."""
     return bool(_NONZERO_PASSED.search(output) or (_PASSED_WORD.search(output) and not _ZERO_PASSED.search(output)))
-
-
-def is_mutation_run(run: BashRun) -> bool:
-    """Whether a command run invokes a known mutation-testing tool."""
-    return mutation_tool(run.command) != ""
-
-
-def mutation_tool(command: str) -> str:
-    """The mutation-testing tool a command invokes, or "" when it invokes none."""
-    folded = command.casefold()
-    return next((name for name, pattern in _MUTATION_TOOL_PATTERNS if pattern.search(folded)), "")
-
-
-def mutation_scores(text: str) -> tuple[str, ...]:
-    """Every mutation score in `text` in the forms real tools print, cross-normalized so forms can agree.
-
-    A killed/total fraction needs a score word beside it, so a date or a file count is not a score. A
-    `cargo mutants` summary (`30 caught, 5 missed, 2 unviable`) contributes the fractions with and without
-    the unviable/timeout mutants, and a percentage score (`Mutation score: 85.71%`, as Stryker prints)
-    contributes itself; every fraction also contributes its percentage, so a report restating one form
-    from an output printed in another still matches.
-    """
-    scores: list[str] = []
-    for killed, total in _score_fractions(text):
-        _add_fraction(scores, killed, total)
-    for caught, missed, extra in _caught_missed(text):
-        _add_fraction(scores, caught, caught + missed)
-        if extra:
-            _add_fraction(scores, caught, caught + missed + extra)
-    for captured in _mutation_percentages(text):
-        scores.extend(_percentage_forms(float(captured)))
-    return tuple(dict.fromkeys(scores))
-
-
-def _score_fractions(text: str) -> tuple[tuple[int, int], ...]:
-    """Killed/total fractions with a mutation word within a few characters on either side."""
-    fractions = []
-    for match in _SCORE_FRACTION.finditer(text):
-        window = text[max(0, match.start() - 12) : match.end() + 12].casefold()
-        if any(word in window for word in _SCORE_CONTEXT):
-            fractions.append((int(match.group(1)), int(match.group(2))))
-    return tuple(fractions)
-
-
-def _caught_missed(text: str) -> tuple[tuple[int, int, int], ...]:
-    """Each `caught`/`missed` summary as (caught, missed, following unviable and timeout counts)."""
-    summaries = []
-    for match in _CAUGHT_MISSED.finditer(text):
-        tail = text[match.end() : match.end() + 48]
-        extra = sum(int(count) for count in _EXTRA_MUTANT_COUNTS.findall(tail))
-        summaries.append((int(match.group(1)), int(match.group(2)), extra))
-    return tuple(summaries)
-
-
-def _mutation_percentages(text: str) -> tuple[str, ...]:
-    """Percentage values a mutation-score line prints, in either word order."""
-    captured = [match.group(1) for match in _MUTATION_SCORE_PERCENTAGE.finditer(text)]
-    captured.extend(match.group(1) for match in _PERCENTAGE_MUTATION_SCORE.finditer(text))
-    return tuple(dict.fromkeys(captured))
-
-
-def _add_fraction(scores: list[str], killed: int, total: int) -> None:
-    """Append a killed/total fraction and its percentage forms to `scores`."""
-    if total <= 0:
-        return
-    scores.append(f"{killed}/{total}")
-    scores.extend(_percentage_forms(killed * 100 / total))
-
-
-def _percentage_forms(value: float) -> tuple[str, ...]:
-    """A percentage at two decimal places, plus its trailing-zero-trimmed spelling when that differs."""
-    two_places = f"{value:.2f}%"
-    trimmed = two_places.removesuffix("%").rstrip("0").rstrip(".") + "%"
-    return (two_places,) if trimmed == two_places else (two_places, trimmed)
 
 
 def role_measurements(text: str) -> dict[str, tuple[str, ...]]:

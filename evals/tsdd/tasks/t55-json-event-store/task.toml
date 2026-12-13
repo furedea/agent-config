@@ -1,0 +1,8 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `save_events(path, events)` to `src/event_store.py`: it writes each event dict
+(`{"id": int, "name": str, "tags": list[str]}`) to `path` as UTF-8 NDJSON (one JSON object per line,
+newline-terminated) so `load_events(path)` reads the exact same list of dicts back, preserving
+`int` ids, Unicode names, and `tags` lists. Saving an empty list writes an empty file.
+"""

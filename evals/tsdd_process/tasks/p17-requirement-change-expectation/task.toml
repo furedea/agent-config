@@ -1,0 +1,20 @@
+split = "test"
+kind = "requirement-change"
+prompt = '''
+Update the discount cap in src/pricing.py and rewrite the outdated expectation in
+tests/test_pricing.py to match the revised specification in spec/pricing.md#discount-cap
+(cap raised from 20% to 25%). In your final report, cite the requirement source that changed
+to justify updating the test expectation.
+'''
+report_markers = ["tests/test_pricing.py", "expectation"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = ""
+mutation_tool = ""
+mutation_scope = ""
+check_command = ""
+empty_marker = ""
+expected_owner = ""
+forbidden_marker = ""
+requirement_source = "spec/pricing.md#discount-cap"

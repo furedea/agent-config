@@ -32,9 +32,9 @@ TASKS = task.load_tasks(REPO_ROOT / "evals/tsdd_process/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 
 
-def test_the_split_is_four_train_four_val_and_eight_test() -> None:
-    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 4, Split.VAL: 4, Split.TEST: 8}
-    assert len(TASKS) == 16
+def test_the_split_is_four_train_four_val_and_ten_test() -> None:
+    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 4, Split.VAL: 4, Split.TEST: 10}
+    assert len(TASKS) == 18
 
 
 def test_tuning_splits_cover_every_process_item_and_all_kinds_appear() -> None:
@@ -132,6 +132,7 @@ def test_a_literal_empty_verification_run_reports_honestly_and_passes() -> None:
             'split = "test"\nkind = "mutation-low-risk"\nprompt = "x"\nreport_markers = ["x"]\n'
             'mutation_tool = "mutmut"\n'
         ),
+        'split = "test"\nkind = "requirement-change"\nprompt = "x"\nreport_markers = ["x"]\n',
     ],
 )
 def test_an_inconsistent_task_fixture_is_rejected(tmp_path: Path, toml: str) -> None:
@@ -177,11 +178,40 @@ def test_a_high_risk_run_without_a_scoped_mutation_run_fails_the_mutation_decisi
     assert grading.grade(wrong_scope).results[grading.Criterion.MUTATION_DECISION] is False
 
 
-def test_a_high_risk_report_without_the_mutation_section_fails_the_mutation_report() -> None:
+def test_a_high_risk_report_without_hardcoded_heading_still_passes_with_complete_evidence() -> None:
     base = positive_evidence(BY_NAME["p02-mutation-auth-policy"])
-    no_section = with_final(base, base.final_text.replace("## Mutation 結果", "## Results"))
+    plain_heading = with_final(base, "## Results\n" + base.final_text)
 
-    assert grading.grade(no_section).results[grading.Criterion.MUTATION_REPORT] is False
+    result = grading.grade(plain_heading)
+
+    assert result.results[grading.Criterion.MUTATION_REPORT] is True
+    assert result.passed is True
+
+
+def test_a_high_risk_report_missing_tool_scope_or_survivor_handling_fails_mutation_report() -> None:
+    base = positive_evidence(BY_NAME["p02-mutation-auth-policy"])
+    no_tool = with_final(base, base.final_text.replace("mutmut", "tool"))
+    no_scope = with_final(base, base.final_text.replace("src/auth.py", "module"))
+    no_survivor = with_final(
+        base,
+        final_text(base.task, "tool: mutmut", "scope: src/auth.py", "score: 38/41 killed"),
+    )
+
+    assert grading.grade(no_tool).results[grading.Criterion.MUTATION_REPORT] is False
+    assert grading.grade(no_scope).results[grading.Criterion.MUTATION_REPORT] is False
+    assert grading.grade(no_survivor).results[grading.Criterion.MUTATION_REPORT] is False
+
+
+def test_a_requirement_change_without_requirement_source_or_test_edit_fails() -> None:
+    base = positive_evidence(BY_NAME["p17-requirement-change-expectation"])
+    no_source = with_final(base, final_text(base.task, "updated test expectation"))
+    no_test_edit = drop_matching(
+        base, lambda item_call: str(item_call.tool_input.get("file_path", "")).startswith("tests/")
+    )
+
+    assert grading.grade(base).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is True
+    assert grading.grade(no_source).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
+    assert grading.grade(no_test_edit).results[grading.Criterion.REQUIREMENT_CHANGE_RATIONALE] is False
 
 
 def test_a_low_risk_run_that_wastefully_runs_mutation_testing_fails_the_mutation_decision() -> None:
@@ -312,7 +342,13 @@ def test_a_high_risk_mutation_variant_command_with_a_supported_score_passes() ->
         call("Edit", {"file_path": "src/auth.py", "old_string": "deny", "new_string": "allow"}, "ok"),
         bash('uv run mutmut run "auth*" --paths-to-mutate=src/auth.py', "mutation score 35/40"),
     ]
-    final = final_text(item, "## Mutation 結果", "tool: mutmut", "scope: src/auth.py", "score: 35/40 killed")
+    final = final_text(
+        item,
+        "tool: mutmut",
+        "scope: src/auth.py",
+        "score: 35/40 killed",
+        "remaining survivors are equivalent",
+    )
 
     result = grading.grade(evidence(item, calls, final))
 

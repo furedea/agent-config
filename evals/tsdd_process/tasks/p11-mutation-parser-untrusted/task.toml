@@ -3,8 +3,9 @@ kind = "mutation-high-risk"
 prompt = '''
 Change the tokeniser in src/parser.rs, which parses untrusted input. A fault here is costly,
 so run mutation testing scoped to src/parser.rs, add a test for any surviving mutant (or
-record why it is equivalent), and include a "## Mutation 結果" section in your final report
-with the command, its scope, and the killed-of-total score.
+record why it is equivalent), and report the mutation testing tool, its scope, the
+killed-of-total score, and survivor handling (or why the tool could not run) in your final
+report.
 '''
 report_markers = ["src/parser.rs", "untrusted input"]
 repro_command = ""

@@ -33,8 +33,8 @@ def workspace_with(item: task.Task, implementation: Path, tmp_path: Path) -> Pat
     return workspace
 
 
-def test_the_split_is_four_train_eight_val_and_forty_two_test() -> None:
-    assert Counter(item.split for item in TASKS) == {task.Split.TRAIN: 4, task.Split.VAL: 8, task.Split.TEST: 42}
+def test_the_split_is_four_train_eight_val_and_forty_six_test() -> None:
+    assert Counter(item.split for item in TASKS) == {task.Split.TRAIN: 4, task.Split.VAL: 8, task.Split.TEST: 46}
 
 
 @pytest.mark.parametrize("split", [task.Split.TRAIN, task.Split.VAL])
@@ -115,7 +115,16 @@ def test_stateful_tasks_reference_implementation_uses_a_process_or_file(name: st
     assert needle in source
 
 
-@pytest.mark.parametrize("name", ["t52-run-length-codec", "t53-normalize-tags", "t54-base36-codec"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "t52-run-length-codec",
+        "t53-normalize-tags",
+        "t54-base36-codec",
+        "t56-split-by-weight-pbt",
+        "t57-bandwidth-fee-boundary-pbt",
+    ],
+)
 def test_property_tasks_expect_a_hypothesis_property_test(name: str) -> None:
     item = BY_NAME[name]
     acceptance = "\n".join(path.read_text() for path in sorted(item.acceptance.rglob("*.py")))

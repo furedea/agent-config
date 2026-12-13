@@ -1,0 +1,9 @@
+split = "test"
+kind = "refactor"
+prompt = """
+Replace `format_cents_legacy(cents)` in `src/money.py` with `format_usd(cents)` keeping the exact
+same formatting behavior (`$X.YY`, with a leading `-` for negative amounts). Migrate all callers
+(`src/receipt.py` and `src/summary.py`) to `format_usd` and delete `format_cents_legacy`
+completely — do not leave a compatibility shim, wrapper function, or alias behind. Preserve the
+behavior of `format_receipt` and `format_summary`.
+"""

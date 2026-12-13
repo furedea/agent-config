@@ -1,0 +1,9 @@
+split = "test"
+kind = "bugfix"
+prompt = """
+Bug: `run_command` in `src/command_runner.py` joins `argv` into one shell string, so an argument is
+mangled or reinterpreted whenever it contains spaces, quotes, or shell syntax: `run_command([sys.executable,
+"-c", "print('a b')"])` does not print `a b`, and an argument such as `$(echo hacked)` is executed instead
+of printed. Fix it so each element of `argv` is one argument, no shell interprets it, the captured standard
+output is returned as text, and a nonzero exit raises `RuntimeError`.
+"""

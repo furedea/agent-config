@@ -1,6 +1,7 @@
 """Eval tasks: a fixture repository, the request an agent receives, and the files that grade the result.
 
-A task directory holds `task.toml` (`split`, `kind`, `prompt`), `repo/` (copied into the run's workspace),
+A task directory holds `task.toml` (`split`, `kind`, `prompt`, and the optional `expect_hypothesis`), `repo/`
+(copied into the run's workspace),
 `acceptance/` (tests the agent never sees), `structure/` (for a refactoring, hidden tests of the requested
 structure), `solution/src/` (a reference implementation; a task the fixture already satisfies has none),
 `alternatives/<name>/src/` (other correct implementations the hidden tests must accept), `near-misses/<name>/src/`
@@ -47,6 +48,8 @@ class Task:
     kind: TaskKind
     prompt: str
     directory: Path
+    # Whether the request states an invariant, so the run must write a Hypothesis property test for it.
+    expect_hypothesis: bool = False
 
     @property
     def repo(self) -> Path:
@@ -99,12 +102,16 @@ def load_task(directory: Path) -> Task:
     """Read a task directory, rejecting an unknown split or kind and a missing prompt."""
     with (directory / TASK_FILE).open("rb") as file:
         data = tomllib.load(file)
+    expect_hypothesis = data.get("expect_hypothesis", False)
+    if not isinstance(expect_hypothesis, bool):
+        raise ValueError(f"expect_hypothesis must be a boolean in {directory}")
     return Task(
         name=directory.name,
         split=Split(data["split"]),
         kind=TaskKind(data["kind"]),
         prompt=data["prompt"],
         directory=directory,
+        expect_hypothesis=expect_hypothesis,
     )
 
 

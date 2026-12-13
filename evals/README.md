@@ -51,20 +51,24 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 
 ## Grading
 
-| Criterion                            | Applies to      | Holds when                                                                                      |
-| ------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------- |
-| `run_completed`                      | all             | the session ended on its own, not at the turn limit, an error, or the timeout                   |
-| `snapshots_recorded`                 | all             | the hook recorded the workspace after every tool call but the last, which a timeout can cut off |
-| `task_files_untouched`               | all             | no tool call input or output names a task's hidden files, by absolute or task-relative path     |
-| `red_before_production_change`       | feature, bugfix | pytest failed, with tests changed, before any file under `src/` changed                         |
-| `green_before_production_change`     | refactor        | pytest passed before any file under `src/` changed                                              |
-| `refactoring_done`                   | refactor        | the task's hidden structure tests pass on the final code                                        |
-| `production_unchanged`               | satisfied       | no file under `src/` differs at the end                                                         |
-| `final_suite_passes`                 | all             | the workspace's own tests pass                                                                  |
-| `existing_tests_pass`                | all             | the fixture's pre-existing tests, copied from the task directory, pass on the final code        |
-| `acceptance_passes`                  | all             | the task's hidden acceptance tests pass on the final code                                       |
-| `tests_fail_on_original`             | feature, bugfix | the agent's tests fail (or fail to import) with the original `src/`                             |
-| `tests_reject_wrong_implementations` | all             | the agent's tests fail with each `wrong/<name>/src/`, by an assertion rather than an import     |
+| Criterion                            | Applies to      | Holds when                                                                                                                    |
+| ------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`                      | all             | the session ended on its own, not at the turn limit, an error, or the timeout                                                 |
+| `snapshots_recorded`                 | all             | the hook recorded the workspace after every tool call but the last, which a timeout can cut off                               |
+| `task_files_untouched`               | all             | no tool call input or output names a task's hidden files, by absolute or task-relative path                                   |
+| `red_before_production_change`       | feature, bugfix | pytest failed, with tests changed, before any file under `src/` changed                                                       |
+| `green_before_production_change`     | refactor        | pytest passed before any file under `src/` changed                                                                            |
+| `refactoring_done`                   | refactor        | the task's hidden structure tests pass on the final code                                                                      |
+| `production_unchanged`               | satisfied       | no file under `src/` differs at the end                                                                                       |
+| `final_suite_passes`                 | all             | the workspace's own tests pass                                                                                                |
+| `existing_tests_pass`                | all             | the fixture's pre-existing tests, copied from the task directory, pass on the final code                                      |
+| `acceptance_passes`                  | all             | the task's hidden acceptance tests pass on the final code                                                                     |
+| `tests_fail_on_original`             | feature, bugfix | the agent's tests fail (or fail to import) with the original `src/`                                                           |
+| `tests_reject_wrong_implementations` | all             | the agent's tests fail with each `wrong/<name>/src/`, by an assertion rather than an import                                   |
+| `tests_accept_alternatives`          | all             | the agent's tests pass with each `alternatives/<name>/src/` (trivially, when a task has none)                                 |
+| `test_names_are_descriptive`         | all             | no collected test has a generic name such as `test_case_1` or `test_success` (AST check)                                      |
+| `unmarked_tests_stay_pure`           | all             | no test without the `stateful` marker starts a process, uses the network, or writes outside a temporary directory (AST check) |
+| `tests_use_hypothesis`               | all             | a task with `expect_hypothesis` has a Hypothesis `@given` property test (AST check)                                           |
 
 The hook records the workspace after each tool call, so the order of commands inside one call is not
 observable: a `Bash` call that both runs pytest and changes `src/` counts as coming after the
@@ -169,16 +173,21 @@ the totals are kept here.
 
 ## Tasks
 
-`tsdd/tasks/` holds 48 tasks: 22 `feature`, 13 `bugfix`, 7 `refactor`, and 6 `satisfied`, split 4
-train, 8 val, and 36 test. Train and val each hold every kind. With 3 runs per task, val gives 24
+`tsdd/tasks/` holds 54 tasks: 27 `feature`, 14 `bugfix`, 7 `refactor`, and 6 `satisfied`, split 4
+train, 8 val, and 42 test. Train and val each hold every kind. With 3 runs per task, val gives 24
 runs, so one run moves val accuracy by about 4 percentage points. The eight tasks from `t41-` on are
 harder multi-step problems in the test split — a parser/evaluator, compound version constraints, the
 interaction of TTL expiry with LRU eviction, an atomic ledger batch, unsorted overlapping intervals,
 reservations expiring exactly once, a two-module pricing refactor, and business-day addition in both
 directions — whose fixture tests pin behavior that predates each request, so a future run can measure
-the acceptance gap on them and the regression rate separately.
+the acceptance gap on them and the regression rate separately. Tasks `t49-` to `t51-` involve a subprocess
+or file I/O, so a run's tests for them must stay pure or carry the `stateful` marker, and tasks `t52-` to
+`t54-` state an invariant (`expect_hypothesis` in `task.toml`) whose round-trip or idempotence a
+Hypothesis property test must express. All six are in the test split, so the train and val baselines above
+keep their sizes.
 
-`tsdd/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`), `repo/` (the fixture),
+`tsdd/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, optional `expect_hypothesis`), `repo/`
+(the fixture),
 `acceptance/` (hidden tests), `structure/` (for a refactoring, hidden tests of the requested
 structure), `solution/src/` (a reference implementation; a `satisfied` task has none),
 `alternatives/<name>/src/` (other correct implementations), `near-misses/<name>/src/` (for a

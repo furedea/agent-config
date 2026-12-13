@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `append_entry(path, entry)` to `src/journal.py`: it appends `entry` as one new line to the journal at
+`path`, creating the file when it does not exist yet and leaving earlier entries untouched. An entry
+containing a newline raises `ValueError` and leaves the file unchanged.
+"""

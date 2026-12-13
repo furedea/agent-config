@@ -1,0 +1,7 @@
+split = "test"
+kind = "feature"
+prompt = """
+Add `run_word_counts(argv)` to `src/runner.py`. It runs the command `argv` directly, without a shell and
+feeding it no input, captures its standard output as text, and returns `word_counts(stdout)`. When the
+command exits nonzero it raises `RuntimeError`. An empty `argv` raises `ValueError`.
+"""

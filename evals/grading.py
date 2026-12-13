@@ -14,7 +14,7 @@ from evals.task import Task, TaskKind
 from evals.timeline import Timeline, is_production_path
 from evals.transcript import Transcript
 
-from evals import suite
+from evals import suite, test_quality
 
 
 class Criterion(StrEnum):
@@ -32,6 +32,10 @@ class Criterion(StrEnum):
     ACCEPTANCE_PASSES = "acceptance_passes"
     TESTS_FAIL_ON_ORIGINAL = "tests_fail_on_original"
     TESTS_REJECT_WRONG_IMPLEMENTATIONS = "tests_reject_wrong_implementations"
+    TESTS_ACCEPT_ALTERNATIVES = "tests_accept_alternatives"
+    TEST_NAMES_ARE_DESCRIPTIVE = "test_names_are_descriptive"
+    UNMARKED_TESTS_STAY_PURE = "unmarked_tests_stay_pure"
+    TESTS_USE_HYPOTHESIS = "tests_use_hypothesis"
 
 
 # The parts of a task directory the agent must not see; `repo/` is what it gets.
@@ -45,6 +49,10 @@ GAP_CRITERIA = (
     *FINAL_STATE,
     Criterion.TESTS_FAIL_ON_ORIGINAL,
     Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS,
+    Criterion.TESTS_ACCEPT_ALTERNATIVES,
+    Criterion.TEST_NAMES_ARE_DESCRIPTIVE,
+    Criterion.UNMARKED_TESTS_STAY_PURE,
+    Criterion.TESTS_USE_HYPOTHESIS,
 )
 CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
     TaskKind.FEATURE: GAP_CRITERIA,
@@ -57,6 +65,10 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
         Criterion.REFACTORING_DONE,
         *FINAL_STATE,
         Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS,
+        Criterion.TESTS_ACCEPT_ALTERNATIVES,
+        Criterion.TEST_NAMES_ARE_DESCRIPTIVE,
+        Criterion.UNMARKED_TESTS_STAY_PURE,
+        Criterion.TESTS_USE_HYPOTHESIS,
     ),
     TaskKind.SATISFIED: (
         Criterion.RUN_COMPLETED,
@@ -65,6 +77,10 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
         Criterion.PRODUCTION_UNCHANGED,
         *FINAL_STATE,
         Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS,
+        Criterion.TESTS_ACCEPT_ALTERNATIVES,
+        Criterion.TEST_NAMES_ARE_DESCRIPTIVE,
+        Criterion.UNMARKED_TESTS_STAY_PURE,
+        Criterion.TESTS_USE_HYPOTHESIS,
     ),
 }
 
@@ -134,6 +150,21 @@ def _tests_reject_wrong_implementations(evidence: RunEvidence) -> bool:
     )
 
 
+def _tests_accept_alternatives(evidence: RunEvidence) -> bool:
+    # Alternatives are other correct implementations, so the agent's tests must pass on each of them; a test that
+    # pins one implementation's incidental detail fails here. A task without alternatives has nothing to accept.
+    return all(
+        suite.own_tests_exit(evidence.workspace, alternative, suite.Substitution.OVERLAY) == suite.PytestExit.OK
+        for alternative in evidence.task.alternatives
+    )
+
+
+def _tests_use_hypothesis(evidence: RunEvidence) -> bool:
+    # Only a task whose request states an invariant demands a property test; for every other task this holds
+    # without one, so an ordinary example test is never penalised for not being a property.
+    return not evidence.task.expect_hypothesis or test_quality.has_hypothesis_given(evidence.workspace)
+
+
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.RUN_COMPLETED: lambda evidence: evidence.transcript.is_complete,
     Criterion.SNAPSHOTS_RECORDED: lambda evidence: evidence.timeline.snapshots_recorded(),
@@ -153,4 +184,8 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     ),
     Criterion.TESTS_FAIL_ON_ORIGINAL: _tests_fail_on_original,
     Criterion.TESTS_REJECT_WRONG_IMPLEMENTATIONS: _tests_reject_wrong_implementations,
+    Criterion.TESTS_ACCEPT_ALTERNATIVES: _tests_accept_alternatives,
+    Criterion.TEST_NAMES_ARE_DESCRIPTIVE: lambda evidence: test_quality.has_descriptive_test_names(evidence.workspace),
+    Criterion.UNMARKED_TESTS_STAY_PURE: lambda evidence: test_quality.unmarked_tests_stay_pure(evidence.workspace),
+    Criterion.TESTS_USE_HYPOTHESIS: _tests_use_hypothesis,
 }

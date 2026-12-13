@@ -62,6 +62,15 @@ def test_every_skill_renders_with_its_name_and_description(
         assert frontmatter.get("description"), skill
 
 
+def test_delegation_skill_is_runtime_independent() -> None:
+    skill = SKILLS / "delegation"
+    assert not (skill / "references/t3.md").exists()
+    text = (skill / "SKILL.md").read_text()
+    runtime_specific = re.search(r"\b(T3 Code|Codex|Claude|Antigravity|t3 thread|LANE-(?:READY|BLOCKED))\b", text)
+    assert runtime_specific is None
+    assert "references/" not in text
+
+
 def test_skill_names_skip_hidden_directories(tmp_path: Path) -> None:
     (tmp_path / "tsdd").mkdir()
     (tmp_path / ".claude").mkdir()

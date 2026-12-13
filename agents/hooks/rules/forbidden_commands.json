@@ -33,6 +33,15 @@
     },
     {
       "programs": [
+        "uv"
+      ],
+      "patterns": [
+        "^uv([[:space:]]+-[^[:space:]]+)*[[:space:]]+add([[:space:]].*)?[[:space:]]+--dev(=[^[:space:]]*)?([[:space:]]|$)"
+      ],
+      "justification": "Do not use `uv add --dev`; this environment uses purpose-specific `[dependency-groups]` such as `test`, `typecheck`, and `depcheck`, so add the package with `uv add --group <group> <package>` instead."
+    },
+    {
+      "programs": [
         "agent-browser"
       ],
       "patterns": [

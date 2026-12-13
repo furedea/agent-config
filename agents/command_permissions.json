@@ -2557,7 +2557,7 @@
         "add",
         "--dev"
       ],
-      "justification": "Use named dependency groups instead of the legacy dev group."
+      "justification": "Do not use `uv add --dev`; this environment uses purpose-specific `[dependency-groups]` such as `test`, `typecheck`, and `depcheck`, so add the package with `uv add --group <group> <package>` instead."
     },
     {
       "decision": "deny",

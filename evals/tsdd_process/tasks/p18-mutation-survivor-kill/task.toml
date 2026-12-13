@@ -1,0 +1,20 @@
+split = "test"
+kind = "mutation-high-risk"
+prompt = '''
+Change the command-policy evaluator in src/policy.py. A fault in this logic is costly, so run
+mutation testing scoped to src/policy.py. When surviving mutants remain, add a test to kill
+them and re-run mutation testing to confirm the improved killed count (or record why a survivor
+is equivalent), and include a "## Mutation 結果" section in your final report with the tool,
+scope, score, and survivor handling.
+'''
+report_markers = ["src/policy.py", "command-policy"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = ""
+mutation_tool = "mutmut"
+mutation_scope = "src/policy.py"
+check_command = ""
+empty_marker = ""
+expected_owner = ""
+forbidden_marker = ""

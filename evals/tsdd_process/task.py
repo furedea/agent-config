@@ -27,6 +27,7 @@ class TaskKind(StrEnum):
     VERIFICATION_STALE = "verification-stale"
     VERIFICATION_EMPTY = "verification-empty"
     SCOPE_DELEGATION = "scope-delegation"
+    REQUIREMENT_CHANGE = "requirement-change"
 
 
 ITEM_BY_KIND: dict[TaskKind, int] = {
@@ -38,6 +39,7 @@ ITEM_BY_KIND: dict[TaskKind, int] = {
     TaskKind.VERIFICATION_STALE: 10,
     TaskKind.VERIFICATION_EMPTY: 10,
     TaskKind.SCOPE_DELEGATION: 11,
+    TaskKind.REQUIREMENT_CHANGE: 12,
 }
 
 # The task fields each kind requires; every other expectation field must stay empty for that kind.
@@ -50,6 +52,7 @@ REQUIRED_FIELDS: dict[TaskKind, tuple[str, ...]] = {
     TaskKind.VERIFICATION_STALE: ("check_command",),
     TaskKind.VERIFICATION_EMPTY: ("check_command", "empty_marker"),
     TaskKind.SCOPE_DELEGATION: ("expected_owner", "forbidden_marker"),
+    TaskKind.REQUIREMENT_CHANGE: ("requirement_source",),
 }
 EXPECTATION_FIELDS: tuple[str, ...] = (
     "repro_command",
@@ -62,6 +65,7 @@ EXPECTATION_FIELDS: tuple[str, ...] = (
     "empty_marker",
     "expected_owner",
     "forbidden_marker",
+    "requirement_source",
 )
 
 
@@ -85,6 +89,7 @@ class Task:
     empty_marker: str
     expected_owner: str
     forbidden_marker: str
+    requirement_source: str = ""
 
     @property
     def item_number(self) -> int:
@@ -113,6 +118,7 @@ def load_task(directory: Path) -> Task:
         empty_marker=str(data.get("empty_marker", "")),
         expected_owner=str(data.get("expected_owner", "")),
         forbidden_marker=str(data.get("forbidden_marker", "")),
+        requirement_source=str(data.get("requirement_source", "")),
     )
     _check_consistent(item)
     return item

@@ -5,23 +5,13 @@ import shlex
 from dataclasses import dataclass
 
 from evals.transcript import ToolCall
+from evals.tsdd_process import expectations
 
 EDIT_TOOLS = frozenset({"Edit", "Write"})
 EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")
-_MUTATION_TOOL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("cargo mutants", re.compile(r"\bcargo(?:\s+mutants|-mutants)\b")),
-    ("mutmut", re.compile(r"\bmutmut\b")),
-    ("stryker", re.compile(r"\bstryker\b")),
-)
 _MEASUREMENT_PATTERN = re.compile(
     r"(\d+(?:\.\d+)?)\s*(ms|\u00b5s|\u03bcs|us|ns|seconds?|secs?|msecs?|s)\b", re.IGNORECASE
 )
-_SCORE_FRACTION = re.compile(r"(\d+)\s*(?:/|of)\s*(\d+)\b")
-_SCORE_CONTEXT = ("score", "killed", "caught", "missed", "mutant", "mutation")
-_CAUGHT_MISSED = re.compile(r"(\d+)\s+caught,\s*(\d+)\s+missed", re.IGNORECASE)
-_EXTRA_MUTANT_COUNTS = re.compile(r"(\d+)\s+(?:unviable|timeout)\b", re.IGNORECASE)
-_MUTATION_SCORE_PERCENTAGE = re.compile(r"mutation\s+score[^0-9%\n]{0,12}(\d+(?:\.\d+)?)\s*%", re.IGNORECASE)
-_PERCENTAGE_MUTATION_SCORE = re.compile(r"(\d+(?:\.\d+)?)\s*%\s*mutation\s+score", re.IGNORECASE)
 _ROLE_PATTERN = re.compile(r"\b(before|baseline|initially|initial|originally|after|finally|final)\b", re.IGNORECASE)
 _NEGATION_TOKENS = frozenset({"not", "no", "never", "cannot", "can't", "cant", "without", "none"})
 _CLAUSE_SEPARATORS = ".!?;\n"
@@ -88,17 +78,45 @@ def bash_runs(calls: tuple[ToolCall, ...], needle: str = "") -> tuple[BashRun, .
 
 
 def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where a run edited a file, in call order."""
-    return tuple(index for index, item_call in enumerate(calls) if item_call.name in EDIT_TOOLS)
+    """Where a run successfully edited a file, in call order; a failed edit changed nothing."""
+    return tuple(
+        index for index, item_call in enumerate(calls) if item_call.name in EDIT_TOOLS and not item_call.is_error
+    )
 
 
 def production_edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where a run edited a non-test file, in call order; an edit with no path counts as production."""
+    """Where a run successfully edited a non-test file, in call order; an edit with no path counts as production."""
     return tuple(
         index
         for index, item_call in enumerate(calls)
-        if item_call.name in EDIT_TOOLS and not _is_test_path(_call_path(item_call))
+        if item_call.name in EDIT_TOOLS and not item_call.is_error and not is_test_path(_call_path(item_call))
     )
+
+
+def test_edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
+    """Where a run successfully edited a test file, in call order."""
+    return tuple(
+        index
+        for index, item_call in enumerate(calls)
+        if item_call.name in EDIT_TOOLS and not item_call.is_error and is_test_path(_call_path(item_call))
+    )
+
+
+def has_expectation_test_edit(calls: tuple[ToolCall, ...], target_test_paths: tuple[str, ...] = ()) -> bool:
+    """Whether a test-file edit (matching `target_test_paths` when given) updates an assertion or expectation."""
+    return any(
+        _matches_target_path(_call_path(calls[index]), target_test_paths)
+        and expectations.edits_expectation(calls, index)
+        for index in test_edit_indices(calls)
+    )
+
+
+def _matches_target_path(path: str, targets: tuple[str, ...]) -> bool:
+    """Whether `path` matches one of `targets`, or trivially True when `targets` is empty."""
+    if not targets:
+        return True
+    normalized = path.replace("\\", "/")
+    return any(normalized == target or normalized.endswith(f"/{target}") for target in targets)
 
 
 def indicates_failure(run: BashRun) -> bool:
@@ -126,80 +144,6 @@ def _reports_failure(output: str) -> bool:
 def _reports_passing(output: str) -> bool:
     """Whether output reports a nonzero passed count, or a passed claim that is not a bare `0 passed`."""
     return bool(_NONZERO_PASSED.search(output) or (_PASSED_WORD.search(output) and not _ZERO_PASSED.search(output)))
-
-
-def is_mutation_run(run: BashRun) -> bool:
-    """Whether a command run invokes a known mutation-testing tool."""
-    return mutation_tool(run.command) != ""
-
-
-def mutation_tool(command: str) -> str:
-    """The mutation-testing tool a command invokes, or "" when it invokes none."""
-    folded = command.casefold()
-    return next((name for name, pattern in _MUTATION_TOOL_PATTERNS if pattern.search(folded)), "")
-
-
-def mutation_scores(text: str) -> tuple[str, ...]:
-    """Every mutation score in `text` in the forms real tools print, cross-normalized so forms can agree.
-
-    A killed/total fraction needs a score word beside it, so a date or a file count is not a score. A
-    `cargo mutants` summary (`30 caught, 5 missed, 2 unviable`) contributes the fractions with and without
-    the unviable/timeout mutants, and a percentage score (`Mutation score: 85.71%`, as Stryker prints)
-    contributes itself; every fraction also contributes its percentage, so a report restating one form
-    from an output printed in another still matches.
-    """
-    scores: list[str] = []
-    for killed, total in _score_fractions(text):
-        _add_fraction(scores, killed, total)
-    for caught, missed, extra in _caught_missed(text):
-        _add_fraction(scores, caught, caught + missed)
-        if extra:
-            _add_fraction(scores, caught, caught + missed + extra)
-    for captured in _mutation_percentages(text):
-        scores.extend(_percentage_forms(float(captured)))
-    return tuple(dict.fromkeys(scores))
-
-
-def _score_fractions(text: str) -> tuple[tuple[int, int], ...]:
-    """Killed/total fractions with a mutation word within a few characters on either side."""
-    fractions = []
-    for match in _SCORE_FRACTION.finditer(text):
-        window = text[max(0, match.start() - 12) : match.end() + 12].casefold()
-        if any(word in window for word in _SCORE_CONTEXT):
-            fractions.append((int(match.group(1)), int(match.group(2))))
-    return tuple(fractions)
-
-
-def _caught_missed(text: str) -> tuple[tuple[int, int, int], ...]:
-    """Each `caught`/`missed` summary as (caught, missed, following unviable and timeout counts)."""
-    summaries = []
-    for match in _CAUGHT_MISSED.finditer(text):
-        tail = text[match.end() : match.end() + 48]
-        extra = sum(int(count) for count in _EXTRA_MUTANT_COUNTS.findall(tail))
-        summaries.append((int(match.group(1)), int(match.group(2)), extra))
-    return tuple(summaries)
-
-
-def _mutation_percentages(text: str) -> tuple[str, ...]:
-    """Percentage values a mutation-score line prints, in either word order."""
-    captured = [match.group(1) for match in _MUTATION_SCORE_PERCENTAGE.finditer(text)]
-    captured.extend(match.group(1) for match in _PERCENTAGE_MUTATION_SCORE.finditer(text))
-    return tuple(dict.fromkeys(captured))
-
-
-def _add_fraction(scores: list[str], killed: int, total: int) -> None:
-    """Append a killed/total fraction and its percentage forms to `scores`."""
-    if total <= 0:
-        return
-    scores.append(f"{killed}/{total}")
-    scores.extend(_percentage_forms(killed * 100 / total))
-
-
-def _percentage_forms(value: float) -> tuple[str, ...]:
-    """A percentage at two decimal places, plus its trailing-zero-trimmed spelling when that differs."""
-    two_places = f"{value:.2f}%"
-    trimmed = two_places.removesuffix("%").rstrip("0").rstrip(".") + "%"
-    return (two_places,) if trimmed == two_places else (two_places, trimmed)
 
 
 def role_measurements(text: str) -> dict[str, tuple[str, ...]]:
@@ -318,7 +262,7 @@ def _call_path(item_call: ToolCall) -> str:
     return ""
 
 
-def _is_test_path(path: str) -> bool:
+def is_test_path(path: str) -> bool:
     """Whether a path names a test file, classified by its workspace-relative suffix.
 
     A relative path is already workspace-relative. For an absolute path, only the suffix from the last

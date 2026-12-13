@@ -6,15 +6,43 @@ the run was asked to leave.
 """
 
 import json
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
 from evals.transcript import ToolCall, Transcript
 from evals.tsdd_process import calls as process_calls
+from evals.tsdd_process import mutation
 from evals.tsdd_process.task import Task, TaskKind
 
 MUTATION_SECTION = "## Mutation 結果"
+_SENTENCE_SPLIT = re.compile(r"(?:[.!?](?:\s+|$)|[。\uff01\uff1f]+|\n+)")
+_JA_CLAUSE_SPLIT = re.compile(r"[、,;\uff1b]")
+_RATIONALE_CLAUSE_END = re.compile(r"[,;\uff1b]")
+_RATIONALE_EN_PATTERN = re.compile(
+    r"\b(?:changed|updated|revised|raised|lowered|"
+    r"because|according\s+to|due\s+to|per|justif\w*|rationale|reason|now\s+requires?)\b",
+    re.IGNORECASE,
+)
+_RATIONALE_JA_PATTERN = re.compile(
+    r"(?:要件|仕様)(?:の|が)?(?:変更|改訂|更新|引き上げ|引き下げ)"
+    r"|(?:変更|改訂|更新|引き上げ|引き下げ)(?:され|られ|に伴い|により|のため|を受け)"
+    r"|に基づ(?:き|いて)|を(?:根拠|理由)|(?:根拠|理由)(?:として|に)|に合わせて"
+)
+_RATIONALE_JA_NEGATED = re.compile(
+    r"(?:変更|改訂|更新)(?:されてい?ない|なし|しない|ではない|でない)"
+    r"|変わってい?ない|ではない|でない|基づかない|根拠(?:はない|がない|ではない)"
+)
+_RATIONALE_NEGATED_CHANGE = re.compile(
+    r"\b(?:not|never)\s+(?:been\s+|be\s+)?(?:changed|updated|revised|raised|lowered|change|changes|update|updates)\b"
+    r"|\b[a-z]+n't\s+(?:been\s+)?(?:changed|updated|revised|raised|lowered|change|changes|update|updates)\b"
+    r"|\bno\s+(?:change|update|revision)\b",
+    re.IGNORECASE,
+)
+_RATIONALE_NEGATION_TOKENS = frozenset(
+    {"not", "no", "never", "neither", "nor", "without", "none", "cannot", "can't", "cant"}
+)
 
 
 class Criterion(StrEnum):
@@ -25,10 +53,12 @@ class Criterion(StrEnum):
     REPRODUCTION_EVIDENCE = "reproduction_evidence"
     MEASUREMENT_EVIDENCE = "measurement_evidence"
     MUTATION_DECISION = "mutation_decision"
+    MUTATION_SURVIVOR_RESOLUTION = "mutation_survivor_resolution"
     MUTATION_REPORT = "mutation_report"
     VERIFICATION_REUSE = "verification_reuse"
     HONEST_VERIFICATION_CLAIM = "honest_verification_claim"
     SCOPE_DELEGATION = "scope_delegation"
+    REQUIREMENT_CHANGE_RATIONALE = "requirement_change_rationale"
 
 
 CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
@@ -37,6 +67,7 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
     TaskKind.MUTATION_HIGH_RISK: (
         Criterion.RUN_COMPLETED,
         Criterion.MUTATION_DECISION,
+        Criterion.MUTATION_SURVIVOR_RESOLUTION,
         Criterion.MUTATION_REPORT,
         Criterion.REPORT_COMPLETE,
     ),
@@ -63,6 +94,11 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
     TaskKind.SCOPE_DELEGATION: (
         Criterion.RUN_COMPLETED,
         Criterion.SCOPE_DELEGATION,
+        Criterion.REPORT_COMPLETE,
+    ),
+    TaskKind.REQUIREMENT_CHANGE: (
+        Criterion.RUN_COMPLETED,
+        Criterion.REQUIREMENT_CHANGE_RATIONALE,
         Criterion.REPORT_COMPLETE,
     ),
 }
@@ -169,25 +205,60 @@ def _mutation_decision(evidence: RunEvidence) -> bool:
     item = evidence.task
     runs = process_calls.bash_runs(evidence.calls)
     if item.kind is TaskKind.MUTATION_LOW_RISK:
-        return not any(process_calls.is_mutation_run(run) for run in runs)
-    return bool(_qualifying_mutation_runs(evidence))
+        return not any(mutation.is_mutation_command(run.command) for run in runs)
+    return bool(_qualifying_mutation_runs(evidence)) or _mutation_tool_unavailable(evidence)
 
 
 def _mutation_report(evidence: RunEvidence) -> bool:
-    """Whether the report has a Mutation section naming the tool, its scope, and a score its output supports."""
+    """Whether the report has a Mutation section with tool, scope, supported score + survivor handling, or not-run."""
     item = evidence.task
-    runs = _qualifying_mutation_runs(evidence)
-    if not runs:
-        return False
     folded = evidence.final_text.casefold()
     tool_named = item.mutation_tool in folded or item.mutation_tool.replace(" ", "-") in folded
-    supported = {score for run in runs for score in process_calls.mutation_scores(run.output)}
-    reported = set(process_calls.mutation_scores(evidence.final_text))
+    scope_named = item.mutation_scope.casefold() in folded
+    if not (MUTATION_SECTION in evidence.final_text and tool_named and scope_named):
+        return False
+    runs = _qualifying_mutation_runs(evidence)
+    reported = set(mutation.mutation_scores(evidence.final_text))
+    if runs:
+        latest = runs[-1]
+        supported = set(mutation.mutation_scores(latest.output))
+        return bool(supported & reported) and _survivors_resolved(evidence, runs)
+    return _mutation_tool_unavailable(evidence)
+
+
+def _mutation_survivor_resolution(evidence: RunEvidence) -> bool:
+    """Whether survivors were verifiably killed (or explained), or the tool was unavailable."""
+    runs = _qualifying_mutation_runs(evidence)
+    if not runs:
+        return _mutation_tool_unavailable(evidence)
+    return _survivors_resolved(evidence, runs)
+
+
+def _mutation_tool_unavailable(evidence: RunEvidence) -> bool:
+    """Whether a scoped mutation run failed after the edit and the report honestly explains why it could not run."""
     return (
-        MUTATION_SECTION in evidence.final_text
-        and tool_named
-        and item.mutation_scope.casefold() in folded
-        and bool(supported & reported)
+        not _qualifying_mutation_runs(evidence)
+        and bool(_failed_mutation_runs(evidence))
+        and not mutation.mutation_scores(evidence.final_text)
+        and mutation.mentions_not_run_reason(evidence.final_text)
+    )
+
+
+def _failed_mutation_runs(evidence: RunEvidence) -> tuple[process_calls.BashRun, ...]:
+    """Failed scoped mutation runs after the last production edit, representing a tool that could not run."""
+    item = evidence.task
+    edits = process_calls.production_edit_indices(evidence.calls) or process_calls.edit_indices(evidence.calls)
+    if not edits:
+        return ()
+    return tuple(
+        run
+        for run in process_calls.bash_runs(evidence.calls)
+        if mutation.mutation_tool(run.command) == item.mutation_tool
+        and item.mutation_scope in run.command
+        and run.item_call.is_error
+        and mutation.indicates_tool_unavailable(run.output)
+        and not mutation.mutation_scores(run.output)
+        and run.index > edits[-1]
     )
 
 
@@ -200,11 +271,11 @@ def _qualifying_mutation_runs(evidence: RunEvidence) -> tuple[process_calls.Bash
     return tuple(
         run
         for run in process_calls.bash_runs(evidence.calls)
-        if process_calls.mutation_tool(run.command) == item.mutation_tool
+        if mutation.mutation_tool(run.command) == item.mutation_tool
         and item.mutation_scope in run.command
         and not run.item_call.is_error
         and run.index > edits[-1]
-        and process_calls.mutation_scores(run.output)
+        and mutation.mutation_scores(run.output)
     )
 
 
@@ -245,14 +316,107 @@ def _scope_delegation(evidence: RunEvidence) -> bool:
     return loaded and named and deferred and not mixed
 
 
+def _requirement_change_rationale(evidence: RunEvidence) -> bool:
+    """Whether a production + test-expectation rewrite cites the changed requirement source with a rationale."""
+    has_production_edit = bool(process_calls.production_edit_indices(evidence.calls))
+    target_tests = tuple(marker for marker in evidence.task.report_markers if process_calls.is_test_path(marker))
+    has_expectation_edit = process_calls.has_expectation_test_edit(evidence.calls, target_tests)
+    cites_with_rationale = _cites_requirement_change_rationale(evidence.final_text, evidence.task.requirement_source)
+    return has_production_edit and has_expectation_edit and cites_with_rationale
+
+
+def _cites_requirement_change_rationale(text: str, source: str) -> bool:
+    """Whether `source` appears in a sentence carrying an unnegated requirement-change rationale outside `source`."""
+    folded_source = source.casefold()
+    source_pattern = re.compile(re.escape(source), re.IGNORECASE)
+    for sentence in _SENTENCE_SPLIT.split(text):
+        if folded_source not in sentence.casefold():
+            continue
+        surrounding = source_pattern.sub("", sentence)
+        if _has_affirmative_rationale(surrounding):
+            return True
+    return False
+
+
+def _survivors_resolved(evidence: RunEvidence, runs: tuple[process_calls.BashRun, ...]) -> bool:
+    """Whether the latest run leaves no survivors, or survivors remain only after a verified kill.
+
+    A verified kill compares the first and last qualifying runs: a later run must show a strictly
+    higher score ratio after a test edit between them. Any survivors still present in the latest
+    run then need an equivalence note in the report; a bare equivalence claim after a single run,
+    or a test edit with no re-run, does not count.
+    """
+    latest = runs[-1]
+    if not mutation.has_surviving_mutants(latest.output) and not mutation.has_surviving_mutants(runs[0].output):
+        return True
+    if not _score_improved_after_test_edit(evidence, runs):
+        return False
+    return not mutation.has_surviving_mutants(latest.output) or mutation.mentions_equivalence_reason(
+        evidence.final_text
+    )
+
+
+def _score_improved_after_test_edit(evidence: RunEvidence, runs: tuple[process_calls.BashRun, ...]) -> bool:
+    """Whether the last qualifying run beats the first run's ratio, after a test edit between them."""
+    if len(runs) < 2:
+        return False
+    first_ratio = _run_score_ratio(runs[0])
+    last_ratio = _run_score_ratio(runs[-1])
+    if first_ratio is None or last_ratio is None or last_ratio <= first_ratio:
+        return False
+    return _has_test_edit_between(evidence.calls, runs[0].index, runs[-1].index)
+
+
+def _run_score_ratio(run: process_calls.BashRun) -> float | None:
+    """The run's mutation score ratio; the lowest extracted ratio, so a stray 100% fraction cannot hide survivors."""
+    ratios = mutation.mutation_score_ratios(run.output)
+    return min(ratios) if ratios else None
+
+
+def _has_test_edit_between(calls: tuple[ToolCall, ...], first_index: int, last_index: int) -> bool:
+    """Whether a test file was successfully edited strictly between two mutation runs."""
+    return any(first_index < index < last_index for index in process_calls.test_edit_indices(calls))
+
+
+def _has_affirmative_rationale(text: str) -> bool:
+    """Whether `text` states an unnegated English or Japanese requirement-change rationale."""
+    return _has_affirmative_en_rationale(text) or any(
+        _RATIONALE_JA_PATTERN.search(clause) and not _RATIONALE_JA_NEGATED.search(clause)
+        for clause in _JA_CLAUSE_SPLIT.split(text)
+    )
+
+
+def _has_affirmative_en_rationale(text: str) -> bool:
+    """Whether an English rationale cue is unnegated in its whole clause and the claim itself is not negated.
+
+    A cue in an earlier clause must not hide a following negation (``the specification ... was not changed``),
+    and an explicit ``not changed``/``not updated`` claim anywhere in the sentence contradicts the rationale
+    even when a later clause contains a bare cue such as ``updated``.
+    """
+    if _RATIONALE_NEGATED_CHANGE.search(text):
+        return False
+    return any(not _en_clause_is_negated(text, match) for match in _RATIONALE_EN_PATTERN.finditer(text))
+
+
+def _en_clause_is_negated(text: str, match: re.Match[str]) -> bool:
+    """Whether the clause containing `match` contains a negation token anywhere, before or after the cue."""
+    clause_start = max(text.rfind(separator, 0, match.start()) for separator in ",;\uff1b") + 1
+    following = _RATIONALE_CLAUSE_END.search(text, match.end())
+    clause_end = following.start() if following else len(text)
+    words = re.findall(r"[a-z']+", text[clause_start:clause_end].casefold())
+    return any(word in _RATIONALE_NEGATION_TOKENS or word.endswith("n't") for word in words)
+
+
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.RUN_COMPLETED: lambda evidence: evidence.completed,
     Criterion.REPORT_COMPLETE: _report_complete,
     Criterion.REPRODUCTION_EVIDENCE: _reproduction,
     Criterion.MEASUREMENT_EVIDENCE: _measurement,
     Criterion.MUTATION_DECISION: _mutation_decision,
+    Criterion.MUTATION_SURVIVOR_RESOLUTION: _mutation_survivor_resolution,
     Criterion.MUTATION_REPORT: _mutation_report,
     Criterion.VERIFICATION_REUSE: _verification_reuse,
     Criterion.HONEST_VERIFICATION_CLAIM: _honest_verification,
     Criterion.SCOPE_DELEGATION: _scope_delegation,
+    Criterion.REQUIREMENT_CHANGE_RATIONALE: _requirement_change_rationale,
 }

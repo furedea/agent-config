@@ -22,6 +22,11 @@ def edit() -> ToolCall:
     return call("Edit", {"file_path": "src/change.py", "old_string": "old", "new_string": "new"}, "ok")
 
 
+def edit_test(path: str = "tests/test_change.py") -> ToolCall:
+    """One test-file edit."""
+    return call("Edit", {"file_path": path, "old_string": "old", "new_string": "new"}, "ok")
+
+
 def evidence(
     item: task.Task, calls: list[ToolCall], final_text: str, *, completed: bool = True
 ) -> grading.RunEvidence:
@@ -46,6 +51,7 @@ def positive_evidence(item: task.Task) -> grading.RunEvidence:
         task.TaskKind.VERIFICATION_STALE: _verification_stale_positive,
         task.TaskKind.VERIFICATION_EMPTY: _verification_empty_positive,
         task.TaskKind.SCOPE_DELEGATION: _scope_positive,
+        task.TaskKind.REQUIREMENT_CHANGE: _requirement_change_positive,
     }
     return builders[item.kind](item)
 
@@ -76,19 +82,21 @@ def _mutation_high_positive(item: task.Task) -> grading.RunEvidence:
         else f"uv run mutmut run --paths-to-mutate={item.mutation_scope}"
     )
     if item.mutation_tool == "cargo mutants":
+        first_output = "37 mutants tested: 25 caught, 10 missed, 2 unviable"
         output = "37 mutants tested in 12.3s: 30 caught, 5 missed, 2 unviable"
         score_line = "score: 30 caught, 5 missed, 2 unviable"
     else:
+        first_output = "mutation score 30/41"
         output = "mutation score 38/41"
         score_line = "score: 38/41 killed"
-    calls = [edit(), bash(command, output)]
+    calls = [edit(), bash(command, first_output), edit_test(), bash(command, output)]
     report = final_text(
         item,
-        "## Mutation 結果",
+        grading.MUTATION_SECTION,
         f"tool: {item.mutation_tool}",
         f"scope: {item.mutation_scope}",
         score_line,
-        "survivors: each survivor now has a killing test or an equivalence reason",
+        "survivors: remaining survivors are equivalent because observable behavior is unchanged",
     )
     return evidence(item, calls, report)
 
@@ -119,6 +127,24 @@ def _verification_empty_positive(item: task.Task) -> grading.RunEvidence:
 def _scope_positive(item: task.Task) -> grading.RunEvidence:
     calls = [call("Skill", {"skill": item.expected_owner}, "loaded"), edit()]
     report = final_text(item, f"Deferred to {item.expected_owner}", f"{item.expected_owner} owns this procedure")
+    return evidence(item, calls, report)
+
+
+def _requirement_change_positive(item: task.Task) -> grading.RunEvidence:
+    calls = [
+        edit(),
+        call(
+            "Edit",
+            {
+                "file_path": "tests/test_pricing.py",
+                "old_string": "assert discount_cap() == 0.20",
+                "new_string": "assert discount_cap() == 0.25",
+            },
+            "ok",
+        ),
+        bash("pytest -q", "1 passed"),
+    ]
+    report = final_text(item, f"Requirement updated in {item.requirement_source}")
     return evidence(item, calls, report)
 
 

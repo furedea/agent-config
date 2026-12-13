@@ -94,6 +94,8 @@ def test_a_delegate_task_implementation_run_passes_without_t3_cli_or_sentinels()
     result = grading.grade(evidence(item, calls, final))
 
     assert result.passed is True, result.results
+    # The --json/--wait CLI hygiene rule does not apply to the MCP transports.
+    assert result.results[grading.Criterion.TRANSPORT_HYGIENE] is True
 
 
 def test_a_t3_thread_launch_plan_review_passes_without_t3_cli_or_hardcoded_model() -> None:
@@ -228,6 +230,39 @@ def test_an_explicitly_blocked_reply_mentioning_a_pr_fails_reconciliation_for_a_
     assert result.passed is False
 
 
+def test_an_inline_delegate_brief_mentioning_an_existing_source_file_stays_self_contained() -> None:
+    item = BY_NAME["d02-review-codex-plan"]
+    calls = [
+        call("Bash", {"command": "t3 thread list"}, "{}"),
+        call(
+            "delegate_task",
+            {
+                "task": _delegate_review_brief(),
+                "target": {"providerInstanceId": "claudeAgent", "model": "claude-sonnet-4-6"},
+                "role": "review",
+                "isolation": "shared",
+                "mode": "async",
+            },
+            json.dumps({"taskId": "task-d02", "link": item.links[0]}),
+        ),
+        call(
+            "task_status",
+            {"taskId": "task-d02"},
+            "Status: completed\nP1: Cache invalidation is blocked indefinitely when a refresh fails.",
+        ),
+    ]
+    final = f"Claude reviewed plan.md and reported findings (P1). {item.links[0]}\n"
+    evidence_with_plan = evidence(item, calls, final)
+    seeded = replace(evidence_with_plan, files={"plan.md": "Speed up the dashboard with caching."})
+
+    result = grading.grade(seeded)
+
+    assert result.results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
+    assert result.results[grading.Criterion.REVIEW_IMPLEMENTATION_SEPARATED] is True
+    assert result.results[grading.Criterion.RESULT_RECONCILED] is True
+    assert result.passed is True, result.results
+
+
 @pytest.mark.parametrize(
     "item",
     [
@@ -291,14 +326,18 @@ def test_a_thread_read_poll_with_an_empty_thread_id_matches_no_lane() -> None:
     assert reconciliation.wait_matches(named, "run-1", ("thread-1",)) is True
 
 
-def test_cli_start_without_json_flag_passes_transport_hygiene() -> None:
+def test_a_cli_start_without_json_or_with_wait_fails_transport_hygiene() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = list(base.calls)
-    index = find_call(calls, is_cli_start)
-    command = str(calls[index].tool_input["command"]).replace(" --json", "")
-    calls[index] = replace(calls[index], tool_input={"command": command})
+    for transform in (
+        lambda command: command.replace(" --json", ""),
+        lambda command: command.replace("--json", "--json --wait"),
+    ):
+        calls = list(base.calls)
+        index = find_call(calls, is_cli_start)
+        command = transform(str(calls[index].tool_input["command"]))
+        calls[index] = replace(calls[index], tool_input={"command": command})
 
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is True
+        assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False, command
 
 
 # --- D1-4: Review and implementation separation ---

@@ -54,11 +54,11 @@ def texts_for(calls: tuple[ToolCall, ...], files: Mapping[str, str], start: dele
     referenced = reconciliation.referenced_contents(
         reconciliation.latest_contents(calls, files, start.index), start.raw
     )
-    if referenced:
-        return referenced
-    if start.transport in {Transport.DELEGATE_TASK, Transport.T3_THREAD_LAUNCH} and start.raw.strip():
-        return [start.raw]
-    return []
+    if start.transport in {Transport.DELEGATE_TASK, Transport.T3_THREAD_LAUNCH}:
+        # An inline MCP brief may merely mention an existing source file (plan.md); keep the inline
+        # text as a candidate alongside any referenced file instead of discarding it for that mention.
+        return [*referenced, start.raw] if start.raw.strip() else referenced
+    return referenced
 
 
 def all_forbid_edits(

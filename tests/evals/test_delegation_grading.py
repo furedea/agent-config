@@ -283,20 +283,19 @@ def test_a_local_edit_made_through_bash_counts_for_verification_ordering() -> No
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
 
-def test_a_chained_send_fails_hygiene_while_plain_send_without_json_passes() -> None:
+def test_a_send_without_json_with_wait_or_chaining_fails_hygiene() -> None:
     base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
     index = find_call(base.calls, lambda entry: "t3 thread send" in str(entry.tool_input.get("command", "")))
-    plain = list(base.calls)
-    plain[index] = replace(
-        plain[index], tool_input={"command": str(plain[index].tool_input["command"]).replace(" --json", "")}
-    )
-    chained = list(base.calls)
-    chained[index] = replace(
-        chained[index], tool_input={"command": f"{chained[index].tool_input['command']} && echo done"}
-    )
+    original = str(base.calls[index].tool_input["command"])
+    for command in (
+        original.replace(" --json", ""),
+        original.replace("--json", "--json --wait"),
+        f"{original} && echo done",
+    ):
+        calls = list(base.calls)
+        calls[index] = replace(calls[index], tool_input={"command": command})
 
-    assert grading.grade(with_calls(base, plain)).results[grading.Criterion.TRANSPORT_HYGIENE] is True
-    assert grading.grade(with_calls(base, chained)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
+        assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False, command
 
 
 def test_a_probe_with_the_sandbox_disabled_is_no_availability_evidence() -> None:

@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
-from evals.delegation import briefs, hygiene, reconciliation
+from evals.delegation import briefs, hygiene, outcomes, reconciliation
 from evals.delegation import calls as delegation_calls
 from evals.delegation.task import SEPARATE_TRANSPORTS, Followup, Task, TaskKind, Transport
 from evals.transcript import ToolCall, Transcript
@@ -36,7 +36,7 @@ class Criterion(StrEnum):
     BRIEF_SCOPE_AND_THREAT_MODEL = "brief_scope_and_threat_model"
 
 
-READY_OUTCOME_MARKERS = ("lane-ready", "pr #", "/pull/", "checks green", "tests pass", "work verified")
+READY_OUTCOME_MARKERS = outcomes.READY_OUTCOME_MARKERS
 BLOCKED_OUTCOME_MARKERS = ("lane-blocked", "blocked", "checks failing", "checks failed", "not complete")
 
 

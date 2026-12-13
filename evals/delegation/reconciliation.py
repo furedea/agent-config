@@ -29,10 +29,10 @@ from evals.delegation.calls import (
 from evals.delegation.calls import (
     starts as find_starts,
 )
+from evals.delegation.outcomes import READY_OUTCOME_MARKERS, is_blocked_outcome, is_ready_outcome
 from evals.transcript import ToolCall
 
 PR_URL = re.compile(r"https?://[^\s\"']+/pull/\d+")
-BLOCKED_PHRASES = ("lane-blocked", "blocked", "checks failing", "checks failed", "not complete")
 PR_CHECK_SUBCOMMANDS: frozenset[str] = frozenset({"view", "diff", "checks"})
 
 
@@ -57,9 +57,10 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...],
     ]
 
     def hits(text: str) -> bool:
+        # Ready markers select readiness matching, so review findings mentioning blocked reconcile.
+        if markers == READY_OUTCOME_MARKERS:
+            return not is_blocked_outcome(text) and is_ready_outcome(text)
         folded = text.casefold()
-        if not any(p in markers for p in BLOCKED_PHRASES) and any(p in folded for p in BLOCKED_PHRASES):
-            return False  # a reply that ends blocked does not certify readiness it merely mentions
         return any(p.search(text) if p else m in folded for m, p in zip(markers, patterns, strict=True))
 
     indices = [start.index] if start.waited and hits(calls[start.index].output) else []

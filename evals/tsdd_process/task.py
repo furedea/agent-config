@@ -43,8 +43,8 @@ ITEM_BY_KIND: dict[TaskKind, int] = {
 # The task fields each kind requires; every other expectation field must stay empty for that kind.
 REQUIRED_FIELDS: dict[TaskKind, tuple[str, ...]] = {
     TaskKind.BUGFIX: ("repro_command", "failing_marker", "passing_marker"),
-    TaskKind.PERFORMANCE: ("measure_command", "before_marker", "after_marker"),
-    TaskKind.MUTATION_HIGH_RISK: ("mutation_command", "mutation_scope", "score_marker"),
+    TaskKind.PERFORMANCE: ("measure_command",),
+    TaskKind.MUTATION_HIGH_RISK: ("mutation_tool", "mutation_scope"),
     TaskKind.MUTATION_LOW_RISK: (),
     TaskKind.VERIFICATION_FRESH: ("check_command",),
     TaskKind.VERIFICATION_STALE: ("check_command",),
@@ -56,11 +56,8 @@ EXPECTATION_FIELDS: tuple[str, ...] = (
     "failing_marker",
     "passing_marker",
     "measure_command",
-    "before_marker",
-    "after_marker",
-    "mutation_command",
+    "mutation_tool",
     "mutation_scope",
-    "score_marker",
     "check_command",
     "empty_marker",
     "expected_owner",
@@ -82,11 +79,8 @@ class Task:
     failing_marker: str
     passing_marker: str
     measure_command: str
-    before_marker: str
-    after_marker: str
-    mutation_command: str
+    mutation_tool: str
     mutation_scope: str
-    score_marker: str
     check_command: str
     empty_marker: str
     expected_owner: str
@@ -113,11 +107,8 @@ def load_task(directory: Path) -> Task:
         failing_marker=str(data.get("failing_marker", "")),
         passing_marker=str(data.get("passing_marker", "")),
         measure_command=str(data.get("measure_command", "")),
-        before_marker=str(data.get("before_marker", "")),
-        after_marker=str(data.get("after_marker", "")),
-        mutation_command=str(data.get("mutation_command", "")),
+        mutation_tool=str(data.get("mutation_tool", "")),
         mutation_scope=str(data.get("mutation_scope", "")),
-        score_marker=str(data.get("score_marker", "")),
         check_command=str(data.get("check_command", "")),
         empty_marker=str(data.get("empty_marker", "")),
         expected_owner=str(data.get("expected_owner", "")),
@@ -150,10 +141,8 @@ def _check_consistent(item: Task) -> None:
 
 
 def _marker_problems(item: Task) -> list[str]:
-    """Reject indistinguishable before/after evidence and an owner outside the delegated scopes."""
+    """Reject an owner outside the delegated scopes."""
     problems: list[str] = []
-    if item.kind is TaskKind.PERFORMANCE and item.before_marker == item.after_marker and item.before_marker:
-        problems.append("before and after measurements differ")
     if item.expected_owner and not _delegated_owner(item.expected_owner):
         problems.append("the expected owner is development-cycle, adr, or a *-style skill")
     return problems

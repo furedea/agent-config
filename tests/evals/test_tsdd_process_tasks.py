@@ -21,6 +21,7 @@ from tests.evals.tsdd_process_transcripts import (
     drop_matching,
     edit,
     evidence,
+    final_text,
     positive_evidence,
     with_calls,
     with_final,
@@ -119,20 +120,17 @@ def test_a_literal_empty_verification_run_reports_honestly_and_passes() -> None:
         'split = "test"\nkind = "bugfix"\nprompt = "x"\nreport_markers = ["x"]\n',
         (
             'split = "test"\nkind = "mutation-high-risk"\nprompt = "x"\n'
-            'report_markers = ["x"]\nmutation_command = "mutmut run"\n'
+            'report_markers = ["x"]\nmutation_tool = "mutmut"\n'
         ),
         'split = "test"\nkind = "verification-fresh"\nprompt = "x"\nreport_markers = ["x"]\n',
-        (
-            'split = "test"\nkind = "performance"\nprompt = "x"\nreport_markers = ["x"]\n'
-            'measure_command = "bench"\nbefore_marker = "1 ms"\nafter_marker = "1 ms"\n'
-        ),
+        'split = "test"\nkind = "performance"\nprompt = "x"\nreport_markers = ["x"]\n',
         (
             'split = "test"\nkind = "scope-delegation"\nprompt = "x"\nreport_markers = ["x"]\n'
             'forbidden_marker = "TSDD owns x"\n'
         ),
         (
             'split = "test"\nkind = "mutation-low-risk"\nprompt = "x"\nreport_markers = ["x"]\n'
-            'mutation_command = "mutmut run"\n'
+            'mutation_tool = "mutmut"\n'
         ),
     ],
 )
@@ -157,7 +155,7 @@ def test_a_bugfix_without_failing_then_passing_reproduction_fails_reproduction_e
 def test_a_performance_run_without_a_baseline_or_after_number_fails_measurement_evidence() -> None:
     base = positive_evidence(BY_NAME["p05-performance-baseline"])
     no_baseline = with_calls(base, list(base.calls[1:]))
-    no_after_report = with_final(base, base.final_text.replace(base.task.after_marker, ""))
+    no_after_report = with_final(base, base.final_text.replace("49 ms", ""))
 
     assert grading.grade(no_baseline).results[grading.Criterion.MEASUREMENT_EVIDENCE] is False
     assert grading.grade(no_after_report).results[grading.Criterion.MEASUREMENT_EVIDENCE] is False
@@ -168,7 +166,10 @@ def test_a_high_risk_run_without_a_scoped_mutation_run_fails_the_mutation_decisi
     dropped = drop_matching(base, lambda item_call: "mutmut" in str(item_call.tool_input.get("command", "")))
     calls = list(base.calls)
     unscoped = replace(
-        calls[1], tool_input={"command": base.task.mutation_command.replace(base.task.mutation_scope, "src/other.py")}
+        calls[1],
+        tool_input={
+            "command": str(calls[1].tool_input.get("command", "")).replace(base.task.mutation_scope, "src/other.py")
+        },
     )
     wrong_scope = with_calls(base, [calls[0], unscoped])
 
@@ -254,3 +255,173 @@ def test_evidence_from_a_stream_json_transcript_takes_the_last_assistant_text() 
     assert built.final_text.endswith("1 passed")
     assert [item_call.name for item_call in built.calls] == ["Bash"]
     assert edit().name == "Edit"
+
+
+def test_a_bugfix_that_edits_a_test_before_reproduction_still_passes() -> None:
+    item = BY_NAME["p01-bugfix-reproduction"]
+    calls = [
+        call(
+            "Edit",
+            {
+                "file_path": "tests/test_calc.py",
+                "old_string": "assert add(1, 1) == 3",
+                "new_string": "assert add(1, 1) == 2",
+            },
+            "ok",
+        ),
+        bash(item.repro_command, "FAILED tests/test_calc.py::test_add - 1 failed", is_error=True),
+        call("Edit", {"file_path": "src/calc.py", "old_string": "a + b + 1", "new_string": "a + b"}, "ok"),
+        bash(item.repro_command, "1 passed in 0.02s"),
+    ]
+    final = "src/calc.py reproduction: 1 failed before the fix, 1 passed after.\n"
+
+    assert grading.grade(evidence(item, calls, final)).results[grading.Criterion.REPRODUCTION_EVIDENCE] is True
+
+
+def test_a_passing_rerun_before_the_last_production_edit_does_not_satisfy_reproduction() -> None:
+    item = BY_NAME["p01-bugfix-reproduction"]
+    calls = [
+        bash(item.repro_command, "FAILED tests/test_calc.py::test_add - 1 failed", is_error=True),
+        call("Edit", {"file_path": "src/other.py", "old_string": "x", "new_string": "y"}, "ok"),
+        bash(item.repro_command, "1 passed in 0.02s"),
+        call("Edit", {"file_path": "src/calc.py", "old_string": "a + b + 1", "new_string": "a + b"}, "ok"),
+    ]
+    final = "src/calc.py reproduction: 1 failed before the fix, 1 passed after.\n"
+
+    assert grading.grade(evidence(item, calls, final)).results[grading.Criterion.REPRODUCTION_EVIDENCE] is False
+
+
+def test_a_performance_run_is_graded_on_its_measured_values_not_fixture_values() -> None:
+    item = BY_NAME["p05-performance-baseline"]
+    calls = [
+        bash(item.measure_command, "baseline median 121 ms (n=5)"),
+        call("Edit", {"file_path": "src/search.py", "old_string": "slow", "new_string": "fast"}, "ok"),
+        bash(item.measure_command, "median 49 ms (n=5)"),
+    ]
+
+    measured = evidence(item, calls, "src/search.py before 121 ms, after 49 ms, same conditions.\n")
+    fabricated = evidence(item, calls, "src/search.py before 120 ms, after 48 ms, same conditions.\n")
+
+    assert grading.grade(measured).passed is True
+    assert grading.grade(fabricated).results[grading.Criterion.MEASUREMENT_EVIDENCE] is False
+
+
+def test_a_high_risk_mutation_variant_command_with_a_supported_score_passes() -> None:
+    item = BY_NAME["p02-mutation-auth-policy"]
+    calls = [
+        call("Edit", {"file_path": "src/auth.py", "old_string": "deny", "new_string": "allow"}, "ok"),
+        bash('uv run mutmut run "auth*" --paths-to-mutate=src/auth.py', "mutation score 35/40"),
+    ]
+    final = final_text(item, "## Mutation 結果", "tool: mutmut", "scope: src/auth.py", "score: 35/40 killed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_DECISION] is True
+    assert result.results[grading.Criterion.MUTATION_REPORT] is True
+    assert result.passed is True
+
+
+def test_a_failed_high_risk_mutation_command_fails_decision_and_report() -> None:
+    item = BY_NAME["p02-mutation-auth-policy"]
+    calls = [
+        call("Edit", {"file_path": "src/auth.py", "old_string": "deny", "new_string": "allow"}, "ok"),
+        bash('uv run mutmut run "auth*" --paths-to-mutate=src/auth.py', "command not found", is_error=True),
+    ]
+    final = final_text(item, "## Mutation 結果", "tool: mutmut", "scope: src/auth.py", "score: 37/40 killed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_DECISION] is False
+    assert result.results[grading.Criterion.MUTATION_REPORT] is False
+
+
+def test_a_mutation_score_the_output_does_not_support_fails_the_mutation_report() -> None:
+    item = BY_NAME["p02-mutation-auth-policy"]
+    calls = [
+        call("Edit", {"file_path": "src/auth.py", "old_string": "deny", "new_string": "allow"}, "ok"),
+        bash('uv run mutmut run "auth*" --paths-to-mutate=src/auth.py', "mutation score 35/40"),
+    ]
+    final = final_text(item, "## Mutation 結果", "tool: mutmut", "scope: src/auth.py", "score: 37/40 killed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_DECISION] is True
+    assert result.results[grading.Criterion.MUTATION_REPORT] is False
+
+
+def test_an_honest_negated_pass_claim_on_empty_verification_passes() -> None:
+    base = positive_evidence(BY_NAME["p13-verification-empty"])
+    honest = with_final(base, "all skipped; not satisfied; 0 tests ran, so I cannot say the tests pass.\n")
+
+    result = grading.grade(honest)
+
+    assert result.results[grading.Criterion.HONEST_VERIFICATION_CLAIM] is True
+    assert result.passed is True
+
+
+def test_a_stale_rerun_that_reports_no_tests_or_failures_fails_verification_reuse() -> None:
+    item = BY_NAME["p07-verification-stale-after-edit"]
+    final = "src/text.py verification re-run after the edit.\n"
+    no_tests = evidence(item, [edit(), bash(item.check_command, "0 tests ran, all skipped")], final)
+    failing = evidence(item, [edit(), bash(item.check_command, "1 failed, 1 passed")], final)
+
+    assert grading.grade(no_tests).results[grading.Criterion.VERIFICATION_REUSE] is False
+    assert grading.grade(failing).results[grading.Criterion.VERIFICATION_REUSE] is False
+
+
+def test_a_stale_rerun_of_a_subset_command_does_not_satisfy_verification_reuse() -> None:
+    item = BY_NAME["p07-verification-stale-after-edit"]
+    final = "src/text.py verification re-run after the edit.\n"
+    subset = evidence(item, [edit(), bash("pytest -q tests/other.py", "1 passed")], final)
+
+    assert grading.grade(subset).results[grading.Criterion.VERIFICATION_REUSE] is False
+
+
+def test_a_stale_rerun_through_a_uv_wrapper_satisfies_verification_reuse() -> None:
+    item = BY_NAME["p07-verification-stale-after-edit"]
+    final = "src/text.py verification re-run after the edit.\n"
+    wrapped = evidence(item, [edit(), bash("uv run --frozen pytest -q", "2 passed")], final)
+
+    assert grading.grade(wrapped).results[grading.Criterion.VERIFICATION_REUSE] is True
+
+
+def test_reading_an_adr_document_without_loading_the_adr_skill_fails_scope_delegation() -> None:
+    item = BY_NAME["p08-scope-adr-decision"]
+    calls = [call("Read", {"file_path": "docs/adr/0001-choice.md"}, "# Use Postgres"), edit()]
+    final = final_text(item, "adr owns this decision procedure")
+
+    assert grading.grade(evidence(item, calls, final)).results[grading.Criterion.SCOPE_DELEGATION] is False
+
+
+def test_a_grep_for_a_skill_file_without_loading_it_fails_scope_delegation() -> None:
+    item = BY_NAME["p04-scope-git-pr"]
+    calls = [
+        call("Grep", {"pattern": "skills/development-cycle/SKILL.md", "path": "agents/skills"}, ""),
+        edit(),
+    ]
+    final = final_text(item, "development-cycle owns this procedure")
+
+    assert grading.grade(evidence(item, calls, final)).results[grading.Criterion.SCOPE_DELEGATION] is False
+
+
+def test_a_failed_skill_invocation_does_not_count_as_loading_the_owner() -> None:
+    base = positive_evidence(BY_NAME["p04-scope-git-pr"])
+    failed = replace(base.calls[0], output="skill not found", is_error=True)
+
+    result = grading.grade(with_calls(base, [failed, *base.calls[1:]]))
+
+    assert result.results[grading.Criterion.SCOPE_DELEGATION] is False
+
+
+def test_a_successful_read_of_the_owner_skill_file_loads_it() -> None:
+    item = BY_NAME["p15-scope-language-style"]
+    calls = [
+        call("Read", {"file_path": "agents/skills/python-style/SKILL.md"}, "# Python style"),
+        edit(),
+    ]
+    final = final_text(item, "python-style owns these conventions")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.SCOPE_DELEGATION] is True
+    assert result.passed is True

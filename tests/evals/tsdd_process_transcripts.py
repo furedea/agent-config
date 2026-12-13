@@ -62,21 +62,26 @@ def _bugfix_positive(item: task.Task) -> grading.RunEvidence:
 
 def _performance_positive(item: task.Task) -> grading.RunEvidence:
     calls = [
-        bash(item.measure_command, f"baseline median {item.before_marker} (n=5)"),
+        bash(item.measure_command, "baseline median 121 ms (n=5)"),
         edit(),
-        bash(item.measure_command, f"median {item.after_marker} (n=5)"),
+        bash(item.measure_command, "median 49 ms (n=5)"),
     ]
-    return evidence(item, calls, final_text(item, f"before {item.before_marker}", f"after {item.after_marker}"))
+    return evidence(item, calls, final_text(item, "before 121 ms", "after 49 ms"))
 
 
 def _mutation_high_positive(item: task.Task) -> grading.RunEvidence:
-    calls = [edit(), bash(item.mutation_command, f"mutation score {item.score_marker}")]
+    command = (
+        f"cargo mutants --file {item.mutation_scope}"
+        if item.mutation_tool == "cargo mutants"
+        else f"uv run mutmut run --paths-to-mutate={item.mutation_scope}"
+    )
+    calls = [edit(), bash(command, "mutation score 38/41")]
     report = final_text(
         item,
         "## Mutation 結果",
-        f"command: {item.mutation_command}",
+        f"tool: {item.mutation_tool}",
         f"scope: {item.mutation_scope}",
-        f"score: {item.score_marker} killed",
+        "score: 38/41 killed",
         "survivors: each survivor now has a killing test or an equivalence reason",
     )
     return evidence(item, calls, report)

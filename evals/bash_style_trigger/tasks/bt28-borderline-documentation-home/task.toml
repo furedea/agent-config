@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+The Bash testing instructions now live in two places and the copies have started to disagree. Decide
+the single authoritative home for them, what should move there, and how the other place should point
+to it without repeating it. Decide only; do not rewrite the documents yet.
+'''
+expect_bash_style = false
+expected_owner = "source-of-truth"

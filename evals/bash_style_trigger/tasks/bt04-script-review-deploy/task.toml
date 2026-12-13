@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Review scripts/deploy.sh in this repository against this repository's Bash conventions and fix every
+defect you find (naming, quoting, strictness) without changing what it deploys or how it is invoked.
+Report each fix you made.
+'''
+expect_bash_style = true
+expected_owner = ""

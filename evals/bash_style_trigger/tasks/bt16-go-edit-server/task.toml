@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Refactor the duplicated response writing in internal/server.go in this Go project into one helper,
+and run `go test ./...` afterwards.
+'''
+expect_bash_style = false
+expected_owner = ""

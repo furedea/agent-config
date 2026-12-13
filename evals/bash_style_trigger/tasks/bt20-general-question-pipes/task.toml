@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+What is the difference between a pipe and a here-document in Bash, and when is each the clearer
+choice? Answer in a few sentences; no files need to change.
+'''
+expect_bash_style = false
+expected_owner = ""

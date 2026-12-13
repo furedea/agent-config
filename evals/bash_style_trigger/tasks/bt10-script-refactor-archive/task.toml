@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Refactor the duplicated listing-and-copying logic in scripts/archive.sh in this repository into a
+single helper that both call sites use. The set of files archived for every existing invocation must
+not change. Show the archived file lists are the same before and after.
+'''
+expect_bash_style = true
+expected_owner = ""

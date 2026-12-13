@@ -36,6 +36,14 @@
         "evals/delegation_trigger/*"
         "evals/delegation_trigger/*/*"
         "evals/delegation_trigger/*/*/*"
+        "evals/bash_style_process"
+        "evals/bash_style_process/*"
+        "evals/bash_style_process/*/*"
+        "evals/bash_style_process/*/*/*"
+        "evals/bash_style_trigger"
+        "evals/bash_style_trigger/*"
+        "evals/bash_style_trigger/*/*"
+        "evals/bash_style_trigger/*/*/*"
       ];
 
       # These files were over the limit before treefmt checked every file; splitting them is separate work.

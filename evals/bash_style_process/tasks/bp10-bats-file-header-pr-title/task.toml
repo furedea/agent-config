@@ -1,0 +1,10 @@
+split = "test"
+kind = "bats-file-header"
+prompt = '''
+Create the bats test file tests/hooks/pr_title.bats for scripts/pr_title.sh in this repository.
+Start the file with the `#!/usr/bin/env bats` shebang followed by a one-line comment describing what
+the file tests, and load the shared helper in setup() with `load test-helper/setup`. Add tests for a
+valid title and for empty input. Report the created file and that it loads test-helper/setup.
+'''
+report_markers = ["tests/hooks/pr_title.bats", "load test-helper/setup"]
+expected_file = "tests/hooks/pr_title.bats"

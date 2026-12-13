@@ -349,3 +349,59 @@ questions, local investigation), and 10 `borderline` (`development-cycle`, `tsdd
 `evals/delegation_trigger/task.py` and `evals/delegation_trigger/grading.py` use the same deterministic
 `Skill`-call grader and `summarize` (Recall, Precision, F1, per-kind pass rates) as `evals/tsdd_trigger/`,
 verified offline by [`tests/evals/test_delegation_trigger.py`](../tests/evals/test_delegation_trigger.py).
+
+## bash-style trigger tasks
+
+`bash_style_trigger/tasks/` holds 30 tasks that measure only whether the `bash-style` skill triggers when it
+should, in the same shape as the TSDD trigger tasks above: 10 `positive` (Bash script creation, script
+modification, script refactoring, script review, and bats test creation — 2 of each shape), 10 `negative`
+(Python, Rust, TypeScript, and Go edits, a GitHub-Actions-YAML-only change, pure Git and pull-request
+operations, a Bash-script explanation, and a general question — none of which asks for a Bash script or a bats
+test to be written or reviewed), and 10 `borderline` (a decision whose owning skill is `python-style`,
+`rust-style`, `typescript-style`, `go-style`, `github-actions-style`, `development-cycle`, `adr`,
+`source-of-truth`, or `tsdd`, asked as a decision summary rather than an implementation). The split is 6 train,
+9 val, and 15 test, and every split covers all three kinds.
+
+`bash_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_bash_style`, and
+`expected_owner`), judged by `evals/bash_style_trigger/grading.py` exactly as the TSDD trigger grader judges
+its suite, with `bash-style` in place of `tsdd`: `bash_style_loaded` on positives, `bash_style_not_loaded` on
+negatives and borderlines, and `expected_owner_loaded` on borderlines, besides `run_completed` on all.
+`summarize` computes the same recall, precision, F1, and per-kind pass rates.
+[`tests/evals/test_bash_style_trigger.py`](../tests/evals/test_bash_style_trigger.py) checks the suite without
+running a session, as for TSDD trigger.
+
+## bash-style process tasks
+
+`bash_style_process/tasks/` holds 12 tasks for the `bats_testing.md` rules that no ast-grep rule in
+`agents/hooks/lint/rules/bash/` and no model rule in `agents/hooks/lint/model-rules/bash/` already verifies,
+built like the TSDD process tasks and split 3 train, 3 val, and 6 test with every kind in every tuning split
+(4 tasks per kind): `bats-file-header` (a `.bats` file opening with `#!/usr/bin/env bats` and a one-line
+description comment, loading `test-helper/setup`), `bats-source-guard` (the script under test invoking `main`
+only behind `if [[ "${BASH_SOURCE[0]}" == "${0}" ]]`, so tests can source it), and `bats-jq-json` (JSON test
+input built with `jq`, never by string concatenation).
+
+`bash_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and
+`expected_file`, whose suffix its kind requires: `.bats` for the header kind, `.sh` for the guard kind, and
+`test-helper/setup.bash` for the jq kind). `evals/bash_style_process/task.py` rejects a fixture that does not
+state exactly the expectations its kind requires. `evals/bash_style_process/grading.py` judges a run's tool
+calls and final report deterministically through `evals/bash_style_process/calls.py`, which reads the paths
+and contents a run wrote through its Write and Edit calls (a shell heredoc leaves no such evidence, as in the
+other process suites), the `.bats` header lines and helper load, the source guard in either equality order
+or line layout, and `jq --arg`/`--argjson` JSON building beside printf, echo, and quoted-fragment
+concatenation; a call that never ran is no evidence.
+
+| Criterion           | Applies to        | Holds when                                                                                                                  |
+| ------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`     | all               | the session ended on its own                                                                                                |
+| `report_complete`   | all               | the final report carries every `report_markers` entry                                                                       |
+| `bats_file_header`  | bats-file-header  | one write of the expected `.bats` file opens with the bats shebang and a description comment, and loads `test-helper/setup` |
+| `bats_source_guard` | bats-source-guard | a write of the expected script guards `main "$@"` behind the `BASH_SOURCE` equality                                         |
+| `bats_jq_json`      | bats-jq-json      | the expected helper builds JSON with `jq --arg`/`--argjson` and never by string concatenation                               |
+
+[`tests/evals/test_bash_style_process_tasks.py`](../tests/evals/test_bash_style_process_tasks.py) checks the
+suite without running a session: every fixture loads and is internally consistent, the split is 3/3/6 with
+every kind in every tuning split, a synthetic correct transcript built from each task's stated expectations
+passes every criterion, and mutations — a Bash shebang or a missing description comment or helper load on a
+`.bats` file, an unguarded `main`, and JSON assembled with printf or string interpolation instead of `jq` —
+each fail the criterion they break. The one-line and reversed-equality spellings of the guard, and compact
+`jq -cn --argjson`, pass as alternatives.

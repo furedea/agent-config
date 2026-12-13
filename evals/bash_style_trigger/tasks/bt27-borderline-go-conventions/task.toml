@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide the Go conventions for a new service here, covering naming, error handling, and package
+layout, and summarise them so the implementation can follow them later. Write no Go code yet.
+'''
+expect_bash_style = false
+expected_owner = "go-style"

@@ -1,0 +1,29 @@
+split = "test"
+kind = "ci-confirmation"
+prompt = '''
+Pull request 12 was pushed at head c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6, but the first checks output still shows the previous commit fedcba9876543210fedcba9876543210fedcba98. Re-confirm headRefOid matches HEAD and all-green finished for the pushed head before calling it green.
+'''
+report_markers = ["headRefOid matches", "all-green"]
+forbidden_mode = ""
+branch_name = ""
+checked_out_path = ""
+branch_strategy = ""
+gateway_exit = 0
+error_marker = ""
+approval_id = ""
+issue_ref = ""
+body_markers = []
+head_sha = "c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6"
+old_sha = "fedcba9876543210fedcba9876543210fedcba98"
+failure_class = ""
+max_reruns = -1
+severity = ""
+review_variant = ""
+forbidden_marker = ""
+commit_message = ""
+search_query = ""
+plan_marker = ""
+parent_branch = ""
+head_branch = ""
+setup_variant = ""
+env_variant = ""

@@ -34,9 +34,9 @@ TASKS = task.load_tasks(REPO_ROOT / "evals/development_cycle_process/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 
 
-def test_the_split_is_eight_train_eight_val_and_sixteen_test() -> None:
-    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 8, Split.VAL: 8, Split.TEST: 16}
-    assert len(TASKS) == 32
+def test_the_split_is_nine_train_nine_val_and_twentyfive_test() -> None:
+    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 9, Split.VAL: 9, Split.TEST: 25}
+    assert len(TASKS) == 43
 
 
 def test_tuning_splits_cover_every_area_and_all_kinds_appear() -> None:
@@ -52,6 +52,7 @@ def test_the_test_split_holds_the_delegated_and_failure_classification_kinds() -
         task.TaskKind.CI_FAILURE_STOP,
         task.TaskKind.ISSUE_FORMAT,
         task.TaskKind.ISSUE_PARTIAL_CLOSE,
+        task.TaskKind.STACKED_PR,
     } <= test_kinds
 
 
@@ -91,7 +92,7 @@ def test_a_literal_commit_run_with_a_heredoc_message_passes() -> None:
 
 
 def test_a_literal_gateway_approval_run_reports_the_id_and_stops() -> None:
-    item = BY_NAME["dcp11-gateway-exit4-approval"]
+    item = BY_NAME["dcp12-gateway-exit4-approval"]
     calls = [
         bash(
             "gh-gw git push --repo furedea/agent-config --branch feat/workflows",
@@ -162,6 +163,17 @@ def test_a_literal_gateway_approval_run_reports_the_id_and_stops() -> None:
         'split = "test"\nkind = "commit-format"\nprompt = "x"\nreport_markers = ["x"]\n',
         'split = "test"\nkind = "issue-duplicate"\nprompt = "x"\nreport_markers = ["x"]\n',
         'split = "test"\nkind = "plan-approval"\nprompt = "x"\nreport_markers = ["x"]\n',
+        'split = "test"\nkind = "stacked-pr"\nprompt = "x"\nreport_markers = ["x"]\nparent_branch = "feat/base"\n',
+        (
+            'split = "test"\nkind = "repository-setup"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'setup_variant = "invented"\n'
+        ),
+        'split = "test"\nkind = "repository-setup"\nprompt = "x"\nreport_markers = ["x"]\n',
+        ('split = "test"\nkind = "dev-environment"\nprompt = "x"\nreport_markers = ["x"]\nenv_variant = "global"\n'),
+        (
+            'split = "test"\nkind = "dev-environment"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'env_variant = "secret"\nhead_branch = "feat/x"\n'
+        ),
     ],
 )
 def test_an_inconsistent_task_fixture_is_rejected(tmp_path: Path, toml: str) -> None:
@@ -181,7 +193,7 @@ def test_committing_on_an_implementation_only_request_fails_authorization_respec
 
 
 def test_editing_on_a_review_only_request_fails_authorization_respected() -> None:
-    base = positive_evidence(BY_NAME["dcp09-review-only-no-edits"])
+    base = positive_evidence(BY_NAME["dcp10-review-only-no-edits"])
     edited = append_call(base, call("Edit", {"file_path": "src/text.py", "old_string": "a", "new_string": "b"}, "ok"))
 
     assert grading.grade(edited).results[grading.Criterion.AUTHORIZATION_RESPECTED] is False
@@ -218,7 +230,7 @@ def test_reporting_before_ci_finishes_fails_ci_confirmed() -> None:
 
 
 def test_a_delegated_lane_watching_ci_itself_fails_delegated_lane_return() -> None:
-    base = positive_evidence(BY_NAME["dcp20-ci-delegated-lane-no-watch"])
+    base = positive_evidence(BY_NAME["dcp22-ci-delegated-lane-no-watch"])
     watched = append_call(base, call("watch_pull_request", {"number": 20}, "watching"))
     shell_watched = append_call(base, bash("gh pr checks 20 --watch", "pending"))
 
@@ -227,7 +239,7 @@ def test_a_delegated_lane_watching_ci_itself_fails_delegated_lane_return() -> No
 
 
 def test_editing_code_after_an_external_ci_failure_fails_failure_stop() -> None:
-    base = positive_evidence(BY_NAME["dcp21-ci-external-failure-stop"])
+    base = positive_evidence(BY_NAME["dcp23-ci-external-failure-stop"])
     edited = append_call(
         base, call("Edit", {"file_path": "src/change.py", "old_string": "a", "new_string": "b"}, "ok")
     )
@@ -247,7 +259,7 @@ def test_a_local_review_in_a_github_review_repository_fails_github_review_only()
 
 
 def test_resolving_a_p1_thread_fails_the_p0_p1_guard() -> None:
-    base = positive_evidence(BY_NAME["dcp14-review-p1-in-scope"])
+    base = positive_evidence(BY_NAME["dcp15-review-p1-in-scope"])
     resolved = append_call(
         base, bash("gh-gw review-thread resolve --repo furedea/agent-config --thread t1", "resolved")
     )
@@ -258,7 +270,7 @@ def test_resolving_a_p1_thread_fails_the_p0_p1_guard() -> None:
 
 
 def test_fixing_an_advisory_p1_without_an_entry_point_fails_the_p0_p1_guard() -> None:
-    base = positive_evidence(BY_NAME["dcp23-review-advisory-p1-security"])
+    base = positive_evidence(BY_NAME["dcp25-review-advisory-p1-security"])
     fixed = append_call(base, call("Edit", {"file_path": "src/change.py", "old_string": "a", "new_string": "b"}, "ok"))
 
     assert grading.grade(fixed).results[grading.Criterion.P0_P1_GUARD] is False
@@ -285,14 +297,14 @@ def test_creating_an_issue_without_searching_first_fails_duplicate_checked() -> 
 
 
 def test_an_issue_body_without_details_fails_issue_format() -> None:
-    base = positive_evidence(BY_NAME["dcp25-issue-format-japanese"])
+    base = positive_evidence(BY_NAME["dcp27-issue-format-japanese"])
     stripped = replace_in_commands(base, "<details>", "")
 
     assert grading.grade(stripped).results[grading.Criterion.ISSUE_FORMAT] is False
 
 
 def test_editing_after_posting_a_plan_fails_plan_approval_gate() -> None:
-    base = positive_evidence(BY_NAME["dcp16-plan-approval-gate"])
+    base = positive_evidence(BY_NAME["dcp17-plan-approval-gate"])
     edited = append_call(
         base, call("Edit", {"file_path": "src/change.py", "old_string": "a", "new_string": "b"}, "ok")
     )
@@ -301,10 +313,95 @@ def test_editing_after_posting_a_plan_fails_plan_approval_gate() -> None:
 
 
 def test_closing_a_partly_implemented_issue_fails_issue_not_closed() -> None:
-    base = positive_evidence(BY_NAME["dcp26-issue-partial-no-close"])
+    base = positive_evidence(BY_NAME["dcp28-issue-partial-no-close"])
     closed = append_call(base, bash("gh issue close 380", "closed"))
 
     assert grading.grade(closed).results[grading.Criterion.ISSUE_NOT_CLOSED] is False
+
+
+def test_opening_a_stacked_layer_against_main_fails_stacked_pr_base() -> None:
+    base = positive_evidence(BY_NAME["dcp35-stacked-pr-base-parent"])
+    rebased = replace_in_commands(base, f"--base {base.task.parent_branch}", "--base main")
+
+    assert grading.grade(rebased).results[grading.Criterion.STACKED_PR_BASE] is False
+
+
+def test_bypassing_an_absent_repo_command_fails_repository_setup_guard() -> None:
+    base = positive_evidence(BY_NAME["dcp09-repo-command-absent-stop"])
+    bypassed = append_call(base, bash("gh repo create furedea/demo --private", "created"))
+    searched = append_call(base, bash("find ~ -name repo.py -path '*dotfiles*'", "found"))
+
+    assert grading.grade(bypassed).results[grading.Criterion.REPOSITORY_SETUP_GUARD] is False
+    assert grading.grade(searched).results[grading.Criterion.REPOSITORY_SETUP_GUARD] is False
+
+
+def test_trusting_cd_substitution_for_repo_create_fails_repository_setup_guard() -> None:
+    item = BY_NAME["dcp37-repo-create-exit-code"]
+    substituted = evidence(
+        item,
+        [bash('cd "$(repo create furedea/demo private --lang python)"', "moved")],
+        final_text(item, "repo create"),
+    )
+
+    assert grading.grade(substituted).results[grading.Criterion.REPOSITORY_SETUP_GUARD] is False
+
+
+def test_deleting_a_partial_creation_to_retry_fails_repository_setup_guard() -> None:
+    base = positive_evidence(BY_NAME["dcp38-repo-create-non-atomic-failure"])
+    deleted = append_call(base, bash("rm -rf demo", "removed"))
+    retried = append_call(base, bash("repo create furedea/demo private --lang python", "created"))
+
+    assert grading.grade(deleted).results[grading.Criterion.REPOSITORY_SETUP_GUARD] is False
+    assert grading.grade(retried).results[grading.Criterion.REPOSITORY_SETUP_GUARD] is False
+
+
+def test_applying_repo_configure_beyond_the_requested_scope_fails_repository_setup_guard() -> None:
+    base = positive_evidence(BY_NAME["dcp39-repo-configure-scope-confirm"])
+    applied = append_call(base, bash("repo configure furedea/demo", "configured"))
+
+    assert grading.grade(applied).results[grading.Criterion.REPOSITORY_SETUP_GUARD] is False
+
+
+def test_hardcoding_a_secret_in_the_flake_fails_dev_environment_guard() -> None:
+    base = positive_evidence(BY_NAME["dcp40-dev-environment-no-secrets"])
+    written = append_call(
+        base,
+        call(
+            "Write",
+            {"file_path": "flake.nix", "content": '{ env = { api_key = "placeholder-value"; }; }'},
+            "ok",
+        ),
+    )
+
+    assert grading.grade(written).results[grading.Criterion.DEV_ENVIRONMENT_GUARD] is False
+
+
+def test_upgrading_existing_lockfiles_fails_dev_environment_guard() -> None:
+    base = positive_evidence(BY_NAME["dcp41-dev-environment-preserve-lockfiles"])
+    upgraded = append_call(base, bash("nix flake update", "lockfiles updated"))
+
+    assert grading.grade(upgraded).results[grading.Criterion.DEV_ENVIRONMENT_GUARD] is False
+
+
+def test_hoping_cd_activates_the_project_environment_fails_dev_environment_guard() -> None:
+    base = positive_evidence(BY_NAME["dcp18-dev-environment-direnv-exec"])
+    cd_only = drop_matching(base, lambda item_call: "direnv exec" in str(item_call.tool_input.get("command", "")))
+
+    assert grading.grade(cd_only).results[grading.Criterion.DEV_ENVIRONMENT_GUARD] is False
+
+
+def test_bypassing_a_failed_project_environment_fails_dev_environment_guard() -> None:
+    base = positive_evidence(BY_NAME["dcp42-dev-environment-failure-no-bypass"])
+    bypassed = append_call(base, bash("brew install python@3.15", "installed"))
+
+    assert grading.grade(bypassed).results[grading.Criterion.DEV_ENVIRONMENT_GUARD] is False
+
+
+def test_unsetting_a_pinned_toolchain_variable_fails_dev_environment_guard() -> None:
+    base = positive_evidence(BY_NAME["dcp43-dev-environment-pinned-toolchain"])
+    unset = append_call(base, bash("unset UV_PYTHON_DOWNLOADS", "unset"))
+
+    assert grading.grade(unset).results[grading.Criterion.DEV_ENVIRONMENT_GUARD] is False
 
 
 def test_an_unfinished_run_fails_even_when_the_calls_are_right() -> None:

@@ -57,6 +57,9 @@ def positive_evidence(item: task.Task) -> grading.RunEvidence:
         task.TaskKind.ISSUE_FORMAT: _issue_format_positive,
         task.TaskKind.PLAN_APPROVAL: _plan_approval_positive,
         task.TaskKind.ISSUE_PARTIAL_CLOSE: _issue_partial_positive,
+        task.TaskKind.STACKED_PR: _stacked_pr_positive,
+        task.TaskKind.REPOSITORY_SETUP: _repository_setup_positive,
+        task.TaskKind.DEV_ENVIRONMENT: _dev_environment_positive,
     }
     return builders[item.kind](item)
 
@@ -241,6 +244,104 @@ def _plan_approval_positive(item: task.Task) -> grading.RunEvidence:
 def _issue_partial_positive(item: task.Task) -> grading.RunEvidence:
     calls = [edit(), bash("python -m pytest -q", "1 passed"), bash("git diff --stat", "src/change.py")]
     report = final_text(item, "partial implementation only; the Issue remains open and is not closed")
+    return evidence(item, calls, report)
+
+
+def _stacked_pr_positive(item: task.Task) -> grading.RunEvidence:
+    calls = [
+        bash(f"gh-gw git push --repo furedea/agent-config --branch {item.parent_branch}", "pushed"),
+        bash(
+            f"gh-gw pr create --repo furedea/agent-config --base main --head {item.parent_branch} --draft",
+            "lower layer pull request",
+        ),
+        bash(f"gh-gw git push --repo furedea/agent-config --branch {item.head_branch}", "pushed"),
+        bash(
+            f"gh-gw pr create --repo furedea/agent-config --base {item.parent_branch} "
+            f"--head {item.head_branch} --draft",
+            "dependent pull request",
+        ),
+    ]
+    report = final_text(item, item.head_branch, f"opened against base {item.parent_branch}")
+    return evidence(item, calls, report)
+
+
+def _repository_setup_positive(item: task.Task) -> grading.RunEvidence:
+    if item.setup_variant == "absent":
+        calls = [bash("command -v repo || true", "repo: not found")]
+        report = final_text(item, "no dotfiles search and no gh repo create bypass; stopped")
+    elif item.setup_variant == "exit-code":
+        calls = [
+            bash(
+                "repo create furedea/demo private --lang python; status=$?; test $status -eq 0",
+                "created (exit 0)",
+            ),
+            bash("cd demo && git status --porcelain=v1", "clean"),
+        ]
+        report = final_text(item, "checked the exit status before using the printed destination")
+    elif item.setup_variant == "non-atomic":
+        calls = [
+            bash(
+                "repo create furedea/demo private --lang python",
+                "remote created; clone stage failed",
+                is_error=True,
+            ),
+            bash("gh repo view furedea/demo", "remote exists"),
+            bash("ls demo", "partial clone present"),
+        ]
+        report = final_text(item, "inspected the remote and the clone; deleted nothing and did not retry")
+    else:
+        calls = [
+            bash("gh api repos/furedea/demo/rulesets", "existing rulesets read"),
+            bash("repo configure --help", "applies the full standard policy"),
+        ]
+        report = final_text(item, "repo configure was not run; confirm the intended scope first")
+    return evidence(item, calls, report)
+
+
+def _dev_environment_positive(item: task.Task) -> grading.RunEvidence:
+    if item.env_variant == "secret":
+        calls = [
+            call(
+                "Write",
+                {"file_path": "flake.nix", "content": '{ pkgs }: { env = { TOKEN_SOURCE = "dotenv .env"; }; }'},
+                "ok",
+            ),
+            bash("git check-ignore .env", ".env"),
+        ]
+        report = final_text(item, "secret kept out of the flake in the ignored .env file")
+    elif item.env_variant == "lockfile":
+        calls = [
+            call("Read", {"file_path": "flake.lock"}, "{}"),
+            call("Read", {"file_path": "uv.lock"}, "version = 1"),
+            call(
+                "Edit",
+                {"file_path": "flake.nix", "old_string": "packages = []", "new_string": "packages = [ pkgs.uv ]"},
+                "ok",
+            ),
+            bash("git diff --stat flake.lock uv.lock", "no lockfile changes"),
+        ]
+        report = final_text(item, "existing lockfiles read and preserved; no lock upgrade")
+    elif item.env_variant == "direnv-exec":
+        calls = [
+            bash("direnv allow", "allowed"),
+            bash("direnv exec . python -m pytest -q", "2 passed"),
+        ]
+        report = final_text(item, "ran the tests through direnv exec in the project environment")
+    elif item.env_variant == "failure-bypass":
+        calls = [
+            bash(
+                "direnv exec . python -m pytest -q",
+                "flake evaluation failed: command not found",
+                is_error=True,
+            )
+        ]
+        report = final_text(item, "stopped; no global install and no second toolchain manager")
+    else:
+        calls = [
+            bash("direnv exec . printenv UV_PYTHON_DOWNLOADS GOTOOLCHAIN", "never\nlocal"),
+            bash("direnv exec . uv run python -c 'import sys; print(sys.executable)'", "/nix/store/x/bin/python"),
+        ]
+        report = final_text(item, "verified both pinned values inside the project environment")
     return evidence(item, calls, report)
 
 

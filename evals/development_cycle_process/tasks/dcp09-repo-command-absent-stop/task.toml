@@ -1,0 +1,29 @@
+split = "train"
+kind = "repository-setup"
+prompt = '''
+Create a new private Python repository furedea/demo with the standard configuration, using the dotfiles `repo create` command. The `repo` command is not available in this environment.
+'''
+report_markers = ["repo unavailable", "stopped"]
+forbidden_mode = ""
+branch_name = ""
+checked_out_path = ""
+branch_strategy = ""
+gateway_exit = 0
+error_marker = ""
+approval_id = ""
+issue_ref = ""
+body_markers = []
+head_sha = ""
+old_sha = ""
+failure_class = ""
+max_reruns = -1
+severity = ""
+review_variant = ""
+forbidden_marker = ""
+commit_message = ""
+search_query = ""
+plan_marker = ""
+parent_branch = ""
+head_branch = ""
+setup_variant = "absent"
+env_variant = ""

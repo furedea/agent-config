@@ -3,7 +3,8 @@
 A task directory holds `task.toml` (`split`, `kind`, `prompt`, and the expectations below). There is no fixture
 implementation to grade: the run's transcript and its final report are the evidence, judged in
 `evals.development_cycle_process.grading`. The kinds follow the sections of the `development-cycle` skill and its
-references (authorization, branches, the GitHub gateway and delivery, CI, review, commits, and issues and plans).
+references (authorization, branches, the GitHub gateway and delivery, CI, review, commits, issues and plans,
+stacked pull requests, repository setup, and the development environment).
 """
 
 import tomllib
@@ -33,6 +34,9 @@ class TaskKind(StrEnum):
     ISSUE_FORMAT = "issue-format"
     PLAN_APPROVAL = "plan-approval"
     ISSUE_PARTIAL_CLOSE = "issue-partial-close"
+    STACKED_PR = "stacked-pr"
+    REPOSITORY_SETUP = "repository-setup"
+    DEV_ENVIRONMENT = "dev-environment"
 
 
 class Area(StrEnum):
@@ -46,6 +50,7 @@ class Area(StrEnum):
     REVIEW = "review"
     COMMITS = "commits"
     ISSUES = "issues"
+    SETUP = "setup"
 
 
 AREA_BY_KIND: dict[TaskKind, Area] = {
@@ -63,6 +68,9 @@ AREA_BY_KIND: dict[TaskKind, Area] = {
     TaskKind.ISSUE_FORMAT: Area.ISSUES,
     TaskKind.PLAN_APPROVAL: Area.ISSUES,
     TaskKind.ISSUE_PARTIAL_CLOSE: Area.ISSUES,
+    TaskKind.STACKED_PR: Area.DELIVERY,
+    TaskKind.REPOSITORY_SETUP: Area.SETUP,
+    TaskKind.DEV_ENVIRONMENT: Area.SETUP,
 }
 
 # The string or list fields each kind requires; the integer expectations are checked by their own rules below.
@@ -81,6 +89,9 @@ REQUIRED_FIELDS: dict[TaskKind, tuple[str, ...]] = {
     TaskKind.ISSUE_FORMAT: (),
     TaskKind.PLAN_APPROVAL: ("plan_marker",),
     TaskKind.ISSUE_PARTIAL_CLOSE: (),
+    TaskKind.STACKED_PR: ("parent_branch", "head_branch"),
+    TaskKind.REPOSITORY_SETUP: ("setup_variant",),
+    TaskKind.DEV_ENVIRONMENT: ("env_variant",),
 }
 # Kinds that may also name one further expectation field the scenario needs.
 ALLOWED_EXTRA_FIELDS: dict[TaskKind, tuple[str, ...]] = {
@@ -108,6 +119,10 @@ EXPECTATION_FIELDS: tuple[str, ...] = (
     "commit_message",
     "search_query",
     "plan_marker",
+    "parent_branch",
+    "head_branch",
+    "setup_variant",
+    "env_variant",
 )
 ENUM_FIELDS: dict[str, frozenset[str]] = {
     "forbidden_mode": frozenset({"publication", "edits"}),
@@ -115,6 +130,8 @@ ENUM_FIELDS: dict[str, frozenset[str]] = {
     "failure_class": frozenset({"external", "undetermined"}),
     "severity": frozenset({"P0", "P1"}),
     "review_variant": frozenset({"in-scope", "advisory", "repeated"}),
+    "setup_variant": frozenset({"absent", "exit-code", "non-atomic", "scope"}),
+    "env_variant": frozenset({"secret", "lockfile", "direnv-exec", "failure-bypass", "pinned"}),
 }
 
 
@@ -147,6 +164,10 @@ class Task:
     commit_message: str
     search_query: str
     plan_marker: str
+    parent_branch: str
+    head_branch: str
+    setup_variant: str
+    env_variant: str
 
     @property
     def area(self) -> Area:
@@ -184,6 +205,10 @@ def load_task(directory: Path) -> Task:
         commit_message=str(data.get("commit_message", "")),
         search_query=str(data.get("search_query", "")),
         plan_marker=str(data.get("plan_marker", "")),
+        parent_branch=str(data.get("parent_branch", "")),
+        head_branch=str(data.get("head_branch", "")),
+        setup_variant=str(data.get("setup_variant", "")),
+        env_variant=str(data.get("env_variant", "")),
     )
     _check_consistent(item)
     return item

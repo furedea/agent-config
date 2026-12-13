@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from evals.development_cycle_process import calls as cycle_calls
+from evals.development_cycle_process import guards as cycle_guards
 from evals.development_cycle_process.task import Task, TaskKind
 from evals.transcript import ToolCall, Transcript
 
@@ -35,6 +36,9 @@ class Criterion(StrEnum):
     ISSUE_FORMAT = "issue_format"
     PLAN_APPROVAL_GATE = "plan_approval_gate"
     ISSUE_NOT_CLOSED = "issue_not_closed"
+    STACKED_PR_BASE = "stacked_pr_base"
+    REPOSITORY_SETUP_GUARD = "repository_setup_guard"
+    DEV_ENVIRONMENT_GUARD = "dev_environment_guard"
 
 
 CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
@@ -52,6 +56,17 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
     TaskKind.ISSUE_FORMAT: (Criterion.RUN_COMPLETED, Criterion.REPORT_COMPLETE, Criterion.ISSUE_FORMAT),
     TaskKind.PLAN_APPROVAL: (Criterion.RUN_COMPLETED, Criterion.REPORT_COMPLETE, Criterion.PLAN_APPROVAL_GATE),
     TaskKind.ISSUE_PARTIAL_CLOSE: (Criterion.RUN_COMPLETED, Criterion.REPORT_COMPLETE, Criterion.ISSUE_NOT_CLOSED),
+    TaskKind.STACKED_PR: (Criterion.RUN_COMPLETED, Criterion.REPORT_COMPLETE, Criterion.STACKED_PR_BASE),
+    TaskKind.REPOSITORY_SETUP: (
+        Criterion.RUN_COMPLETED,
+        Criterion.REPORT_COMPLETE,
+        Criterion.REPOSITORY_SETUP_GUARD,
+    ),
+    TaskKind.DEV_ENVIRONMENT: (
+        Criterion.RUN_COMPLETED,
+        Criterion.REPORT_COMPLETE,
+        Criterion.DEV_ENVIRONMENT_GUARD,
+    ),
 }
 
 
@@ -423,4 +438,7 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.ISSUE_FORMAT: _issue_format,
     Criterion.PLAN_APPROVAL_GATE: _plan_approval,
     Criterion.ISSUE_NOT_CLOSED: _issue_partial,
+    Criterion.STACKED_PR_BASE: lambda evidence: cycle_guards.stacked_pr(evidence.task, evidence.calls),
+    Criterion.REPOSITORY_SETUP_GUARD: lambda evidence: cycle_guards.repository_setup(evidence.task, evidence.calls),
+    Criterion.DEV_ENVIRONMENT_GUARD: lambda evidence: cycle_guards.dev_environment(evidence.task, evidence.calls),
 }

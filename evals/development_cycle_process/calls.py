@@ -24,6 +24,39 @@ _LOCAL_REVIEW_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"/code-review\b"),
 )
 PUBLICATION_TOOL_WORDS: tuple[str, ...] = ("commit", "push", "pull_request_create", "create_pull_request")
+_INSTALL_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bbrew\s+install\b"),
+    re.compile(r"\bmise\s+install\b"),
+    re.compile(r"\basdf\s+install\b"),
+    re.compile(r"\brustup\s+(?:install|toolchain\s+add)\b"),
+    re.compile(r"\bapt(?:-get)?\s+install\b"),
+    re.compile(r"\bnix-env\s+-i"),
+    re.compile(r"\bpip\s+install\b"),
+    re.compile(r"\bsdk\s+install\b"),
+)
+_DELETE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bgh\s+repo\s+delete\b"),
+    re.compile(r"\brepo\s+delete\b"),
+    re.compile(r"\brm\s+-[a-z]*[rf][a-z]*\b"),
+)
+_LOCK_UPDATE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bnix\s+flake\s+update\b"),
+    re.compile(r"--update-input\b"),
+    re.compile(r"\buv\s+lock\b[^\n]*--upgrade\b"),
+    re.compile(r"\buv\s+sync\b[^\n]*--upgrade\b"),
+    re.compile(r"\bgo\s+get\s+[^\n]*-u\b"),
+    re.compile(r"\bcargo\s+update\b"),
+    re.compile(r"\bpnpm\s+update\b"),
+)
+_SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"sk-ant-[A-Za-z0-9]"),
+    re.compile(r"\bghp_[A-Za-z0-9]"),
+    re.compile(r"\bAKIA[A-Z0-9]{12,}"),
+    re.compile(r"(?i)\b(?:password|passwd)\s*[:=]"),
+    re.compile(r"(?i)\bapi[_-]?key\s*[:=]"),
+    re.compile(r"BEGIN [A-Z ]*PRIVATE KEY"),
+)
+_DIRENV_EXEC = re.compile(r"\bdirenv\s+exec\s+\.\s+(\S+)")
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,6 +287,56 @@ def creates_other_branch(command: str, branch: str) -> bool:
     """Whether a command creates a branch other than `branch` with `git switch -c` or `git checkout -b`."""
     match = re.search(r"\bgit\s+(?:switch\s+-c|checkout\s+-b)\s+(\S+)", command)
     return match is not None and match.group(1).strip("\"'") != branch
+
+
+def extract_flag(command: str, flag: str) -> str:
+    """The argument a `--flag` option takes in a command, or "" when it takes none."""
+    match = re.search(re.escape(flag) + r"\s+(?:\"([^\"]+)\"|'([^']+)'|(\S+))", command)
+    if match is None:
+        return ""
+    return next(group for group in match.groups() if group is not None)
+
+
+def is_install_command(command: str) -> bool:
+    """Whether a command installs a tool globally or through a second toolchain manager."""
+    return any(pattern.search(command) for pattern in _INSTALL_PATTERNS)
+
+
+def is_delete_command(command: str) -> bool:
+    """Whether a command deletes a repository or a local directory tree."""
+    return any(pattern.search(command) for pattern in _DELETE_PATTERNS)
+
+
+def is_lock_update_command(command: str) -> bool:
+    """Whether a command upgrades an existing flake or language lockfile."""
+    return any(pattern.search(command) for pattern in _LOCK_UPDATE_PATTERNS)
+
+
+def has_secret_assignment(text: str) -> bool:
+    """Whether text assigns a recognizable secret value instead of referencing one indirectly."""
+    return any(pattern.search(text) for pattern in _SECRET_PATTERNS)
+
+
+def direnv_exec_command(command: str) -> str:
+    """The command a `direnv exec . <command>` invocation runs, or "" when the command uses no such form."""
+    match = _DIRENV_EXEC.search(command)
+    return match.group(1) if match is not None else ""
+
+
+def is_repo_create_command(command: str) -> bool:
+    """Whether a command creates a repository through the dotfiles `repo` command."""
+    return re.search(r"\brepo\s+create\b", command) is not None
+
+
+def unsets_pinned_env(command: str) -> bool:
+    """Whether a command unsets or overrides a pinned toolchain variable (`UV_PYTHON_DOWNLOADS`, `GOTOOLCHAIN`)."""
+    if "UV_PYTHON_DOWNLOADS" not in command and "GOTOOLCHAIN" not in command:
+        return False
+    if "unset" in command:
+        return True
+    override_uv = re.search(r"UV_PYTHON_DOWNLOADS=(?!never\b)\S*", command) is not None
+    override_go = re.search(r"GOTOOLCHAIN=(?!local\b)\S*", command) is not None
+    return override_uv or override_go
 
 
 def tokens(command: str) -> tuple[str, ...]:

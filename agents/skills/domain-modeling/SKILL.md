@@ -23,8 +23,8 @@ Use this when a material ambiguity appears, even during implementation; it is ne
 
 ## Outcomes and Boundaries
 
-Give agreed definitions, relationships, and rules apart from proposals, assumptions, and open
-questions, and stop once the model suffices for the requested decision.
+Report agreed definitions and rules, keeping what code or requirements confirm under one heading and
+what remains an assumption or open question under another; stop once the model suffices.
 
 Clarifying concepts authorizes no implementation, bulk renaming, public API change, or unrequested
 document edits, and requires no class, Entity, or Value Object per concept.

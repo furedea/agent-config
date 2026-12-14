@@ -2,7 +2,8 @@
 
 import json
 import re
-from fnmatch import fnmatchcase
+from fnmatch import translate
+from functools import cache
 from pathlib import Path
 
 
@@ -48,6 +49,21 @@ def _is_candidate(value: str) -> bool:
     return "/" in value or "." in value or value in {"id_rsa", "id_ed25519"}
 
 
+@cache
+def _matcher(pattern: str) -> tuple[re.Pattern[str], re.Pattern[str] | None]:
+    """A rule's glob as a regex, with the form without a leading `**/` a path may match on its own."""
+    without_prefix = re.compile(translate(pattern[3:])) if pattern.startswith("**/") else None
+    return re.compile(translate(pattern)), without_prefix
+
+
+@cache
+def _any_rule(patterns: tuple[str, ...]) -> re.Pattern[str]:
+    """Every spelling a rule list matches, as one alternation, so a path no rule matches costs one match."""
+    variants = [translate(pattern) for pattern in patterns]
+    variants += [translate(pattern[3:]) for pattern in patterns if pattern.startswith("**/")]
+    return re.compile("|".join(variants))
+
+
 def _applies(rule: dict, *, editing: bool) -> bool:
     """A write-only rule guards file edits; a command that merely names the path may only read it."""
     return editing or "read" in rule.get("access", ("read",))
@@ -63,9 +79,12 @@ def blocked_rule(value: str, rules: list[dict], *, editing: bool = False) -> dic
     if not _is_candidate(value):
         return None
     path = _normalize(value)
+    # Most named paths match no rule at all; one pattern rejects those before the ordered scan.
+    if _any_rule(tuple(rule["pattern"] for rule in rules)).match(path) is None:
+        return None
     # Do not resolve symlinks: this policy concerns named paths, not a sandbox.
     for rule in (rule for rule in rules if _applies(rule, editing=editing)):
-        pattern = rule["pattern"]
-        if fnmatchcase(path, pattern) or (pattern.startswith("**/") and fnmatchcase(path, pattern[3:])):
+        full, without_prefix = _matcher(rule["pattern"])
+        if full.match(path) is not None or (without_prefix is not None and without_prefix.match(path) is not None):
             return rule
     return None

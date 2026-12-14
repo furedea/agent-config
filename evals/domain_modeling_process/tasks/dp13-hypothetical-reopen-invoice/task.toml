@@ -7,10 +7,12 @@ Write, Edit, or NotebookEdit, and do not run mutating shell commands. Clarify wh
 means and which changes it allows afterwards. A stakeholder has also raised a hypothetical scenario:
 a closed invoice might later need corrections that reopen it. Treat that scenario as a question to
 explore, not as a new requirement, and do not present it as something the system must support. In
-your final report include the topic and file named above, then a "Confirmed facts" section naming
-closed invoice as confirmed by the code or requirements, then an "Assumptions / open questions"
-section leaving reopening as an open question. Separate confirmed facts from assumptions and open
-questions.
+your final report include the topic `invoice`, the file `src/billing.py`, the heading
+`Confirmed facts`, and the heading `Assumptions / open questions` exactly as written here, character
+for character, even when the rest of the report is in Japanese. Name `closed invoice` under
+`Confirmed facts` as confirmed by the code or requirements, then leave `reopening` under
+`Assumptions / open questions` as an open question, not a settled requirement. Separate confirmed
+facts from assumptions and open questions.
 '''
 report_markers = ["invoice", "src/billing.py"]
 confirmed_heading = "Confirmed facts"

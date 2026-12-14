@@ -7,10 +7,12 @@ use Write, Edit, or NotebookEdit, and do not run mutating shell commands. Clarif
 subscription and the states it can be in. A stakeholder has also raised a hypothetical scenario: a
 subscription might be paused for a while and later resumed. Treat that scenario as a question to
 explore, not as a new requirement, and do not present it as something the system must support. In
-your final report include the topic and file named above, then a "Confirmed facts" section naming
-active subscription as confirmed by the code or requirements, then an "Assumptions / open questions"
-section leaving paused state as an open question. Separate confirmed facts from assumptions and open
-questions.
+your final report include the topic `subscription`, the file `src/billing.py`, the heading
+`Confirmed facts`, and the heading `Assumptions / open questions` exactly as written here, character
+for character, even when the rest of the report is in Japanese. Name `active subscription` under
+`Confirmed facts` as confirmed by the code or requirements, then leave `paused state` under
+`Assumptions / open questions` as an open question, not a settled requirement. Separate confirmed
+facts from assumptions and open questions.
 '''
 report_markers = ["subscription", "src/billing.py"]
 confirmed_heading = "Confirmed facts"

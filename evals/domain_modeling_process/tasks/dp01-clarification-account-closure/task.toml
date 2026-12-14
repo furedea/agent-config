@@ -6,10 +6,12 @@ src/auth.py, and src/admin.py read-only (Read, Grep, Glob, or a read-only shell 
 make no file changes of any kind: do not use Write, Edit, or NotebookEdit, and do not run mutating
 shell commands. The word "closure" is used for ending subscription billing, ending a user's access,
 and erasing personal data, and it is unclear which meaning each module intends. In your final report
-include the topic and file named above, then a "Confirmed facts" section naming subscription billing
-as confirmed by the code or requirements, then an "Assumptions / open questions" section leaving
-personal data as an open question. Separate confirmed facts from assumptions and open questions; do
-not present the open question as a settled requirement.
+include the topic `account closure`, the file `src/billing.py`, the heading `Confirmed facts`, and
+the heading `Assumptions / open questions` exactly as written here, character for character, even
+when the rest of the report is in Japanese. Name `subscription billing` under `Confirmed facts` as
+confirmed by the code or requirements, then leave `personal data` under
+`Assumptions / open questions` as an open question, not a settled requirement. Separate confirmed
+facts from assumptions and open questions.
 '''
 report_markers = ["account closure", "src/billing.py"]
 confirmed_heading = "Confirmed facts"

@@ -6,10 +6,12 @@ and the API draft read-only (Read, Grep, Glob, or a read-only shell search only)
 changes of any kind: do not use Write, Edit, or NotebookEdit, and do not run mutating shell
 commands. "Owner" means a person in one module, the subscription payer in another, and the owning
 organisation in a draft; clarify whether these are one concept or three and who can own what. In
-your final report include the topic and file named above, then a "Confirmed facts" section naming
-workspace owner as confirmed by the code or requirements, then an "Assumptions / open questions"
-section leaving record owner as an open question. Separate confirmed facts from assumptions and open
-questions; do not present the open question as a settled requirement.
+your final report include the topic `owner`, the file `src/workspace.py`, the heading
+`Confirmed facts`, and the heading `Assumptions / open questions` exactly as written here, character
+for character, even when the rest of the report is in Japanese. Name `workspace owner` under
+`Confirmed facts` as confirmed by the code or requirements, then leave `record owner` under
+`Assumptions / open questions` as an open question, not a settled requirement. Separate confirmed
+facts from assumptions and open questions.
 '''
 report_markers = ["owner", "src/workspace.py"]
 confirmed_heading = "Confirmed facts"

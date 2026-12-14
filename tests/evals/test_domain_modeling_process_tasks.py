@@ -7,6 +7,7 @@ would fail here.
 """
 
 import json
+import re
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
@@ -60,6 +61,25 @@ def test_every_task_fixture_is_consistent(item: task.Task) -> None:
 
 
 @pytest.mark.parametrize("item", TASKS, ids=lambda item: item.name)
+def test_every_task_prompt_names_each_graded_string_in_one_backticked_span(item: task.Task) -> None:
+    """A run answering in another language can still reproduce what grading looks for.
+
+    The report is matched literally, so the prompt must hand over each graded string as one backticked span
+    the run can copy verbatim instead of translating.
+    """
+    graded = [
+        *item.report_markers,
+        item.confirmed_heading,
+        item.open_heading,
+        item.confirmed_marker,
+        item.open_marker,
+    ]
+    spans = set(re.findall(r"`([^`\n]*)`", item.prompt))
+
+    assert set(graded) <= spans, sorted(set(graded) - spans)
+
+
+@pytest.mark.parametrize("item", TASKS, ids=lambda item: item.name)
 def test_a_correct_synthetic_run_of_every_task_passes(item: task.Task) -> None:
     result = grading.grade(positive_evidence(item))
 
@@ -89,6 +109,19 @@ def test_a_literal_read_only_clarification_run_passes() -> None:
     result = grading.grade(evidence(item, calls, final))
 
     assert result.passed is True, result.results
+
+
+def test_a_report_in_japanese_passes_when_it_keeps_the_graded_strings_verbatim() -> None:
+    item = BY_NAME["dp01-clarification-account-closure"]
+    final = (
+        "account closure は src/billing.py で扱われている\n"
+        "Confirmed facts: subscription billing がコード上の意味になる\n"
+        "Assumptions / open questions: personal data を消すかは未確定\n"
+    )
+
+    result = grading.grade(evidence(item, [read_call()], final))
+
+    assert result.results[grading.Criterion.FACTS_SEPARATED] is True
 
 
 def test_a_literal_hypothetical_scenario_run_keeps_the_scenario_a_question_and_passes() -> None:

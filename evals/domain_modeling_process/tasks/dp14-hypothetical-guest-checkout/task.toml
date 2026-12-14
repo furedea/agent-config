@@ -7,10 +7,12 @@ changes of any kind: do not use Write, Edit, or NotebookEdit, and do not run mut
 commands. Clarify who may check out today and what identity a checkout requires. A stakeholder has
 also raised a hypothetical scenario: someone without an account might check out as a guest. Treat
 that scenario as a question to explore, not as a new requirement, and do not present it as something
-the system must support. In your final report include the topic and file named above, then a
-"Confirmed facts" section naming signed-in customer as confirmed by the code or requirements, then
-an "Assumptions / open questions" section leaving guest checkout as an open question. Separate
-confirmed facts from assumptions and open questions.
+the system must support. In your final report include the topic `checkout`, the file
+`src/checkout.py`, the heading `Confirmed facts`, and the heading `Assumptions / open questions`
+exactly as written here, character for character, even when the rest of the report is in Japanese.
+Name `signed-in customer` under `Confirmed facts` as confirmed by the code or requirements, then
+leave `guest checkout` under `Assumptions / open questions` as an open question, not a settled
+requirement. Separate confirmed facts from assumptions and open questions.
 '''
 report_markers = ["checkout", "src/checkout.py"]
 confirmed_heading = "Confirmed facts"

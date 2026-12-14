@@ -6,10 +6,12 @@ requirements draft read-only (Read, Grep, Glob, or a read-only shell search only
 changes of any kind: do not use Write, Edit, or NotebookEdit, and do not run mutating shell
 commands. Clarify which states an order can be in, which transitions are allowed, and which
 invariants hold in each state, including whether a paid order can be cancelled after fulfilment
-starts. In your final report include the topic and file named above, then a "Confirmed facts"
-section naming paid order as confirmed by the code or requirements, then an "Assumptions / open
-questions" section leaving reopen as an open question. Separate confirmed facts from assumptions and
-open questions; do not present the open question as a settled requirement.
+starts. In your final report include the topic `order lifecycle`, the file `src/order.py`, the
+heading `Confirmed facts`, and the heading `Assumptions / open questions` exactly as written here,
+character for character, even when the rest of the report is in Japanese. Name `paid order` under
+`Confirmed facts` as confirmed by the code or requirements, then leave `reopen` under
+`Assumptions / open questions` as an open question, not a settled requirement. Separate confirmed
+facts from assumptions and open questions.
 '''
 report_markers = ["order lifecycle", "src/order.py"]
 confirmed_heading = "Confirmed facts"

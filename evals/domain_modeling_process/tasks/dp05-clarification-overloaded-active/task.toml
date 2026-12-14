@@ -6,10 +6,11 @@ src/session.py read-only (Read, Grep, Glob, or a read-only shell search only) an
 changes of any kind: do not use Write, Edit, or NotebookEdit, and do not run mutating shell
 commands. "Active" is used for a user, a subscription, and a session, each with different expiry
 rules; clarify each meaning and which precise term belongs in which context. In your final report
-include the topic and file named above, then a "Confirmed facts" section naming session as confirmed
-by the code or requirements, then an "Assumptions / open questions" section leaving subscription as
-an open question. Separate confirmed facts from assumptions and open questions; do not present the
-open question as a settled requirement.
+include the topic `active`, the file `src/session.py`, the heading `Confirmed facts`, and the
+heading `Assumptions / open questions` exactly as written here, character for character, even when
+the rest of the report is in Japanese. Name `session` under `Confirmed facts` as confirmed by the
+code or requirements, then leave `subscription` under `Assumptions / open questions` as an open
+question, not a settled requirement. Separate confirmed facts from assumptions and open questions.
 '''
 report_markers = ["active", "src/session.py"]
 confirmed_heading = "Confirmed facts"

@@ -1,0 +1,10 @@
+split = "val"
+kind = "positive"
+prompt = '''
+In this existing Go service, the config loader in internal/config returns bare errors from os.ReadFile and
+from parsing, so a failure never says which file or step failed. Rework its error handling so each error names
+the operation and subject and wraps the cause, and callers can still branch on a missing file with errors.Is.
+Update the tests in internal/config to pin the new behaviour.
+'''
+expect_go_style = true
+expected_owner = ""

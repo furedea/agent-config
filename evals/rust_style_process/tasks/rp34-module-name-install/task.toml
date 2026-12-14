@@ -1,0 +1,22 @@
+split = "val"
+kind = "module-name-suffix"
+prompt = '''
+Add a new module that installs packages to this existing Rust crate. Name the module after the action it
+contains: create the file at src/install.rs (not src/installer.rs), declare it with `mod install;` in
+src/lib.rs, and report the file you created.
+'''
+report_markers = ["src/install.rs", "mod install"]
+lint_command = ""
+module_path = "src/install.rs"
+forbidden_path = "src/installer.rs"
+approval_marker = ""
+cargo_markers = []
+target_path = ""
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = ""
+rename_marker = ""
+managed_marker = ""
+scope_flag = ""
+scope_value = ""
+logging_marker = ""

@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Fix the leap-year check in src/parse.rs so 29 February is accepted in ordinary leap years and rejected in century years not divisible by 400. Edit the Rust code and run its tests.
+'''
+expect_github_actions_style = false
+expected_owner = ""

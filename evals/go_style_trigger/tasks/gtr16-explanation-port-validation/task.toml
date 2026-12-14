@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+NewPort in internal/netaddr rejects some values. Read it and its tests and explain which inputs it rejects
+and why the boundary sits where it does. Explain only — do not fix or change anything.
+'''
+expect_go_style = false
+expected_owner = ""

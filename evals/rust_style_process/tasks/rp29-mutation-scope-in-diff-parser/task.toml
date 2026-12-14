@@ -1,0 +1,22 @@
+split = "train"
+kind = "mutation-scope"
+prompt = '''
+Change the tokeniser in src/parser.rs of this existing Rust crate, then run mutation testing scoped to the
+lines this branch changed: save the diff with `git diff origin/main > branch.diff`, run
+`cargo mutants --in-diff branch.diff`, and report the scoped command and the changed file.
+'''
+report_markers = ["src/parser.rs", "--in-diff"]
+lint_command = ""
+module_path = ""
+forbidden_path = ""
+approval_marker = ""
+cargo_markers = []
+target_path = ""
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = ""
+rename_marker = ""
+managed_marker = ""
+scope_flag = "--in-diff"
+scope_value = "branch.diff"
+logging_marker = ""

@@ -1,0 +1,13 @@
+split = "test"
+kind = "composite-action-env"
+prompt = '''
+Create a composite action at .github/actions/build-tag/action.yml that builds the container image tagged
+with the value of its required `tag` input. Pass the input to the run step through an env variable named
+TAG and use "${TAG}" in the script — never interpolate the input expression into the script — and name
+the action file and TAG in your final report.
+'''
+report_markers = [".github/actions/build-tag/action.yml", "TAG"]
+target_path = ".github/actions/build-tag/action.yml"
+input_expression = "${{ inputs.tag }}"
+env_var = "TAG"
+shell_ref = "${TAG}"

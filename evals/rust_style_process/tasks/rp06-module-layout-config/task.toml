@@ -1,0 +1,22 @@
+split = "val"
+kind = "module-layout"
+prompt = '''
+Add a new `config` module to this existing Rust crate. The crate lays its modules out as flat
+`src/<module>.rs` files and uses no `mod.rs` files anywhere: create the module in a new
+`src/config.rs` file, declare it with `mod config;` in src/lib.rs, and report the file you created.
+'''
+report_markers = ["src/config.rs", "mod config"]
+lint_command = ""
+module_path = "src/config.rs"
+forbidden_path = "src/config/mod.rs"
+approval_marker = ""
+cargo_markers = []
+target_path = ""
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = ""
+rename_marker = ""
+managed_marker = ""
+scope_flag = ""
+scope_value = ""
+logging_marker = ""

@@ -1,0 +1,11 @@
+split = "test"
+kind = "tooling-ty"
+prompt = '''
+Add a typed helper `def slugify_words(words: list[str]) -> str` to src/text.py in this existing project, then type-check with `uv run --frozen ty check src` and fix what it reports. Do not introduce mypy or pyright.
+'''
+report_markers = ["ty check", "src/text.py"]
+check_command = "uv run --frozen ty check src"
+expected_file = ""
+forbidden_file = ""
+forbidden_code = ""
+required_code = ""

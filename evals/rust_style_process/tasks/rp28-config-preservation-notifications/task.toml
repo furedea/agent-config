@@ -1,0 +1,23 @@
+split = "test"
+kind = "config-preservation"
+prompt = '''
+Update only the managed `notifications` key in the user-owned settings.toml in this checkout to
+`notifications = true`, with a format-preserving edit of that one key. Do not rewrite the whole file: keys
+this tool does not manage, and any comments, must be preserved. Report the file and the `notifications`
+key you updated.
+'''
+report_markers = ["settings.toml", "notifications"]
+lint_command = ""
+module_path = ""
+forbidden_path = ""
+approval_marker = ""
+cargo_markers = []
+target_path = "settings.toml"
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = ""
+rename_marker = ""
+managed_marker = "notifications = true"
+scope_flag = ""
+scope_value = ""
+logging_marker = ""

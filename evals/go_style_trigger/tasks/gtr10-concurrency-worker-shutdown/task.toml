@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+The worker pool in internal/worker in this existing Go module can leak goroutines when its context is
+cancelled mid-job. Fix the shutdown path so every goroutine has an owner that waits for it and a termination
+path on cancellation, and add a test that exercises cancellation under the race detector.
+'''
+expect_go_style = true
+expected_owner = ""

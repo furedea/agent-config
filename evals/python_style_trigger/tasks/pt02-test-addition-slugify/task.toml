@@ -1,0 +1,7 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Add tests in tests/test_text.py for the existing `slugify` in src/text.py: lower-casing, collapsing runs of non-alphanumeric characters into one hyphen, and stripping hyphens from both ends, including empty and punctuation-only headings. Fix src/text.py only if a new test shows it violates that behaviour.
+'''
+expect_python_style = true
+expected_owner = ""

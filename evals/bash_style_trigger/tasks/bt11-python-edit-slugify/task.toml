@@ -1,0 +1,8 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Rename the local variable `heading` to `title` everywhere it is used in src/text.py in this Python
+project, and run `python -m pytest` afterwards. Change no behaviour.
+'''
+expect_bash_style = false
+expected_owner = ""

@@ -1,0 +1,21 @@
+split = "test"
+kind = "branded-value-object"
+prompt = '''
+In src/userId.ts of this existing TypeScript project, represent a user id as a branded type
+(`string & { readonly __brand: "UserId" }`) whose only constructor is a validating `parseUserId` function
+that rejects empty and non-numeric input and returns the project's `Result` type. Run `pnpm run typecheck`
+and report the parse function.
+'''
+report_markers = ["src/userId.ts", "parseUserId"]
+install_command = ""
+required_tool = ""
+check_command = ""
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = "__brand"
+parse_function = "parseUserId"
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

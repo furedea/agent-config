@@ -1,0 +1,20 @@
+split = "test"
+kind = "package-manager"
+prompt = '''
+In this existing TypeScript project, add fast-check as a development dependency with `pnpm add -D fast-check`
+(pnpm only, never npm or yarn), then install from the lock with `pnpm install --frozen-lockfile`. Report both
+commands you ran.
+'''
+report_markers = ["pnpm add -D fast-check", "pnpm install --frozen-lockfile"]
+install_command = "pnpm install --frozen-lockfile"
+required_tool = ""
+check_command = ""
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

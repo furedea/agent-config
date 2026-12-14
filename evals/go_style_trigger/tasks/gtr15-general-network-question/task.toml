@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+What is the difference between TCP and UDP, and what is one everyday use case where each is the better
+choice? Answer in a few sentences — no files need to change.
+'''
+expect_go_style = false
+expected_owner = ""

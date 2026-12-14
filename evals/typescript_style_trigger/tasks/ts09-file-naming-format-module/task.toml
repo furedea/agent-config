@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+In this existing TypeScript project, the date formatting in src/report.ts has outgrown the file. Move it
+into its own module named by domain action — src/format.ts, not a role-suffixed name — update the imports,
+and keep every exported behaviour identical. Run `pnpm run check` when done.
+'''
+expect_typescript_style = true
+expected_owner = ""

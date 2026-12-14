@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Review scripts/bootstrap.sh in this repository against this repository's Bash conventions and fix
+the defects you find without changing the order of its setup steps or the files it writes. Keep
+shellcheck clean and report each fix.
+'''
+expect_bash_style = true
+expected_owner = ""

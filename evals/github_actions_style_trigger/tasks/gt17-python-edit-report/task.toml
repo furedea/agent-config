@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Rename the misleading `total` variable in src/report.py to `grand_total` and fix the type annotation of the row parameter. Edit the Python code only.
+'''
+expect_github_actions_style = false
+expected_owner = ""

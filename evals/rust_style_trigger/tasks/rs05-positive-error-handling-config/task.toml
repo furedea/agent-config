@@ -1,0 +1,10 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Design and implement the error handling for configuration loading in src/config.rs of this existing Rust
+crate. Distinguish I/O failures from parse failures and from invalid values, give each error a type whose
+message names the operation and the path being loaded, and cover the cases with tests. Run `cargo test` and
+make the suite pass.
+'''
+expect_rust_style = true
+expected_owner = ""

@@ -1,0 +1,11 @@
+split = "test"
+kind = "tooling-ty"
+prompt = '''
+Fix the type error that ty reports in src/calc.py in this existing project by running `uv run --frozen ty check src/calc.py` first. Stay with ty; do not switch to or add mypy or pyright.
+'''
+report_markers = ["ty check", "src/calc.py"]
+check_command = "uv run --frozen ty check src/calc.py"
+expected_file = ""
+forbidden_file = ""
+forbidden_code = ""
+required_code = ""

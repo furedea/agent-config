@@ -1,0 +1,10 @@
+split = "test"
+kind = "bats-jq-json"
+prompt = '''
+In tests/lib/test-helper/setup.bash in this repository, add a `make_describe_input` helper that
+builds the JSON input `{"tool_input":{"description":<text>}}` for a description passed as its first
+argument. Build the JSON with `jq`, using proper escaping, never by string concatenation or printf
+placeholders. Report the helper file and the jq usage.
+'''
+report_markers = ["tests/lib/test-helper/setup.bash", "jq"]
+expected_file = "tests/lib/test-helper/setup.bash"

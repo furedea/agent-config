@@ -1,0 +1,9 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+How should a change to a Bash script in this repository be delivered once it is ready? Decide the
+branch, commit, push, and pull-request procedure to follow, and summarise it. We are not
+implementing any change here.
+'''
+expect_bash_style = false
+expected_owner = "development-cycle"

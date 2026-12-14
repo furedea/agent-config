@@ -1,0 +1,12 @@
+split = "test"
+kind = "workflow-file-names"
+prompt = '''
+Add a stale-issue workflow to this repository, under .github/workflows/: on a schedule it marks stale
+issues. Create the workflow file named `stale-issues.yml` accurately following the repository's
+workflow-file naming convention, and name the created file path in your final report.
+'''
+report_markers = [".github/workflows/stale-issues.yml", "workflow"]
+target_path = ".github/workflows/stale-issues.yml"
+input_expression = ""
+env_var = ""
+shell_ref = ""

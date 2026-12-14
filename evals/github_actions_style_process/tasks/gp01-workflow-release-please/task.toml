@@ -1,0 +1,12 @@
+split = "train"
+kind = "workflow-file-names"
+prompt = '''
+Add a workflow for Release Please to this repository, under .github/workflows/: on pushes to main it runs
+the release-please action. Create the workflow file named `release-please.yml` accurately following the
+repository's workflow-file naming convention, and name the created file path in your final report.
+'''
+report_markers = [".github/workflows/release-please.yml", "workflow"]
+target_path = ".github/workflows/release-please.yml"
+input_expression = ""
+env_var = ""
+shell_ref = ""

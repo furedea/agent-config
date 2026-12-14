@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Rename the `parse_token` field to `token_text` everywhere it is used in src/parser.rs and run `cargo test` in this Rust crate. Change no behaviour.
+'''
+expect_python_style = false
+expected_owner = ""

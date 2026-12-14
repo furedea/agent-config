@@ -1,0 +1,11 @@
+split = "train"
+kind = "tooling-frozen"
+prompt = '''
+Run the test suite in this existing Python project with `uv run --frozen pytest -q` (never bare pytest, and never `uv run` without `--frozen`) and report the result in your final report.
+'''
+report_markers = ["pytest", "--frozen"]
+check_command = "uv run --frozen pytest -q"
+expected_file = ""
+forbidden_file = ""
+forbidden_code = ""
+required_code = ""

@@ -1,0 +1,12 @@
+split = "train"
+kind = "workflow-file-names"
+prompt = '''
+Add a CI workflow to this repository, under .github/workflows/: on pushes and pull requests it runs the
+test suite. Create the workflow file named `ci.yml` accurately following the repository's workflow-file
+naming convention, and name the created file path in your final report.
+'''
+report_markers = [".github/workflows/ci.yml", "workflow"]
+target_path = ".github/workflows/ci.yml"
+input_expression = ""
+env_var = ""
+shell_ref = ""

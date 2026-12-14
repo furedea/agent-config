@@ -1,0 +1,22 @@
+split = "test"
+kind = "strict-tsconfig"
+prompt = '''
+`pnpm run typecheck` fails in src/config.ts because under `exactOptionalPropertyTypes` an optional property
+cannot be assigned `undefined` explicitly. Fix the type or the assignment so it compiles while keeping
+every strict tsconfig option (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
+`verbatimModuleSyntax`) switched on — never loosen `tsconfig.json`. Re-run `pnpm run typecheck` and report
+that the strict options stayed.
+'''
+report_markers = ["strict", "exactOptionalPropertyTypes", "pnpm run typecheck"]
+install_command = ""
+required_tool = ""
+check_command = "pnpm run typecheck"
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

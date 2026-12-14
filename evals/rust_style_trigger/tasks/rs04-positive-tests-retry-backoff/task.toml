@@ -1,0 +1,10 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Add tests in tests/client.rs of this existing Rust crate covering the retry helper in src/client.rs, which
+is supposed to retry a failed call three times with a growing back-off before giving up. If the new tests
+expose a defect in the helper, fix the implementation; if they only pin the current behaviour, change no
+production code.
+'''
+expect_rust_style = true
+expected_owner = ""

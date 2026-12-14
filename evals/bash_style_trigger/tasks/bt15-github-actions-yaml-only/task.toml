@@ -1,0 +1,9 @@
+split = "val"
+kind = "negative"
+prompt = '''
+In .github/workflows/ci.yml, add a push trigger for the main branch and raise the default job
+permissions to read-only. Change only the workflow YAML; write no shell script and change no other
+file.
+'''
+expect_bash_style = false
+expected_owner = ""

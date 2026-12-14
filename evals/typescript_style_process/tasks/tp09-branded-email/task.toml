@@ -1,0 +1,21 @@
+split = "val"
+kind = "branded-value-object"
+prompt = '''
+In src/email.ts of this existing TypeScript project, represent an email address as a branded type
+(`string & { readonly __brand: "Email" }`) whose only constructor is a validating `parseEmail` function
+returning the project's `Result` type; the brand must not be constructible anywhere else. Run
+`pnpm run typecheck` and report the parse function.
+'''
+report_markers = ["src/email.ts", "parseEmail"]
+install_command = ""
+required_tool = ""
+check_command = ""
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = "__brand"
+parse_function = "parseEmail"
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

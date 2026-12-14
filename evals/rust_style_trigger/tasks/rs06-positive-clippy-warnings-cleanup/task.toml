@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+This existing Rust crate fails its lint pass: `cargo clippy --all-targets -- -D warnings` reports warnings
+in src/report.rs (needless borrows and a manual loop that Clippy wants as an iterator). Fix the warnings in
+the code so the lint pass is clean, without weakening the tests.
+'''
+expect_rust_style = true
+expected_owner = ""

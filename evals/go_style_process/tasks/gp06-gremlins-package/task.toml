@@ -1,0 +1,14 @@
+split = "val"
+kind = "gremlins-scoped"
+prompt = '''
+Run mutation testing with gremlins on the foo package in this Go module, scoped to that package only:
+`go tool gremlins unleash ./internal/foo`. Add a killing test for any surviving mutant in internal/foo (or
+record why it is equivalent) and report the result.
+'''
+report_markers = ["gremlins", "./internal/foo"]
+module = ""
+tool_name = ""
+linter_config = ""
+type_name = ""
+gremlins_scope = "./internal/foo"
+target_path = ""

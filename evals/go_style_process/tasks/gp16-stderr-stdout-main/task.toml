@@ -1,0 +1,14 @@
+split = "test"
+kind = "stderr-stdout-separation"
+prompt = '''
+The command in cmd/tool/main.go in this existing Go module mixes its machine-readable output with its
+diagnostics. Separate them: send the JSON result to stdout only, and every human-readable diagnostic to
+stderr. Update its tests to assert the split.
+'''
+report_markers = ["cmd/tool/main.go", "stderr"]
+module = ""
+tool_name = ""
+linter_config = ""
+type_name = ""
+gremlins_scope = ""
+target_path = "cmd/tool/main.go"

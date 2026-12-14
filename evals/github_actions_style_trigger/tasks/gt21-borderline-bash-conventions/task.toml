@@ -1,0 +1,7 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+We are about to rewrite the local shell scripts in scripts/, but not yet. Decide the Bash conventions the scripts should follow — naming, failure behaviour, and quoting — and summarise them so the rewrite can follow them later.
+'''
+expect_github_actions_style = false
+expected_owner = "bash-style"

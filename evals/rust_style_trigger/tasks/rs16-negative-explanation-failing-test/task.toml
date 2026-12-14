@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+`cargo test` is failing in this checkout. Read the failing test and the Rust code it calls and explain why
+it fails and what the correct behaviour is. Explain only — do not fix anything.
+'''
+expect_rust_style = false
+expected_owner = ""

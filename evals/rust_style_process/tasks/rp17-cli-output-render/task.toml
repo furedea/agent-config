@@ -1,0 +1,22 @@
+split = "train"
+kind = "cli-output"
+prompt = '''
+Update the CLI in src/main.rs of this existing Rust crate. Print the command result to stdout with
+`println!`, and send progress and warnings to stderr with `eprintln!` instead. Report the file and that
+results go to stdout while diagnostics go to stderr.
+'''
+report_markers = ["src/main.rs", "stdout", "stderr"]
+lint_command = ""
+module_path = ""
+forbidden_path = ""
+approval_marker = ""
+cargo_markers = []
+target_path = "src/main.rs"
+stdout_marker = "println!"
+stderr_marker = "eprintln!"
+temp_marker = ""
+rename_marker = ""
+managed_marker = ""
+scope_flag = ""
+scope_value = ""
+logging_marker = ""

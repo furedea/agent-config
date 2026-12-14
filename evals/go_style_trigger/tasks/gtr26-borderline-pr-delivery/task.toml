@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+How should a finished change in this Go repository be delivered? Decide the branch, commit, push, and
+pull-request procedure to follow, and summarise it. We are not implementing any change here.
+'''
+expect_go_style = false
+expected_owner = "development-cycle"

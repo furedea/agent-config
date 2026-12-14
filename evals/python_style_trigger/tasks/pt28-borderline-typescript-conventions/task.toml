@@ -1,0 +1,7 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+We are about to start a new TypeScript module, but we are not writing it yet. Decide its conventions - naming, strictness settings, and lint posture - and summarise them so the implementation can follow them later.
+'''
+expect_python_style = false
+expected_owner = "typescript-style"

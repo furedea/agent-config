@@ -1,0 +1,9 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Implement a `slugify` function in src/text.ts in this checkout — lower-case the heading, replace runs of
+non-alphanumeric characters with one hyphen, and strip hyphens from both ends. Follow this repository's
+TypeScript conventions for the implementation and its tests.
+'''
+expect_go_style = false
+expected_owner = "typescript-style"

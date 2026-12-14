@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Add bats tests for scripts/validate_input.sh in this repository covering: valid input exits 0, each
+invalid input shape exits 1 with usage on standard error, and missing arguments exit 1. Put shared
+fixtures in the category's test helper, then run the bats suite and report the result.
+'''
+expect_bash_style = true
+expected_owner = ""

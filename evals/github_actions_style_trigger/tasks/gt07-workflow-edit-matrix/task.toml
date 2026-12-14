@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Edit the GitHub Actions workflow in .github/workflows/ci.yml to run the test suite against a matrix of the supported Python versions instead of a single version. Change only that workflow file.
+'''
+expect_github_actions_style = true
+expected_owner = ""

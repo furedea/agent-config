@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Implement the directory walk in src/fs_ops.rs of this existing Rust crate: it lists the files below a root
+directory, builds every path by joining path components, and does not follow symlinks while walking. Cover
+the walk with tests in tests/fs_ops.rs and make `cargo test` pass.
+'''
+expect_rust_style = true
+expected_owner = ""

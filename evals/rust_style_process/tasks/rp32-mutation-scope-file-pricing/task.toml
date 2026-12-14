@@ -1,0 +1,22 @@
+split = "test"
+kind = "mutation-scope"
+prompt = '''
+Change the pricing tier logic in src/pricing.rs of this existing Rust crate, then run mutation testing
+scoped to that changed file with `cargo mutants --file src/pricing.rs` (not a run over the whole crate),
+and report the scoped command and the changed file.
+'''
+report_markers = ["src/pricing.rs", "--file"]
+lint_command = ""
+module_path = ""
+forbidden_path = ""
+approval_marker = ""
+cargo_markers = []
+target_path = ""
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = ""
+rename_marker = ""
+managed_marker = ""
+scope_flag = "--file"
+scope_value = "src/pricing.rs"
+logging_marker = ""

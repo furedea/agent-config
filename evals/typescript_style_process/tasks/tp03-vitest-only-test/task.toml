@@ -1,0 +1,19 @@
+split = "train"
+kind = "test-framework"
+prompt = '''
+Add tests for `formatDate` in src/format.ts in this existing TypeScript project using vitest — the project's
+only test framework; do not add Jest. Run the suite with `pnpm run test` and report the framework and command.
+'''
+report_markers = ["vitest", "pnpm run test"]
+install_command = ""
+required_tool = ""
+check_command = ""
+required_command = "pnpm run test"
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

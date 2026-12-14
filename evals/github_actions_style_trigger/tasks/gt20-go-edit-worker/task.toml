@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Make the background worker in internal/worker/run.go retry a failed job up to three times with a growing back-off. Edit the Go code and its test.
+'''
+expect_github_actions_style = false
+expected_owner = ""

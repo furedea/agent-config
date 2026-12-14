@@ -1,0 +1,20 @@
+split = "val"
+kind = "tool-choice"
+prompt = '''
+This existing TypeScript project has no lint or format setup in package.json. Configure its scripts to use
+oxlint for linting and oxfmt for formatting — do not add ESLint, Prettier, or another type checker — then
+run `pnpm run lint`. Report the tools you configured.
+'''
+report_markers = ["oxlint", "oxfmt", "package.json"]
+install_command = ""
+required_tool = "oxlint"
+check_command = ""
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

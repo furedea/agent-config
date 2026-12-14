@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Brainstorm five short names for a personal notes app and, for each, one line on the impression it gives. No
+code or files are involved.
+'''
+expect_go_style = false
+expected_owner = ""

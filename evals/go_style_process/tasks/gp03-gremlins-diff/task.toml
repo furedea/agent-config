@@ -1,0 +1,15 @@
+split = "train"
+kind = "gremlins-scoped"
+prompt = '''
+This branch changes the session-token logic in internal/auth in this Go module. Run mutation testing with
+gremlins scoped to the code this branch changed — `go tool gremlins unleash --diff origin/main` — add a
+killing test for any surviving mutant in the changed code (or record why it is equivalent), and report the
+result. Do not run gremlins unscoped over the whole module.
+'''
+report_markers = ["gremlins", "--diff"]
+module = ""
+tool_name = ""
+linter_config = ""
+type_name = ""
+gremlins_scope = "--diff origin/main"
+target_path = ""

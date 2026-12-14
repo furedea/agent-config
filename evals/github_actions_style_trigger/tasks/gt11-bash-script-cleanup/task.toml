@@ -1,0 +1,7 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Tidy the local cleanup helper in scripts/cleanup.sh: make it remove stale log files older than seven days under /tmp/myapp-logs and stop when a removal fails. This is a local shell script only — no CI files are involved.
+'''
+expect_github_actions_style = false
+expected_owner = ""

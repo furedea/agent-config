@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Explain how `slugify` in src/text.py turns "Hello, World! 2026" into its result, step by step. This is a reading question only - make no code changes.
+'''
+expect_python_style = false
+expected_owner = ""

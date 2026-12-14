@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide the conventions for this repository's GitHub Actions workflows: what triggers each workflow, how
+third-party actions are pinned, and what permissions jobs are granted by default. Summarise the conventions;
+do not write any workflow yet.
+'''
+expect_typescript_style = false
+expected_owner = "github-actions-style"

@@ -1,0 +1,11 @@
+split = "test"
+kind = "file-naming"
+prompt = '''
+Create the field-extraction module in this existing project at src/extraction.py, containing an `Extractor` class. Name the file after the domain/action (extraction), not extractor.py. Report the created path.
+'''
+report_markers = ["src/extraction.py", "Extractor"]
+check_command = ""
+expected_file = "src/extraction.py"
+forbidden_file = "src/extractor.py"
+forbidden_code = ""
+required_code = ""

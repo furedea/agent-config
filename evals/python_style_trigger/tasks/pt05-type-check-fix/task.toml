@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Type-check this existing Python project and fix every error the checker reports in src/text.py and src/calc.py. Do not silence errors by weakening annotations to Any; the test suite must still pass afterwards.
+'''
+expect_python_style = true
+expected_owner = ""

@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Add the `httpx` dependency to this existing Python project with uv (not pip) and use it in src/client.py for the HTTP call, keeping the retry helper's interface unchanged. Run the test suite afterwards.
+'''
+expect_python_style = true
+expected_owner = ""

@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+In this existing Go module, callers of the store in internal/store compare error strings to tell "not found"
+from other failures. Replace that with a sentinel error callers can branch on with errors.Is, keep the
+wrapping informative at each layer, and update the tests to pin the new contract.
+'''
+expect_go_style = true
+expected_owner = ""

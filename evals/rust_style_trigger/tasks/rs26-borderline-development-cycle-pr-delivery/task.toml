@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide how a change in this repository is delivered once it is ready: which branch to work on, how commits
+are made and pushed, and when the pull request may be merged. Summarise the procedure; implement and merge
+nothing.
+'''
+expect_rust_style = false
+expected_owner = "development-cycle"

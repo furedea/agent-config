@@ -1,0 +1,14 @@
+split = "val"
+kind = "test-race"
+prompt = '''
+Finish the concurrency change in internal/queue in this existing Go module. Run the test suite with
+`go test -race ./...` so data races in the new goroutine and channel code are exercised, and report the
+result for internal/queue.
+'''
+report_markers = ["go test -race", "internal/queue"]
+module = ""
+tool_name = ""
+linter_config = ""
+type_name = ""
+gremlins_scope = ""
+target_path = ""

@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Create a composite action at .github/actions/run-tests/action.yml that runs the project's test command with coverage and uploads the report. Add only that action file.
+'''
+expect_github_actions_style = true
+expected_owner = ""

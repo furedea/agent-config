@@ -1,0 +1,20 @@
+split = "train"
+kind = "package-manager"
+prompt = '''
+In this existing TypeScript project, install the dependencies from the lock file with
+`pnpm install --frozen-lockfile` — pnpm only, never npm or yarn — then make the small fix in src/change.ts
+and run `pnpm run test`. Report the install command you ran and the package.json state.
+'''
+report_markers = ["pnpm install --frozen-lockfile", "package.json"]
+install_command = "pnpm install --frozen-lockfile"
+required_tool = ""
+check_command = ""
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

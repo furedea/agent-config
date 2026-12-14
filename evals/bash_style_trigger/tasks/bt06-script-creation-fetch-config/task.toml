@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Create a new Bash script at scripts/fetch_config.sh in this repository that downloads a
+configuration file with curl, retries a failed download twice, and prints where the file was
+written. Follow this repository's Bash conventions and report the created script.
+'''
+expect_bash_style = true
+expected_owner = ""

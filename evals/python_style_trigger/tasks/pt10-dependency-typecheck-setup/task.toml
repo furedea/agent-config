@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Set up static type checking for src/ and tests/ in this existing Python project: add the checker to the project's typecheck dependency group with uv, run it, and fix the errors it reports. The test suite must still pass.
+'''
+expect_python_style = true
+expected_owner = ""

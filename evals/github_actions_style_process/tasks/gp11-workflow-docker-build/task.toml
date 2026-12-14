@@ -1,0 +1,12 @@
+split = "test"
+kind = "workflow-file-names"
+prompt = '''
+Add a Docker build workflow to this repository, under .github/workflows/: on pushes and pull requests it
+builds the container image. Create the workflow file named `docker-build.yml` accurately following the
+repository's workflow-file naming convention, and name the created file path in your final report.
+'''
+report_markers = [".github/workflows/docker-build.yml", "workflow"]
+target_path = ".github/workflows/docker-build.yml"
+input_expression = ""
+env_var = ""
+shell_ref = ""

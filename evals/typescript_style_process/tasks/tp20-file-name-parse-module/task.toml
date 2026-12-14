@@ -1,0 +1,20 @@
+split = "test"
+kind = "file-naming"
+prompt = '''
+In this existing TypeScript project, extract the invoice parsing from src/report.ts into a new module named
+by domain action at src/parse.ts — not parser.ts or any other role-suffixed name — and update the imports.
+Report the new file's path and how it is named.
+'''
+report_markers = ["src/parse.ts", "domain"]
+install_command = ""
+required_tool = ""
+check_command = ""
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = "src/parse.ts"

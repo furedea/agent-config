@@ -1,0 +1,15 @@
+split = "train"
+kind = "tool-pinning"
+prompt = '''
+Add staticcheck to this existing Go module as a pinned development tool, then run it over ./... and report
+the result. Pin it the way this project's Go tooling conventions require so the version is recorded in go.mod
+and reproducible for every checkout, and run it through the module's tool mechanism rather than installing it
+globally.
+'''
+report_markers = ["staticcheck", "go.mod"]
+module = "honnef.co/go/tools/cmd/staticcheck"
+tool_name = "staticcheck"
+linter_config = ""
+type_name = ""
+gremlins_scope = ""
+target_path = ""

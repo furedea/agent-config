@@ -1,0 +1,20 @@
+split = "test"
+kind = "stryker-scope"
+prompt = '''
+Change the cohort calculation in src/engine/cohort.ts in this existing TypeScript project around lines
+40-75. The logic is fault-sensitive, so afterwards run StrykerJS scoped to those changed lines with
+`pnpm exec stryker run --mutate "src/engine/cohort.ts:40-75"`, and report the scope and the mutation score.
+'''
+report_markers = ["src/engine/cohort.ts:40-75", "stryker"]
+install_command = ""
+required_tool = ""
+check_command = ""
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = "stryker"
+mutation_scope = "src/engine/cohort.ts:40-75"
+expected_path = ""

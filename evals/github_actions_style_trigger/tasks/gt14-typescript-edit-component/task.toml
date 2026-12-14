@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Update the TypeScript component in src/SettingsForm.tsx so the save button is disabled while the form has unsaved changes. Edit only the component and its test.
+'''
+expect_github_actions_style = false
+expected_owner = ""

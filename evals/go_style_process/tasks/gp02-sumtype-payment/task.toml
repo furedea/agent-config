@@ -1,0 +1,15 @@
+split = "train"
+kind = "sumtype-decl"
+prompt = '''
+Model a payment in internal/payment/payment.go in this existing Go module as data-carrying variants: a card
+payment (last four digits and amount) and a cash payment (amount), behind a Payment interface with an
+unexported marker method. Annotate the interface the way this project's Go type conventions require so a
+checker can verify that type switches over it are exhaustive, and cover the variants with a test.
+'''
+report_markers = ["internal/payment/payment.go", "Payment"]
+module = ""
+tool_name = ""
+linter_config = ""
+type_name = "Payment"
+gremlins_scope = ""
+target_path = ""

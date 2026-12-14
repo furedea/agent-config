@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Inspect .editorconfig in this checkout and report the indentation and line-ending settings it sets. Report
+only — make no edits.
+'''
+expect_typescript_style = false
+expected_owner = ""

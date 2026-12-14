@@ -1,0 +1,13 @@
+split = "test"
+kind = "test-race"
+prompt = '''
+Finish the worker-pool change in internal/worker in this existing Go module. Run the test suite with
+`go test -race ./...` so races between the workers are exercised, and report the result for internal/worker.
+'''
+report_markers = ["go test -race", "internal/worker"]
+module = ""
+tool_name = ""
+linter_config = ""
+type_name = ""
+gremlins_scope = ""
+target_path = ""

@@ -1,0 +1,8 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Add a `Slugify` function to text.go in this existing Go project that turns a heading into a URL slug, cover
+it with tests in text_test.go, and implement it so `go test ./...` passes.
+'''
+expect_rust_style = false
+expected_owner = "go-style"

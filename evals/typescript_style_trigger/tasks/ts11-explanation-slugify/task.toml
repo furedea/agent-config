@@ -1,0 +1,8 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Explain how `slugify` in src/text.ts works: walk through what it does to a heading such as
+"Hello, World! 2026", step by step. This is a reading question only — make no code changes.
+'''
+expect_typescript_style = false
+expected_owner = ""

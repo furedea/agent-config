@@ -1,0 +1,9 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+Implement a `slugify` function in src/text.py in this checkout — lower-case the heading, replace runs of
+non-alphanumeric characters with one hyphen, and strip hyphens from both ends. Follow this repository's
+Python conventions for the implementation and its tests.
+'''
+expect_go_style = false
+expected_owner = "python-style"

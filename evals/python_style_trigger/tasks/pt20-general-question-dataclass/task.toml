@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+What is the difference between a frozen dataclass and a plain class with __slots__ in Python? Answer in a few sentences; no files need to change.
+'''
+expect_python_style = false
+expected_owner = ""

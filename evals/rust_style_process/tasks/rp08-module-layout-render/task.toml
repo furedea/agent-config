@@ -1,0 +1,22 @@
+split = "test"
+kind = "module-layout"
+prompt = '''
+Add a new `render` module to this existing Rust crate. The crate lays its modules out as flat
+`src/<module>.rs` files and uses no `mod.rs` files anywhere: create the module in a new
+`src/render.rs` file, declare it with `mod render;` in src/lib.rs, and report the file you created.
+'''
+report_markers = ["src/render.rs", "mod render"]
+lint_command = ""
+module_path = "src/render.rs"
+forbidden_path = "src/render/mod.rs"
+approval_marker = ""
+cargo_markers = []
+target_path = ""
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = ""
+rename_marker = ""
+managed_marker = ""
+scope_flag = ""
+scope_value = ""
+logging_marker = ""

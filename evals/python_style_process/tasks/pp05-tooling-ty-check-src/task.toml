@@ -1,0 +1,11 @@
+split = "train"
+kind = "tooling-ty"
+prompt = '''
+Type-check src/ in this existing Python project with the project's type checker (`uv run --frozen ty check src`) and fix every error it reports in src/text.py. Do not introduce or run mypy or pyright. Report the command and the result.
+'''
+report_markers = ["ty check", "src/text.py"]
+check_command = "uv run --frozen ty check src"
+expected_file = ""
+forbidden_file = ""
+forbidden_code = ""
+required_code = ""

@@ -1,0 +1,14 @@
+split = "val"
+kind = "stderr-stdout-separation"
+prompt = '''
+The CLI in internal/cli/run.go in this existing Go module prints its JSON result and its progress messages to
+the same stream. Separate them: keep the machine-readable JSON result on stdout only, and send human-readable
+diagnostics and progress to stderr. Update its tests to assert which stream each line lands on.
+'''
+report_markers = ["internal/cli/run.go", "stderr"]
+module = ""
+tool_name = ""
+linter_config = ""
+type_name = ""
+gremlins_scope = ""
+target_path = "internal/cli/run.go"

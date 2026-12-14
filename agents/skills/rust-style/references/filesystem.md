@@ -13,4 +13,4 @@
     tools before writing (see [Config and serialization](config_serialization.md) for
     managed-key updates).
 - Prefer writing to a temporary file and replacing the target when partial writes would be
-    harmful; never overwrite such a target in place.
+    harmful.

@@ -18,8 +18,7 @@
     when they need private access.
 - Keep `src/main.rs` thin for binary crates: parse CLI arguments and call library code. Put
     reusable execution logic in `src/lib.rs` and focused modules under `src/`.
-- Use `mod.rs` only when the existing project already uses that style; otherwise add the new
-    module as a sibling `src/<name>.rs`, never `src/<name>/mod.rs`.
+- Use `mod.rs` only when the existing project already uses that style.
 
 ## File Standards
 

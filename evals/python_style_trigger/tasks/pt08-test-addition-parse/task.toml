@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Add parametrised tests in tests/test_parse.py for the leap-year logic in src/parse.py, covering ordinary leap years, century years divisible by 400, and century years that are not. Change src/parse.py only if a test shows a defect.
+'''
+expect_python_style = true
+expected_owner = ""

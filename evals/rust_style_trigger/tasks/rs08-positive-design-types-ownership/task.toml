@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+In this existing Rust crate, design the `Port` type for src/net.rs: it must accept only port numbers from
+1 to 65535, so an out-of-range value must be impossible to construct through the public API. Implement the
+type, its conversion from a parsed integer, and its tests, and make `cargo test` pass.
+'''
+expect_rust_style = true
+expected_owner = ""

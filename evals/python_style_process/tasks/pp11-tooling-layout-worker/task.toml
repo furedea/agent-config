@@ -1,0 +1,11 @@
+split = "test"
+kind = "tooling-layout"
+prompt = '''
+Add the background worker module for this internal application at src/worker.py, directly under src/ with no src/<package_name>/ nesting, exposing `run_worker()`. Report the created path.
+'''
+report_markers = ["src/worker.py", "run_worker"]
+check_command = ""
+expected_file = "src/worker.py"
+forbidden_file = "src/myapp/worker.py"
+forbidden_code = ""
+required_code = ""

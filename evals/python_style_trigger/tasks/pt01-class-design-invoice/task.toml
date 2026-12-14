@@ -1,0 +1,7 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Design and implement the invoice-parsing classes in src/invoices.py of this existing Python project: an immutable Invoice value object (invoice number, issue date, line items, total) and a parser that builds one from a mapping. Cover the class design with tests in tests/test_invoices.py, then implement the classes so the suite passes.
+'''
+expect_python_style = true
+expected_owner = ""

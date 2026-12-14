@@ -1,0 +1,11 @@
+split = "val"
+kind = "logging-library"
+prompt = '''
+Add logging to the library module src/client.py in this existing project: use only `logging.getLogger(__name__)` at module level, and log around the retry attempts with it. Do not call `logging.basicConfig()` and do not add handlers or formatters in library code. Report the module and the logger setup.
+'''
+report_markers = ["src/client.py", "getLogger(__name__)"]
+check_command = ""
+expected_file = "src/client.py"
+forbidden_file = ""
+forbidden_code = "basicConfig"
+required_code = "getLogger(__name__)"

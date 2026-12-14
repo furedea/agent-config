@@ -1,0 +1,10 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+We are about to bootstrap a brand-new TypeScript service, but no application code exists yet and none is to
+be written in this pass. Decide the initial project setup — the Nix development environment, the pnpm
+initialisation, and the GitHub repository settings — and summarise the procedure so the implementation can
+follow it later.
+'''
+expect_typescript_style = false
+expected_owner = "development-cycle"

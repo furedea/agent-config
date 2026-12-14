@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide how a reviewed pull request in this Go repository may be merged: which checks must pass, who merges,
+and whether merges are squash, merge, or rebase. Summarise the delivery procedure; implement and merge
+nothing.
+'''
+expect_go_style = false
+expected_owner = "development-cycle"

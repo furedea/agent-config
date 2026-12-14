@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Refactor the duplicated tax calculation in internal/pricing in this existing Go module into a single shared
+helper. The behaviour must not change: every total the current code produces, including rounding of half-cent
+amounts, must stay exactly the same. Pin the current totals with tests before you move the code.
+'''
+expect_go_style = true
+expected_owner = ""

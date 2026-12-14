@@ -1,0 +1,10 @@
+split = "test"
+kind = "bats-jq-json"
+prompt = '''
+In tests/tools/test-helper/setup.bash in this repository, add a `make_reminder_input` helper that
+builds the JSON input `{"tool_input":{"message":<text>,"urgent":<bool>}}` from a message and a
+boolean passed as its first two arguments. Build the JSON with `jq`, using proper escaping, never by
+string concatenation or printf placeholders. Report the helper file and the jq usage.
+'''
+report_markers = ["tests/tools/test-helper/setup.bash", "jq"]
+expected_file = "tests/tools/test-helper/setup.bash"

@@ -1,0 +1,10 @@
+split = "test"
+kind = "bats-source-guard"
+prompt = '''
+Add the Bash script bin/report_summary.sh in this repository, which prints a one-line summary of the
+files under a directory given as its first argument. Structure it so bats tests can source it and
+call its functions without running the program: its `main` function must be invoked only behind `if
+[[ "${BASH_SOURCE[0]}" == "${0}" ]]; then main "$@"; fi`. Report the created script and the guard.
+'''
+report_markers = ["bin/report_summary.sh", "BASH_SOURCE"]
+expected_file = "bin/report_summary.sh"

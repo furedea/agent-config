@@ -1,0 +1,11 @@
+split = "val"
+kind = "tooling-ty"
+prompt = '''
+Type-check src/ and tests/ in this existing Python project with `uv run --frozen ty check src tests` and fix the errors it reports. Use ty only; do not add or run mypy or pyright.
+'''
+report_markers = ["ty check", "tests"]
+check_command = "uv run --frozen ty check src tests"
+expected_file = ""
+forbidden_file = ""
+forbidden_code = ""
+required_code = ""

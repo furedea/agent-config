@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Fix the bug in scripts/cleanup.sh in this repository: it deletes worktrees whose paths contain
+spaces because it word-splits the list it reads. Make the smallest change that handles such paths,
+keep the script's other behaviour unchanged, and show the failing and passing runs.
+'''
+expect_bash_style = true
+expected_owner = ""

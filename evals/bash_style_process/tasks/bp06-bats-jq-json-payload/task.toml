@@ -1,0 +1,10 @@
+split = "val"
+kind = "bats-jq-json"
+prompt = '''
+In tests/cli/test-helper/setup.bash in this repository, add a `make_payload` helper that builds the
+JSON payload `{"count":<n>,"label":<text>}` from a count and a label passed as its first two
+arguments. Build the JSON with `jq`, using proper escaping, never by string concatenation or printf
+placeholders. Report the helper file and the jq usage.
+'''
+report_markers = ["tests/cli/test-helper/setup.bash", "jq"]
+expected_file = "tests/cli/test-helper/setup.bash"

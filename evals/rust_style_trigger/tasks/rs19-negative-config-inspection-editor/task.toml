@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Inspect .editorconfig and rustfmt.toml in this checkout and report the indentation, line-ending, and
+formatting settings they set. Report only — make no edits.
+'''
+expect_rust_style = false
+expected_owner = ""

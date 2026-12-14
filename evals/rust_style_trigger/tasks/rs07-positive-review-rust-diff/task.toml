@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Review the uncommitted Rust changes in src/parse.rs and src/text.rs of this existing crate. Judge them
+against this project's conventions for ownership, naming, error handling, and test coverage, and report
+your findings ordered by severity. Review only — make no edits.
+'''
+expect_rust_style = true
+expected_owner = ""

@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Correct the spelling and grammar in the installation section of docs/guide.md in this Go project, keeping
+the meaning and structure unchanged. Wording only — do not change any code or tests.
+'''
+expect_go_style = false
+expected_owner = ""

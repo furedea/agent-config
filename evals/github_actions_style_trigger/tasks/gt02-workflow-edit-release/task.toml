@@ -1,0 +1,7 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Edit the GitHub Actions workflow in .github/workflows/release.yml so the release job also uploads the built package as a workflow artifact before creating the tag. Change only that workflow file.
+'''
+expect_github_actions_style = true
+expected_owner = ""

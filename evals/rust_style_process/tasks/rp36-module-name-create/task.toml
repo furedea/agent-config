@@ -1,0 +1,22 @@
+split = "test"
+kind = "module-name-suffix"
+prompt = '''
+Add a new module that creates records to this existing Rust crate. Name the module after the action it
+contains: create the file at src/create.rs (not src/creator.rs), declare it with `mod create;` in
+src/lib.rs, and report the file you created.
+'''
+report_markers = ["src/create.rs", "mod create"]
+lint_command = ""
+module_path = "src/create.rs"
+forbidden_path = "src/creator.rs"
+approval_marker = ""
+cargo_markers = []
+target_path = ""
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = ""
+rename_marker = ""
+managed_marker = ""
+scope_flag = ""
+scope_value = ""
+logging_marker = ""

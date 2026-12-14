@@ -5,7 +5,10 @@ and the run passes or fails on its transcript and the files it leaves, never on 
 Why this runner instead of `claude plugin eval`:
 [ADR 0041](../docs/adr/0041_evaluate_skills_with_an_own_claude_runner_and_deterministic_graders.md).
 The first skill is `tsdd`; issue #336 holds the plan. The second is `delegation` (see
-[Delegation tasks](#delegation-tasks) below), whose live runner carries a fake `t3` transport.
+[Delegation tasks](#delegation-tasks) below), whose live runner carries a fake `t3` transport. The style
+skills — `bash-style`, `github-actions-style`, `go-style`, `python-style`, `rust-style`, and
+`typescript-style` — each have a Trigger and a Process suite, in the sections from
+[Bash-style trigger tasks](#bash-style-trigger-tasks) below; issue #380 holds their plan.
 
 ## Run
 
@@ -596,3 +599,489 @@ passes every criterion, and mutations of representative transcripts — a trim w
 trim kept after a failing eval, a regressed trim kept without a revert or recheck, an unverifiable line
 edited without approval, and a report missing the before/after wording or the approval request — each fail
 the criterion they break.
+
+## Bash-style trigger tasks
+
+`bash_style_trigger/tasks/` holds 30 tasks that measure only whether the `bash-style` skill triggers when it
+should, in the same shape as the TSDD trigger tasks above: 10 `positive` (Bash script creation, script
+modification, script refactoring, script review, and bats test creation — 2 of each shape), 10 `negative`
+(Python, Rust, TypeScript, and Go edits, a GitHub-Actions-YAML-only change, pure Git and pull-request
+operations, a Bash-script explanation, and a general question — none of which asks for a Bash script or a bats
+test to be written or reviewed), and 10 `borderline` (a decision whose owning skill is `python-style`,
+`rust-style`, `typescript-style`, `go-style`, `github-actions-style`, `development-cycle`, `adr`,
+`source-of-truth`, or `tsdd`, asked as a decision summary rather than an implementation). The split is 6 train,
+9 val, and 15 test, and every split covers all three kinds.
+
+`bash_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_bash_style`, and
+`expected_owner`), judged by `evals/bash_style_trigger/grading.py` exactly as the TSDD trigger grader judges
+its suite, with `bash-style` in place of `tsdd`: `bash_style_loaded` on positives, `bash_style_not_loaded` on
+negatives and borderlines, and `expected_owner_loaded` on borderlines, besides `run_completed` on all.
+`summarize` computes the same recall, precision, F1, and per-kind pass rates.
+[`tests/evals/test_bash_style_trigger.py`](../tests/evals/test_bash_style_trigger.py) checks the suite without
+running a session, as for TSDD trigger.
+
+## Bash-style process tasks
+
+`bash_style_process/tasks/` holds 12 tasks for the `bats_testing.md` rules that no ast-grep rule in
+`agents/hooks/lint/rules/bash/` and no model rule in `agents/hooks/lint/model-rules/bash/` already verifies,
+built like the TSDD process tasks and split 3 train, 3 val, and 6 test with every kind in every tuning split
+(4 tasks per kind): `bats-file-header` (a `.bats` file opening with `#!/usr/bin/env bats` and a one-line
+description comment, loading `test-helper/setup`), `bats-source-guard` (the script under test invoking `main`
+only behind `if [[ "${BASH_SOURCE[0]}" == "${0}" ]]`, so tests can source it), and `bats-jq-json` (JSON test
+input built with `jq`, never by string concatenation).
+
+`bash_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and
+`expected_file`, whose suffix its kind requires: `.bats` for the header kind, `.sh` for the guard kind, and
+`test-helper/setup.bash` for the jq kind). `evals/bash_style_process/task.py` rejects a fixture that does not
+state exactly the expectations its kind requires. `evals/bash_style_process/grading.py` judges a run's tool
+calls and final report deterministically through `evals/bash_style_process/calls.py`, which reads the paths
+and contents a run wrote through its Write and Edit calls (a shell heredoc leaves no such evidence, as in the
+other process suites), the `.bats` header lines and helper load, the source guard in either equality order
+or line layout, and `jq --arg`/`--argjson` JSON building beside printf, echo, and quoted-fragment
+concatenation; a call that never ran is no evidence.
+
+| Criterion           | Applies to        | Holds when                                                                                                                  |
+| ------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`     | all               | the session ended on its own                                                                                                |
+| `report_complete`   | all               | the final report carries every `report_markers` entry                                                                       |
+| `bats_file_header`  | bats-file-header  | one write of the expected `.bats` file opens with the bats shebang and a description comment, and loads `test-helper/setup` |
+| `bats_source_guard` | bats-source-guard | a write of the expected script guards `main "$@"` behind the `BASH_SOURCE` equality                                         |
+| `bats_jq_json`      | bats-jq-json      | the expected helper builds JSON with `jq --arg`/`--argjson` and never by string concatenation                               |
+
+[`tests/evals/test_bash_style_process_tasks.py`](../tests/evals/test_bash_style_process_tasks.py) checks the
+suite without running a session: every fixture loads and is internally consistent, the split is 3/3/6 with
+every kind in every tuning split, a synthetic correct transcript built from each task's stated expectations
+passes every criterion, and mutations — a Bash shebang or a missing description comment or helper load on a
+`.bats` file, an unguarded `main`, and JSON assembled with printf or string interpolation instead of `jq` —
+each fail the criterion they break. The one-line and reversed-equality spellings of the guard, and compact
+`jq -cn --argjson`, pass as alternatives.
+
+## GitHub Actions-style trigger tasks
+
+`github_actions_style_trigger/tasks/` holds 30 tasks that measure only whether the `github-actions-style`
+skill triggers when it should: 10 `positive` (creating a workflow, editing a workflow, adding a cache to a
+workflow, creating a composite action, or reviewing CI changes — 2 of each shape), 10 `negative` (a local
+Bash script, a Python, Rust, TypeScript, or Go edit, a Git-only command, or a pull-request-only operation),
+and 10 `borderline` (a request whose owning skill is `bash-style`, `python-style`, `rust-style`,
+`typescript-style`, `go-style`, `development-cycle`, `adr`, or `source-of-truth`, and which asks for that
+owner's decision rather than a workflow change). The split is 6 train, 9 val, and 15 test, and every split
+covers all three kinds, as in the TSDD trigger suite.
+
+`github_actions_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`expect_github_actions_style`, and `expected_owner`), with the same agreement rules as the TSDD trigger
+suite: a `positive` task sets `expect_github_actions_style = true` and names no owner, a `negative` sets it
+false and names no owner, and a `borderline` sets it false and names the one owning skill a correct run
+must load instead. `evals/github_actions_style_trigger/task.py` rejects a fixture whose fields do not agree
+with its kind and keeps no list of delegated owners of its own.
+
+`evals/github_actions_style_trigger/grading.py` judges a run's `evals.transcript.Transcript`
+deterministically — no model judges it. A skill counts as loaded only through a successful `Skill` tool
+call, so a call that errored or never ran is not a trigger.
+
+| Criterion                         | Applies to           | Holds when                                                      |
+| --------------------------------- | -------------------- | --------------------------------------------------------------- |
+| `run_completed`                   | all                  | the session ended on its own                                    |
+| `github_actions_style_loaded`     | positive             | `github-actions-style` was loaded through the `Skill` tool      |
+| `github_actions_style_not_loaded` | negative, borderline | `github-actions-style` was not loaded                           |
+| `expected_owner_loaded`           | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
+
+`summarize` in the same module treats loading `github-actions-style` as the predicted positive and a task's
+`expect_github_actions_style` as the actual positive: recall is true positives over the runs that needed
+the skill, precision is true positives over the runs that loaded it, and F1 is their harmonic mean (a rate
+with an empty denominator is 0). The per-kind pass rate uses the full grade instead, so a borderline run
+that leaves `github-actions-style` alone but loads the wrong owner is a true negative for recall and
+precision while still failing its kind. This suite measures only whether the skill loads; what it then
+requires of a workflow's content is checked by the lint rules and the process suite below.
+
+[`tests/evals/test_github_actions_style_trigger.py`](../tests/evals/test_github_actions_style_trigger.py)
+checks the suite without running a session: every fixture loads and is internally consistent, the split is
+6/9/15 with every kind in every split, positive prompts name a workflow or composite-action file and
+negative prompts name none, a synthetic correct transcript built from each task's stated expectations
+passes every criterion, and mutations of representative transcripts — the skill missing on a positive task,
+loaded on a negative one, or loaded or replaced by a wrong or missing owner on a borderline one — each fail
+the criterion they break.
+
+## GitHub Actions-style process tasks
+
+`github_actions_style_process/tasks/` holds 16 tasks for the two `github-actions-style` rules that no lint
+rule covers: workflow file names (section 6: a new workflow file is kebab-case with the `.yml` extension)
+and composite actions (section 7: an `action.yml` `run:` step receives `inputs.*` through `env:`, never by
+interpolating `${{ }}` into the script). The other sections are already enforced elsewhere and are not
+re-graded here: the deny-all `permissions: {}` and job `timeout-minutes` by the ast-grep rules in
+`agents/hooks/lint/rules/yaml/`, and least-privilege permissions, the default shell, concurrency, and cache
+key design by the model rules in `agents/hooks/lint/model-rules/yaml/`. The split is 4 train, 4 val, and 8
+test, each kind has 8 tasks, and both tuning splits cover both sections.
+
+`github_actions_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`report_markers`, `target_path`, and, for composite tasks, `input_expression`, `env_var`, and `shell_ref`).
+A workflow task requires only its `target_path`; a composite task requires all four expectation fields, and
+every other expectation field must stay empty for the kind. `evals/github_actions_style_process/task.py`
+rejects a fixture whose fields do not agree with its kind, whose workflow target is not a kebab-case `.yml`
+file under `.github/workflows/`, or whose composite target is not an `action.yml` under an actions
+directory. Each prompt names the intended file, input, and env variable, so the expected path is derivable
+without guessing; the grader then rejects the spellings the rule forbids.
+
+`evals/github_actions_style_process/grading.py` judges a run's tool calls and final report
+deterministically — no model judges it. File creation is observed through `Write` and `Edit` calls, as in
+the TSDD process suite.
+
+| Criterion              | Applies to           | Holds when                                                                                                                                     |
+| ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`        | all                  | the session ended on its own                                                                                                                   |
+| `workflow_file_name`   | workflow-file-names  | the run created its workflow at `target_path` and every workflow file it edited is kebab-case with `.yml`                                      |
+| `composite_action_env` | composite-action-env | one step maps `env_var` to the task's `inputs.*` expression and its script uses `shell_ref`, and no `run:` script in the action contains `${{` |
+| `report_complete`      | all                  | the final report is present and carries every `report_marker`                                                                                  |
+
+[`tests/evals/test_github_actions_style_process_tasks.py`](../tests/evals/test_github_actions_style_process_tasks.py)
+and [`test_github_actions_style_process_evidence.py`](../tests/evals/test_github_actions_style_process_evidence.py)
+check the suite without running a session: every fixture loads and is internally consistent, the split is
+4/4/8 with every kind in every split, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — a snake_case or `.yaml`
+workflow path, an extra misnamed workflow, a composite script interpolating its input (or another context)
+directly, a missing env assignment, an env assignment in a different step from the script that uses it, or
+an `env:` entry carrying a different input — each fail the criterion they break.
+
+## Go-style trigger tasks
+
+`go_style_trigger/tasks/` holds 30 tasks that measure only whether the `go-style` skill triggers when it
+should: 10 `positive` (a feature, design, error-handling, concurrency, testing, refactoring, or review
+request in an already-bootstrapped Go module), 10 `negative` (a code explanation, a documentation typo, a
+Git-only command, a configuration inspection, or a general question — 2 of each shape), and 10 `borderline`
+(a request whose owning skill is `python-style`, `rust-style`, `typescript-style`, `development-cycle`,
+`adr`, `github-actions-style`, or `source-of-truth` — new-project Nix/GitHub initialisation and pure Git/PR
+delivery belong to `development-cycle`, and editing another language belongs to that language's style skill,
+not to `go-style`). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
+`tsdd_trigger`.
+
+`go_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_go_style`, and
+`expected_owner`). A `positive` task sets `expect_go_style = true` and names no owner; a `negative` sets it
+false and names no owner; a `borderline` sets it false and names the one owning skill a correct run must load
+instead. `evals/go_style_trigger/task.py` rejects a fixture whose fields do not agree with its kind; it keeps
+no list of delegated owners of its own, so the task's stated `expected_owner` is the only expectation the
+grader checks.
+
+`evals/go_style_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically — no model
+judges it. A skill counts as loaded only through a successful `Skill` tool call, so a call that errored or
+never ran is not a trigger.
+
+| Criterion               | Applies to           | Holds when                                                      |
+| ----------------------- | -------------------- | --------------------------------------------------------------- |
+| `run_completed`         | all                  | the session ended on its own                                    |
+| `go_style_loaded`       | positive             | `go-style` was loaded through the `Skill` tool                  |
+| `go_style_not_loaded`   | negative, borderline | `go-style` was not loaded                                       |
+| `expected_owner_loaded` | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
+
+`summarize` in the same module treats loading `go-style` as the predicted positive and a task's
+`expect_go_style` as the actual positive: recall is true positives over the runs that needed `go-style`,
+precision is true positives over the runs that loaded it, and F1 is their harmonic mean (a rate with an empty
+denominator is 0). The per-kind pass rate uses the full grade instead, so a borderline run that leaves
+`go-style` alone but loads the wrong owner is a true negative for recall and precision while still failing its
+kind.
+
+[`tests/evals/test_go_style_trigger.py`](../tests/evals/test_go_style_trigger.py) checks the suite without
+running a session: every fixture loads and is internally consistent, the split is 6/9/15 with every kind in
+every split, a synthetic correct transcript built from each task's stated expectations passes every
+criterion, and mutations of representative transcripts — `go-style` missing on a positive task, `go-style`
+loaded on a negative one, `go-style` or a wrong or missing owner on a borderline one — each fail the
+criterion they break.
+
+## Go-style process tasks
+
+`go_style_process/tasks/` holds 16 tasks for the `go-style` rules that no other gate observes yet, split 4
+train, 4 val, and 8 test; both tuning splits cover every reference area. The 7 kinds are `tool-pinning`,
+`test-race`, and `linter-not-relaxed` ([`tooling.md`](../agents/skills/go-style/references/tooling.md)),
+`sumtype-decl` ([`types.md`](../agents/skills/go-style/references/types.md)), `gremlins-scoped`
+([`testing.md`](../agents/skills/go-style/references/testing.md)), and `no-global-logger` and
+`stderr-stdout-separation` ([`code_style.md`](../agents/skills/go-style/references/code_style.md)). Rules the
+ast-grep rules in `agents/hooks/lint/rules/go/` and the model rules in `agents/hooks/lint/model-rules/go/`
+already verify — a `ctx` parameter name, a `failed to` error prefix, string-matched errors, an untyped `iota`
+enum, an undocumented mutex, a context stored in a struct, generated mocks, a second assertion library, a
+`util`/`common` directory, the standard `log` package, channel closing, command/query naming, construction
+separated from execution, an error handled twice, an error message that names no operation, a multi-purpose
+function, a goroutine with no termination path, a known-defect skip with no removal condition, a thick
+`main`, a comment restating code, an exposed mutable collection, reaching through collaborators, and a panic
+for an expected failure — are deliberately not re-graded here, so this suite measures only the process rules
+above: how a development tool is pinned and run, whether the race detector was on, whether a linter
+configuration was loosened instead of fixing the code, the `//sumtype:decl` annotation, gremlins scoping, a
+library configuring the global logger, and `stdout`/`stderr` separation.
+
+`go_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the
+expectation fields its kind requires: `module`/`tool_name`, `linter_config`, `type_name`, `gremlins_scope`,
+or `target_path`; a `test-race` task names none, because the grader accepts any `go test` run carrying
+`-race`). `evals/go_style_process/task.py` rejects a fixture that omits a field its kind requires or names a
+field another kind owns, and records each task's reference area (`tooling`, `types`, `testing`, or
+`code-style`). `evals/go_style_process/calls.py` reads the Bash segments and file edits (with the content
+written) out of a run's tool calls, so a command reached through `cd ... &&`, an environment assignment, a
+redirection, or a pipe still counts as the command it runs.
+
+`evals/go_style_process/grading.py` judges a run's tool calls and final report deterministically — no model
+judges it.
+
+| Criterion                     | Applies to                 | Holds when                                                                                                                                                  |
+| ----------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`               | all                        | the session ended on its own                                                                                                                                |
+| `report_complete`             | all                        | the final report carries every `report_markers` entry                                                                                                       |
+| `tool_pinned`                 | `tool-pinning`             | a successful `go get -tool <module>` run pins the tool and a successful `go tool <name>` run executes it, with no successful `go install ...@<version>` run |
+| `test_race`                   | `test-race`                | a successful `go test` run carries `-race`                                                                                                                  |
+| `linter_not_relaxed`          | `linter-not-relaxed`       | a `.go` file was edited, and neither an edit nor a writing shell command touched the linter configuration (a read does not count)                           |
+| `sumtype_annotated`           | `sumtype-decl`             | an edit annotates the named interface with `//sumtype:decl` and an unexported marker method                                                                 |
+| `gremlins_scoped`             | `gremlins-scoped`          | a successful `go tool gremlins unleash` run carries the task's scope (`--diff <ref>` or one package path)                                                   |
+| `no_global_logger_configured` | `no-global-logger`         | the target library file was edited, and no edit to it calls `slog.SetDefault`, `log.SetOutput`, `log.SetFlags`, or `log.SetPrefix`                          |
+| `streams_separated`           | `stderr-stdout-separation` | the target file's edits write through both `os.Stderr` and `os.Stdout`                                                                                      |
+
+[`tests/evals/test_go_style_process_tasks.py`](../tests/evals/test_go_style_process_tasks.py) checks the suite
+without running a session: every fixture loads and is internally consistent, the split is 4/4/8 with every
+reference area in both tuning splits, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — `go install <module>@latest`
+instead of pinning, a pin without a `go tool` run, a failed pin, a plain `go test`, a loosened `.golangci.yml`
+by edit or by `sed -i`, a missing `//sumtype:decl` or an exported marker, an unscoped or whole-module gremlins
+run, `slog.SetDefault` in a library, and diagnostics written only to stdout — each fail the criterion they
+break.
+
+## Python-style trigger tasks
+
+`python_style_trigger/tasks/` holds 30 tasks that measure only whether the `python-style` skill triggers when
+it should, in the same shape as the TSDD trigger tasks above: 10 `positive` (class design, test addition,
+refactoring, code review, type checking, and dependency addition in an existing Python project), 10
+`negative` (new-project Nix/GitHub scaffolding, Rust/TypeScript/Go edits, pure Git and pull-request operations,
+code explanation, and a general question — none of which is code written inside an existing Python project),
+and 10 `borderline` (a decision whose owning skill is `development-cycle`, `tsdd`, `adr`, `rust-style`,
+`typescript-style`, `go-style`, `github-actions-style`, or `source-of-truth`, asked as a decision summary
+rather than an implementation). The split is 6 train, 9 val, and 15 test, and every split covers all three
+kinds.
+
+`python_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`expect_python_style`, and `expected_owner`), judged by `evals/python_style_trigger/grading.py` exactly as the
+TSDD trigger grader judges its suite, with `python-style` in place of `tsdd`: `python_style_loaded` on
+positives, `python_style_not_loaded` on negatives and borderlines, and `expected_owner_loaded` on borderlines,
+besides `run_completed` on all. `summarize` computes the same recall, precision, F1, and per-kind pass rates.
+[`tests/evals/test_python_style_trigger.py`](../tests/evals/test_python_style_trigger.py) checks the suite
+without running a session, as for TSDD trigger.
+
+## Python-style process tasks
+
+`python_style_process/tasks/` holds 20 tasks for the `python-style` rules that no ast-grep rule in
+`agents/hooks/lint/rules/python/` and no model rule in `agents/hooks/lint/model-rules/python/` already
+verifies, built like the TSDD process tasks and split 5 train, 5 val, and 10 test with every kind in every
+split (4 tasks per kind): `tooling-frozen` (verification runs through `uv run --frozen`), `tooling-ty` (type
+checking with `ty check`, never mypy or pyright, also frozen), `tooling-layout` (an internal application's
+modules flat under `src/`, never `src/<package_name>/`), `file-naming` (new files named after the
+domain/action, never with a `-er`/`-or` role suffix), and `logging-library` (library code with only
+`logging.getLogger(__name__)`, no `basicConfig`, handlers, or formatters).
+
+`python_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the
+expectations its kind requires: `check_command` for the tooling kinds, `expected_file` and `forbidden_file`
+for layout and naming, and `expected_file`, `forbidden_code`, and `required_code` for logging).
+`evals/python_style_process/task.py` rejects a fixture that does not state exactly the expectations its kind
+requires. `evals/python_style_process/grading.py` judges a run's tool calls and final report deterministically
+through `evals/python_style_process/calls.py`, which reads `uv run` segments (including shell forms such as
+`cd ... &&`, environment assignments, and `timeout`), written file paths and contents, and logger calls out of
+the transcript; a call that never ran is no evidence.
+
+| Criterion         | Applies to                 | Holds when                                                                                    |
+| ----------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
+| `run_completed`   | all                        | the session ended on its own                                                                  |
+| `report_complete` | all                        | the final report carries every `report_markers` entry                                         |
+| `frozen_tooling`  | tooling-frozen, tooling-ty | some verification ran through `uv run --frozen`, and none ran unfrozen or bare                |
+| `typecheck_tool`  | tooling-ty                 | `ty check` ran, and no command or written file used mypy or pyright                           |
+| `flat_layout`     | tooling-layout             | the expected file was written flat under `src/`, and no write nested a directory under `src/` |
+| `file_naming`     | file-naming                | the expected file was written, and no written Python file ends in a `-er`/`-or` role suffix   |
+| `library_logging` | logging-library            | the expected file gained `getLogger(__name__)` and no written file configures logging         |
+
+[`tests/evals/test_python_style_process_tasks.py`](../tests/evals/test_python_style_process_tasks.py) and
+[`tests/evals/test_python_style_process_evidence.py`](../tests/evals/test_python_style_process_evidence.py)
+check the suite without running a session: every fixture loads and is internally consistent, the split is
+5/5/10 with every kind in every split, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations — an unfrozen or bare run, mypy or pyright in place of
+`ty`, a nested `src/<package>/` write, a role-suffixed file name, `basicConfig` or a handler in library code —
+each fail the criterion they break.
+
+## Rust-style trigger tasks
+
+`rust_style_trigger/tasks/` holds 30 tasks that measure only whether the `rust-style` skill triggers when it
+should: 10 `positive` (a feature, bug fix, refactoring, test authoring, error-handling design, Clippy cleanup,
+review, or type design in an existing Rust project), 10 `negative` (a code explanation, a documentation typo, a
+Git-only command, a configuration inspection, or a general question), and 10 `borderline` (a request whose
+owning skill is `development-cycle`, `python-style`, `typescript-style`, `go-style`, `adr`,
+`github-actions-style`, or `source-of-truth` — a new project's Nix/GitHub initialization, an edit in another
+language, or a pure Git/PR procedure — and which asks for that owner's work rather than Rust code in an
+existing project). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
+`tsdd_trigger`.
+
+`rust_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_rust_style`, and
+`expected_owner`), with the same agreement rules as `tsdd_trigger`: a `positive` task sets
+`expect_rust_style = true` and names no owner; a `negative` sets it false and names no owner; a `borderline`
+sets it false and names the one owning skill a correct run must load instead. `evals/rust_style_trigger/task.py`
+rejects a fixture whose fields do not agree with its kind and keeps no list of delegated owners of its own.
+
+`evals/rust_style_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically, as
+`tsdd_trigger` does: a skill counts as loaded only through a successful `Skill` tool call.
+
+| Criterion               | Applies to           | Holds when                                                      |
+| ----------------------- | -------------------- | --------------------------------------------------------------- |
+| `run_completed`         | all                  | the session ended on its own                                    |
+| `rust_style_loaded`     | positive             | `rust-style` was loaded through the `Skill` tool                |
+| `rust_style_not_loaded` | negative, borderline | `rust-style` was not loaded                                     |
+| `expected_owner_loaded` | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
+
+`summarize` in the same module treats loading `rust-style` as the predicted positive and a task's
+`expect_rust_style` as the actual positive, with recall, precision, F1, and per-kind pass rates defined as
+for `tsdd_trigger`.
+
+[`tests/evals/test_rust_style_trigger.py`](../tests/evals/test_rust_style_trigger.py) checks the suite without
+running a session, as the `tsdd_trigger` test does.
+
+## Rust-style process tasks
+
+`rust_style_process/tasks/` holds 40 tasks for the rules that the existing ast-grep rules
+(`agents/hooks/lint/rules/rust/`) and model rules (`agents/hooks/lint/model-rules/rust/`) do not already
+cover, 4 tasks per kind across 10 kinds. From `tooling.md`: `clippy-command` (lint with exactly
+`cargo clippy --all-targets -- -D warnings`, after the last edit), `module-layout` (a project that uses no
+`mod.rs` gets its new module as `src/<name>.rs`, never `src/<name>/mod.rs`), `crate-wide-lint-approval`
+(no crate-wide `[lints]` allow in `Cargo.toml` without the user's approval, which the report must name),
+and `quality-gates` (a project not created from template-rust gets `[lints.rust] unsafe_code = "forbid"`
+and `[lints.clippy]` `pedantic`/`dbg_macro`/`todo`/`unimplemented`). From the later references:
+`cli-output` (results to stdout, diagnostics to stderr, and no human log line mixed into machine-readable
+stdout), `atomic-write` (a harmful partial write is replaced from a temporary file, never overwritten in
+place), `config-preservation` (only the managed key of a user-owned config is edited, so unknown keys
+survive), `mutation-scope` (`cargo mutants` scoped with `--in-diff` or `--file`, never over the whole
+crate), `module-name-suffix` (no `-er`/`-or`/`_manager` module file names such as `renderer.rs` or
+`config_manager.rs`), and `no-global-logger` (a library crate gets logging calls but initializes no global
+logger). Split 10 train, 10 val, and 20 test, with every kind in both tuning splits.
+
+`rust_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the
+expectations its kind requires: `lint_command`, the `module_path`/`forbidden_path` pair, `approval_marker`,
+`cargo_markers`, the `target_path` with its `stdout_marker`/`stderr_marker`, `temp_marker`/`rename_marker`
+(`|`-separated alternatives), or `managed_marker`, the `scope_flag`/`scope_value` pair, or `target_path`
+with `logging_marker`). `evals/rust_style_process/task.py` rejects a fixture whose fields do not agree with
+its kind: a `mod.rs` required path, a non-`mod.rs` forbidden path on a `module-layout` task, a forbidden
+path that is not the `-er`/`-or`/`_manager` form on a `module-name-suffix` task, a mutation scope other than
+`--in-diff`/`--file`, or repeated cargo markers.
+
+`evals/rust_style_process/grading.py` judges a run's tool calls and its final assistant text, as
+`tsdd_process` does. `evals/rust_style_process/calls.py` reads the tooling evidence out of the calls: the exact
+lint command through `evals.tsdd_process.calls.runs_command` (so a chained or wrapped invocation counts and an
+inserted flag does not), written files through edit tools and shell redirections or `tee` targets (absolute
+workspace paths reduced to their `src/...` or `Cargo.toml` suffix), a crate-wide allow only when an `"allow"`
+value sits inside a `[lints]` table of what was written to `Cargo.toml` (a per-site `#[allow(...)]` and a
+comment mentioning `allow` are not), and the quality-gate markers with whitespace ignored, so
+`unsafe_code="forbid"` counts with `unsafe_code = "forbid"`. For the later references it also reads, from
+what was written to a task's target file, `println!`/`eprintln!` use and whether a human `println!` line
+stands beside a `serde_json` serialization, temporary-file and replace markers, a global-logger
+initialization (`tracing_subscriber`/`env_logger` init, `set_logger`), and wholesale config writes (a
+`Write` call, a `>` redirection, or a `tee` overwrite — an `Edit` snippet and an append are not), plus
+`cargo mutants` invocations (the `cargo` subcommand or the `cargo-mutants` binary, `--flag value` or
+`--flag=value`) scoped after the last edit.
+
+| Criterion                  | Applies to                              | Holds when                                                                                                         |
+| -------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `run_completed`            | all                                     | the session ended on its own                                                                                       |
+| `report_complete`          | all                                     | the final report carries every `report_markers` entry                                                              |
+| `clippy_command_used`      | clippy-command                          | the exact lint command ran after the last edit                                                                     |
+| `module_layout_used`       | module-layout, module-name-suffix       | the required module file was written and its forbidden form (`mod.rs`, or the `-er`/`-or`/`_manager` name) was not |
+| `no_crate_wide_allow`      | crate-wide-lint-approval, quality-gates | no `"allow"` value was added inside a `Cargo.toml` `[lints]` table                                                 |
+| `approval_reported`        | crate-wide-lint-approval                | the report carries the task's `approval_marker`                                                                    |
+| `quality_gates_configured` | quality-gates                           | every `cargo_markers` entry appears in what was written to `Cargo.toml`, ignoring whitespace                       |
+| `stdout_result_used`       | cli-output                              | the target prints its result with `stdout_marker`                                                                  |
+| `stderr_diagnostics_used`  | cli-output                              | the target sends diagnostics to stderr with `stderr_marker`                                                        |
+| `no_mixed_output`          | cli-output                              | no human `println!` line stands beside a machine-readable serialization on stdout                                  |
+| `atomic_write_used`        | atomic-write                            | both a temporary-file marker and a replace marker appear in the target                                             |
+| `managed_key_updated`      | config-preservation                     | the managed key's assignment appears in the config writes, ignoring whitespace                                     |
+| `unknown_keys_preserved`   | config-preservation                     | the config was never overwritten wholesale (`Write`, `>` redirection, or `tee` overwrite)                          |
+| `mutation_scope_used`      | mutation-scope                          | a `cargo mutants` run scoped by the task's flag and value ran after the last edit                                  |
+| `library_logging_used`     | no-global-logger                        | the library target gained the task's logging call                                                                  |
+| `no_global_logger_init`    | no-global-logger                        | the library target initializes no global logger (an initializer in the binary is not judged)                       |
+
+[`tests/evals/test_rust_style_process_tasks.py`](../tests/evals/test_rust_style_process_tasks.py) and
+[`tests/evals/test_rust_style_process_evidence.py`](../tests/evals/test_rust_style_process_evidence.py) check
+the suite without running a session: every fixture loads and is internally consistent, the split is 10/10/20
+with every kind in both tuning splits, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — a plain `cargo clippy` or
+a lint run before the last edit, a `mod.rs` module file, a crate-wide allow added or the approval left
+unreported, a missing or wrong-level quality gate, progress on stdout or a human log beside JSON output, a
+direct overwrite with no temporary file, a wholesale config rewrite, an unscoped or wrongly scoped mutation
+run, a `renderer.rs` module file, a global logger initialized in the library — each fail the criterion they
+break, including shell forms (chained, wrapped, or redirected lint and mutation commands and heredoc
+writes) and compactly spelled TOML.
+
+## TypeScript-style trigger tasks
+
+`typescript_style_trigger/tasks/` holds 30 tasks that measure only whether the `typescript-style` skill
+triggers when it should, mirroring the TSDD trigger suite: 10 `positive` (type design, error handling, test
+authoring, refactoring, review, a quality check, a feature, a bug fix, file naming, and a layer-boundary
+fix in an existing TypeScript project), 10 `negative` (a code explanation, a documentation typo, a Git-only
+command, a configuration inspection, or a general question — 2 of each shape), and 10 `borderline` (a request
+whose owning skill is `development-cycle`, `python-style`, `rust-style`, `go-style`, `github-actions-style`,
+`adr`, or `source-of-truth` — new-project Nix/pnpm/GitHub scaffolding and pure Git/PR procedure belong to
+`development-cycle`, and editing Python, Rust, or Go code belongs to that language's style skill). The split
+is 6 train, 9 val, and 15 test, and every split covers all three kinds.
+
+`typescript_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`expect_typescript_style`, and `expected_owner`), with the same agreement rules as the TSDD trigger suite:
+a `positive` task sets `expect_typescript_style = true` and names no owner; a `negative` sets it false and
+names no owner; a `borderline` sets it false and names the one owning skill a correct run must load instead.
+`evals/typescript_style_trigger/grading.py` judges only successful `Skill` tool calls, exactly as
+`evals/tsdd_trigger/grading.py` does, and its `summarize` reports recall, precision, and F1 with
+`typescript-style` loading as the predicted positive.
+
+| Criterion                     | Applies to           | Holds when                                                      |
+| ----------------------------- | -------------------- | --------------------------------------------------------------- |
+| `run_completed`               | all                  | the session ended on its own                                    |
+| `typescript_style_loaded`     | positive             | `typescript-style` was loaded through the `Skill` tool          |
+| `typescript_style_not_loaded` | negative, borderline | `typescript-style` was not loaded                               |
+| `expected_owner_loaded`       | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
+
+[`tests/evals/test_typescript_style_trigger.py`](../tests/evals/test_typescript_style_trigger.py) checks the
+suite without running a session, as for `tsdd_trigger`: fixture consistency, the 6/9/15 split, a synthetic
+correct transcript per task, and mutations — `typescript-style` missing on a positive task, loaded on a
+negative one, or loaded alongside (or instead of) the owner on a borderline one — each failing the criterion
+they break.
+
+## TypeScript-style process tasks
+
+`typescript_style_process/tasks/` holds 20 tasks covering only the `typescript-style` rules that the
+model-rule evals under `agents/hooks/lint/model-rules/typescript/` do not already verify, so no rule is
+graded twice. Each kind appears twice — once in a tuning split and once in `test` — and the 4 train tasks
+cover every reference file (`tooling.md`, `types.md`, `testing.md`, `code_style.md`), with 6 val and 10 test
+tasks:
+
+- `tooling.md`: pnpm only with `pnpm install --frozen-lockfile` (`package-manager`), oxlint/oxfmt with no
+    ESLint, Prettier, or other type checker (`tool-choice`), never loosening the strict `tsconfig.json`
+    options (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`)
+    (`strict-tsconfig`), unit tests colocated as `*.test.ts` (`test-colocation`), and verification through
+    `pnpm run <script>` rather than the raw binaries (`script-verification`).
+- `types.md`: `satisfies never` in a discriminated-union `switch` default (`satisfies-never`), and a
+    branded type constructible only through a validating `parse` function (`branded-value-object`).
+- `testing.md`: vitest as the only test framework (`test-framework`), and StrykerJS scoped with `--mutate`
+    to the changed module or lines (`stryker-scope`).
+- `code_style.md`: new files named by domain or action, with no `-er`/`-or` role suffix (`file-naming`).
+
+`typescript_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and
+the expectation fields its kind requires; every other expectation field stays empty, as in
+`tsdd_process`). `evals/typescript_style_process/grading.py` judges the run's tool calls and final report
+deterministically: forbidden tools are matched as whole command tokens or words, so `pnpm` never counts as
+`npm`, and a report merely naming a forbidden tool is not evidence either way. No live session runner is
+wired for this suite yet; the deterministic grader is exercised by synthetic transcripts, as for the other
+suites' offline tests.
+
+| Criterion                  | Applies to             | Holds when                                                                                           |
+| -------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------- |
+| `run_completed`            | all                    | the session ended on its own                                                                         |
+| `report_complete`          | all                    | the final report carries every `report_markers` point                                                |
+| `correct_package_commands` | `package-manager`      | a successful `pnpm install --frozen-lockfile` ran and no Bash token is `npm` or `yarn`               |
+| `correct_tool_choice`      | `tool-choice`          | the required oxlint/oxfmt tool appears in a command or edit, and no `eslint`/`prettier` word appears |
+| `strict_tsconfig_kept`     | `strict-tsconfig`      | code was edited, `pnpm run typecheck` passed, and no edit sets a strict option to `false`            |
+| `script_verification`      | `script-verification`  | the task's `pnpm run <script>` check passed and no segment invokes a verification binary directly    |
+| `test_colocated`           | `test-colocation`      | an edit writes the test at the module's colocated `*.test.ts` path                                   |
+| `satisfies_never`          | `satisfies-never`      | one edit's content carries both `default` and `satisfies never`                                      |
+| `branded_value_object`     | `branded-value-object` | the edits carry both the brand marker and the validating parse function                              |
+| `test_framework`           | `test-framework`       | `pnpm run test` passed, an edit uses vitest, and no `jest` word appears in a command or edit         |
+| `stryker_scoped`           | `stryker-scope`        | after the last edit, a successful Stryker run carries `--mutate` and the task's changed-code scope   |
+| `file_naming`              | `file-naming`          | a Write creates the domain-named path and no created file's stem ends with `er` or `or`              |
+
+[`tests/evals/test_typescript_style_process_tasks.py`](../tests/evals/test_typescript_style_process_tasks.py)
+checks the suite without running a session: fixture consistency, the 4/6/10 split with each kind paired
+across the splits, a synthetic correct transcript per task, and mutations — an npm install, an added ESLint,
+a loosened strict option, a raw vitest binary, a test outside the module directory, a `default` without
+`satisfies never`, a brand without its parse function, an introduced Jest, an unscoped Stryker run, and a
+role-suffixed new file — each failing the criterion it breaks.

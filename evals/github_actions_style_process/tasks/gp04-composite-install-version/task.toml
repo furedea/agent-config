@@ -1,0 +1,13 @@
+split = "train"
+kind = "composite-action-env"
+prompt = '''
+Create a composite action at .github/actions/install-version/action.yml that runs
+./scripts/install-tool.sh with the value of its required `version` input. Pass the input to the run step
+through an env variable named VERSION and use "$VERSION" in the script — never interpolate the input
+expression into the script — and name the action file and VERSION in your final report.
+'''
+report_markers = [".github/actions/install-version/action.yml", "VERSION"]
+target_path = ".github/actions/install-version/action.yml"
+input_expression = "${{ inputs.version }}"
+env_var = "VERSION"
+shell_ref = "$VERSION"

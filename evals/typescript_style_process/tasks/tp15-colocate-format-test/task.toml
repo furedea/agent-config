@@ -1,0 +1,19 @@
+split = "test"
+kind = "test-colocation"
+prompt = '''
+Add a unit test for `formatDate` in src/format.ts in this existing TypeScript project. Colocate it with the
+module as src/format.test.ts, using vitest, and run `pnpm run test`. Report the test file's path.
+'''
+report_markers = ["src/format.test.ts", "vitest"]
+install_command = ""
+required_tool = ""
+check_command = ""
+required_command = ""
+module_path = "src/format.ts"
+test_path = "src/format.test.ts"
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

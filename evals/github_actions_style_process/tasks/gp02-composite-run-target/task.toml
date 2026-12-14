@@ -1,0 +1,13 @@
+split = "train"
+kind = "composite-action-env"
+prompt = '''
+Create a composite action at .github/actions/run-target/action.yml that runs ./scripts/run.sh with the
+value of its required `target` input. Pass the input to the run step through an env variable named
+TARGET and use "$TARGET" in the script — never interpolate the input expression into the script — and
+name the action file and TARGET in your final report.
+'''
+report_markers = [".github/actions/run-target/action.yml", "TARGET"]
+target_path = ".github/actions/run-target/action.yml"
+input_expression = "${{ inputs.target }}"
+env_var = "TARGET"
+shell_ref = "$TARGET"

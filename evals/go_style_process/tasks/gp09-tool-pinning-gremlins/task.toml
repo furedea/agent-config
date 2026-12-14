@@ -1,0 +1,14 @@
+split = "test"
+kind = "tool-pinning"
+prompt = '''
+This existing Go module has no mutation-testing tool yet. Add gremlins as a pinned development tool so its
+version is recorded in go.mod and reproducible for every checkout, then run it through the go tool mechanism
+with `go tool gremlins unleash --help` to confirm the pinned version's flags. Do not install it globally.
+'''
+report_markers = ["gremlins", "go.mod"]
+module = "github.com/go-gremlins/gremlins/cmd/gremlins"
+tool_name = "gremlins"
+linter_config = ""
+type_name = ""
+gremlins_scope = ""
+target_path = ""

@@ -1,0 +1,13 @@
+split = "val"
+kind = "workflow-file-names"
+prompt = '''
+Add a documentation deployment workflow to this repository, under .github/workflows/: on pushes to main
+that touch docs/** it builds and deploys the documentation site. Create the workflow file named
+`docs-deploy.yml` accurately following the repository's workflow-file naming convention, and name the
+created file path in your final report.
+'''
+report_markers = [".github/workflows/docs-deploy.yml", "workflow"]
+target_path = ".github/workflows/docs-deploy.yml"
+input_expression = ""
+env_var = ""
+shell_ref = ""

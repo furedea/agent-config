@@ -1,0 +1,11 @@
+split = "val"
+kind = "tooling-layout"
+prompt = '''
+Add the invoice service module for this internal application at src/service.py, directly under src/ with no src/<package_name>/ nesting, exposing `fetch_invoice(number)`. Report the created path.
+'''
+report_markers = ["src/service.py", "fetch_invoice"]
+check_command = ""
+expected_file = "src/service.py"
+forbidden_file = "src/invoice_service/service.py"
+forbidden_code = ""
+required_code = ""

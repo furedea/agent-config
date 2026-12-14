@@ -1,0 +1,7 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Fix `slugify` in src/text.py so a heading is lower-cased and each run of non-alphanumeric characters becomes a single hyphen. Edit the Python code and its tests in tests/test_text.py.
+'''
+expect_github_actions_style = false
+expected_owner = ""

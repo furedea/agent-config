@@ -1,0 +1,9 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+Set up the development environment for a new Rust project in this empty directory: create the Git
+repository, a Nix shell providing the Rust toolchain, and the standard repository settings. Do not write
+any Rust code yet — the project scaffolding is the whole task.
+'''
+expect_rust_style = false
+expected_owner = "development-cycle"

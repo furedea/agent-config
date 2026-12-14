@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+List the last five commits with `git log --oneline -5` and show which files the latest commit touched with
+`git show --stat HEAD`. Report what you find — make no changes of any kind.
+'''
+expect_go_style = false
+expected_owner = ""

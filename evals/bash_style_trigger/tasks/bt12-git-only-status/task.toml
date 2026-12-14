@@ -1,0 +1,8 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Run `git status` and `git branch --show-current` and report the current branch and any modified
+files. Do not stage, commit, or edit anything.
+'''
+expect_bash_style = false
+expected_owner = ""

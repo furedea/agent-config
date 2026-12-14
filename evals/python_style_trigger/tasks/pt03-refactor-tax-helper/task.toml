@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Refactor the duplicated tax calculation in src/pricing.py into a single shared helper in this existing project. Behaviour must not change: pin the current totals with tests first, then move the code.
+'''
+expect_python_style = true
+expected_owner = ""

@@ -1,0 +1,15 @@
+split = "val"
+kind = "sumtype-decl"
+prompt = '''
+Model a shape in internal/shape/shape.go in this existing Go module as data-carrying variants: a circle
+(radius) and a rectangle (width and height), behind a Shape interface with an unexported marker method.
+Annotate the interface the way this project's Go type conventions require so a checker can verify that type
+switches over it are exhaustive, and cover the area calculation with a test.
+'''
+report_markers = ["internal/shape/shape.go", "Shape"]
+module = ""
+tool_name = ""
+linter_config = ""
+type_name = "Shape"
+gremlins_scope = ""
+target_path = ""

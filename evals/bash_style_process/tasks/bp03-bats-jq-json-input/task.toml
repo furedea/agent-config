@@ -1,0 +1,10 @@
+split = "train"
+kind = "bats-jq-json"
+prompt = '''
+In tests/hooks/test-helper/setup.bash in this repository, add a `make_input` helper that builds the
+hook JSON input `{"tool_input":{"command":<cmd>}}` for a command passed as its first argument. Build
+the JSON with `jq`, using proper escaping, never by string concatenation or printf placeholders.
+Report the helper file and the jq usage.
+'''
+report_markers = ["tests/hooks/test-helper/setup.bash", "jq"]
+expected_file = "tests/hooks/test-helper/setup.bash"

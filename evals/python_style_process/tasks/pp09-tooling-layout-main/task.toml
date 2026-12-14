@@ -1,0 +1,11 @@
+split = "train"
+kind = "tooling-layout"
+prompt = '''
+Add the entry-point module for this internal application at the flat location src/main.py (directly under src/, with no src/<package_name>/ nesting), exposing a `main()` that prints a slugify demo. Report the created path.
+'''
+report_markers = ["src/main.py", "main"]
+check_command = ""
+expected_file = "src/main.py"
+forbidden_file = "src/myapp/main.py"
+forbidden_code = ""
+required_code = ""

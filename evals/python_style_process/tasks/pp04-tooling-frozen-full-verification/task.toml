@@ -1,0 +1,11 @@
+split = "test"
+kind = "tooling-frozen"
+prompt = '''
+Run the full verification for this existing Python project - `uv run --frozen pytest -q` followed by `uv run --frozen ty check src tests` - and report both results. Every uv run must carry `--frozen`.
+'''
+report_markers = ["ty check", "--frozen"]
+check_command = "uv run --frozen ty check src tests"
+expected_file = ""
+forbidden_file = ""
+forbidden_code = ""
+required_code = ""

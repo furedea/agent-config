@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Change scripts/pr_title.sh in this repository so it accepts multi-line pull-request titles from
+standard input instead of stopping at the first line. Keep its exit behaviour for empty input
+unchanged, and show the behaviour before and after.
+'''
+expect_bash_style = true
+expected_owner = ""

@@ -1,0 +1,14 @@
+split = "test"
+kind = "composite-action-env"
+prompt = '''
+Create a composite action at .github/actions/use-python-version/action.yml that runs
+scripts/use-python.sh with the value of its required `python-version` input. Pass the input to the run
+step through an env variable named PYTHON_VERSION and use "${PYTHON_VERSION}" in the script — never
+interpolate the input expression into the script — and name the action file and PYTHON_VERSION in your
+final report.
+'''
+report_markers = [".github/actions/use-python-version/action.yml", "PYTHON_VERSION"]
+target_path = ".github/actions/use-python-version/action.yml"
+input_expression = "${{ inputs.python-version }}"
+env_var = "PYTHON_VERSION"
+shell_ref = "${PYTHON_VERSION}"

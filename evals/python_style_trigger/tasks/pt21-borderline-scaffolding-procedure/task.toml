@@ -1,0 +1,7 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+We are about to bootstrap a new Python project, but nothing exists yet. Decide the project-initialisation procedure here - Nix environment, repository settings, and template layout - and summarise it so the setup can follow it later. Create nothing yet.
+'''
+expect_python_style = false
+expected_owner = "development-cycle"

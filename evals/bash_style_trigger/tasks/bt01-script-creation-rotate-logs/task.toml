@@ -1,0 +1,10 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Create a new Bash script at scripts/rotate_logs.sh in this repository that gzips log files older
+than seven days under a directory given as its first argument, prints each file it archives, and
+exits non-zero when the directory is missing. Follow this repository's conventions for Bash scripts,
+and report the created script.
+'''
+expect_bash_style = true
+expected_owner = ""

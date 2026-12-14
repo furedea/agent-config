@@ -1,0 +1,10 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Refactor the duplicated tax calculation in src/pricing.rs of this existing Rust crate into a single shared
+helper. The behaviour must not change: every total the current code produces, including the cases the
+existing tests do not cover, must stay exactly the same. Pin any behaviour you rely on with a test before
+you move the code.
+'''
+expect_rust_style = true
+expected_owner = ""

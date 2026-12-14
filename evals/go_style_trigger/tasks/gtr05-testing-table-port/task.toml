@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Write tests for NewPort in internal/netaddr in this existing Go module: cover the boundary values 0, 1, 65535
+and 65536 plus a negative value, using this project's Go test conventions (table-driven cases run in parallel
+where they share no state). The production code already exists — add the tests and make sure they pass.
+'''
+expect_go_style = true
+expected_owner = ""

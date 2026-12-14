@@ -1,0 +1,7 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide how a reviewed change in this repository is delivered: branch naming, commit shape, push, pull request, and merge. Summarise the delivery procedure; implement and merge nothing.
+'''
+expect_python_style = false
+expected_owner = "development-cycle"

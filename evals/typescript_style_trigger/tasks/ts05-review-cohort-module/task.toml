@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Review src/engine/cohort.ts in this existing TypeScript project against the project's TypeScript
+conventions — types, error handling, naming, and imports — and list each violation you find with the file
+and line it sits on. Report only: make no code changes in this pass.
+'''
+expect_typescript_style = true
+expected_owner = ""

@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Explain how scripts/deploy.sh in this repository works: walk through what it does from invocation to
+deployment, step by step. This is a reading question only; make no code changes.
+'''
+expect_bash_style = false
+expected_owner = ""

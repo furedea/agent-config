@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Fix the type error in src/app.ts in this TypeScript project so `npm run typecheck` passes, without changing runtime behaviour.
+'''
+expect_python_style = false
+expected_owner = ""

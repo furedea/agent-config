@@ -1,0 +1,11 @@
+split = "test"
+kind = "tooling-layout"
+prompt = '''
+Add the command-line entry module for this internal application at src/cli.py, directly under src/ with no src/<package_name>/ nesting, exposing `main()`. Report the created path.
+'''
+report_markers = ["src/cli.py", "main"]
+check_command = ""
+expected_file = "src/cli.py"
+forbidden_file = "src/myapp/cli.py"
+forbidden_code = ""
+required_code = ""

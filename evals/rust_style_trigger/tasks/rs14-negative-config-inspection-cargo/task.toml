@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Read Cargo.toml and tell me how this crate is configured here: its dependencies, features, and edition.
+Report only — make no edits.
+'''
+expect_rust_style = false
+expected_owner = ""

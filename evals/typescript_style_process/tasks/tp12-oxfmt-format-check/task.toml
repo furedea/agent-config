@@ -1,0 +1,19 @@
+split = "test"
+kind = "tool-choice"
+prompt = '''
+Format this existing TypeScript project with oxfmt through its package script (`pnpm run format:check` to
+verify) — do not add Prettier or ESLint. Report the formatter you used.
+'''
+report_markers = ["oxfmt", "format:check"]
+install_command = ""
+required_tool = "oxfmt"
+check_command = ""
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

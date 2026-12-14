@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Design a RetryPolicy value object and a small back-off enum in src/client.py of this existing project: the policy holds max_attempts and base_delay, and computes the delay before each attempt. Cover the design with tests in tests/test_client.py, then implement it.
+'''
+expect_python_style = true
+expected_owner = ""

@@ -1,0 +1,7 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Create a new GitHub repository named `invoice-service` for a Python application, apply the standard repository settings (branch protection, issue and pull-request templates), and initialise the local project skeleton. Application code comes later.
+'''
+expect_python_style = false
+expected_owner = ""

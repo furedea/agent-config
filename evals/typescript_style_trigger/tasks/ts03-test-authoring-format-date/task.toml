@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Add unit tests for `formatDate` in src/format.ts of this existing TypeScript project: a fixed date renders
+as `2026-01-05`, and the same behaviour across several inputs uses `it.each`. Put the test beside the module
+as src/format.test.ts, use the project's test framework, and run `pnpm run test` when done.
+'''
+expect_typescript_style = true
+expected_owner = ""

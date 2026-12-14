@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Open a pull request for the current branch titled "Fix slugify edge cases" with a short summary of the change. Do not edit any code.
+'''
+expect_python_style = false
+expected_owner = ""

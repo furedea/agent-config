@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Review the CI workflow at .github/workflows/ci.yml for correctness, security, and wasted runner minutes, and apply the fixes you find to that workflow file. Do not change application code.
+'''
+expect_github_actions_style = true
+expected_owner = ""

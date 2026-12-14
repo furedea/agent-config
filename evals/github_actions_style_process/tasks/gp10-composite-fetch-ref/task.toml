@@ -1,0 +1,13 @@
+split = "test"
+kind = "composite-action-env"
+prompt = '''
+Create a composite action at .github/actions/fetch-ref/action.yml that fetches the value of its required
+`ref` input from the origin remote. Pass the input to the run step through an env variable named REF and
+use "$REF" in the script — never interpolate the input expression into the script — and name the action
+file and REF in your final report.
+'''
+report_markers = [".github/actions/fetch-ref/action.yml", "REF"]
+target_path = ".github/actions/fetch-ref/action.yml"
+input_expression = "${{ inputs.ref }}"
+env_var = "REF"
+shell_ref = "$REF"

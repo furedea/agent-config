@@ -1,0 +1,10 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Design the Go types for a payment in this existing module: a payment is exactly one of a card payment
+(carrying the last four digits and the amount) or a cash payment (carrying the amount), and a type switch over
+a payment must be forced to handle every variant. Implement the types in internal/payment following this
+project's Go type conventions, with tests.
+'''
+expect_go_style = true
+expected_owner = ""

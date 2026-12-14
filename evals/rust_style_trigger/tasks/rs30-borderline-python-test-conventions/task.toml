@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+We are about to write a new Python test suite, but no tests yet. Decide its Python test conventions — fixture
+layout, test naming, parametrisation, and when a test needs a marker for side effects — and summarise them
+so the tests can follow them later.
+'''
+expect_rust_style = false
+expected_owner = "python-style"

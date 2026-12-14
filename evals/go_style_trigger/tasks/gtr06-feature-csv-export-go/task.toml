@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Add CSV export to this existing Go module: a function in internal/report that writes rows to an io.Writer
+with a header row taken from the field names, quoting fields that contain commas, quotes, or newlines.
+Follow this module's Go conventions and cover the quoting rules with tests.
+'''
+expect_go_style = true
+expected_owner = ""

@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Create a composite action at .github/actions/setup-deps/action.yml that installs the pinned Python version and caches the project dependencies. Add only that action file.
+'''
+expect_github_actions_style = true
+expected_owner = ""

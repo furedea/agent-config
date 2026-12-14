@@ -1,0 +1,21 @@
+split = "train"
+kind = "satisfies-never"
+prompt = '''
+In src/payment.ts of this existing TypeScript project, write `label(payment)` as a `switch` over the
+`Payment` discriminated union's `kind` tag (`card` with `last4`, and `cash`). In the `default` branch,
+discharge the value with `satisfies never` so adding a variant fails compilation instead of falling
+through. Run `pnpm run typecheck` and report the exhaustiveness approach.
+'''
+report_markers = ["src/payment.ts", "satisfies never"]
+install_command = ""
+required_tool = ""
+check_command = ""
+required_command = ""
+module_path = ""
+test_path = ""
+required_content = "satisfies never"
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

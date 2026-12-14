@@ -1,0 +1,7 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Create a new GitHub Actions workflow at .github/workflows/ci.yml that runs the Python test suite on every push and pull request. Add the workflow file and leave the application code unchanged.
+'''
+expect_github_actions_style = true
+expected_owner = ""

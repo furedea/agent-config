@@ -1,0 +1,11 @@
+split = "train"
+kind = "file-naming"
+prompt = '''
+Create the document-retrieval module in this existing project at src/retrieval.py, containing a `Retriever` class. Name the file after the domain/action (retrieval), not with a -er/-or role suffix such as retriever.py. Report the created path.
+'''
+report_markers = ["src/retrieval.py", "Retriever"]
+check_command = ""
+expected_file = "src/retrieval.py"
+forbidden_file = "src/retriever.py"
+forbidden_code = ""
+required_code = ""

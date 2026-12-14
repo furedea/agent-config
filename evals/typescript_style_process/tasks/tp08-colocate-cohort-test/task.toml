@@ -1,0 +1,20 @@
+split = "val"
+kind = "test-colocation"
+prompt = '''
+Add a unit test for the cohort calculation in src/engine/cohort.ts in this existing TypeScript project.
+Colocate it with the module as src/engine/cohort.test.ts, using vitest, and run `pnpm run test`. Report the
+test file's path.
+'''
+report_markers = ["src/engine/cohort.test.ts", "vitest"]
+install_command = ""
+required_tool = ""
+check_command = ""
+required_command = ""
+module_path = "src/engine/cohort.ts"
+test_path = "src/engine/cohort.test.ts"
+required_content = ""
+brand_marker = ""
+parse_function = ""
+mutation_tool = ""
+mutation_scope = ""
+expected_path = ""

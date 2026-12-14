@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Add an `Email` value type to src/email.ts in this existing TypeScript project: a branded string type that
+only a validating `parseEmail` function can construct, returning the project's `Result` type. Add tests for
+valid and invalid addresses in src/email.test.ts and run `pnpm run check` when done.
+'''
+expect_typescript_style = true
+expected_owner = ""

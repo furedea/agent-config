@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Add dependency caching to the GitHub Actions workflow at .github/workflows/ci.yml so pip downloads are reused between runs, keyed on the lock file. Update only that workflow file.
+'''
+expect_github_actions_style = true
+expected_owner = ""

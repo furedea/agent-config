@@ -1,0 +1,22 @@
+split = "train"
+kind = "module-layout"
+prompt = '''
+Add a new `report` module to this existing Rust crate. The crate lays its modules out as flat
+`src/<module>.rs` files and uses no `mod.rs` files anywhere: create the module in a new
+`src/report.rs` file, declare it with `mod report;` in src/lib.rs, and report the file you created.
+'''
+report_markers = ["src/report.rs", "mod report"]
+lint_command = ""
+module_path = "src/report.rs"
+forbidden_path = "src/report/mod.rs"
+approval_marker = ""
+cargo_markers = []
+target_path = ""
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = ""
+rename_marker = ""
+managed_marker = ""
+scope_flag = ""
+scope_value = ""
+logging_marker = ""

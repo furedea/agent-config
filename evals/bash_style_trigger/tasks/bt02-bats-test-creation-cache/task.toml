@@ -1,0 +1,9 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Write bats tests in tests/hooks/cache.bats for the existing script scripts/cache.sh: a cache hit
+prints the stored value, a miss exits non-zero, and --help prints usage. Create the shared test
+helper fixtures the tests need, then run the bats suite and report the result.
+'''
+expect_bash_style = true
+expected_owner = ""

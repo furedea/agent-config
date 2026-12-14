@@ -1,0 +1,23 @@
+split = "val"
+kind = "no-global-logger"
+prompt = '''
+Add a `tracing::debug!` event to src/lib.rs of this existing library crate, emitted where a client request
+starts. This is a library crate, so it must not initialize global logging: add no `tracing_subscriber`
+initialization call (or other global-logger setup) to src/lib.rs. Report the file and the logging event
+you added.
+'''
+report_markers = ["src/lib.rs", "tracing::debug!"]
+lint_command = ""
+module_path = ""
+forbidden_path = ""
+approval_marker = ""
+cargo_markers = []
+target_path = "src/lib.rs"
+stdout_marker = ""
+stderr_marker = ""
+temp_marker = ""
+rename_marker = ""
+managed_marker = ""
+scope_flag = ""
+scope_value = ""
+logging_marker = "tracing::debug!"

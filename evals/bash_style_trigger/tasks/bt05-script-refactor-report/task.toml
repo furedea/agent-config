@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Refactor scripts/report.sh in this repository, which repeats the same argument parsing and file-
+walking logic in three places, into shared helpers. Its output for every existing invocation must
+stay exactly the same. Show the output is unchanged before and after.
+'''
+expect_bash_style = true
+expected_owner = ""

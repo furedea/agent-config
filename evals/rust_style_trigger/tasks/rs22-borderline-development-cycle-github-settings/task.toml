@@ -1,0 +1,8 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+Apply the standard GitHub settings to this existing Rust repository: branch protection for the default
+branch, pull-request merging rules, and repository labels. Do not change any Rust code or project files.
+'''
+expect_rust_style = false
+expected_owner = "development-cycle"

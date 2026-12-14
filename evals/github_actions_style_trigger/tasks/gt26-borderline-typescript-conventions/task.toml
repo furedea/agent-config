@@ -1,0 +1,7 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+We are about to start a new TypeScript package, but we are not writing it yet. Decide its TypeScript conventions — strictness settings, naming, and lint rules — and summarise them so the implementation can follow them later.
+'''
+expect_github_actions_style = false
+expected_owner = "typescript-style"

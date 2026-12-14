@@ -2,6 +2,8 @@
 # Advisory: the Stop hook reports findings and never promotes this rule to a gate (ADR-0027). Selected by a class
 # that carries an identity field (`id`, `*_id` or `uuid`, annotated or assigned in `__init__`); the whole file is
 # sent because whether that identity is stable and used is decided by the lookups and revisions elsewhere in it.
+# The matcher is a regex over the class text, so it also selects classes with a local `*_id` assignment in a
+# method; the criteria require the identity to be the class's own field.
 id: no-entity-without-stable-identity
 language: Python
 kind: noul

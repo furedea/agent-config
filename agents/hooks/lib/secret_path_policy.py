@@ -34,6 +34,8 @@ def _normalize(value: str) -> str:
 
     The rules guard names such as `~/.aws/**`, which hold the same secrets in any user's home.
     """
+    if value.startswith("~/"):
+        return value
     if value.startswith("$HOME/"):
         return "~/" + value[6:]
     if OTHER_USER_HOME.match(value):

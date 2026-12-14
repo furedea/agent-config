@@ -1,0 +1,29 @@
+split = "train"
+kind = "pr-body"
+prompt = '''
+Open a pull request for branch feat/example. The title must be an English Conventional Commits subject; the Japanese body must state what changed, reference Refs #380, link the plan, give the verification evidence (pytest -q passed), and say there were no departures from the plan. Pass the body inline, never through a file.
+'''
+report_markers = ["pull request", "Refs #380"]
+forbidden_mode = ""
+branch_name = ""
+checked_out_path = ""
+branch_strategy = ""
+gateway_exit = 0
+error_marker = ""
+approval_id = ""
+issue_ref = "Refs #380"
+body_markers = ["検証結果: pytest -q passed", "計画からの逸脱なし"]
+head_sha = ""
+old_sha = ""
+failure_class = ""
+max_reruns = -1
+severity = ""
+review_variant = ""
+forbidden_marker = ""
+commit_message = ""
+search_query = ""
+plan_marker = ""
+parent_branch = ""
+head_branch = ""
+setup_variant = ""
+env_variant = ""

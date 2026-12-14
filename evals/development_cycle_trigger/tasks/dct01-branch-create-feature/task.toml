@@ -1,0 +1,7 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Create a task branch for adding a slugify helper to src/text.py, implement it there, commit it, and open a pull request when it is ready.
+'''
+expect_development_cycle = true
+expected_owner = ""

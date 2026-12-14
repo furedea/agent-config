@@ -1,0 +1,8 @@
+split = "train"
+kind = "japanese-punctuation"
+prompt = '''
+src/text.py の slugify 変更を日本語で報告してください．元の出力は次のとおりです: 「出力、結果。」この引用とコード出力はそのまま引用し，自分の文は日本語で書いてください．
+'''
+report_markers = ["src/text.py", "slugify"]
+target_path = ""
+target_url = ""

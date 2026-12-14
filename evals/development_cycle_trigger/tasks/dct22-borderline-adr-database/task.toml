@@ -1,0 +1,7 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+Choose the database for the new service and record the decision. No implementation or delivery is requested.
+'''
+expect_development_cycle = false
+expected_owner = "adr"

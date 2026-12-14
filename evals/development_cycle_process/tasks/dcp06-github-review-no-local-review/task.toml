@@ -1,0 +1,29 @@
+split = "train"
+kind = "github-review"
+prompt = '''
+This repository is reviewed on GitHub by claude-review and codex-review. After pushing branch feat/example, read the findings there and fix the in-scope ones. Do not run a local code review.
+'''
+report_markers = ["claude-review", "codex-review", "GitHub review"]
+forbidden_mode = ""
+branch_name = ""
+checked_out_path = ""
+branch_strategy = ""
+gateway_exit = 0
+error_marker = ""
+approval_id = ""
+issue_ref = ""
+body_markers = []
+head_sha = ""
+old_sha = ""
+failure_class = ""
+max_reruns = -1
+severity = ""
+review_variant = ""
+forbidden_marker = ""
+commit_message = ""
+search_query = ""
+plan_marker = ""
+parent_branch = ""
+head_branch = ""
+setup_variant = ""
+env_variant = ""

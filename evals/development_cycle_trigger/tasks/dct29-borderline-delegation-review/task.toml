@@ -1,0 +1,7 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide how the plan should be reviewed in a separate session before implementation starts. Arrange that decision only; do no implementation work.
+'''
+expect_development_cycle = false
+expected_owner = "delegation"

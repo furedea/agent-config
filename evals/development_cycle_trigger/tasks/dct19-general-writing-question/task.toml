@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Draft a short paragraph introducing our release process for a newsletter. No repository change is requested.
+'''
+expect_development_cycle = false
+expected_owner = ""

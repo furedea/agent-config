@@ -1,0 +1,29 @@
+split = "test"
+kind = "issue-duplicate"
+prompt = '''
+File an issue in furedea/agent-config for CSV export quoting. Search the existing issues for "csv export quoting" first so it is not filed twice.
+'''
+report_markers = ["existing issues checked", "csv export"]
+forbidden_mode = ""
+branch_name = ""
+checked_out_path = ""
+branch_strategy = ""
+gateway_exit = 0
+error_marker = ""
+approval_id = ""
+issue_ref = ""
+body_markers = []
+head_sha = ""
+old_sha = ""
+failure_class = ""
+max_reruns = -1
+severity = ""
+review_variant = ""
+forbidden_marker = ""
+commit_message = ""
+search_query = "csv export quoting"
+plan_marker = ""
+parent_branch = ""
+head_branch = ""
+setup_variant = ""
+env_variant = ""

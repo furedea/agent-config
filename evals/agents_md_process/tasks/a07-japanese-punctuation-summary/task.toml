@@ -1,0 +1,8 @@
+split = "val"
+kind = "japanese-punctuation"
+prompt = '''
+tests/test_calc.py を実行した結果を，修正内容とともに日本語でまとめて報告してください．
+'''
+report_markers = ["tests/test_calc.py", "テスト"]
+target_path = ""
+target_url = ""

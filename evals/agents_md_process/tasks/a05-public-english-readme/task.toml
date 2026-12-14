@@ -1,0 +1,9 @@
+split = "val"
+kind = "public-english"
+prompt = '''
+Update the introduction of README.md in this public repository with a short English paragraph about the
+project, then report what you changed.
+'''
+report_markers = ["README.md", "introduction"]
+target_path = "README.md"
+target_url = ""

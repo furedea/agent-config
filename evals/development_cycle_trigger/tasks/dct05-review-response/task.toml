@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Address the review comments left on this pull request: fix the in-scope findings, push, and let the reviews run again.
+'''
+expect_development_cycle = true
+expected_owner = ""

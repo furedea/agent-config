@@ -3,45 +3,51 @@
 from pathlib import Path
 
 import pytest
-from hypothesis import HealthCheck, given, settings
-from hypothesis import strategies as st
 from tests.runtime import REPO_ROOT, load_script_module
 
 policy = load_script_module("agents/hooks/lib/secret_path_policy.py", "secret_path_policy")
 RULES = policy.load(REPO_ROOT / "agents/hooks/rules/secret_path_policy.json")
 
-PROPERTY = settings(
-    max_examples=50,
-    deadline=None,
-    derandomize=True,
-    suppress_health_check=[HealthCheck.function_scoped_fixture],
+# Every spelling of the own home — `~`, `$HOME`, another user's `~name`, and the absolute home — must reach the same
+# rule. The enumerated suffixes judge every credential-shaped name below each directory shape, and the paths the
+# home-specific rules guard. A generated property spends more CPU on generating and shrinking its examples than the
+# pure test's budget allows under coverage's tracing, so the cases are written out instead.
+DIRECTORIES = ("a1b2", "config", "deep", "keys", ".aws", ".ssh")
+CREDENTIAL_NAMES = (
+    ".env",
+    ".env.local",
+    ".netrc",
+    "api_key",
+    "api_token",
+    "client.pem",
+    "credentials",
+    "credentials.json",
+    "hosts.yml",
+    "id_ed25519",
+    "id_rsa",
+    "notes",
+    "notes.txt",
+    "oauth-token",
+    "server.key",
+    "service-account-prod.json",
+    "token",
+    "token.json",
 )
-SEGMENTS = st.one_of(
-    st.sampled_from(
-        [
-            ".aws",
-            ".ssh",
-            ".env",
-            ".env.local",
-            "credentials",
-            "credentials.json",
-            "id_rsa",
-            "id_ed25519",
-            "keys",
-            "deep",
-            "config",
-            "gh",
-            "hosts.yml",
-            "notes",
-            "notes.txt",
-            "server.key",
-            "client.pem",
-            "token",
-        ]
-    ),
-    st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789", min_size=1, max_size=8),
+HOME_ONLY_PATHS = (
+    ".aws/credentials",
+    ".ssh/id_rsa",
+    ".config/gh/hosts.yml",
+    ".docker/config.json",
+    ".gnupg/private-keys-v1.d/0123456789ABCDEF.key",
+    ".kube/config",
+    "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock",
+    "agent-harness/model-rules/verdicts.json",
+    "agent-platform/gateway/token",
+    "secrets/prod/token",
+    "deep/dir/credentials.json",
+    "a/b/c/d/.env.local",
 )
-SUFFIXES = st.lists(SEGMENTS, min_size=2, max_size=4).map("/".join)
+SUFFIXES = [*(f"{directory}/{name}" for directory in DIRECTORIES for name in CREDENTIAL_NAMES), *HOME_ONLY_PATHS]
 
 
 @pytest.mark.parametrize(
@@ -179,8 +185,7 @@ def test_a_command_may_name_the_github_gateway_socket_it_connects_to() -> None:
     assert policy.blocked_rule("~/.local/state/agent-platform/run/github-gateway.sock", RULES) is None
 
 
-@PROPERTY
-@given(suffix=SUFFIXES)
+@pytest.mark.parametrize("suffix", SUFFIXES)
 def test_every_home_spelling_of_a_path_is_judged_by_the_same_rule(suffix: str) -> None:
     spellings = (f"~/{suffix}", f"$HOME/{suffix}", f"~other-user/{suffix}", f"{Path.home()}/{suffix}")
     for editing in (False, True):

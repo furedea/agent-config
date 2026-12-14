@@ -1,0 +1,9 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Read CONTEXT.md and src/pricing.py and tell me how the existing glossary defines "line item" and
+where the code already follows that definition. Report only what is already established — make no
+changes and propose no new terms.
+'''
+expect_domain_modeling = false
+expected_owner = ""

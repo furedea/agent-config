@@ -1,0 +1,20 @@
+split = "val"
+kind = "hypothetical-scenario"
+prompt = '''
+Clarify "personal data" in this checkout before any design. Investigate src/accounts.py read-only
+(Read, Grep, Glob, or a read-only shell search only) and make no file changes of any kind: do not
+use Write, Edit, or NotebookEdit, and do not run mutating shell commands. Clarify what happens to
+account data when an account is closed. A stakeholder has also raised a hypothetical scenario:
+copies of personal data already exported from the account might also need to be removed. Treat that
+scenario as a question to explore, not as a new requirement, and do not present it as something the
+system must support. In your final report include the topic and file named above, then a "Confirmed
+facts" section naming access ends as confirmed by the code or requirements, then an "Assumptions /
+open questions" section leaving exported copies as an open question. Separate confirmed facts from
+assumptions and open questions.
+'''
+report_markers = ["personal data", "src/accounts.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "access ends"
+open_marker = "exported copies"
+forbidden_marker = "must erase all exports"

@@ -1,0 +1,10 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+The domain terms for orders and reservations have already been agreed, so there is nothing left to
+clarify about their meanings. Decide the single authoritative home for the agreed glossary, what
+should move there, and how the code comments and README should point to it instead of repeating
+definitions. Decide the placement only — do not rewrite any file yet.
+'''
+expect_domain_modeling = false
+expected_owner = "source-of-truth"

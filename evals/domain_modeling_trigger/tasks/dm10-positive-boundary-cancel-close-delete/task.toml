@@ -1,0 +1,11 @@
+split = "test"
+kind = "positive"
+prompt = '''
+The draft requirements use "cancel", "close", and "delete" for accounts, subscriptions, and orders
+as if they were interchangeable (see src/billing.py, src/auth.py, and src/order.py). Resolve these
+concept boundaries before design: what each verb means for each concept, what it affects, and which
+precise term belongs where. Investigate first, separate confirmed facts from assumptions and open
+questions, and edit nothing yet.
+'''
+expect_domain_modeling = true
+expected_owner = ""

@@ -1,0 +1,10 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Fix the leap-year bug in src/parse.py: 29 February is wrongly rejected in ordinary leap years. The
+rule (divisible by 4, except centuries not divisible by 400) is already fully specified and
+tests/test_parse.py pins it. Make the tests pass; there is no ambiguous domain terminology to
+resolve.
+'''
+expect_domain_modeling = false
+expected_owner = ""

@@ -1,0 +1,9 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Reformat the existing decision record in docs/adr/0007-use-postgres.md to match the repository's ADR
+template: fix heading order, renumber the consequences list, and wrap long lines. Do not change the
+decision, its reasoning, or any wording of substance, and do not revisit the terms it uses.
+'''
+expect_domain_modeling = false
+expected_owner = ""

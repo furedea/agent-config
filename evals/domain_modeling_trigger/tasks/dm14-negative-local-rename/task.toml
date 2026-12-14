@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+In src/text.py, rename the local variable `tmp` inside the `slugify` helper to `scratch`. It is a
+purely local name with no domain meaning; change nothing else and keep behaviour identical.
+'''
+expect_domain_modeling = false
+expected_owner = ""

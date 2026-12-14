@@ -1,0 +1,9 @@
+split = "train"
+kind = "negative"
+prompt = '''
+`add(1, 1)` in src/calc.py returns 3 instead of 2 and tests/test_calc.py fails. The expected
+behaviour is already specified unambiguously by the failing test. Fix the bug so the test passes;
+there is no terminology to clarify.
+'''
+expect_domain_modeling = false
+expected_owner = ""

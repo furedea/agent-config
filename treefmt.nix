@@ -21,9 +21,17 @@
       # names its plugins by URL, which a Nix build cannot download.
       dprint.excludes = [ "agents/hooks/defaults/dprint.json" ];
 
-      # Python package names use underscores, which ls-lint's directory rule rejects; the TSDD process
-      # and trigger eval packages use underscore names under evals/.
+      # Python package names use underscores, which ls-lint's directory rule rejects; the eval packages
+      # for each skill are named with underscores under evals/.
       ls-lint.excludes = [
+        "evals/domain_modeling_process"
+        "evals/domain_modeling_process/*"
+        "evals/domain_modeling_process/*/*"
+        "evals/domain_modeling_process/*/*/*"
+        "evals/domain_modeling_trigger"
+        "evals/domain_modeling_trigger/*"
+        "evals/domain_modeling_trigger/*/*"
+        "evals/domain_modeling_trigger/*/*/*"
         "evals/tsdd_process"
         "evals/tsdd_process/*"
         "evals/tsdd_process/*/*"

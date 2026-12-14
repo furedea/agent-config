@@ -1,0 +1,11 @@
+split = "test"
+kind = "positive"
+prompt = '''
+"Active" means three different things: active user in src/auth.py, active subscription in
+src/billing.py, and active session in src/session.py, each with different expiry rules. Clarify the
+overloaded term before design: establish what each meaning is, which context it applies in, and
+precise substitute terms, separating confirmed facts from assumptions and open questions.
+Investigate the code first and make no changes.
+'''
+expect_domain_modeling = true
+expected_owner = ""

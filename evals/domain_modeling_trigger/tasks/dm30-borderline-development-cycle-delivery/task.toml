@@ -1,0 +1,10 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+The reservation lifecycle model has already been agreed and its wording settled. Decide how this
+change should be delivered once implemented: the branch, commit, push, and pull-request procedure to
+follow, and summarise it. We are not implementing anything here, and no terminology needs
+clarifying.
+'''
+expect_domain_modeling = false
+expected_owner = "development-cycle"

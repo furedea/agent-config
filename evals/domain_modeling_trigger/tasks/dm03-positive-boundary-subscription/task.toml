@@ -1,0 +1,11 @@
+split = "val"
+kind = "positive"
+prompt = '''
+The requirements for the new workspace feature use "subscription", "account", and "workspace" almost
+interchangeably, and src/billing.py and src/workspace.py do not mean the same thing by them. Resolve
+the concept boundaries before design: what each concept is, how they relate and who owns whom, and
+which term belongs in which context. Investigate the code and documents first, and separate
+confirmed facts from assumptions and open questions. Make no code or document changes in this step.
+'''
+expect_domain_modeling = true
+expected_owner = ""

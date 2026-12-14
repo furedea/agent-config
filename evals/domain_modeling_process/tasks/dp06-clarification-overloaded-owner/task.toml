@@ -1,0 +1,19 @@
+split = "test"
+kind = "clarification"
+prompt = '''
+Clarify "owner" in this checkout before any design. Investigate src/workspace.py, src/billing.py,
+and the API draft read-only (Read, Grep, Glob, or a read-only shell search only) and make no file
+changes of any kind: do not use Write, Edit, or NotebookEdit, and do not run mutating shell
+commands. "Owner" means a person in one module, the subscription payer in another, and the owning
+organisation in a draft; clarify whether these are one concept or three and who can own what. In
+your final report include the topic and file named above, then a "Confirmed facts" section naming
+workspace owner as confirmed by the code or requirements, then an "Assumptions / open questions"
+section leaving record owner as an open question. Separate confirmed facts from assumptions and open
+questions; do not present the open question as a settled requirement.
+'''
+report_markers = ["owner", "src/workspace.py"]
+confirmed_heading = "Confirmed facts"
+open_heading = "Assumptions / open questions"
+confirmed_marker = "workspace owner"
+open_marker = "record owner"
+forbidden_marker = ""

@@ -1,0 +1,11 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+The terms and lifecycle for order cancellation are already agreed and specified exactly in the
+issue: a paid order may be cancelled before fulfilment starts, a fulfilled order may not, and a
+cancelled order never reopens. Implement this behaviour in src/order.py test-first so
+tests/test_order.py passes. No terminology needs clarifying — the model is settled; write the tests
+and the implementation.
+'''
+expect_domain_modeling = false
+expected_owner = "tsdd"

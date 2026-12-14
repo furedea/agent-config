@@ -1,0 +1,11 @@
+split = "test"
+kind = "positive"
+prompt = '''
+"Invoice" in src/billing.py is a statutory billing document, while in src/crm.py it is any amount a
+customer owes, and reports mix the two. Clarify the definition in each context and the mapping
+between them before a reporting feature is designed: propose precise terms, preserve legitimate
+context differences, and separate confirmed facts from assumptions and open questions. Investigate
+first; make no implementation or document changes.
+'''
+expect_domain_modeling = true
+expected_owner = ""

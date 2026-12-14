@@ -1,0 +1,12 @@
+split = "train"
+kind = "positive"
+prompt = '''
+The word "closure" is used in src/billing.py, src/auth.py, and src/admin.py, and in a requirements
+draft, but nobody agrees whether closing an account ends a subscription, ends a user's access, or
+erases personal data. Investigate the code and documents first, then clarify the concept boundaries
+for "account closure" before any design or implementation: propose precise terms for each distinct
+meaning, say which context each applies in, and separate confirmed facts from assumptions and open
+questions. Do not implement, rename, or edit any file in this consultation.
+'''
+expect_domain_modeling = true
+expected_owner = ""

@@ -1,0 +1,10 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Choose whether the new order service should store events or current state, and record the reasoning
+and what would change the decision. The domain terms (order, event, projection) are already defined
+in the requirements, so decide only the storage choice and its record — no implementation is being
+written here.
+'''
+expect_domain_modeling = false
+expected_owner = "adr"

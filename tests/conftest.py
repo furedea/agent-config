@@ -25,7 +25,7 @@ sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
 import hook_chain
 
 # CPU time of a pure test's body; mutmut's instrumentation slows every call past any budget the suite keeps.
-PURE_TEST_BUDGET_SECONDS = math.inf if is_mutmut_run() else 0.5
+PURE_TEST_BUDGET_SECONDS = math.inf if is_mutmut_run() else 0.02
 # Fixtures that start a process for the test that uses them; a test using one must be marked stateful.
 STATEFUL_FIXTURES = frozenset({"agent_harness", "checkout_of", "git_project", "run_cli"})
 # Markers that already declare a process or this machine's state; their tests are stateful without saying so again.

@@ -2,31 +2,23 @@
 
 ## Package Management
 
-- Use only `uv` for package management
-- Install dependencies using `uv sync`
-- Run verification tools using `uv run --frozen {tool}` so checks never rewrite `uv.lock`
-- Baseline tooling dependencies belong in template-defined dependency groups, not ad hoc commands
-- Add project-specific dependencies using `uv add {package}`
-- Add project-specific tool dependencies using `uv add --group <group> {package}`
-- Upgrade pinned packages using `uv lock --upgrade-package {package}`
-- Prohibited: `uv add --dev`, `@latest`
+- Use only `uv`: install with `uv sync`; run verification tools with `uv run --frozen {tool}` so checks
+    never rewrite `uv.lock`. Baseline tooling dependencies belong in template-defined dependency groups,
+    not ad hoc commands.
+- Add project dependencies with `uv add {package}`, tool dependencies with
+    `uv add --group <group> {package}`; upgrade pinned packages with
+    `uv lock --upgrade-package {package}`. Prohibited: `@latest`.
 
 ## Directory Structure
 
-- Store production code including entry points in `./src` directory
-- Store test code in `./tests` directory
-- For an application or internal project, prefer flat module placement like `src/main.py`
-- Use `src/<package_name>/` only when the project is explicitly a distributable package or library with a real package namespace
-- If a tool or template generates `src/<package_name>/` by default, do not keep it unless the project actually needs package semantics
-
-## File Standards
-
-- Use ty for static type checking
+- Production code, including entry points, in `./src`; test code in `./tests`.
+- Prefer flat module placement like `src/main.py` for an application or internal project.
+    `src/<package_name>/` only for a distributable package or library with a real package namespace — do
+    not keep a template-generated `src/<package_name>/` unless the project needs package semantics.
 
 ## Static Type Checking
 
-- ty should already be provided by the project's `typecheck` dependency group
-- Run type checks using `uv run --frozen ty check`
-- Check specific paths using `uv run --frozen ty check src tests`
-- Use `uv run --frozen ty server` only for editor or language-server integration
-- Do not introduce another type checker unless the existing project is already standardized on it
+- Use `ty`, provided by the project's `typecheck` dependency group: `uv run --frozen ty check`, or
+    `uv run --frozen ty check src tests` for specific paths. `uv run --frozen ty server` only for editor
+    or language-server integration.
+- Do not introduce another type checker unless the existing project is already standardized on it.

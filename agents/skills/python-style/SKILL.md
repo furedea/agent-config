@@ -9,12 +9,10 @@ description: >
 
 ## Scope
 
-This skill governs **code written inside an already-bootstrapped Python project** — class design, test authoring, refactoring, code review, naming, imports, docstrings.
-
-Requested project initialization or Nix environment setup belongs to `development-cycle`. Apply these
-development conventions once the project's selected Python environment and required dependencies
-are usable. Routine Python edits do not authorize introducing Nix or changing GitHub settings;
-preserve the existing environment workflow.
+Apply to code in an already-bootstrapped Python project — class design, test authoring, refactoring,
+code review, naming, imports, docstrings — once its selected environment and dependencies are usable.
+Project initialization and Nix setup belong to `development-cycle`; routine edits authorize no Nix or
+GitHub settings changes — preserve the existing environment workflow.
 
 ## Task-Specific References
 
@@ -25,5 +23,4 @@ preserve the existing environment workflow.
 | Writing, running, or reviewing tests                           | [Testing](references/testing.md)                |
 | Functions, naming, imports, formatting, logging, or docstrings | [Code conventions](references/code_style.md)    |
 
-Read only the references relevant to the current task. For a focused review, use the references
-for the affected concepts.
+Read only the reference(s) for the affected concepts, including in a focused review.

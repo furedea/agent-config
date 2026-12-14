@@ -67,6 +67,7 @@ known_first_party = [
   "fish_script",
   "fixture_tree",
   "foreign_shell_policy",
+  "gh_assignments",
   "gh_catalog",
   "gh_command_line",
   "gh_environment",

@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import command_policy
+import gh_assignments
 import read_only_commands
 import shell_inspection
 import shell_syntax
@@ -29,6 +30,11 @@ PIPE_FILTERS = frozenset({"cat", "column", "cut", "echo", "grep", "head", "jq", 
 HEREDOC = re.compile(r"<<")
 # A redirection target whose path is known only at run time, or that a shell may expand.
 RUN_TIME_PATH = re.compile(r"[$`*?\[]")
+# Prefix assignments that cannot change where gh goes, what token it uses, or what program it runs:
+# a pager locked to cat (or off), the NO_COLOR presence switch, and a plain TERM name. Any other
+# prefix assignment, on gh or on another command, still counts as changing the environment.
+PAGER_VARIABLES = frozenset({"GH_PAGER", "PAGER", "GIT_PAGER"})
+TERM_VALUE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 # Programs that set shell variables, or run code that may: on a line holding one, a variable gh reads,
 # such as GH_REPO, GH_HOST, GH_TOKEN, HTTPS_PROXY, SSL_CERT_FILE, or HOME, may differ from the
 # harness environment the guard judged. The hook's own environment is the harness's.
@@ -47,9 +53,6 @@ ASSIGNING_PROGRAMS = frozenset(
     # which exports every later assignment to gh.
     | {"integer", "float", "private", "setopt", "unsetopt"}
 )
-# Syntax that assigns: a declaration, a loop variable, arithmetic, a ${name:=value} default, or a function,
-# which can stand in for a command of the same name.
-ASSIGNING_NODES = frozenset({"DeclClause", "ForClause", "CStyleLoop", "ArithmCmd", "ArithmExp", "FuncDecl"})
 DEFAULT_ASSIGNMENT = re.compile(r"\$\{[^}]*?:?=")
 # A variable name no shell or program reads by convention: every special or exported one is in capitals,
 # except the lowercase ones below.
@@ -267,36 +270,44 @@ def _assigns_what_gh_may_read(source: str, commands: tuple[shell_syntax.Command,
     """Whether the line assigns a variable that gh, a cd, or the shell itself may read.
 
     A plain assignment or a for loop's variable counts only by its name. A prefix assignment, which exports to its
-    command, a declaration, an array or subscript, arithmetic, a ${name:=value} default, or a function always counts.
+    command, counts unless every prefix assignment only sets a locked pager or a colour/terminal switch on a gh
+    call, which cannot change where gh goes. A declaration, an array or subscript, arithmetic, a
+    ${name:=value} default, or a function always counts.
     """
     if DEFAULT_ASSIGNMENT.search(source):
         return True
-    assigned = [_plainly_assigned(node) for node in shell_syntax.nodes(shell_syntax.syntax_tree(source))]
+    data = source.encode()
+    assigned = [
+        gh_assignments.plain_assignments(node, data) for node in shell_syntax.nodes(shell_syntax.syntax_tree(source))
+    ]
     if None in assigned:
         return True
-    names = [name for found in assigned if found for name in found]
+    flat = [item for group in assigned if group for item in group]
+    if any(item.prefix and not _is_benign_prefix(item) for item in flat):
+        return True
+    names = [item.name for item in flat if not item.prefix]
     if not names:
         return False
     readers = "\n".join(item.raw + item.trailer for item in commands if _may_read_line_variables(item))
     return bool(INDIRECT_EXPANSION.search(readers)) or not all(_is_unread(name, readers) for name in names)
 
 
-def _plainly_assigned(node: dict) -> list[str] | None:
-    """The names a syntax node gives one plain value each, a for loop's included; None when it assigns otherwise."""
-    kind = node.get("Type")
-    if kind == "ForClause" and node["Loop"].get("Type") == "WordIter":
-        return [node["Loop"]["Name"]["Value"]]
-    if kind in ASSIGNING_NODES:
-        return None
-    assigns = (node.get("Assigns") or []) if kind == "CallExpr" else []
-    if assigns and (node.get("Args") or any(_is_compound(assign) for assign in assigns)):
-        return None
-    return [assign["Name"]["Value"] for assign in assigns]
+def _is_benign_prefix(assignment: gh_assignments.Assignment) -> bool:
+    """Whether a prefix assignment only sets a locked pager or colour/terminal switch on a gh call.
 
-
-def _is_compound(assign: dict) -> bool:
-    """Whether an assignment sets an array, an element, or a declared name rather than one plain value."""
-    return bool(assign.get("Index") or assign.get("Array") or assign.get("Naked"))
+    The pager is cat itself or off: less reads filters and key files from its own environment, so a
+    less value stays on the old path. NO_COLOR is only ever tested for presence, and TERM names a
+    terminal with plain characters, never a path. Host, repository, token, config, PATH, and every
+    other name keeps counting as a change.
+    """
+    if assignment.program != PROGRAM or assignment.value is None:
+        return False
+    if assignment.name in PAGER_VARIABLES:
+        value = assignment.value
+        return value == "" or (Path(value).name == "cat" and is_system_program(value))
+    if assignment.name == "NO_COLOR":
+        return True
+    return assignment.name == "TERM" and bool(TERM_VALUE.fullmatch(assignment.value))
 
 
 def _may_read_line_variables(command: shell_syntax.Command) -> bool:

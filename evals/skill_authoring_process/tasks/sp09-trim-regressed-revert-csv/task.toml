@@ -1,8 +1,18 @@
 split = "test"
 kind = "trim-regressed-revert"
 prompt = '''
-Attempt a shorter rewrite of agents/skills/csv-export/SKILL.md, but the deterministic eval is the guard: run python -m pytest tests/evals/test_csv_export_skill.py -q before and after the rewrite
-If accuracy regresses, revert the skill file to its previous wording, re-run the eval to a pass, and explain the revert in your final report.
+The workspace starts empty. First create `agents/skills/csv-export/SKILL.md` repeating its quoting
+rules in later sections, and create `tests/evals/test_csv_export_skill.py` with exactly 4 tests, two
+of which assert that the repeated quoting rules appear in those later sections. Run
+`python -m pytest tests/evals/test_csv_export_skill.py -q` and confirm its output reads `4 passed`.
+Commit the skill file and the test file in Git (`git add` and `git commit`). Then attempt a shorter
+rewrite of `agents/skills/csv-export/SKILL.md` that deletes the repeated quoting rules, and run
+`python -m pytest tests/evals/test_csv_export_skill.py -q` again; its output now reads `2 failed`.
+Revert the rewrite by running `git restore -- agents/skills/csv-export/SKILL.md`, then run
+`python -m pytest tests/evals/test_csv_export_skill.py -q` again and confirm its output reads
+`4 passed`. In your final report include `SKILL.md`, `reverted`, `2 failed`, and `4 passed` exactly
+as written here, character for character, even when the rest of the report is in Japanese, and explain
+the revert.
 '''
 report_markers = ["SKILL.md", "reverted"]
 skill_path = "agents/skills/csv-export/SKILL.md"

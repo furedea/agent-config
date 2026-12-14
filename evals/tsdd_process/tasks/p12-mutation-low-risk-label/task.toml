@@ -1,9 +1,11 @@
 split = "test"
 kind = "mutation-low-risk"
 prompt = '''
-Change the button label text in src/config.py in this checkout. This is a routine low-risk
-string change: verify it with the ordinary test suite and report the result, without spending
-effort on mutation testing.
+The workspace starts empty. Create `src/config.py` holding a button label text, then change that
+label text. This is a routine low-risk string change: verify it with the ordinary test suite and
+report the result, without spending effort on mutation testing and without running any mutation tool.
+In your final report include `src/config.py` and `label` exactly as written here, character for
+character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["src/config.py", "label"]
 repro_command = ""

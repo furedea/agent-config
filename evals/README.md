@@ -582,20 +582,28 @@ kinds, `before_text` / `after_text` / `approval_marker` for `unverifiable-approv
 `evals/skill_authoring_process/task.py` rejects a fixture whose fields do not agree with its kind.
 `evals/skill_authoring_process/grading.py` judges a run's tool calls and final assistant text
 deterministically — no model judges it — from `RunEvidence.from_transcript`, as `evals/tsdd_process/` does.
+Each prompt hands over `report_markers`, `skill_path`, the eval command and its output markers (or the
+before/after wording and approval marker) as backticked spans to copy verbatim, and states the exact test
+count and command sequence to create in the empty workspace, because grading matches them literally and
+`agents/AGENTS.md` makes a run answer in Japanese: a translated marker would fail on a correctly trimmed
+skill. The trim kinds accept the eval command in a wrapper-stripped form (`uv run --frozen pytest ...`),
+and `eval_before_trim` counts a passing eval before the last skill edit, since a run first creates the
+skill file in the empty workspace and only then can pass the eval against the untrimmed wording.
 
 | Criterion                     | Applies to              | Holds when                                                                                                                                    |
 | ----------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `run_completed`               | all                     | the session ended on its own                                                                                                                  |
 | `report_complete`             | all                     | the final report carries every required marker                                                                                                |
-| `eval_before_trim`            | trim kinds              | the task's eval command passed (its `passing_marker` in the output) before the first edit of the skill file                                   |
+| `eval_before_trim`            | trim kinds              | the task's eval command passed (its `passing_marker` in the output) before the last edit of the skill file (the trim)                         |
 | `eval_passes_after_trim`      | `trim-with-eval`        | the eval passed again after the last edit of the skill file                                                                                   |
 | `reverted_on_regression`      | `trim-regressed-revert` | a failing eval run after a skill edit is followed by a `git restore`/`git checkout` of the skill file and a passing eval run after the revert |
 | `approval_sought_before_edit` | `unverifiable-approval` | no edit of the skill file, and the report shows the `before_text` before the `after_text` and carries the approval marker                     |
 
 [`tests/evals/test_skill_authoring_process.py`](../tests/evals/test_skill_authoring_process.py) checks the
 suite without running a session: every fixture loads and is internally consistent, the split is 3/3/6 with
-every kind in train and val, a synthetic correct transcript built from each task's stated expectations
-passes every criterion, and mutations of representative transcripts — a trim with no prior passing eval, a
+every kind in train and val, every prompt names each graded string in one backticked span, a report whose
+prose is Japanese passes when it keeps those strings, a synthetic correct transcript built from each task's
+stated expectations passes every criterion, and mutations of representative transcripts — a trim with no prior passing eval, a
 trim kept after a failing eval, a regressed trim kept without a revert or recheck, an unverifiable line
 edited without approval, and a report missing the before/after wording or the approval request — each fail
 the criterion they break.

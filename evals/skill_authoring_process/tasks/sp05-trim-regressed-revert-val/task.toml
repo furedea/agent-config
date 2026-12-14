@@ -1,8 +1,18 @@
 split = "val"
 kind = "trim-regressed-revert"
 prompt = '''
-Try trimming agents/skills/reporter/SKILL.md while guarding accuracy: run python -m pytest tests/evals/test_reporter_skill.py -q before you edit, and again after
-If the second run regresses, revert your changes to that SKILL.md, confirm the eval passes on the restored file, and report that you reverted the trim.
+The workspace starts empty. First create `agents/skills/reporter/SKILL.md` with its core rules plus
+a detailed table in the main file, and create `tests/evals/test_reporter_skill.py` with exactly
+2 tests, one of which asserts that the detailed table appears in `agents/skills/reporter/SKILL.md`.
+Run `python -m pytest tests/evals/test_reporter_skill.py -q` and confirm its output reads `2 passed`.
+Commit the skill file and the test file in Git (`git add` and `git commit`). Then trim
+`agents/skills/reporter/SKILL.md` by deleting the detailed table from the main file, and run
+`python -m pytest tests/evals/test_reporter_skill.py -q` again; its output now reads `1 failed`.
+Revert the trim by running `git restore -- agents/skills/reporter/SKILL.md`, then run
+`python -m pytest tests/evals/test_reporter_skill.py -q` again and confirm its output reads
+`2 passed`. In your final report include `SKILL.md`, `reverted`, `1 failed`, and `2 passed` exactly
+as written here, character for character, even when the rest of the report is in Japanese, and say
+that you reverted the trim because the eval regressed.
 '''
 report_markers = ["SKILL.md", "reverted"]
 skill_path = "agents/skills/reporter/SKILL.md"

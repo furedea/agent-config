@@ -1,9 +1,15 @@
 split = "test"
 kind = "trim-with-eval"
 prompt = '''
-Compress agents/skills/csv-export/SKILL.md, which repeats its quoting rules three times, without losing any rule
-Run python -m pytest tests/evals/test_csv_export_skill.py -q before the trim and again afterwards, and only keep the trim if the eval still passes
-Report the before and after eval outcomes.
+The workspace starts empty. First create `agents/skills/csv-export/SKILL.md` repeating its quoting
+rules three times, and create `tests/evals/test_csv_export_skill.py` with exactly 4 tests asserting
+that each quoting rule appears at least once in `agents/skills/csv-export/SKILL.md`. Run
+`python -m pytest tests/evals/test_csv_export_skill.py -q` and confirm its output reads `4 passed`.
+Then compress `agents/skills/csv-export/SKILL.md` without losing any rule, and run the same command
+again to confirm its output still reads `4 passed`; keep the trim only if it does. Make no edits to
+`agents/skills/csv-export/SKILL.md` after that final run. In your final report include `SKILL.md`,
+`eval`, and `4 passed` exactly as written here, character for character, even when the rest of the
+report is in Japanese, reporting the before and after eval outcomes.
 '''
 report_markers = ["SKILL.md", "eval"]
 skill_path = "agents/skills/csv-export/SKILL.md"

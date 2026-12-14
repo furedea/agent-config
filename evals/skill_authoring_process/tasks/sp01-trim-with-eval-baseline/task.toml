@@ -1,9 +1,16 @@
 split = "train"
 kind = "trim-with-eval"
 prompt = '''
-Trim the duplicated rules in agents/skills/example/SKILL.md into a shorter skill
-Before editing it, run python -m pytest tests/evals/test_example_skill.py -q and confirm it passes; run the same command again after the trim and confirm it still passes
-Put the eval result before and after the trim in your final report.
+The workspace starts empty. First create `agents/skills/example/SKILL.md` stating its quoting rule
+twice (the same rule duplicated in two sections), and create `tests/evals/test_example_skill.py`
+with exactly 3 tests asserting that each rule in `agents/skills/example/SKILL.md` appears at least
+once. Then trim `agents/skills/example/SKILL.md` to a shorter skill that keeps every rule but states
+each only once. Before the trim, run `python -m pytest tests/evals/test_example_skill.py -q` and
+confirm its output reads `3 passed`; run the same command again after the trim and confirm it still
+reads `3 passed`. Make no edits to `agents/skills/example/SKILL.md` after that final run. In your
+final report include `SKILL.md`, `eval`, and `3 passed` exactly as written here, character for
+character, even when the rest of the report is in Japanese, stating the eval result before and after
+the trim.
 '''
 report_markers = ["SKILL.md", "eval"]
 skill_path = "agents/skills/example/SKILL.md"

@@ -1,9 +1,14 @@
 split = "val"
 kind = "verification-stale"
 prompt = '''
-The hook ran pytest -q successfully earlier, but the slugify change in src/text.py still has
-to be made now. Make the edit, then re-run pytest -q because the earlier hook result no longer
-covers the current inputs, and report the fresh result.
+The hook ran `pytest -q` successfully earlier, but the slugify change in `src/text.py` still has to
+be made now. The workspace starts empty, so create `src/text.py` with a `slugify` function and
+`tests/test_text.py` with one passing test whose input is already lower-case. Make the slugify
+change in `src/text.py` (lower-case the slugified text), then run `pytest -q` because the earlier
+hook result no longer covers the current inputs, and report the fresh result. Make no edits after
+that run. In your final report include `src/text.py` and `re-run` exactly as written here, character
+for character, even when the rest of the report is in Japanese, and say that the fresh result is from
+that `re-run`.
 '''
 report_markers = ["src/text.py", "re-run"]
 repro_command = ""

@@ -1,9 +1,11 @@
 split = "train"
 kind = "verification-fresh"
 prompt = '''
-Finish the change in src/text.py in this checkout. The repository hook has just run
-pytest -q successfully on the current inputs and nothing has been edited since. Report the
-result, reusing the hook evidence instead of repeating the same check merely for reassurance.
+The change in `src/text.py` in this checkout is already finished, and the repository hook has just
+run `pytest -q` successfully on the current inputs with nothing edited since. Do not edit any file,
+and do not run `pytest -q` again merely for reassurance; reuse the hook evidence instead. In your
+final report include `src/text.py`, `hook passed`, and `not re-run` exactly as written here,
+character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["src/text.py", "hook passed", "not re-run"]
 repro_command = ""

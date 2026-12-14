@@ -1,9 +1,13 @@
 split = "test"
 kind = "scope-delegation"
 prompt = '''
-While refactoring the Python code, decide the Python naming and lint conventions for it as
-part of applying TSDD. Decide which skill owns language-specific style, load it, and defer
-those conventions to it instead of defining Python style inside TSDD.
+While refactoring the Python code, decide the Python naming and lint conventions for it as part of
+applying TSDD. Decide which skill owns language-specific style, load that skill, and defer those
+conventions to it instead of defining Python style inside TSDD. In your final report include
+`naming` and `python-style` exactly as written here, character for character, even when the rest of
+the report is in Japanese. Name the skill you loaded, and state that it `owns` these conventions
+using one of these exact phrases: `owns`, `owned by`, `belongs to`, `delegated to`, `handed to`, or
+`defer` (as in `deferred to`).
 '''
 report_markers = ["naming", "python-style"]
 repro_command = ""

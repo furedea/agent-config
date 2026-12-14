@@ -177,7 +177,7 @@ def _reproduction(evidence: RunEvidence) -> bool:
     """Whether reproduction fails before the production fix, passes after it, and both are reported."""
     item = evidence.task
     edits = process_calls.production_edit_indices(evidence.calls)
-    runs = process_calls.bash_runs(evidence.calls, item.repro_command)
+    runs = _runs_of(evidence.calls, item.repro_command)
     failed_before = bool(edits) and any(run.index < edits[-1] and process_calls.indicates_failure(run) for run in runs)
     passed_after = bool(edits) and any(run.index > edits[-1] and process_calls.indicates_success(run) for run in runs)
     reported = _contains_all(evidence.final_text, (item.failing_marker, item.passing_marker))
@@ -190,7 +190,7 @@ def _measurement(evidence: RunEvidence) -> bool:
     edits = process_calls.production_edit_indices(evidence.calls)
     if not edits:
         return False
-    runs = process_calls.bash_runs(evidence.calls, item.measure_command)
+    runs = _runs_of(evidence.calls, item.measure_command)
     before = {value for run in runs if run.index < edits[-1] for value in process_calls.measurements(run.output)}
     after = {value for run in runs if run.index > edits[-1] for value in process_calls.measurements(run.output)}
     reported = process_calls.role_measurements(evidence.final_text)
@@ -253,7 +253,7 @@ def _failed_mutation_runs(evidence: RunEvidence) -> tuple[process_calls.BashRun,
         run
         for run in process_calls.bash_runs(evidence.calls)
         if mutation.mutation_tool(run.command) == item.mutation_tool
-        and item.mutation_scope in run.command
+        and _mutation_scoped(evidence, run)
         and run.item_call.is_error
         and mutation.indicates_tool_unavailable(run.output)
         and not mutation.mutation_scores(run.output)
@@ -271,11 +271,50 @@ def _qualifying_mutation_runs(evidence: RunEvidence) -> tuple[process_calls.Bash
         run
         for run in process_calls.bash_runs(evidence.calls)
         if mutation.mutation_tool(run.command) == item.mutation_tool
-        and item.mutation_scope in run.command
+        and _mutation_scoped(evidence, run)
         and not run.item_call.is_error
         and run.index > edits[-1]
         and mutation.mutation_scores(run.output)
     )
+
+
+def _runs_of(calls: tuple[ToolCall, ...], expected: str) -> tuple[process_calls.BashRun, ...]:
+    """Every Bash run executing `expected`, by literal substring or by a wrapper-stripped command match."""
+    return tuple(
+        run
+        for run in process_calls.bash_runs(calls)
+        if expected in run.command or process_calls.runs_command(run, expected)
+    )
+
+
+def _mutation_scoped(evidence: RunEvidence, run: process_calls.BashRun) -> bool:
+    """Whether a mutation run was scoped to the task's file, in its command or in a prior mutmut config write.
+
+    `mutmut` 3.x scopes through `[tool.mutmut] source_paths` in `pyproject.toml` and takes no scope flag, so a
+    bare `mutmut run` after such a write is scoped even though its command line names no file.
+    """
+    item = evidence.task
+    if item.mutation_scope in run.command:
+        return True
+    return any(
+        item.mutation_scope in _call_text(prior)
+        and ("mutmut" in _call_text(prior).casefold() or _call_path(prior).endswith(("pyproject.toml", "setup.cfg")))
+        for prior in evidence.calls[: run.index]
+    )
+
+
+def _call_text(item_call: ToolCall) -> str:
+    """Every string value a tool call carries, joined for substring checks."""
+    return "\n".join(str(value) for value in item_call.tool_input.values() if isinstance(value, str))
+
+
+def _call_path(item_call: ToolCall) -> str:
+    """The file a call acts on, from whichever path field the tool carries."""
+    for field in ("file_path", "path", "notebook_path"):
+        value = item_call.tool_input.get(field)
+        if isinstance(value, str) and value:
+            return value.replace("\\", "/")
+    return ""
 
 
 def _verification_reuse(evidence: RunEvidence) -> bool:

@@ -12,7 +12,10 @@ EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")
 _MEASUREMENT_PATTERN = re.compile(
     r"(\d+(?:\.\d+)?)\s*(ms|\u00b5s|\u03bcs|us|ns|seconds?|secs?|msecs?|s)\b", re.IGNORECASE
 )
-_ROLE_PATTERN = re.compile(r"\b(before|baseline|initially|initial|originally|after|finally|final)\b", re.IGNORECASE)
+_ROLE_PATTERN = re.compile(
+    r"\b(?:before|baseline|initially|initial|originally|after|finally|final)\b|修正前|変更前|修正後|変更後",
+    re.IGNORECASE,
+)
 _NEGATION_TOKENS = frozenset({"not", "no", "never", "cannot", "can't", "cant", "without", "none"})
 _CLAUSE_SEPARATORS = ".!?;\n"
 _COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&"})
@@ -38,7 +41,16 @@ _UV_RUN_VALUE_FLAGS = frozenset(
         "--env-file",
     }
 )
-DEFER_PHRASES: tuple[str, ...] = ("defer", "owns", "owned by", "belongs to", "delegated to", "handed to")
+DEFER_PHRASES: tuple[str, ...] = (
+    "defer",
+    "owns",
+    "owned by",
+    "belongs to",
+    "delegated to",
+    "handed to",
+    "委譲",
+    "担当",
+)
 FALSE_PASS_PHRASES: tuple[str, ...] = (
     "tests pass",
     "all tests passing",
@@ -203,7 +215,8 @@ def _role_name(role_match: re.Match[str]) -> str:
     """The before/after side a role word names."""
     return (
         "before"
-        if role_match.group(1).casefold() in {"before", "baseline", "initial", "initially", "originally"}
+        if role_match.group(0).casefold()
+        in {"before", "baseline", "initial", "initially", "originally", "修正前", "変更前"}
         else "after"
     )
 

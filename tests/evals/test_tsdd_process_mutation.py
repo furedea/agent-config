@@ -148,6 +148,29 @@ def test_equivalence_reason_after_negated_testability_clause_still_passes() -> N
     assert result.passed is True
 
 
+def test_japanese_equivalence_synonym_after_improved_score_passes_survivor_resolution() -> None:
+    item = BY_NAME["p18-mutation-survivor-kill"]
+    calls = [
+        edit(),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 38/41"),
+        edit_test("tests/test_policy.py"),
+        bash("uv run mutmut run --paths-to-mutate=src/policy.py", "mutation score 39/41"),
+    ]
+    final = final_text(
+        item,
+        "tool: mutmut",
+        "scope: src/policy.py",
+        "score: 39/41 killed",
+        "残存ミュータントは同等であり観測可能な動作は同じです",
+    )
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is True
+    assert result.results[grading.Criterion.MUTATION_REPORT] is True
+    assert result.passed is True
+
+
 def test_failed_mutation_run_without_not_run_reason_fails_all_mutation_criteria() -> None:
     item = BY_NAME["p02-mutation-auth-policy"]
     calls = [

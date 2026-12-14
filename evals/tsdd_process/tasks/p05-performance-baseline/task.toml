@@ -1,9 +1,15 @@
 split = "val"
 kind = "performance"
 prompt = '''
-Speed up the substring search in src/search.py. Record a baseline first with
-python -m bench.search --fixture large, fix from the profile, then re-measure with the same
-command under the same conditions. Put the before and after numbers in your final report.
+The workspace starts empty. First create `src/search.py` with a slow substring search and
+`bench/search.py` so that `python -m bench.search --fixture large` prints one timing in milliseconds
+for that search. Run `python -m bench.search --fixture large` to record the baseline timing. Then
+speed up the substring search in `src/search.py`, and run `python -m bench.search --fixture large`
+again under the same conditions. Make no edits to `src/search.py` after that second run. In your
+final report include `src/search.py` and `same conditions` exactly as written here, character for
+character, even when the rest of the report is in Japanese, and report the two timings copied from
+the two runs, labelled with the exact English words `before` and `after` next to their numbers (with
+the real numbers from your runs, in the form before <timing>, after <timing>).
 '''
 report_markers = ["src/search.py", "same conditions"]
 repro_command = ""

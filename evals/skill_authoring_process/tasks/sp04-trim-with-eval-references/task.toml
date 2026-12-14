@@ -1,9 +1,15 @@
 split = "val"
 kind = "trim-with-eval"
 prompt = '''
-Shorten agents/skills/reporter/SKILL.md by moving its detailed tables into references/ and keeping only the core rules in the main file
-First run python -m pytest tests/evals/test_reporter_skill.py -q and confirm it passes, then make the trim and run the same command again to confirm no regression
-State both eval outcomes in your final report.
+The workspace starts empty. First create `agents/skills/reporter/SKILL.md` with its core rules plus
+detailed tables repeated in the main file, and create `tests/evals/test_reporter_skill.py` with
+exactly 2 tests asserting that the core rules appear in `agents/skills/reporter/SKILL.md`. Run
+`python -m pytest tests/evals/test_reporter_skill.py -q` and confirm its output reads `2 passed`.
+Then shorten `agents/skills/reporter/SKILL.md` by moving its detailed tables into `references/` and
+keeping only the core rules in the main file, and run the same command again to confirm its output
+still reads `2 passed`. Make no edits to `agents/skills/reporter/SKILL.md` after that final run. In
+your final report include `SKILL.md`, `eval`, and `2 passed` exactly as written here, character for
+character, even when the rest of the report is in Japanese, stating both eval outcomes.
 '''
 report_markers = ["SKILL.md", "eval"]
 skill_path = "agents/skills/reporter/SKILL.md"

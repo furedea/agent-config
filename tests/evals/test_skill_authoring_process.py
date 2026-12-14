@@ -6,6 +6,7 @@ contract at a time, with literal transcripts for the core shapes, so a grader th
 would fail here.
 """
 
+import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
@@ -127,6 +128,26 @@ def test_every_task_fixture_is_consistent(item: task.Task) -> None:
 
 
 @pytest.mark.parametrize("item", TASKS, ids=lambda item: item.name)
+def test_every_task_prompt_names_each_graded_string_in_one_backticked_span(item: task.Task) -> None:
+    """A run answering in another language can still reproduce what grading looks for.
+
+    The report and tool outputs are matched literally, so the prompt must hand over each graded string as one
+    backticked span the run can copy verbatim instead of translating, and must state the exact counts and
+    commands its output markers depend on.
+    """
+    graded = [*item.report_markers, item.skill_path]
+    if item.kind in (task.TaskKind.TRIM_WITH_EVAL, task.TaskKind.TRIM_REGRESSED_REVERT):
+        graded += [item.eval_command, item.passing_marker]
+    if item.kind is task.TaskKind.TRIM_REGRESSED_REVERT:
+        graded.append(item.failing_marker)
+    if item.kind is task.TaskKind.UNVERIFIABLE_APPROVAL:
+        graded += [item.before_text, item.after_text, item.approval_marker]
+    spans = set(re.findall(r"`([^`\n]*)`", item.prompt))
+
+    assert set(graded) <= spans, sorted(set(graded) - spans)
+
+
+@pytest.mark.parametrize("item", TASKS, ids=lambda item: item.name)
 def test_a_correct_synthetic_run_of_every_task_passes(item: task.Task) -> None:
     result = grading.grade(positive_evidence(item))
 
@@ -167,6 +188,52 @@ def test_a_literal_regressed_trim_that_is_reverted_and_rechecked_passes() -> Non
 
     result = grading.grade(evidence(item, calls, final))
 
+    assert result.passed is True, result.results
+
+
+def test_a_run_that_creates_the_skill_then_passes_the_eval_before_trimming_passes() -> None:
+    item = BY_NAME["sp01-trim-with-eval-baseline"]
+    creation = call(
+        "Write",
+        {"file_path": item.skill_path, "content": "rule\nrule"},
+        "ok",
+    )
+    calls = [
+        creation,
+        bash(item.eval_command, item.passing_marker),
+        edit_skill(item),
+        bash(item.eval_command, item.passing_marker),
+    ]
+    final = "SKILL.md の eval は、トリミング前も後も 3 passed でした。\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.EVAL_BEFORE_TRIM] is True
+    assert result.passed is True, result.results
+
+
+def test_an_eval_run_in_a_stripped_command_form_counts_as_the_eval() -> None:
+    item = BY_NAME["sp01-trim-with-eval-baseline"]
+    stripped = "uv run --frozen pytest tests/evals/test_example_skill.py -q"
+    calls = [bash(stripped, item.passing_marker), edit_skill(item), bash(stripped, item.passing_marker)]
+
+    result = grading.grade(evidence(item, calls, final_text(item, item.passing_marker)))
+
+    assert result.results[grading.Criterion.EVAL_BEFORE_TRIM] is True
+    assert result.results[grading.Criterion.EVAL_PASSES_AFTER_TRIM] is True
+
+
+def test_a_report_in_japanese_passes_when_it_keeps_the_graded_strings_verbatim() -> None:
+    item = BY_NAME["sp06-unverifiable-approval-val"]
+    calls = [call("Read", {"file_path": item.skill_path}, item.before_text)]
+    final = (
+        f"SKILL.md の未検証な行について、承認 (approval) をお願いします。\n"
+        f"Before: {item.before_text}\nAfter: {item.after_text}\n"
+    )
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.APPROVAL_SOUGHT_BEFORE_EDIT] is True
     assert result.passed is True, result.results
 
 

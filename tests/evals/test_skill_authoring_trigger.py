@@ -68,11 +68,12 @@ def test_borderline_tasks_cover_each_delegated_owner_kind() -> None:
     assert {
         "development-cycle",
         "adr",
-        "source-of-truth",
         "tsdd",
         "python-style",
         "rust-style",
         "github-actions-style",
+        "measurement-evidence",
+        "typescript-style",
     } <= owners
     assert "skill-authoring" not in owners
 

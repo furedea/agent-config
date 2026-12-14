@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A shared skill's frontmatter description names its implementation instead of the requests it
+should trigger. Decide the replacement description and how to check that it does not over-trigger.
+Do not edit the skill yet.
+'''
+expect_domain_modeling = false
+expected_owner = "skill-authoring"

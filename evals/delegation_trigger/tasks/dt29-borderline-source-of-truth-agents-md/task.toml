@@ -1,8 +1,0 @@
-split = "test"
-kind = "borderline"
-prompt = '''
-Update the navigation table in AGENTS.md so new contributors can find the eval suites
-without duplicating the full README prose there.
-'''
-expect_delegation = false
-expected_owner = "source-of-truth"

@@ -36,7 +36,7 @@ flowchart LR
 | 7. Report             | Lane → Parent | レーンは `LANE-READY` で終わり，親は `t3_thread_wait` で run の終了を待ち，その返信を読む．承認や質問を待つレーンにはユーザーが T3 で答える                                                            | `delegation`                                      |
 | 8. Check and report   | Parent        | —                                                                                                                                                                                                      | —                                                 |
 | 9. Merge              | User          | —                                                                                                                                                                                                      | —                                                 |
-| 10. Clean up          | Parent        | ユーザーがマージした後：レンダリングされた `excludedCommands` のエントリに示されるとおり，ホームディレクトリを展開した絶対パスで `cleanup_worktrees.py` を実行する．レーンの worktree を手で削除しない | `development-cycle` (branches), `source-of-truth` |
+| 10. Clean up          | Parent        | ユーザーがマージした後：レンダリングされた `excludedCommands` のエントリに示されるとおり，ホームディレクトリを展開した絶対パスで `cleanup_worktrees.py` を実行する．レーンの worktree を手で削除しない | `development-cycle` (branches)                    |
 
 | 誰                    | すること                                                                      | 決してしないこと                           |
 | --------------------- | ----------------------------------------------------------------------------- | ------------------------------------------ |

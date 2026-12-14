@@ -71,7 +71,8 @@ def test_borderline_tasks_cover_each_delegated_owner_kind() -> None:
         "python-style",
         "rust-style",
         "github-actions-style",
-        "source-of-truth",
+        "skill-authoring",
+        "measurement-evidence",
     } <= owners
     assert "tsdd" not in owners
 

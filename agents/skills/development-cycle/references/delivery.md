@@ -97,9 +97,6 @@ Squash merges take the PR title as the commit subject and the PR body as its bod
 (`squash_merge_commit_message: PR_BODY` in `github/repo_settings.json`), so the Japanese body
 becomes the default branch commit body.
 
-For what the PR body owns relative to the Issue and plan, follow
-[Information Placement](../../source-of-truth/SKILL.md#information-placement).
-
 ## Wait for CI
 
 After every push, wait for the PR's checks before handling review findings or reporting.

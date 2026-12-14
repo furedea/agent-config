@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A repository-local skill's SKILL.md repeats long tables inline and has drifted from its
+references. Decide how to compress it without weakening its trigger description, and how to
+check the result. Do not edit the skill yet.
+'''
+expect_delegation = false
+expected_owner = "skill-authoring"

@@ -1,0 +1,9 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+A README claims the new parser is three times faster than the old one, measured once on a
+different dataset. Decide what the claim must record before it is published. Do not edit the
+README yet.
+'''
+expect_domain_modeling = false
+expected_owner = "measurement-evidence"

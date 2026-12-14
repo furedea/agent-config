@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A TypeScript module exports functions with inconsistent parameter ordering and hand-written
+derived types. Decide the naming and type conventions the rewrite should follow. Do not edit the
+code yet.
+'''
+expect_skill_authoring = false
+expected_owner = "typescript-style"

@@ -25,7 +25,8 @@ remain suitable for the task.
 5. **Completion**: reconcile the Issue, plan, and PR status after delivery or merge.
 
 Apply only the stages the request needs, and pass the Issue number and plan URL forward so the
-branch or PR can be associated with them.
+branch or PR can be associated with them. When organizing or merging temporary notes, move what
+must survive first, delete only notes you created, and never delete a user-provided original.
 
 ## Task-Specific References
 
@@ -43,7 +44,6 @@ branch or PR can be associated with them.
 Delegate other responsibilities:
 
 - Testing and implementation methodology → [tsdd](../tsdd/SKILL.md).
-- Information authority and temporary document lifetime → [source-of-truth](../source-of-truth/SKILL.md).
 - Design decision records → [adr](../adr/SKILL.md).
 - Work delegated to another session → [delegation](../delegation/SKILL.md), with T3 Code as the
     only transport.

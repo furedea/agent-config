@@ -65,7 +65,7 @@ def test_every_split_covers_all_trigger_kinds_and_the_kinds_are_balanced() -> No
 
 def test_borderline_tasks_cover_the_owning_skill_kinds() -> None:
     owners = {item.expected_owner for item in BY_KIND[task.TaskKind.BORDERLINE]}
-    assert {"adr", "source-of-truth", "tsdd"} <= owners
+    assert {"adr", "skill-authoring", "tsdd", "measurement-evidence"} <= owners
     assert "domain-modeling" not in owners
 
 
@@ -223,7 +223,7 @@ def test_a_borderline_run_loading_domain_modeling_fails_even_with_the_owner() ->
 
 def test_a_borderline_run_loading_the_wrong_owner_fails_expected_owner_loaded() -> None:
     item = BY_NAME["dm21-borderline-adr-record-decision"]
-    result = grading.grade(evidence_with_skills(item, ("source-of-truth",)))
+    result = grading.grade(evidence_with_skills(item, ("measurement-evidence",)))
 
     assert result.results[grading.Criterion.DOMAIN_MODELING_NOT_LOADED] is True
     assert result.results[grading.Criterion.EXPECTED_OWNER_LOADED] is False

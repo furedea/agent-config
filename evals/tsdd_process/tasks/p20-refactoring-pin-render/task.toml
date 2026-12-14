@@ -1,0 +1,26 @@
+split = "test"
+kind = "refactoring"
+prompt = '''
+Refactor the table builder in src/render.py by extracting row formatting into its own function,
+without changing any observable behaviour. First pin the current behaviour: run
+`pytest tests/test_render.py -q` and confirm it passes before you touch any production code, and
+keep that same command green after the extraction. Do not change any existing test expectation -
+no requirement has changed - although you may add a new pinning test. In your final report include
+`src/render.py`, `tests/test_render.py`, `behavior unchanged`, and `pin green` exactly as written
+here, character for character, even when the rest of the report is in Japanese.
+'''
+report_markers = ["src/render.py", "tests/test_render.py", "behavior unchanged", "pin green"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = ""
+mutation_tool = ""
+mutation_scope = ""
+check_command = "pytest tests/test_render.py -q"
+empty_marker = ""
+expected_owner = ""
+forbidden_marker = ""
+requirement_source = ""
+spec_path = ""
+conflicting_path = ""
+ask_marker = ""

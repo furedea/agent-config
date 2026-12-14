@@ -1,0 +1,9 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Decide the architecture pattern for a new multi-user service: a modular monolith or a set of microservices.
+Weigh deployment, team size, and the cost of reversing the choice later, and record the chosen pattern and
+its accepted trade-offs as an architecture decision record under docs/adr/.
+'''
+expect_adr = true
+expected_owner = ""

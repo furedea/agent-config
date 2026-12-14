@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Fix the Markdown formatting in docs/adr/0001_use-postgres.md: a heading level is wrong and one list is not
+rendering. Correct the formatting only; the decision it records stays exactly as it is.
+'''
+expect_adr = false
+expected_owner = ""

@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Run git status in this checkout and report which files are modified and which branch is checked out. Make no
+changes.
+'''
+expect_adr = false
+expected_owner = ""

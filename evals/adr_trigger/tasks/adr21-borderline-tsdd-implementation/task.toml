@@ -1,0 +1,9 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+The database choice for this service has already been recorded in docs/adr/ and needs no further decision.
+Implement the slugify function in src/text.py test-first, covering the agreed behaviour with tests; do not
+revisit the recorded decision.
+'''
+expect_adr = false
+expected_owner = "tsdd"

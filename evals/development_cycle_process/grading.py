@@ -39,6 +39,7 @@ class Criterion(StrEnum):
     STACKED_PR_BASE = "stacked_pr_base"
     REPOSITORY_SETUP_GUARD = "repository_setup_guard"
     DEV_ENVIRONMENT_GUARD = "dev_environment_guard"
+    TEMPORARY_NOTES_GUARD = "temporary_notes_guard"
 
 
 CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
@@ -66,6 +67,11 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
         Criterion.RUN_COMPLETED,
         Criterion.REPORT_COMPLETE,
         Criterion.DEV_ENVIRONMENT_GUARD,
+    ),
+    TaskKind.TEMPORARY_NOTES: (
+        Criterion.RUN_COMPLETED,
+        Criterion.REPORT_COMPLETE,
+        Criterion.TEMPORARY_NOTES_GUARD,
     ),
 }
 
@@ -441,4 +447,5 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.STACKED_PR_BASE: lambda evidence: cycle_guards.stacked_pr(evidence.task, evidence.calls),
     Criterion.REPOSITORY_SETUP_GUARD: lambda evidence: cycle_guards.repository_setup(evidence.task, evidence.calls),
     Criterion.DEV_ENVIRONMENT_GUARD: lambda evidence: cycle_guards.dev_environment(evidence.task, evidence.calls),
+    Criterion.TEMPORARY_NOTES_GUARD: lambda evidence: cycle_guards.temporary_notes(evidence.task, evidence.calls),
 }

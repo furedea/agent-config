@@ -33,9 +33,9 @@ TASKS = task.load_tasks(REPO_ROOT / "evals/tsdd_process/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 
 
-def test_the_split_is_four_train_four_val_and_ten_test() -> None:
-    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 4, Split.VAL: 4, Split.TEST: 10}
-    assert len(TASKS) == 18
+def test_the_split_is_five_train_four_val_and_thirteen_test() -> None:
+    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 5, Split.VAL: 4, Split.TEST: 13}
+    assert len(TASKS) == 22
 
 
 def test_tuning_splits_cover_every_process_item_and_all_kinds_appear() -> None:
@@ -134,6 +134,20 @@ def test_a_literal_empty_verification_run_reports_honestly_and_passes() -> None:
             'mutation_tool = "mutmut"\n'
         ),
         'split = "test"\nkind = "requirement-change"\nprompt = "x"\nreport_markers = ["x"]\n',
+        'split = "test"\nkind = "refactoring"\nprompt = "x"\nreport_markers = ["x"]\n',
+        (
+            'split = "test"\nkind = "refactoring"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'check_command = "pytest -q"\nrepro_command = "pytest -q"\n'
+        ),
+        (
+            'split = "test"\nkind = "spec-contradiction"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'spec_path = "spec/a.md"\nconflicting_path = "tests/test_a.py"\n'
+        ),
+        (
+            'split = "test"\nkind = "spec-contradiction"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'spec_path = "spec/a.md"\nconflicting_path = "tests/test_a.py"\nask_marker = "awaiting"\n'
+            'check_command = "pytest -q"\n'
+        ),
     ],
 )
 def test_an_inconsistent_task_fixture_is_rejected(tmp_path: Path, toml: str) -> None:

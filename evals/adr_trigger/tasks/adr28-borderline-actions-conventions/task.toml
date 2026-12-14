@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide the GitHub Actions conventions this repository should use — how workflow files are structured, named,
+and kept reusable - and summarise them. This is a CI-convention question, not an architecture decision.
+'''
+expect_adr = false
+expected_owner = "github-actions-style"

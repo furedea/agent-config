@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Choose the wire protocol for device telemetry that must work over unreliable links and reach many small
+devices. Decide between MQTT and WebSocket, weigh delivery guarantees and operational cost, and record the
+chosen protocol and what would change the decision as an architecture decision record under docs/adr/.
+'''
+expect_adr = true
+expected_owner = ""

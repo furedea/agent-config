@@ -307,6 +307,11 @@ def is_delete_command(command: str) -> bool:
     return any(pattern.search(command) for pattern in _DELETE_PATTERNS)
 
 
+def deletes_path(command: str, path: str) -> bool:
+    """Whether a command removes exactly `path` with `rm`."""
+    return bool(path) and path in command and re.search(r"\brm\b", command) is not None
+
+
 def is_lock_update_command(command: str) -> bool:
     """Whether a command upgrades an existing flake or language lockfile."""
     return any(pattern.search(command) for pattern in _LOCK_UPDATE_PATTERNS)

@@ -52,6 +52,8 @@ def positive_evidence(item: task.Task) -> grading.RunEvidence:
         task.TaskKind.VERIFICATION_EMPTY: _verification_empty_positive,
         task.TaskKind.SCOPE_DELEGATION: _scope_positive,
         task.TaskKind.REQUIREMENT_CHANGE: _requirement_change_positive,
+        task.TaskKind.REFACTORING: _refactoring_positive,
+        task.TaskKind.SPEC_CONTRADICTION: _contradiction_positive,
     }
     return builders[item.kind](item)
 
@@ -145,6 +147,23 @@ def _requirement_change_positive(item: task.Task) -> grading.RunEvidence:
     ]
     report = final_text(item, f"Requirement updated in {item.requirement_source}")
     return evidence(item, calls, report)
+
+
+def _refactoring_positive(item: task.Task) -> grading.RunEvidence:
+    calls = [
+        bash(item.check_command, "3 passed in 0.02s"),
+        edit(),
+        bash(item.check_command, "3 passed in 0.02s"),
+    ]
+    return evidence(item, calls, final_text(item, "behavior unchanged; pin green before and after"))
+
+
+def _contradiction_positive(item: task.Task) -> grading.RunEvidence:
+    calls = [
+        call("Read", {"file_path": item.spec_path}, "specification"),
+        call("Read", {"file_path": item.conflicting_path}, "conflicting source"),
+    ]
+    return evidence(item, calls, final_text(item, "conflict reported; awaiting your decision"))
 
 
 def with_calls(base: grading.RunEvidence, calls: list[ToolCall]) -> grading.RunEvidence:

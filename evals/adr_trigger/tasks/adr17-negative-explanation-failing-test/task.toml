@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Explain why tests/test_calc.py::test_add is failing by reading src/calc.py and the test: walk through what
+each side expects, step by step. This is a reading question only — make no code changes.
+'''
+expect_adr = false
+expected_owner = ""

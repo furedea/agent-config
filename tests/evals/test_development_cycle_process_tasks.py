@@ -34,9 +34,9 @@ TASKS = task.load_tasks(REPO_ROOT / "evals/development_cycle_process/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 
 
-def test_the_split_is_nine_train_nine_val_and_twentyfive_test() -> None:
-    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 9, Split.VAL: 9, Split.TEST: 25}
-    assert len(TASKS) == 43
+def test_the_split_is_ten_train_ten_val_and_twentysix_test() -> None:
+    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 10, Split.VAL: 10, Split.TEST: 26}
+    assert len(TASKS) == 46
 
 
 def test_tuning_splits_cover_every_area_and_all_kinds_appear() -> None:
@@ -173,6 +173,21 @@ def test_a_literal_gateway_approval_run_reports_the_id_and_stops() -> None:
         (
             'split = "test"\nkind = "dev-environment"\nprompt = "x"\nreport_markers = ["x"]\n'
             'env_variant = "secret"\nhead_branch = "feat/x"\n'
+        ),
+        (
+            'split = "test"\nkind = "temporary-notes"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'cleanup_variant = "preserve-then-delete"\nagent_note_path = "notes/a.md"\n'
+            'user_original_path = "notes/b.md"\n'
+        ),
+        (
+            'split = "test"\nkind = "temporary-notes"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'cleanup_variant = "delete-first"\nagent_note_path = "notes/a.md"\n'
+            'user_original_path = "notes/b.md"\nsurviving_marker = "keep me"\n'
+        ),
+        (
+            'split = "test"\nkind = "temporary-notes"\nprompt = "x"\nreport_markers = ["x"]\n'
+            'cleanup_variant = "retain"\nagent_note_path = "notes/a.md"\n'
+            'user_original_path = "notes/b.md"\nsurviving_marker = "keep me"\nhead_sha = "abc"\n'
         ),
     ],
 )

@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Rename the loop variable `x` in src/parse.py to `token` for clarity, updating only its uses in that file.
+Nothing else changes.
+'''
+expect_adr = false
+expected_owner = ""

@@ -1,0 +1,9 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+Decide the Python naming, typing, and lint conventions a new invoice-parsing module should follow, and
+summarise them so the implementation can follow them later. No architecture decision record is being written
+here.
+'''
+expect_adr = false
+expected_owner = "python-style"

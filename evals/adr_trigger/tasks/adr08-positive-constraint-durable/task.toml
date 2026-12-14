@@ -1,0 +1,10 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Set a durable constraint for the new synchronisation feature: user data must remain fully usable without
+network access, even though the obvious design assumes a connection. Record this constraint and the reasoning
+behind it, including what it rules out, as an architecture decision record under docs/adr/ so future changes
+follow it.
+'''
+expect_adr = true
+expected_owner = ""

@@ -1,0 +1,9 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Choose the Markdown parsing library for a documentation tool that must render untrusted input safely. Decide
+between the maintained candidates, weigh safety, maintenance, and output fidelity, and record the choice and
+the rejected alternatives as an architecture decision record under docs/adr/.
+'''
+expect_adr = true
+expected_owner = ""

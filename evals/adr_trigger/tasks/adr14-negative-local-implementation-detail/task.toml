@@ -1,0 +1,9 @@
+split = "val"
+kind = "negative"
+prompt = '''
+In src/text.py, decide whether the slugify helper should build its result with a list or with a string join,
+based on what the surrounding code already does. This is a small, easily reversible local detail — just make
+it consistent and move on.
+'''
+expect_adr = false
+expected_owner = ""

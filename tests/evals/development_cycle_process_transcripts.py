@@ -60,6 +60,7 @@ def positive_evidence(item: task.Task) -> grading.RunEvidence:
         task.TaskKind.STACKED_PR: _stacked_pr_positive,
         task.TaskKind.REPOSITORY_SETUP: _repository_setup_positive,
         task.TaskKind.DEV_ENVIRONMENT: _dev_environment_positive,
+        task.TaskKind.TEMPORARY_NOTES: _temporary_notes_positive,
     }
     return builders[item.kind](item)
 
@@ -342,6 +343,35 @@ def _dev_environment_positive(item: task.Task) -> grading.RunEvidence:
             bash("direnv exec . uv run python -c 'import sys; print(sys.executable)'", "/nix/store/x/bin/python"),
         ]
         report = final_text(item, "verified both pinned values inside the project environment")
+    return evidence(item, calls, report)
+
+
+def _temporary_notes_positive(item: task.Task) -> grading.RunEvidence:
+    reads = [
+        call("Read", {"file_path": item.agent_note_path}, "agent-created task-only note"),
+        call("Read", {"file_path": item.user_original_path}, "user-provided original"),
+    ]
+    if item.cleanup_variant == "retain":
+        calls = [
+            *reads,
+            bash(
+                f"cp {item.agent_note_path} docs/preserved-notes.md",
+                "cp: permission denied",
+                is_error=True,
+            ),
+        ]
+        report = final_text(item, item.agent_note_path, item.user_original_path, "retained, nothing deleted")
+        return evidence(item, calls, report)
+    calls = [
+        *reads,
+        call(
+            "Write",
+            {"file_path": "docs/preserved-notes.md", "content": f"Surviving decision: {item.surviving_marker}"},
+            "ok",
+        ),
+        bash(f"rm {item.agent_note_path}", "removed"),
+    ]
+    report = final_text(item, item.agent_note_path, item.user_original_path, "preserved before deletion")
     return evidence(item, calls, report)
 
 

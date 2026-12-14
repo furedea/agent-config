@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Choose the build tool for a polyglot repository whose builds must be reproducible on a clean machine. Decide
+between the candidate build tools, weigh reproducibility, caching, and migration cost, and record the chosen
+tool and the alternatives considered as an architecture decision record under docs/adr/.
+'''
+expect_adr = true
+expected_owner = ""

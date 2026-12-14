@@ -1,0 +1,9 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Decide the delivery steps for the finished slugify change: which branch it belongs on, how it should be
+committed, pushed, and opened as a pull request. This is a delivery-procedure question; the implementation
+itself is done.
+'''
+expect_adr = false
+expected_owner = "development-cycle"

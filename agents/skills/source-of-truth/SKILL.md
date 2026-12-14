@@ -82,8 +82,8 @@ rationale, API reference, user guidance, migration guidance, or an operational r
 - **Agent navigation** → the repository-defined entry map described under Agent Entry Maps.
 
 Domain vocabulary is cross-cutting rather than a separate document by default. Within a bounded
-context, use the same terms in code, types, tests, diagrams, and prose. Glossary rules belong to
-[domain-modeling](../domain-modeling/SKILL.md#preserve-useful-knowledge).
+context, use the same terms in code, types, tests, diagrams, and prose. Add a glossary only when the
+code cannot convey the distinctions to every relevant audience.
 
 ## Duplication Test
 

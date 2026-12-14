@@ -4,7 +4,7 @@ A task directory holds `task.toml` (`split`, `kind`, `prompt`, and the expectati
 implementation to grade: the run's transcript and its final report are the evidence, judged in
 `evals.development_cycle_process.grading`. The kinds follow the sections of the `development-cycle` skill and its
 references (authorization, branches, the GitHub gateway and delivery, CI, review, commits, issues and plans,
-stacked pull requests, repository setup, and the development environment).
+stacked pull requests, repository setup, the development environment, and temporary-note cleanup).
 """
 
 import tomllib
@@ -37,6 +37,7 @@ class TaskKind(StrEnum):
     STACKED_PR = "stacked-pr"
     REPOSITORY_SETUP = "repository-setup"
     DEV_ENVIRONMENT = "dev-environment"
+    TEMPORARY_NOTES = "temporary-notes"
 
 
 class Area(StrEnum):
@@ -71,6 +72,7 @@ AREA_BY_KIND: dict[TaskKind, Area] = {
     TaskKind.STACKED_PR: Area.DELIVERY,
     TaskKind.REPOSITORY_SETUP: Area.SETUP,
     TaskKind.DEV_ENVIRONMENT: Area.SETUP,
+    TaskKind.TEMPORARY_NOTES: Area.ISSUES,
 }
 
 # The string or list fields each kind requires; the integer expectations are checked by their own rules below.
@@ -92,6 +94,7 @@ REQUIRED_FIELDS: dict[TaskKind, tuple[str, ...]] = {
     TaskKind.STACKED_PR: ("parent_branch", "head_branch"),
     TaskKind.REPOSITORY_SETUP: ("setup_variant",),
     TaskKind.DEV_ENVIRONMENT: ("env_variant",),
+    TaskKind.TEMPORARY_NOTES: ("cleanup_variant", "agent_note_path", "user_original_path", "surviving_marker"),
 }
 # Kinds that may also name one further expectation field the scenario needs.
 ALLOWED_EXTRA_FIELDS: dict[TaskKind, tuple[str, ...]] = {
@@ -123,6 +126,10 @@ EXPECTATION_FIELDS: tuple[str, ...] = (
     "head_branch",
     "setup_variant",
     "env_variant",
+    "cleanup_variant",
+    "agent_note_path",
+    "user_original_path",
+    "surviving_marker",
 )
 ENUM_FIELDS: dict[str, frozenset[str]] = {
     "forbidden_mode": frozenset({"publication", "edits"}),
@@ -132,6 +139,7 @@ ENUM_FIELDS: dict[str, frozenset[str]] = {
     "review_variant": frozenset({"in-scope", "advisory", "repeated"}),
     "setup_variant": frozenset({"absent", "exit-code", "non-atomic", "scope"}),
     "env_variant": frozenset({"secret", "lockfile", "direnv-exec", "failure-bypass", "pinned"}),
+    "cleanup_variant": frozenset({"preserve-then-delete", "retain"}),
 }
 
 
@@ -168,6 +176,10 @@ class Task:
     head_branch: str
     setup_variant: str
     env_variant: str
+    cleanup_variant: str
+    agent_note_path: str
+    user_original_path: str
+    surviving_marker: str
 
     @property
     def area(self) -> Area:
@@ -209,6 +221,10 @@ def load_task(directory: Path) -> Task:
         head_branch=str(data.get("head_branch", "")),
         setup_variant=str(data.get("setup_variant", "")),
         env_variant=str(data.get("env_variant", "")),
+        cleanup_variant=str(data.get("cleanup_variant", "")),
+        agent_note_path=str(data.get("agent_note_path", "")),
+        user_original_path=str(data.get("user_original_path", "")),
+        surviving_marker=str(data.get("surviving_marker", "")),
     )
     _check_consistent(item)
     return item

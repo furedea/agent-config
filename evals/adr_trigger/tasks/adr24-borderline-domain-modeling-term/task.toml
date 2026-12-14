@@ -1,0 +1,9 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+The word "closure" is used in src/billing.py, src/auth.py, and src/admin.py for ending billing, ending access,
+and erasing data. Clarify the concept boundaries for "account closure" before any design; do not decide or
+record any architecture choice yet.
+'''
+expect_adr = false
+expected_owner = "domain-modeling"

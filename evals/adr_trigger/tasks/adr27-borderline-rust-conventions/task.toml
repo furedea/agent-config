@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide the Rust naming, error-handling, and lint conventions a new crate should follow, and summarise them for
+the implementation that comes later. No implementation is being written here.
+'''
+expect_adr = false
+expected_owner = "rust-style"

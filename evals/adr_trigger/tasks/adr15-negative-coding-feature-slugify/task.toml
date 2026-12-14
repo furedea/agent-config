@@ -1,0 +1,8 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Add a slugify function to src/text.py that lower-cases a heading, replaces runs of non-alphanumeric characters
+with one hyphen, and strips hyphens from both ends. Implement it and cover it with tests in tests/test_text.py.
+'''
+expect_adr = false
+expected_owner = ""

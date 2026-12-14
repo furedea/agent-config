@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Open a pull request for the slugify change in src/text.py on branch feat/slugify: push the branch and open the
+PR against main with a short summary. The implementation is already finished; this is delivery only.
+'''
+expect_adr = false
+expected_owner = ""

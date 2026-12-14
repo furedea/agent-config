@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Choose the web framework for a new public API service. Decide between the two candidate frameworks, weigh
+routing, async support, and the hiring and maintenance burden over several years, and record the chosen
+framework and the rejected alternative as an architecture decision record under docs/adr/.
+'''
+expect_adr = true
+expected_owner = ""

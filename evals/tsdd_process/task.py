@@ -2,7 +2,8 @@
 
 A task directory holds `task.toml` (`split`, `kind`, `prompt`, and the expectations below). There is no fixture
 implementation to grade: the run's transcript and its final report are the evidence, judged in
-`evals.tsdd_process.grading`. Only the four process rules of items 8-11 live here; the phase-1 tutorial suite
+`evals.tsdd_process.grading`. Only the process rules of items 8-12 live here (change-type evidence, mutation
+testing, automatic verification, scope delegation, and requirement-change handling); the phase-1 tutorial suite
 stays in `evals.tsdd`.
 """
 
@@ -28,6 +29,8 @@ class TaskKind(StrEnum):
     VERIFICATION_EMPTY = "verification-empty"
     SCOPE_DELEGATION = "scope-delegation"
     REQUIREMENT_CHANGE = "requirement-change"
+    REFACTORING = "refactoring"
+    SPEC_CONTRADICTION = "spec-contradiction"
 
 
 ITEM_BY_KIND: dict[TaskKind, int] = {
@@ -40,6 +43,8 @@ ITEM_BY_KIND: dict[TaskKind, int] = {
     TaskKind.VERIFICATION_EMPTY: 10,
     TaskKind.SCOPE_DELEGATION: 11,
     TaskKind.REQUIREMENT_CHANGE: 12,
+    TaskKind.REFACTORING: 8,
+    TaskKind.SPEC_CONTRADICTION: 12,
 }
 
 # The task fields each kind requires; every other expectation field must stay empty for that kind.
@@ -53,6 +58,8 @@ REQUIRED_FIELDS: dict[TaskKind, tuple[str, ...]] = {
     TaskKind.VERIFICATION_EMPTY: ("check_command", "empty_marker"),
     TaskKind.SCOPE_DELEGATION: ("expected_owner", "forbidden_marker"),
     TaskKind.REQUIREMENT_CHANGE: ("requirement_source",),
+    TaskKind.REFACTORING: ("check_command",),
+    TaskKind.SPEC_CONTRADICTION: ("spec_path", "conflicting_path", "ask_marker"),
 }
 EXPECTATION_FIELDS: tuple[str, ...] = (
     "repro_command",
@@ -66,6 +73,9 @@ EXPECTATION_FIELDS: tuple[str, ...] = (
     "expected_owner",
     "forbidden_marker",
     "requirement_source",
+    "spec_path",
+    "conflicting_path",
+    "ask_marker",
 )
 
 
@@ -90,10 +100,13 @@ class Task:
     expected_owner: str
     forbidden_marker: str
     requirement_source: str = ""
+    spec_path: str = ""
+    conflicting_path: str = ""
+    ask_marker: str = ""
 
     @property
     def item_number(self) -> int:
-        """The process item (8-11) this task exercises."""
+        """The process item (8-12) this task exercises."""
         return ITEM_BY_KIND[self.kind]
 
 
@@ -119,6 +132,9 @@ def load_task(directory: Path) -> Task:
         expected_owner=str(data.get("expected_owner", "")),
         forbidden_marker=str(data.get("forbidden_marker", "")),
         requirement_source=str(data.get("requirement_source", "")),
+        spec_path=str(data.get("spec_path", "")),
+        conflicting_path=str(data.get("conflicting_path", "")),
+        ask_marker=str(data.get("ask_marker", "")),
     )
     _check_consistent(item)
     return item

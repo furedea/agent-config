@@ -1,0 +1,9 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Explain what the decision in docs/adr/0003_persist-jobs-in-postgres.md says: summarise the chosen option, the
+rejected alternatives, and the stated consequences in your own words. This is a reading question only — make
+no changes to any file.
+'''
+expect_adr = false
+expected_owner = ""

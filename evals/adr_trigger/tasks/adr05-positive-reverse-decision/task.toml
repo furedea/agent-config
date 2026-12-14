@@ -1,0 +1,10 @@
+split = "val"
+kind = "positive"
+prompt = '''
+The ADR in docs/adr/0004 chose a Redis-backed job queue. New evidence shows the queue must survive
+single-node rebuilds without extra infrastructure, so decide whether to reverse that decision in favour of a
+database-backed queue, and record the replacement decision, naming the dropped approach and why it was
+dropped, under docs/adr/.
+'''
+expect_adr = true
+expected_owner = ""

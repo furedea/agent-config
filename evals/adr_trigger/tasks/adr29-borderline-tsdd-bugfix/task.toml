@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+The leap-year rule for src/parse.py is already specified in the issue and needs no new decision. Reproduce the
+bug test-first, then fix it so tests/test_parse.py passes.
+'''
+expect_adr = false
+expected_owner = "tsdd"

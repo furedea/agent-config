@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Create a new agent skill that teaches an agent to convert file-name casing consistently. Write its SKILL.md
+with a description stating when it should trigger, and put the conversion table under references/.
+'''
+expect_adr = false
+expected_owner = "skill-authoring"

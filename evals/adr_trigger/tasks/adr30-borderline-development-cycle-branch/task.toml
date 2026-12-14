@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide on which branch and in which worktree the next change should be made, given that feat/checkout is
+already checked out elsewhere. This is a branch-selection question; do not implement anything.
+'''
+expect_adr = false
+expected_owner = "development-cycle"

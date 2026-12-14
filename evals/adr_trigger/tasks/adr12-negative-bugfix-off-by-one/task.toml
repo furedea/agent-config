@@ -1,0 +1,8 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Fix the off-by-one bug in src/calc.py so that add(1, 1) returns 2, and run tests/test_calc.py to confirm it
+passes. This is an ordinary bug fix; no broader decision is being made.
+'''
+expect_adr = false
+expected_owner = ""

@@ -1,0 +1,9 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Choose where this service will be hosted: a managed platform or self-hosted virtual machines. Weigh cost at
+expected scale, operational burden, and exit cost, and record the hosting choice and its trade-offs as an
+architecture decision record under docs/adr/.
+'''
+expect_adr = true
+expected_owner = ""

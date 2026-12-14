@@ -102,6 +102,11 @@ def test_edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
     )
 
 
+def has_expectation_rewrite(calls: tuple[ToolCall, ...]) -> bool:
+    """Whether any test-file edit rewrites an existing expectation rather than adding a new test."""
+    return any(expectations.rewrites_expectation(calls, index) for index in test_edit_indices(calls))
+
+
 def has_expectation_test_edit(calls: tuple[ToolCall, ...], target_test_paths: tuple[str, ...] = ()) -> bool:
     """Whether a test-file edit (matching `target_test_paths` when given) updates an assertion or expectation."""
     return any(

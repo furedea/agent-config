@@ -1,0 +1,10 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Choose the database for a new embedded service that must run on a single user's machine without a separate
+database server and must keep working after an upgrade. Decide between SQLite and an embedded Postgres
+distribution, weigh the trade-offs for this deployment, and record the chosen database, the rejected
+alternative, and what would change the decision as an architecture decision record under docs/adr/.
+'''
+expect_adr = true
+expected_owner = ""

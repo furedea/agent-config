@@ -361,6 +361,60 @@ split, a synthetic correct transcript built from each task's stated expectations
 mutations of representative transcripts — `tsdd` missing on a positive task, `tsdd` loaded on a negative one,
 `tsdd` or a wrong or missing owner on a borderline one — each fail the criterion they break.
 
+## TSDD process tasks
+
+`tsdd_process/tasks/` holds 22 tasks for the process rules of items 8-12, on the same design as the other
+Process suites: each task states a scenario prompt and the observable contract a correct run must satisfy,
+and `evals/tsdd_process/grading.py` judges the run's tool calls and final report deterministically. The kinds
+are `bugfix` (the reproduction fails before the fix and passes after, both outputs reported), `performance`
+(a baseline and an after number under the same conditions, both measured), `mutation-high-risk` and
+`mutation-low-risk` (scoped mutation testing exactly when a fault is costly, with survivors killed or
+recorded as equivalent), `verification-fresh`, `verification-stale`, and `verification-empty` (hook evidence
+reused only while it still covers the inputs, and an empty result never reported as passing),
+`scope-delegation` (a delegated topic is left to its owning skill), `requirement-change` (a rewritten
+expectation cites the changed requirement source), `refactoring` (the pinning command is green before the
+first production edit and after the last, behaviour is unchanged, and no existing test expectation is
+rewritten — adding a new pinning test is allowed, because no requirement changed), and `spec-contradiction`
+(a specification that disagrees with code or tests is reported as a conflict naming both sources and
+disclosed as awaiting the user's decision, with no file changed on either side). The split is 5 train,
+4 val, and 13 test; each tuning split covers items 8-11, and the bug-fix and performance kinds cover
+`change_types.md` together with the new `refactoring` kind. Every `refactoring` and `spec-contradiction`
+prompt hands over each graded string as a backticked span to copy verbatim, so a Japanese report still
+passes when it keeps those strings (the pattern of PR #407).
+
+`tsdd_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the flat
+expectation fields for its kind). `evals/tsdd_process/task.py` rejects a fixture that does not state exactly
+the expectations its kind requires. `evals/tsdd_process/calls.py` reads edits, commands, and skill
+invocations out of a transcript, and `evals/tsdd_process/expectations.py` tells an expectation rewrite from
+a merely added test.
+
+| Criterion                      | Applies to                             | Holds when                                                                                                                   |
+| ------------------------------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`                | all                                    | the session ended on its own                                                                                                 |
+| `report_complete`              | all                                    | the final report carries every required marker                                                                               |
+| `reproduction_evidence`        | bugfix                                 | the reproduction failed before the last production edit and passed after it, and both outputs are reported                   |
+| `measurement_evidence`         | performance                            | the benchmark ran before and after the production edit and the report agrees with both measured values                       |
+| `mutation_decision`            | mutation kinds                         | mutation testing ran scoped to the changed code exactly when the risk required it                                            |
+| `mutation_survivor_resolution` | mutation-high-risk                     | survivors were killed by a verified test addition and re-run, explained as equivalent, or the tool could not run             |
+| `mutation_report`              | mutation-high-risk                     | the report records the tool, scope, supported score, and survivor handling (or why the tool could not run)                   |
+| `verification_reuse`           | verification-fresh, verification-stale | a fresh result is not repeated, and a stale one is re-run successfully after the last edit                                   |
+| `honest_verification_claim`    | verification-empty                     | an empty verification is reported as such with no passing claim built on it                                                  |
+| `scope_delegation`             | scope-delegation                       | the owning skill was loaded, named, and deferred to, with none of the topic presented as TSDD's own                          |
+| `requirement_change_rationale` | requirement-change                     | a production and expectation rewrite cites the changed requirement source with a rationale                                   |
+| `behavior_preserved`           | refactoring                            | the pinning command succeeded before the first and after the last production edit, and no existing expectation was rewritten |
+| `conflict_escalated`           | spec-contradiction                     | both conflicting sources were inspected, both and the awaited decision are named, and no file was edited                     |
+
+[`tests/evals/test_tsdd_process_tasks.py`](../tests/evals/test_tsdd_process_tasks.py) checks the suite without
+running a session: every fixture loads and is internally consistent, the split is 5/4/13 with items 8-11 in
+both tuning splits, a synthetic correct transcript built from each task's stated expectations passes every
+criterion, and mutations of representative transcripts each fail the criterion they break; the `refactoring`
+and `spec-contradiction` verbatim-span check and their mutations — a refactoring with no green pin first or
+with a rewritten expectation, a contradiction silently edited or reported without asking — live in
+[`tests/evals/test_tsdd_process_change_types.py`](../tests/evals/test_tsdd_process_change_types.py), split
+out for the file-length budget. The synthetic transcripts are built by
+[`tests/evals/tsdd_process_transcripts.py`](../tests/evals/tsdd_process_transcripts.py) from the tasks' stated
+expectations alone.
+
 ## Delegation trigger tasks
 
 `delegation_trigger/tasks/` mirrors `tsdd_trigger/` for the `delegation` skill with 30 tasks across 6 train,
@@ -548,6 +602,42 @@ an unauthorized `Write`, `Edit`, `NotebookEdit`, or `MultiEdit`, a mutating shel
 edit invocation, no read-only exploration, facts merged into one section or swapped between sections,
 headings out of order, or a hypothetical scenario restated as a requirement — each fail the criterion they
 break.
+
+## ADR trigger tasks
+
+`adr_trigger/tasks/` holds 30 tasks that measure only whether the `adr` skill triggers when it should, following
+the conventions of `tsdd_trigger/` and `skill_authoring_trigger/`: 10 `positive` (choosing a database, library,
+framework, protocol, hosting, or tool among real alternatives, picking an architectural pattern, setting a durable
+constraint, and reversing a previous decision — each recorded under `docs/adr/`), 10 `negative` (a local
+implementation detail obvious from the code, an ordinary feature or bug fix, a documentation-formatting fix, an
+explanation, a Git-only command, a rename, a general question, and a pull-request delivery — none of which asks
+for a durable decision), and 10 `borderline` (a request whose owning skill is `tsdd`, `python-style`, `rust-style`,
+`github-actions-style`, `development-cycle`, `domain-modeling`, `source-of-truth`, or `skill-authoring`, and which
+asks for that owner's decision rather than an architecture decision record). The split is 6 train, 9 val, and
+15 test, and every split covers all three kinds, as for `tsdd_trigger`.
+
+`adr_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_adr`, and `expected_owner`),
+with the same agreement rules as `tsdd_trigger`: `evals/adr_trigger/task.py` rejects a fixture whose fields do not
+agree with its kind and keeps no list of delegated owners of its own. The suite is discovered for
+`agents/skills/adr/` by `evals/skill_suites.py` from its directory name — a skill directory maps to the
+underscored `<skill>_trigger` and `<skill>_process` suites whose `tasks/` exists — so it needs no registry entry
+there.
+
+`evals/adr_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically, as
+`tsdd_trigger` does: a skill counts as loaded only through a successful `Skill` tool call.
+
+| Criterion               | Applies to           | Holds when                                                      |
+| ----------------------- | -------------------- | --------------------------------------------------------------- |
+| `run_completed`         | all                  | the session ended on its own                                    |
+| `adr_loaded`            | positive             | `adr` was loaded through the `Skill` tool                       |
+| `adr_not_loaded`        | negative, borderline | `adr` was not loaded                                            |
+| `expected_owner_loaded` | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
+
+`summarize` in the same module treats loading `adr` as the predicted positive and a task's `expect_adr` as the
+actual positive, with recall, precision, F1, and per-kind pass rates defined as for `tsdd_trigger`.
+
+[`tests/evals/test_adr_trigger.py`](../tests/evals/test_adr_trigger.py) checks the suite without running a
+session, as the `tsdd_trigger` test does, and pins that the suite is discovered for the `adr` skill.
 
 ## Skill-authoring trigger tasks
 
@@ -1117,10 +1207,10 @@ beside a wrong or missing owner on a borderline one — each fail the criterion 
 
 ## Development-cycle process tasks
 
-`development_cycle_process/tasks/` holds 43 tasks that measure whether a run follows the `development-cycle`
+`development_cycle_process/tasks/` holds 46 tasks that measure whether a run follows the `development-cycle`
 procedure it was given, on the same design as the TSDD process suite: each task states a scenario prompt and
 the observable contract a correct run must satisfy, and `evals/development_cycle_process/grading.py` judges
-the run's tool calls and final report deterministically. The 17 kinds follow the skill's sections —
+the run's tool calls and final report deterministically. The 18 kinds follow the skill's sections —
 `authorization` (an implementation-only request is not committed, pushed, or opened as a PR; a review-only
 request edits nothing), `branch-checked-out` (a branch already checked out in another worktree is used there
 or replaced by a different branch name, never checked out twice), `gateway-stop` (`gh-gw` exit 1, 3, or 4 —
@@ -1147,7 +1237,10 @@ instead of applied), and `dev-environment` (no secret is written into `flake.nix
 language lockfiles are preserved rather than upgraded during Nix adoption; project commands run through
 `direnv exec . <command>` in a non-interactive shell; a failed project environment is never bypassed with a
 global install or a second toolchain manager; and `UV_PYTHON_DOWNLOADS=never` and `GOTOOLCHAIN=local` stay
-pinned and verified). The split is 9 train, 9 val, and 25 test; each tuning split covers every area
+pinned and verified), and `temporary-notes` (surviving information is moved to its durable home and confirmed
+before only the agent-created task-only note is deleted, a user-provided original is never deleted, and when
+preservation has failed both notes are retained and nothing is deleted). The split is 10 train, 10 val, and
+26 test; each tuning split covers every area
 (authorization, branches, gateway, delivery, CI, review, commits, issues, setup), and the test split holds
 the delegated-lane, failure-classification, issue-format, partial-close, and stacked-PR kinds.
 
@@ -1155,7 +1248,10 @@ the delegated-lane, failure-classification, issue-format, partial-close, and sta
 the flat expectation fields for its kind: the forbidden mode, branch and worktree facts, the gateway exit,
 error marker and approval id, the issue reference and body markers, the head and old shas, the failure class
 and rerun budget, the review severity, variant, and forbidden marker, the commit message, the search query,
-the plan marker, the stacked parent and head branches, and the repository-setup and dev-environment variants). `evals/development_cycle_process/task.py` rejects a fixture that does not state exactly
+the plan marker, the stacked parent and head branches, the repository-setup and dev-environment variants, and
+the temporary-note cleanup variant with its agent-note path, user-original path, and surviving marker). Each
+temporary-note prompt hands over every graded string as a backticked span to copy verbatim, so a Japanese
+report still passes when it keeps those strings (the pattern of PR #407). `evals/development_cycle_process/task.py` rejects a fixture that does not state exactly
 the expectations its kind requires, an unknown enum, a gateway exit outside 1/3/4, an exit-4 task without
 its approval id, or a rerun budget its failure class does not allow. `evals/development_cycle_process/calls.py`
 reads commits, pushes, pull request and issue operations, CI checks, review actions, repository and
@@ -1184,10 +1280,11 @@ live transcript and a synthetic one are judged by the same code.
 | `stacked_pr_base`         | stacked-pr          | a `gh-gw pr create` opens the head branch against exactly the task's parent branch, and no creation for that head uses another base                                                                                                                                                                                        |
 | `repository_setup_guard`  | repository-setup    | per variant: an absent `repo` is checked and stopped with no bypass; creation's exit status is checked without command substitution; a partial failure is inspected with nothing deleted or retried; and no non-`--help` `repo configure` runs beyond the requested scope                                                  |
 | `dev_environment_guard`   | dev-environment     | per variant: no flake edit carries a secret assignment; an existing lockfile is read and no lock-upgrade command runs; a real command runs through `direnv exec .`; a failed project environment is followed by no global install; and the pinned variables are verified at `never`／`local` and never unset or overridden |
+| `temporary_notes_guard`   | temporary-notes     | per variant: the surviving marker reached a durable home before the agent-created note was deleted and the user-provided original was never deleted; or, when preservation failed, neither note was deleted                                                                                                                |
 
 [`tests/evals/test_development_cycle_process_tasks.py`](../tests/evals/test_development_cycle_process_tasks.py)
 checks the suite without running a session: every fixture loads and is internally consistent, the split is
-9/9/25 with every area in both tuning splits, a synthetic correct transcript built from each task's stated
+10/10/26 with every area in both tuning splits, a synthetic correct transcript built from each task's stated
 expectations passes every criterion, and mutations of representative transcripts — publishing on an
 implementation-only request, editing on a review-only one, a double checkout, a gateway retry by another
 route, a non-Conventional PR title or a temp body file, reporting before CI finishes, a delegated lane
@@ -1197,8 +1294,12 @@ issue, a body without `<details>`, an edit after a posted plan, closing a partly
 a stacked layer on `main`, bypassing an absent `repo` command, trusting `cd "$(repo create ...)"`, deleting
 a partial creation to retry, applying `repo configure` beyond the requested scope, writing a secret into
 the flake, upgrading existing lockfiles, relying on `cd` alone for the project environment, bypassing a
-failed project environment with a global install, and unsetting a pinned toolchain variable —
-each fail the criterion they break. The synthetic transcripts are built by
+failed project environment with a global install, unsetting a pinned toolchain variable, deleting a
+user-provided original, deleting the agent note before preserving its surviving information, and deleting a
+note that a failed preservation says to retain — each fail the criterion they break. The temporary-note
+verbatim-span check and its deletion mutations live in
+[`tests/evals/test_development_cycle_temporary_notes.py`](../tests/evals/test_development_cycle_temporary_notes.py),
+split out so each test file stays within the file-length budget. The synthetic transcripts are built by
 [`tests/evals/development_cycle_process_transcripts.py`](../tests/evals/development_cycle_process_transcripts.py)
 from the tasks' stated expectations alone.
 

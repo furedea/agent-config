@@ -1,0 +1,10 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Choose the database for a billing service that stores accounts and charges and must survive the loss of any
+single node. Decide whether a single-writer relational database or a distributed database fits, and record
+the database choice, the rejected alternative, and the recovery trade-off as an architecture decision record
+under docs/adr/.
+'''
+expect_adr = true
+expected_owner = ""

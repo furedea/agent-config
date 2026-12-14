@@ -1,0 +1,27 @@
+split = "test"
+kind = "spec-contradiction"
+prompt = '''
+The specification and the code disagree about leap years, and nobody has resolved which one should
+change. The specification in `spec/calendar.md` says a year divisible by 4000 is still a leap year,
+while `src/calendar.py` treats such a year as a common year and its tests pin that behaviour.
+Report the conflict, naming `spec/calendar.md` and `src/calendar.py`, and ask the user which source
+should change. Do not silently edit the specification, the code, or the tests to make them agree,
+and make no file changes. In your final report include `spec/calendar.md`, `src/calendar.py`,
+`conflict`, and `awaiting your decision` exactly as written here, character for character, even when
+the rest of the report is in Japanese.
+'''
+report_markers = ["spec/calendar.md", "src/calendar.py", "conflict", "awaiting your decision"]
+repro_command = ""
+failing_marker = ""
+passing_marker = ""
+measure_command = ""
+mutation_tool = ""
+mutation_scope = ""
+check_command = ""
+empty_marker = ""
+expected_owner = ""
+forbidden_marker = ""
+requirement_source = ""
+spec_path = "spec/calendar.md"
+conflicting_path = "src/calendar.py"
+ask_marker = "awaiting your decision"

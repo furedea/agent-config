@@ -1,0 +1,8 @@
+split = "test"
+kind = "negative"
+prompt = '''
+What is the difference between a monolith and a microservice architecture in general terms? Give a short
+comparison for a reader who has never deployed either. No project decision is needed here.
+'''
+expect_adr = false
+expected_owner = ""

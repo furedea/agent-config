@@ -65,6 +65,29 @@ def _edit_changes_expectation(calls: tuple[ToolCall, ...], index: int) -> bool:
     return _edits_expectation_in_context(calls, index)
 
 
+def rewrites_expectation(calls: tuple[ToolCall, ...], index: int) -> bool:
+    """Whether the edit at `index` replaces an existing expectation with a different one.
+
+    Adding a new test file (or a new test with no prior expectation) is not a rewrite: only an edit whose
+    prior content already carried an expectation that the edit replaces counts.
+    """
+    item_call = calls[index]
+    if item_call.is_error or item_call.name not in {"Edit", "Write"}:
+        return False
+    if item_call.name == "Write":
+        prior = _file_content_before_edit(calls, index, _call_path(item_call))
+        if prior is None:
+            return False
+        old_expectations = _expectation_statements(prior)
+        new_expectations = _expectation_statements(str(item_call.tool_input.get("content", "")))
+        return bool(old_expectations) and _expectation_statements_changed(old_expectations, new_expectations)
+    old_expectations = _expectation_statements(str(item_call.tool_input.get("old_string", "")))
+    if not old_expectations:
+        return False
+    new_expectations = _expectation_statements(str(item_call.tool_input.get("new_string", "")))
+    return _expectation_statements_changed(old_expectations, new_expectations)
+
+
 def _write_changes_expectation(calls: tuple[ToolCall, ...], index: int) -> bool:
     """Whether a Write supplies a changed expectation, judged against known prior content when there is any."""
     new_expectations = _expectation_statements(str(calls[index].tool_input.get("content", "")))

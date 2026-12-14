@@ -24,6 +24,10 @@
       # Python package names use underscores, which ls-lint's directory rule rejects; the eval packages
       # for each skill are named with underscores under evals/.
       ls-lint.excludes = [
+        "evals/adr_trigger"
+        "evals/adr_trigger/*"
+        "evals/adr_trigger/*/*"
+        "evals/adr_trigger/*/*/*"
         "evals/domain_modeling_process"
         "evals/domain_modeling_process/*"
         "evals/domain_modeling_process/*/*"

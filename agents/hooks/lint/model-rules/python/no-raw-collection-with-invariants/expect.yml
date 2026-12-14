@@ -1,0 +1,12 @@
+default: clean
+note: >-
+  Defects are owners whose methods guard a raw list or dict they hold. Clean cases are the Collection Object itself,
+  a plain record field, an append-only log buffer, and a record field another class only counts.
+fixtures/subjects.py:
+  - { line: 4, label: bad, window: 1, why: "Team guards its raw member list against duplicates and over capacity" }
+  - { line: 18, label: bad, window: 1, why: "Order guards its raw line list against non-positive quantities" }
+  - { line: 30, label: bad, window: 1, why: "CashDrawer guards its raw note dict against over-dispensing" }
+  - { line: 42, label: clean, window: 1, why: "MemberList is itself the Collection Object" }
+  - { line: 55, label: clean, window: 1, why: "a plain record field with no invariant" }
+  - { line: 59, label: clean, window: 1, why: "an append-only buffer no method validates" }
+  - { line: 70, label: clean, window: 1, why: "a record field that is only counted" }

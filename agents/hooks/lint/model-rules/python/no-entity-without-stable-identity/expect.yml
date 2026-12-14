@@ -1,0 +1,11 @@
+default: clean
+note: >-
+  Defects carry an identity minted per instance or per revision that the file never looks up by, or live for one
+  operation. Clean cases are constructor-supplied identities kept across state changes and used as lookup keys.
+fixtures/subjects.py:
+  - { line: 6, label: bad, window: 1, why: "a fresh checkout_id per session, compared by fields in same_checkout" }
+  - { line: 20, label: bad, window: 1, why: "edited() mints a new draft_id on every revision" }
+  - { line: 29, label: bad, window: 1, why: "an upload_id for an object discarded once its chunks are joined" }
+  - { line: 45, label: clean, window: 1, why: "a constructor-supplied account_id kept across deposits, used as a key" }
+  - { line: 58, label: clean, window: 1, why: "a supplied order_id tracked across status changes" }
+  - { line: 71, label: clean, window: 1, why: "an external customer_id used to deduplicate" }

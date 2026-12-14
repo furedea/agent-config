@@ -1,0 +1,406 @@
+{
+  "schema": "jev-lint-eval-1",
+  "recorded": "2026-12-14T10:19:30.945Z",
+  "model": "jev-1.14.0",
+  "suite": "python/no-function-extraction-merely-to-shorten",
+  "rules": [
+    {
+      "id": "no-function-extraction-merely-to-shorten",
+      "draft": "fdaf0b6cbb09",
+      "at": 0.5
+    }
+  ],
+  "cutoffs": {},
+  "passes": [
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 1,
+        "endLine": 2,
+        "kind": "noul",
+        "value": 0.8,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 5,
+        "endLine": 6,
+        "kind": "noul",
+        "value": 0.23,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 9,
+        "endLine": 10,
+        "kind": "noul",
+        "value": 0.77,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 13,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.41,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 17,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.64,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 21,
+        "endLine": 23,
+        "kind": "noul",
+        "value": 0.24,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 26,
+        "endLine": 33,
+        "kind": "noul",
+        "value": 0.34,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 36,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.51,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 40,
+        "endLine": 43,
+        "kind": "noul",
+        "value": 0.24,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 46,
+        "endLine": 48,
+        "kind": "noul",
+        "value": 0.28,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 51,
+        "endLine": 52,
+        "kind": "noul",
+        "value": 0.19,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 55,
+        "endLine": 56,
+        "kind": "noul",
+        "value": 0.44,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 59,
+        "endLine": 60,
+        "kind": "noul",
+        "value": 0.29,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 63,
+        "endLine": 77,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 1,
+        "endLine": 2,
+        "kind": "noul",
+        "value": 0.79,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 5,
+        "endLine": 6,
+        "kind": "noul",
+        "value": 0.23,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 9,
+        "endLine": 10,
+        "kind": "noul",
+        "value": 0.75,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 13,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.39,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 17,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.61,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 21,
+        "endLine": 23,
+        "kind": "noul",
+        "value": 0.23,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 26,
+        "endLine": 33,
+        "kind": "noul",
+        "value": 0.3,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 36,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.48,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 40,
+        "endLine": 43,
+        "kind": "noul",
+        "value": 0.22,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 46,
+        "endLine": 48,
+        "kind": "noul",
+        "value": 0.24,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 51,
+        "endLine": 52,
+        "kind": "noul",
+        "value": 0.18,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 55,
+        "endLine": 56,
+        "kind": "noul",
+        "value": 0.41,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 59,
+        "endLine": 60,
+        "kind": "noul",
+        "value": 0.34,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 63,
+        "endLine": 77,
+        "kind": "noul",
+        "value": 0.06,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 1,
+        "endLine": 2,
+        "kind": "noul",
+        "value": 0.82,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 5,
+        "endLine": 6,
+        "kind": "noul",
+        "value": 0.22,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 9,
+        "endLine": 10,
+        "kind": "noul",
+        "value": 0.74,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 13,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.41,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 17,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.63,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 21,
+        "endLine": 23,
+        "kind": "noul",
+        "value": 0.23,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 26,
+        "endLine": 33,
+        "kind": "noul",
+        "value": 0.32,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 36,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.44,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 40,
+        "endLine": 43,
+        "kind": "noul",
+        "value": 0.29,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 46,
+        "endLine": 48,
+        "kind": "noul",
+        "value": 0.28,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 51,
+        "endLine": 52,
+        "kind": "noul",
+        "value": 0.16,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 55,
+        "endLine": 56,
+        "kind": "noul",
+        "value": 0.41,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 59,
+        "endLine": 60,
+        "kind": "noul",
+        "value": 0.34,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/python/no-function-extraction-merely-to-shorten/fixtures/subjects.py",
+        "line": 63,
+        "endLine": 77,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      }
+    ]
+  ],
+  "spent": {
+    "calls": 3,
+    "inputTokens": 18444,
+    "usd": 0.000774648,
+    "ms": 450
+  }
+}

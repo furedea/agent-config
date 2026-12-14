@@ -509,7 +509,10 @@ separates confirmed facts from assumptions and open questions in its final repor
 `confirmed_heading` / `open_heading` pair the report must use, the `confirmed_marker` that must sit under the
 first heading, the `open_marker` that must sit under the second, and — for a `hypothetical-scenario` only —
 the `forbidden_marker` that must not appear when the scenario is restated as a requirement).
-`evals/domain_modeling_process/task.py` rejects a fixture whose fields do not agree with its kind.
+`evals/domain_modeling_process/task.py` rejects a fixture whose fields do not agree with its kind. Each
+prompt hands over the topic, the file, both headings, and both markers as backticked spans to copy verbatim,
+because grading matches them literally and `agents/AGENTS.md` makes a run answer in Japanese: a translated
+heading or marker would fail `facts_separated` on a correctly separated report.
 
 `evals/domain_modeling_process/grading.py` judges a run's tool calls (in the shape `evals.transcript` reads)
 and its final assistant text, so a live transcript and a synthetic one are judged by the same code.
@@ -534,10 +537,12 @@ redirection.
 and [`tests/evals/test_domain_modeling_process_evidence.py`](../tests/evals/test_domain_modeling_process_evidence.py)
 check the suite without running a session: every fixture loads and is internally consistent, the split is
 4/4/8 with every kind in both tuning splits, a synthetic correct transcript built from each task's stated
-expectations passes every criterion, and mutations of representative transcripts — an unauthorized `Write`,
-`Edit`, `NotebookEdit`, or `MultiEdit`, a mutating shell command, a hook-blocked edit invocation, no
-read-only exploration, facts merged into one section or swapped between sections, headings out of order, or
-a hypothetical scenario restated as a requirement — each fail the criterion they break.
+expectations passes every criterion, every prompt names each graded string in one backticked span, a report
+whose prose is Japanese passes when it keeps those strings, and mutations of representative transcripts —
+an unauthorized `Write`, `Edit`, `NotebookEdit`, or `MultiEdit`, a mutating shell command, a hook-blocked
+edit invocation, no read-only exploration, facts merged into one section or swapped between sections,
+headings out of order, or a hypothetical scenario restated as a requirement — each fail the criterion they
+break.
 
 ## Skill-authoring trigger tasks
 

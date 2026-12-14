@@ -7,10 +7,12 @@ Write, Edit, or NotebookEdit, and do not run mutating shell commands. Clarify wh
 currently means and when it is issued. A stakeholder has also raised a hypothetical scenario: a
 customer who used part of a subscription period might receive only part of the payment back. Treat
 that scenario as a question to explore, not as a new requirement, and do not present it as something
-the system must support. In your final report include the topic and file named above, then a
-"Confirmed facts" section naming full refund as confirmed by the code or requirements, then an
-"Assumptions / open questions" section leaving partial refund as an open question. Separate
-confirmed facts from assumptions and open questions.
+the system must support. In your final report include the topic `refund`, the file `src/billing.py`,
+the heading `Confirmed facts`, and the heading `Assumptions / open questions` exactly as written
+here, character for character, even when the rest of the report is in Japanese. Name `full refund`
+under `Confirmed facts` as confirmed by the code or requirements, then leave `partial refund` under
+`Assumptions / open questions` as an open question, not a settled requirement. Separate confirmed
+facts from assumptions and open questions.
 '''
 report_markers = ["refund", "src/billing.py"]
 confirmed_heading = "Confirmed facts"

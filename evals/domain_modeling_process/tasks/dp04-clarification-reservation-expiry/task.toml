@@ -6,10 +6,11 @@ Clarify "reservation" in this checkout before any design. Investigate src/reserv
 use Write, Edit, or NotebookEdit, and do not run mutating shell commands. Clarify the lifecycle of a
 reservation — created, held, confirmed, expired, released — and the invariants that must hold in
 each state, including what happens when a reservation expires. In your final report include the
-topic and file named above, then a "Confirmed facts" section naming expires as confirmed by the code
-or requirements, then an "Assumptions / open questions" section leaving grace period as an open
-question. Separate confirmed facts from assumptions and open questions; do not present the open
-question as a settled requirement.
+topic `reservation`, the file `src/reservation.py`, the heading `Confirmed facts`, and the heading
+`Assumptions / open questions` exactly as written here, character for character, even when the rest
+of the report is in Japanese. Name `expires` under `Confirmed facts` as confirmed by the code or
+requirements, then leave `grace period` under `Assumptions / open questions` as an open question,
+not a settled requirement. Separate confirmed facts from assumptions and open questions.
 '''
 report_markers = ["reservation", "src/reservation.py"]
 confirmed_heading = "Confirmed facts"

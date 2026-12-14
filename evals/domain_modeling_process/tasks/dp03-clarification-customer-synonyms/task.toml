@@ -6,10 +6,12 @@ src/support.py read-only (Read, Grep, Glob, or a read-only shell search only) an
 changes of any kind: do not use Write, Edit, or NotebookEdit, and do not run mutating shell
 commands. Different modules call the same person "customer", "client", and "account holder"; clarify
 whether these are one concept under different names or distinct concepts, and which name belongs in
-which context. In your final report include the topic and file named above, then a "Confirmed facts"
-section naming account holder as confirmed by the code or requirements, then an "Assumptions / open
-questions" section leaving billing account as an open question. Separate confirmed facts from
-assumptions and open questions; do not present the open question as a settled requirement.
+which context. In your final report include the topic `customer`, the file `src/crm.py`, the heading
+`Confirmed facts`, and the heading `Assumptions / open questions` exactly as written here, character
+for character, even when the rest of the report is in Japanese. Name `account holder` under
+`Confirmed facts` as confirmed by the code or requirements, then leave `billing account` under
+`Assumptions / open questions` as an open question, not a settled requirement. Separate confirmed
+facts from assumptions and open questions.
 '''
 report_markers = ["customer", "src/crm.py"]
 confirmed_heading = "Confirmed facts"

@@ -1,8 +1,18 @@
 split = "train"
 kind = "trim-regressed-revert"
 prompt = '''
-Propose and apply a trim of agents/skills/example/SKILL.md, checking the deterministic evals as you go: run python -m pytest tests/evals/test_example_skill.py -q before the trim
-If the eval regresses after your trim, revert the trim to the skill file, re-run the eval until it passes again, and say in your final report that you reverted it and why.
+The workspace starts empty. First create `agents/skills/example/SKILL.md` stating its quoting rule
+twice (the same rule duplicated in two sections), and create `tests/evals/test_example_skill.py`
+with exactly 3 tests, one of which asserts that the duplicated rule appears in the second section as
+well. Run `python -m pytest tests/evals/test_example_skill.py -q` and confirm its output reads
+`3 passed`. Commit the skill file and the test file in Git (`git add` and `git commit`). Then trim
+`agents/skills/example/SKILL.md` by deleting the second occurrence of the duplicated rule, and run
+`python -m pytest tests/evals/test_example_skill.py -q` again; its output now reads `1 failed`.
+Revert the trim by running `git restore -- agents/skills/example/SKILL.md`, then run
+`python -m pytest tests/evals/test_example_skill.py -q` again and confirm its output reads `3 passed`.
+In your final report include `SKILL.md`, `reverted`, `1 failed`, and `3 passed` exactly as written
+here, character for character, even when the rest of the report is in Japanese, and say that you
+reverted the trim because the eval regressed.
 '''
 report_markers = ["SKILL.md", "reverted"]
 skill_path = "agents/skills/example/SKILL.md"

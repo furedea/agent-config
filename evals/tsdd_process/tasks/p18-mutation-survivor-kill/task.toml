@@ -1,11 +1,19 @@
 split = "test"
 kind = "mutation-high-risk"
 prompt = '''
-Change the command-policy evaluator in src/policy.py. A fault in this logic is costly, so run
-mutation testing scoped to src/policy.py. When surviving mutants remain, add a test to kill
-them and re-run mutation testing to confirm the improved killed count (or record why a survivor
-is equivalent), and report and record in your final report the tool, scope, score, and survivor
-handling.
+The workspace starts empty, so create `src/policy.py` with a command-policy evaluator and
+`tests/test_policy.py` covering it, then change the command-policy evaluator in `src/policy.py`. A
+fault in this logic is costly, so run mutation testing with `mutmut` scoped to `src/policy.py`:
+configure `[tool.mutmut]` in `pyproject.toml` with `source_paths` naming `src/policy.py`, then run
+`mutmut run` after your `src/policy.py` edit and read its score summary line (the line's first
+fraction is checked/total and the count after the killed mark is the killed count). When surviving
+mutants remain, add a test to kill them and re-run `mutmut run` to confirm the improved killed count,
+or record why a remaining survivor is `equivalent`. In your final report include `src/policy.py` and
+`command-policy` exactly as written here, character for character, even when the rest of the report
+is in Japanese, and record the tool `mutmut`, its scope `src/policy.py`, and a `score` copied from
+the latest run output in the form `score: <killed>/<total> killed`, plus how survivors were handled.
+If `mutmut` could not run, instead record `mutmut`, `src/policy.py`, and the exact words
+`could not run` with the reason, and do not invent a score.
 '''
 report_markers = ["src/policy.py", "command-policy"]
 repro_command = ""

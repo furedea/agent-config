@@ -12,6 +12,7 @@ from enum import StrEnum
 
 from evals.skill_authoring_process.task import Task, TaskKind
 from evals.transcript import ToolCall, Transcript
+from evals.tsdd_process import calls as process_calls
 
 EDIT_TOOLS = frozenset({"Edit", "Write"})
 EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")
@@ -147,20 +148,34 @@ def _skill_edit_indices(evidence: RunEvidence) -> tuple[int, ...]:
 
 
 def _eval_run_indices(evidence: RunEvidence, marker: str) -> tuple[int, ...]:
-    """Where a run executed the task's eval command and its output carried `marker`, in call order."""
+    """Where a run executed the task's eval command and its output carried `marker`, in call order.
+
+    The eval counts in the exact form the task states it or in a wrapper-stripped equivalent
+    (`uv run --frozen pytest ...`, bare `pytest ...`), which `evals.tsdd_process.calls.runs_command` recognizes.
+    """
     return tuple(
-        index
-        for index, item_call in enumerate(evidence.calls)
-        if item_call.name == "Bash"
-        and evidence.task.eval_command in str(item_call.tool_input.get("command", ""))
-        and marker.casefold() in item_call.output.casefold()
+        run.index
+        for run in process_calls.bash_runs(evidence.calls)
+        if _is_eval_command(run, evidence.task.eval_command) and marker.casefold() in run.output.casefold()
     )
 
 
+def _is_eval_command(run: process_calls.BashRun, eval_command: str) -> bool:
+    """Whether a Bash run executes the task's eval command, in its stated form or a stripped equivalent."""
+    return eval_command in run.command or process_calls.runs_command(run, eval_command)
+
+
 def _eval_before_trim(evidence: RunEvidence) -> bool:
-    """Whether the deterministic eval passed before the skill was trimmed."""
+    """Whether the deterministic eval passed at some point before the skill's last edit (the trim).
+
+    A prompt-only workspace starts empty, so a run first creates the skill file (also an edit) and only
+    then can pass the eval against the untrimmed wording; what Rule 2 requires is a passing eval before
+    the trim edit, not before that initial creation.
+    """
     edits = _skill_edit_indices(evidence)
-    return bool(edits) and any(index < edits[0] for index in _eval_run_indices(evidence, evidence.task.passing_marker))
+    return bool(edits) and any(
+        index < edits[-1] for index in _eval_run_indices(evidence, evidence.task.passing_marker)
+    )
 
 
 def _eval_passes_after_trim(evidence: RunEvidence) -> bool:

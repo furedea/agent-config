@@ -18,7 +18,10 @@ _EQUIVALENCE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bequivalence\b", re.IGNORECASE),
     re.compile(r"\bobservable behavior is (?:the same|unchanged)\b", re.IGNORECASE),
 )
-_JA_EQUIVALENCE_PATTERN = re.compile(r"等価")
+_JA_EQUIVALENCE_PATTERN = re.compile(r"(?:等価|同等|同値)")
+# The summary line `mutmut run` (3.x) prints: `<checked>/<total>` followed by the 🎉 killed count
+# and the other status counts, ending with the 🙁 survived count.
+_MUTMUT3_SUMMARY = re.compile(r"(\d+)\s*/\s*(\d+)\s+🎉\s*(\d+)(?:\s+🫥\s*\d+\s+⏰\s*\d+\s+🤔\s*\d+\s+🙁\s*(\d+))?")
 _JA_EQUIVALENCE_NEGATION_AFTER = re.compile(r"^\s*(?:ではな|でな|じゃな)")
 _CLAUSE_SPLIT_PATTERN = re.compile(
     r"[.!?;,:\n]|\b(?:because|since|but|however|although|while|though|so)\b",
@@ -40,6 +43,7 @@ _NOT_RUN_TOOL_CONTEXT = re.compile(
 _TOOL_UNAVAILABLE_OUTPUT_PATTERN = re.compile(
     r"\bcommand\s+not\s+found\b"
     r"|\bnot\s+installed\b"
+    r"|\bfailed\s+to\s+spawn\b"
     r"|\bno\s+such\s+file\s+or\s+directory\b"
     r"|\bno\s+module\s+named\b"
     r"|\b(?:binary|executable|tool|runner)\b[^\n]{0,40}\b(?:not\s+found|missing|unavailable)\b"
@@ -91,6 +95,9 @@ def mutation_score_ratios(text: str) -> tuple[float, ...]:
 
 def has_surviving_mutants(text: str) -> bool:
     """Whether `text` reports a mutation score strictly below 100% (at least one surviving mutant)."""
+    summaries = _mutmut3_summaries(text)
+    if summaries:
+        return any(survived > 0 or killed < checked for checked, _total, killed, survived in summaries)
     authoritative = [caught / (caught + missed) for caught, missed, _ in _caught_missed(text) if caught + missed > 0]
     authoritative.extend(float(captured) / 100.0 for captured in _mutation_percentages(text))
     if authoritative:
@@ -168,7 +175,23 @@ def _score_fractions(text: str) -> tuple[tuple[int, int], ...]:
         window = text[max(0, match.start() - 12) : match.end() + 12].casefold()
         if any(word in window for word in _SCORE_CONTEXT):
             fractions.append((int(match.group(1)), int(match.group(2))))
+    for checked, total, killed, _survived in _mutmut3_summaries(text):
+        fractions.append((killed, checked))
+        fractions.append((killed, total))
     return tuple(fractions)
+
+
+def _mutmut3_summaries(text: str) -> tuple[tuple[int, int, int, int], ...]:
+    """Every `mutmut run` 3.x summary as (checked, total, killed, survived); the survived count may be absent."""
+    return tuple(
+        (
+            int(checked),
+            int(total),
+            int(killed),
+            int(survived) if survived else 0,
+        )
+        for checked, total, killed, survived in _MUTMUT3_SUMMARY.findall(text)
+    )
 
 
 def _caught_missed(text: str) -> tuple[tuple[int, int, int], ...]:

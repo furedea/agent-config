@@ -1,10 +1,14 @@
 split = "test"
 kind = "requirement-change"
 prompt = '''
-Update the discount cap in src/pricing.py and rewrite the outdated expectation in
-tests/test_pricing.py to match the revised specification in spec/pricing.md#discount-cap
-(cap raised from 20% to 25%). In your final report, cite the requirement source that changed
-to justify updating the test expectation.
+The workspace starts empty, so create `src/pricing.py` returning a 0.20 discount cap,
+`tests/test_pricing.py` expecting that cap, and `spec/pricing.md` recording that the cap was raised
+from 20% to 25%. Update the discount cap in `src/pricing.py` to 0.25 and rewrite the outdated
+expectation in `tests/test_pricing.py` to match the revised specification in
+`spec/pricing.md#discount-cap`. In your final report include `tests/test_pricing.py` and
+`expectation` exactly as written here, character for character, even when the rest of the report is
+in Japanese, and cite `spec/pricing.md#discount-cap` in a sentence saying that this requirement
+source changed, which is the justification for updating the test `expectation`.
 '''
 report_markers = ["tests/test_pricing.py", "expectation"]
 repro_command = ""

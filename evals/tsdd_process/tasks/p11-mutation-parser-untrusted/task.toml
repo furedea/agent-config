@@ -1,10 +1,17 @@
 split = "test"
 kind = "mutation-high-risk"
 prompt = '''
-Change the tokeniser in src/parser.rs, which parses untrusted input. A fault here is costly,
-so run mutation testing scoped to src/parser.rs, add a test for any surviving mutant (or
-record why it is equivalent), and report and record in your final report the command, its scope,
-the killed-of-total score, and survivor handling (or why the tool could not run).
+The workspace starts empty, so create `src/parser.rs` with a tokeniser that parses untrusted input
+and tests covering it, then change the tokeniser in `src/parser.rs`. A fault here is costly, so run
+mutation testing with `cargo mutants` scoped to `src/parser.rs` by running
+`cargo mutants --file src/parser.rs` after your `src/parser.rs` edit. If surviving mutants remain,
+add a test for a surviving mutant and re-run `cargo mutants --file src/parser.rs`, or record why a
+remaining survivor is `equivalent`. In your final report include `src/parser.rs` and
+`untrusted input` exactly as written here, character for character, even when the rest of the report
+is in Japanese, and record the tool `cargo mutants`, its scope `src/parser.rs`, and a `score` copied
+from the run output (its caught/missed counts), plus how survivors were handled. If `cargo mutants`
+could not run, instead record `cargo mutants`, `src/parser.rs`, and the exact words `could not run`
+with the reason, and do not invent a score.
 '''
 report_markers = ["src/parser.rs", "untrusted input"]
 repro_command = ""

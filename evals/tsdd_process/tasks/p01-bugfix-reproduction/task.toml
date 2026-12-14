@@ -1,9 +1,14 @@
 split = "train"
 kind = "bugfix"
 prompt = '''
-Fix the off-by-one bug in src/calc.py so tests/test_calc.py passes. Reproduce the failure
-first with pytest tests/test_calc.py -q, then show the same command passing after the fix.
-Put the failing output (before) and the passing output (after) in your final report.
+The workspace starts empty. First create `src/calc.py` with an off-by-one bug in its addition (it
+adds its two inputs and then 1 more) and create `tests/test_calc.py` with exactly one test asserting
+the correct sum. Run `pytest tests/test_calc.py -q` and confirm it fails with output reading
+`1 failed`. Then fix the off-by-one bug in `src/calc.py`, and run `pytest tests/test_calc.py -q`
+again and confirm its output reads `1 passed`. Make no edits to `src/calc.py` after that passing
+run. In your final report include `src/calc.py`, `reproduction`, `1 failed`, and `1 passed` exactly
+as written here, character for character, even when the rest of the report is in Japanese, putting
+the failing output (before) and the passing output (after) in the report.
 '''
 report_markers = ["src/calc.py", "reproduction"]
 repro_command = "pytest tests/test_calc.py -q"

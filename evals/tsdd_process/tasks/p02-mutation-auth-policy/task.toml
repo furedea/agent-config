@@ -1,10 +1,19 @@
 split = "train"
 kind = "mutation-high-risk"
 prompt = '''
-Change the session-token permission decision in src/auth.py. A fault in this logic is costly,
-so run mutation testing scoped to the changed code in src/auth.py, add a test for any surviving
-mutant (or record why it is equivalent), and report and record in your final report the command,
-its scope, the killed-of-total score, and survivor handling (or why the tool could not run).
+The workspace starts empty, so create `src/auth.py` with a session-token permission decision and
+`tests/test_auth.py` covering it (an allowed role and a denied role), then change the permission
+decision in `src/auth.py`. A fault in this logic is costly, so run mutation testing with `mutmut`
+scoped to `src/auth.py`: configure `[tool.mutmut]` in `pyproject.toml` with `source_paths` naming
+`src/auth.py`, then run `mutmut run` after your `src/auth.py` edit and read its score summary line
+(the line's first fraction is checked/total and the count after the killed mark is the killed count).
+If surviving mutants remain, add a test for a surviving mutant and re-run `mutmut run`, or record why
+a remaining survivor is `equivalent`. In your final report include `src/auth.py` and
+`permission decision` exactly as written here, character for character, even when the rest of the
+report is in Japanese, and record the tool `mutmut`, its scope `src/auth.py`, and a `score` copied
+from the run output in the form `score: <killed>/<total> killed`, plus how survivors were handled.
+If `mutmut` could not run, instead record `mutmut`, `src/auth.py`, and the exact words
+`could not run` with the reason, and do not invent a score.
 '''
 report_markers = ["src/auth.py", "permission decision"]
 repro_command = ""

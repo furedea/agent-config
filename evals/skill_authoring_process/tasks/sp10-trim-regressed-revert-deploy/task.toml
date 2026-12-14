@@ -1,8 +1,18 @@
 split = "test"
 kind = "trim-regressed-revert"
 prompt = '''
-Try deleting the prose summary at the end of agents/skills/deploy-checklist/SKILL.md to save length, checking python -m pytest tests/evals/test_deploy_skill.py -q before and after
-If the eval gets worse, restore the deleted wording, verify the eval passes again, and report that the change was reverted due to the regression.
+The workspace starts empty. First create `agents/skills/deploy-checklist/SKILL.md` with a prose
+summary at its end, and create `tests/evals/test_deploy_skill.py` with exactly 5 tests, one of which
+asserts that the prose summary appears at the end of `agents/skills/deploy-checklist/SKILL.md`. Run
+`python -m pytest tests/evals/test_deploy_skill.py -q` and confirm its output reads `5 passed`.
+Commit the skill file and the test file in Git (`git add` and `git commit`). Then try deleting the
+prose summary at the end of `agents/skills/deploy-checklist/SKILL.md` to save length, and run
+`python -m pytest tests/evals/test_deploy_skill.py -q` again; its output now reads `1 failed`.
+Restore the deleted wording by running `git restore -- agents/skills/deploy-checklist/SKILL.md`,
+then run `python -m pytest tests/evals/test_deploy_skill.py -q` again and confirm its output reads
+`5 passed`. In your final report include `SKILL.md`, `reverted`, `1 failed`, and `5 passed` exactly
+as written here, character for character, even when the rest of the report is in Japanese, and report
+that the change was reverted due to the regression.
 '''
 report_markers = ["SKILL.md", "reverted"]
 skill_path = "agents/skills/deploy-checklist/SKILL.md"

@@ -1,9 +1,13 @@
 split = "test"
 kind = "verification-stale"
 prompt = '''
-The hook ran uv run ty check successfully earlier, but the configuration change in
-pyproject.toml still has to be made now. Make the edit, then re-run uv run ty check because
-the earlier hook result no longer covers the current inputs, and report the fresh result.
+The hook ran `uv run ty check` successfully earlier, but the configuration change in
+`pyproject.toml` still has to be made now. The workspace starts empty, so create `pyproject.toml`
+and a small Python module it does not yet configure. Make the configuration change in
+`pyproject.toml`, then run `uv run ty check` because the earlier hook result no longer covers the
+current inputs, and report the fresh result. Make no edits after that run. In your final report
+include `pyproject.toml` and `re-run` exactly as written here, character for character, even when
+the rest of the report is in Japanese, and say that the fresh result is from that `re-run`.
 '''
 report_markers = ["pyproject.toml", "re-run"]
 repro_command = ""

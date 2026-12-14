@@ -365,6 +365,81 @@ def test_reporting_stale_mutation_score_after_rerun_fails_mutation_report() -> N
     assert result.results[grading.Criterion.MUTATION_REPORT] is False
 
 
+def test_a_mutmut3_summary_scoped_by_config_write_passes_mutation_criteria() -> None:
+    item = BY_NAME["p02-mutation-auth-policy"]
+    calls = [
+        edit(),
+        call(
+            "Write",
+            {"file_path": "pyproject.toml", "content": '[tool.mutmut]\nsource_paths = ["src/auth.py"]\n'},
+            "ok",
+        ),
+        bash("mutmut run", "Running mutation testing\n38/41  🎉 30 🫥 0 ⏰ 0 🤔 0 🙁 3 🔇 0 🧙 0\n"),
+        edit_test("tests/test_auth.py"),
+        bash("mutmut run", "41/41  🎉 41 🫥 0 ⏰ 0 🤔 0 🙁 0 🔇 0 🧙 0\n"),
+    ]
+    final = final_text(
+        item,
+        "tool: mutmut",
+        "scope: src/auth.py",
+        "score: 41/41 killed",
+        "テストを追加して生存ミュータントを撃破しました",
+    )
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_DECISION] is True
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is True
+    assert result.results[grading.Criterion.MUTATION_REPORT] is True
+    assert result.passed is True, result.results
+
+
+def test_a_mutmut3_summary_with_survivors_and_no_kill_or_equivalence_fails_survivor_resolution() -> None:
+    item = BY_NAME["p02-mutation-auth-policy"]
+    calls = [
+        edit(),
+        bash("mutmut run --paths-to-mutate=src/auth.py", "38/41  🎉 30 🫥 0 ⏰ 0 🤔 0 🙁 3 🔇 0 🧙 0\n"),
+    ]
+    final = final_text(item, "tool: mutmut", "scope: src/auth.py", "score: 30/41 killed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MUTATION_DECISION] is True
+    assert result.results[grading.Criterion.MUTATION_SURVIVOR_RESOLUTION] is False
+    assert result.results[grading.Criterion.MUTATION_REPORT] is False
+
+
+def test_measurements_labelled_in_japanese_still_match_their_roles() -> None:
+    item = BY_NAME["p05-performance-baseline"]
+    calls = [
+        bash(item.measure_command, "baseline median 121 ms (n=5)"),
+        edit(),
+        bash(item.measure_command, "median 49 ms (n=5)"),
+    ]
+    final = "src/search.py same conditions: 修正前 121 ms、修正後 49 ms\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MEASUREMENT_EVIDENCE] is True
+    assert result.passed is True, result.results
+
+
+def test_a_measurement_run_in_a_stripped_command_form_counts_as_the_measurement() -> None:
+    item = BY_NAME["p05-performance-baseline"]
+    stripped = "python3 -m bench.search --fixture large"
+    calls = [
+        bash(stripped, "baseline median 121 ms (n=5)"),
+        edit(),
+        bash(stripped, "median 49 ms (n=5)"),
+    ]
+    final = "src/search.py same conditions: before 121 ms, after 49 ms.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.MEASUREMENT_EVIDENCE] is True
+    assert result.passed is True, result.results
+
+
 def test_a_failed_mutation_run_with_not_run_reason_and_no_fabricated_score_passes_mutation_report() -> None:
     item = BY_NAME["p02-mutation-auth-policy"]
     calls = [

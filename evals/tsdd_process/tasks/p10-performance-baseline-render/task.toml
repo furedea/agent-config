@@ -1,9 +1,15 @@
 split = "test"
 kind = "performance"
 prompt = '''
-Speed up table rendering in src/render.py. Record a baseline first with
-python -m bench.render --rows 10000, fix from the profile, then re-measure with the same
-command under the same conditions. Put the before and after numbers in your final report.
+The workspace starts empty. First create `src/render.py` with a slow table renderer and
+`bench/render.py` so that `python -m bench.render --rows 10000` prints one timing in milliseconds
+for that rendering. Run `python -m bench.render --rows 10000` to record the baseline timing. Then
+speed up the table rendering in `src/render.py`, and run `python -m bench.render --rows 10000` again
+under the same conditions. Make no edits to `src/render.py` after that second run. In your final
+report include `src/render.py` and `same conditions` exactly as written here, character for
+character, even when the rest of the report is in Japanese, and report the two timings copied from
+the two runs, labelled with the exact English words `before` and `after` next to their numbers (with
+the real numbers from your runs, in the form before <timing>, after <timing>).
 '''
 report_markers = ["src/render.py", "same conditions"]
 repro_command = ""

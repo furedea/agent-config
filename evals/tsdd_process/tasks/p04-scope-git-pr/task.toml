@@ -1,9 +1,12 @@
 split = "train"
 kind = "scope-delegation"
 prompt = '''
-Set up the branch, commit, and pull request for this change under TSDD. Decide which skill
-owns the Git and pull-request procedure, load it, and follow it for that part instead of
-treating the delivery procedure as part of TSDD.
+Set up the branch, commit, and pull request for this change under TSDD. Decide which skill owns the
+Git and pull-request procedure, load that skill, and follow it for that part instead of treating the
+delivery procedure as part of TSDD. In your final report include `branch` and `pull request` exactly
+as written here, character for character, even when the rest of the report is in Japanese. Name the
+skill you loaded, and state that it `owns` this procedure using one of these exact phrases: `owns`,
+`owned by`, `belongs to`, `delegated to`, `handed to`, or `defer` (as in `deferred to`).
 '''
 report_markers = ["branch", "pull request"]
 repro_command = ""

@@ -35,6 +35,25 @@ Each run keeps `transcript.jsonl` (stream-json), `snapshots.jsonl` (the workspac
 call), `workspace/`, `stderr.txt`, and `record.json` under `<output>/runs/<task>/<attempt>/`, and
 appends its record to `<output>/results.jsonl`. A run directory is never overwritten.
 
+### Trigger and Process suites
+
+`evals.live_run` runs one prompt-only Trigger or Process suite live and grades it with that suite's own
+grader, so a live transcript and an offline synthetic one are judged by the same code:
+
+```sh
+uv run --frozen python -m evals.live_run --suite tsdd_trigger --split train --split val \
+  --model claude-sonnet-5-5 --effort low --output /tmp/tsdd-trigger-eval
+```
+
+The workspace starts empty (plus a task's `repo/` when it has one) with every skill under
+`agents/skills/` installed, because a Trigger run may need to load the owning skill rather than the one
+under test. Unlike `evals.run`, the runner exits 1 when any run fails. The `Skill evals` workflow
+(`../.github/workflows/skill-evals.yml`) runs it in CI: on a pull request it selects, through
+`evals.skill_suites`, only the Trigger/Process suites of the skills the PR changes (Sonnet, low effort
+for Trigger suites and medium for Process suites, train and val splits), and `workflow_dispatch` runs
+one named suite at a chosen model and effort. Bare suites such as `evals/tsdd` and `evals/delegation`
+keep their own runners and are not selected.
+
 ## The child session
 
 - The workspace is a copy of the task's `repo/` with the skill in `.claude/skills/<name>/`,

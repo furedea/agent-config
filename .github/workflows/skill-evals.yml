@@ -1,0 +1,144 @@
+name: Skill evals
+
+on:
+  pull_request:
+    paths:
+      - "agents/skills/**"
+      - "agents/AGENTS.md"
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Trigger or Process eval suite under evals/ (for example tsdd_trigger)"
+        required: true
+        type: string
+      model:
+        description: "Claude model to run the suite with"
+        required: true
+        default: claude-sonnet-5-5
+        type: choice
+        options:
+          - claude-sonnet-5-5
+          - claude-opus-5-5
+      effort:
+        description: "Effort to run the chosen suite with"
+        required: true
+        default: medium
+        type: choice
+        options:
+          - low
+          - medium
+          - high
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  skill-evals:
+    name: Skill evals
+    # Fork pull requests receive no secrets, so they never run an eval.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      REQUESTED_SUITE: ${{ inputs.suite }}
+      REQUESTED_MODEL: ${{ inputs.model }}
+      REQUESTED_EFFORT: ${{ inputs.effort }}
+      TOKEN_PRESENT: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Nix
+        uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
+        with:
+          save: false
+
+      # A pull request runs only the Trigger/Process suites of the skills it changes
+      # (evals.skill_suites); a manual run runs the one suite it names. The train and val
+      # splits run here; the test split stays a holdout, as in evals/README.md.
+      - name: Select suites
+        id: suites
+        shell: nix develop --command bash -eo pipefail {0}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            printf 'suites=%s\n' "$REQUESTED_SUITE" >>"$GITHUB_OUTPUT"
+            printf 'model=%s\n' "$REQUESTED_MODEL" >>"$GITHUB_OUTPUT"
+          else
+            selected="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" | uv run --frozen python -m evals.skill_suites)"
+            printf 'suites=%s\n' "${selected//$'\n'/ }" >>"$GITHUB_OUTPUT"
+            printf 'model=%s\n' "claude-sonnet-5-5" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Report a missing OAuth token
+        if: env.TOKEN_PRESENT != 'true'
+        run: |
+          echo "::notice title=Skill evals skipped::CLAUDE_CODE_OAUTH_TOKEN is not set; Skipping skill evals."
+          {
+            echo "### Skill evals skipped"
+            echo "The CLAUDE_CODE_OAUTH_TOKEN secret is not set for this run, so no eval ran."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Report that no suite was selected
+        if: env.TOKEN_PRESENT == 'true' && steps.suites.outputs.suites == ''
+        run: |
+          echo "::notice title=Skill evals skipped::No Trigger or Process eval suite matches the changed skills."
+          {
+            echo "### Skill evals skipped"
+            echo "No Trigger/Process eval suite exists for the changed skills, so no eval ran."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      # The CLI is pinned to the version the recorded eval baselines were measured with.
+      - name: Install the Claude Code CLI
+        if: env.TOKEN_PRESENT == 'true' && steps.suites.outputs.suites != ''
+        shell: nix develop --command bash -eo pipefail {0}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/claude-code" @anthropic-ai/claude-code@2.1.337
+          echo "$RUNNER_TEMP/claude-code/node_modules/.bin" >>"$GITHUB_PATH"
+          "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" --version
+
+      # Pull requests pin Sonnet with low effort for Trigger suites and medium for Process
+      # suites; a manual run applies its chosen effort to the chosen suite.
+      - name: Run selected skill evals
+        if: env.TOKEN_PRESENT == 'true' && steps.suites.outputs.suites != ''
+        shell: nix develop --command bash -eo pipefail {0}
+        env:
+          SUITES: ${{ steps.suites.outputs.suites }}
+          MODEL: ${{ steps.suites.outputs.model }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          read -ra suites <<<"$SUITES"
+          status=0
+          for suite in "${suites[@]}"; do
+            if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+              effort="$REQUESTED_EFFORT"
+            elif [[ "$suite" == *_trigger ]]; then
+              effort="low"
+            else
+              effort="medium"
+            fi
+            echo "Running $suite with $MODEL at effort $effort"
+            output="$RUNNER_TEMP/skill-evals/$suite"
+            if ! uv run --frozen python -m evals.live_run --suite "$suite" --split train --split val \
+              --runs 1 --model "$MODEL" --effort "$effort" --max-turns 25 --timeout 300 --output "$output"; then
+              status=1
+            fi
+            if [[ -f "$output/results.jsonl" ]]; then
+              uv run --frozen python -m evals.report "$output/results.jsonl" >>"$GITHUB_STEP_SUMMARY" || true
+            fi
+          done
+          exit "$status"

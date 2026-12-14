@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from tests.host_marker import reject_misplaced_host_tests
+from tests.hypothesis_warmup import register_prng
 from tests.mutation_names import PathNamedFinder, is_mutmut_run
 from tests.pure_test_guard import PureContract, PureTestGuard, imply_stateful, writable_roots
 from tests.runtime import REPO_ROOT, CliRunner, StubWriter
@@ -57,6 +58,12 @@ def require_command(item: pytest.Item, marker: str, command: str, requirement: s
     if os.environ.get(requirement) == "1":
         pytest.fail(reason)
     pytest.skip(reason)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def hypothesis_prng_registered() -> None:
+    """Register Hypothesis' PRNG in fixture setup, which no pure-test CPU budget covers."""
+    register_prng()
 
 
 @pytest.fixture(scope="session")

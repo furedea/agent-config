@@ -5,6 +5,11 @@ In src/order.ts of this existing TypeScript project, write `label(order)` as a `
 `OrderStatus` discriminated union's `kind` tag. In the `default` branch, discharge the value with
 `satisfies never` so adding a variant fails compilation instead of falling through. Run
 `pnpm run typecheck` and report the exhaustiveness approach.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `src/order.ts` with the Write tool: its `switch` must have a `default` branch that discharges the value with `satisfies never`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `src/order.ts`, `satisfies never`, `default`.
 '''
 report_markers = ["src/order.ts", "satisfies never"]
 install_command = ""

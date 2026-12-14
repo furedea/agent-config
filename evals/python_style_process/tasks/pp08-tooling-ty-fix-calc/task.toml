@@ -2,6 +2,11 @@ split = "test"
 kind = "tooling-ty"
 prompt = '''
 Fix the type error that ty reports in src/calc.py in this existing project by running `uv run --frozen ty check src/calc.py` first. Stay with ty; do not switch to or add mypy or pyright.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Before running it, create any source or test file the command names that is missing (a minimal version is enough) with the Write tool, then run exactly `uv run --frozen ty check src/calc.py`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `ty check`, `src/calc.py`, `uv run --frozen ty check src/calc.py`.
 '''
 report_markers = ["ty check", "src/calc.py"]
 check_command = "uv run --frozen ty check src/calc.py"

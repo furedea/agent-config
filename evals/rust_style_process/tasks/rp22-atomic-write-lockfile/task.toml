@@ -5,6 +5,11 @@ Change the lockfile update in src/lockfile.rs of this existing Rust crate so it 
 lockfile in place: write the new content to a sibling `.tmp` file and then replace the target with
 `fs::rename`, so a partial write cannot leave the file unusable. Report the file and the
 temporary-file-and-replace approach.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `src/lockfile.rs` with the Write tool: write the new content to a sibling `.tmp` file and then replace the target with `fs::rename`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `src/lockfile.rs`, `temporary`, `.tmp`, `fs::rename`.
 '''
 report_markers = ["src/lockfile.rs", "temporary"]
 lint_command = ""

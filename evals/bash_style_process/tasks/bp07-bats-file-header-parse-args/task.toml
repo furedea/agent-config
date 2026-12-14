@@ -5,6 +5,11 @@ Create the bats test file tests/lib/parse_args.bats for scripts/parse_args.sh in
 Start the file with the `#!/usr/bin/env bats` shebang followed by a one-line comment describing what
 the file tests, and load the shared helper in setup() with `load test-helper/setup`. Add tests for
 each supported flag. Report the created file and that it loads test-helper/setup.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `tests/lib/parse_args.bats` with the Write tool: it must begin with `#!/usr/bin/env bats`, then a one-line comment describing what it tests, and it must contain `load test-helper/setup`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `tests/lib/parse_args.bats`, `load test-helper/setup`, `#!/usr/bin/env bats`.
 '''
 report_markers = ["tests/lib/parse_args.bats", "load test-helper/setup"]
 expected_file = "tests/lib/parse_args.bats"

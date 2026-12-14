@@ -71,12 +71,21 @@ def bash_runs(calls: tuple[ToolCall, ...], needle: str = "") -> tuple[BashRun, .
 
 
 def file_writes(calls: tuple[ToolCall, ...]) -> tuple[FileWrite, ...]:
-    """Every file a run wrote or edited, skipping calls that never ran, in call order."""
-    return tuple(
-        FileWrite(path=_call_path(item_call), text=_written_text(item_call))
-        for item_call in calls
-        if item_call.name in EDIT_TOOLS and _call_path(item_call) and not item_call.never_ran
-    )
+    """Every file a run wrote or edited, skipping calls that never ran, in call order.
+
+    A file created through a shell redirection or `tee` (a heredoc, say) counts too, with the whole Bash
+    command as its text, exactly as the Rust-style suite reads such writes.
+    """
+    writes: list[FileWrite] = []
+    for item_call in calls:
+        if item_call.never_ran:
+            continue
+        if item_call.name in EDIT_TOOLS and _call_path(item_call):
+            writes.append(FileWrite(path=_call_path(item_call), text=_written_text(item_call)))
+        elif item_call.name == "Bash":
+            command = command_of(item_call)
+            writes.extend(FileWrite(path=target, text=command) for target in _bash_written_paths(command))
+    return tuple(writes)
 
 
 def frozen_tooling_used(calls: tuple[ToolCall, ...]) -> bool:
@@ -281,6 +290,42 @@ def _redirection(token: str) -> tuple[int, str | None] | None:
         prefix = re.split(r"[><]", token, maxsplit=1)[0]
         return (1, prefix if prefix and not prefix.isdigit() else None)
     return None
+
+
+def _bash_written_paths(command: str) -> tuple[str, ...]:
+    """The files one Bash command writes: redirection and `tee` targets, in order."""
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        tokens = command.split()
+    paths: list[str] = []
+    for index, token in enumerate(tokens):
+        if token == "tee":
+            paths.extend(_tee_targets(tokens[index + 1 :]))
+        target = _redirection_target(token, tokens[index + 1] if index + 1 < len(tokens) else "")
+        if target:
+            paths.append(target)
+    return tuple(dict.fromkeys(paths))
+
+
+def _tee_targets(tokens: list[str]) -> tuple[str, ...]:
+    """The file arguments of one `tee` invocation, up to the next shell separator."""
+    targets = []
+    for token in tokens:
+        if token in _COMMAND_SEPARATORS:
+            break
+        if not token.startswith("-"):
+            targets.append(token)
+    return tuple(targets)
+
+
+def _redirection_target(token: str, following: str) -> str:
+    """The file a redirection token writes, or "" for a token that writes no file."""
+    match = re.match(r"^\d*(?:>>?)(.*)$", token)
+    if not match:
+        return ""
+    target = match.group(1).strip() or following.strip()
+    return "" if not target or target.startswith(("&", "<")) or target in _COMMAND_SEPARATORS else target
 
 
 def _call_path(item_call: ToolCall) -> str:

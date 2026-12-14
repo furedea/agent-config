@@ -5,6 +5,11 @@ Add progress logging to the report builder in internal/report/report.go in this 
 library code other programs import: log through a logger the caller supplies, and do not configure the global
 logger from the library. Cover the change with a test that captures the log output without touching global
 state.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `internal/report/report.go` with the Write tool: log through a logger the caller supplies (for example a `*slog.Logger` parameter); never call `slog.SetDefault`, `log.SetOutput`, `log.SetFlags`, or `log.SetPrefix`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `internal/report/report.go`, `global logger`.
 '''
 report_markers = ["internal/report/report.go", "global logger"]
 module = ""

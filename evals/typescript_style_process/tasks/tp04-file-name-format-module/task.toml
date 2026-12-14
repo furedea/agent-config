@@ -4,6 +4,11 @@ prompt = '''
 In this existing TypeScript project, extract the date formatting from src/report.ts into a new module named
 by domain action at src/format.ts — not formatter.ts or any other role-suffixed name — and update the
 imports. Report the new file's path and how it is named.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `src/format.ts` with the Write tool containing the extracted code. Do not create the source file it is extracted from, or any other new source file, in this task.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `src/format.ts`, `domain`.
 '''
 report_markers = ["src/format.ts", "domain"]
 install_command = ""

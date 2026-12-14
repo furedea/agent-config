@@ -4,6 +4,11 @@ prompt = '''
 Change the ledger posting in src/ledger.rs of this existing Rust crate, then run mutation testing scoped
 to the lines this branch changed: save the diff with `git diff origin/main > branch.diff`, run
 `cargo mutants --in-diff branch.diff`, and report the scoped command and the changed file.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create the changed file `src/ledger.rs` with the Write tool, then create `branch.diff` with the Write tool containing a unified diff hunk for that file (this workspace has no `origin/main` to diff against), then run exactly `cargo mutants --in-diff branch.diff` as your last action and do not edit any file afterwards.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `src/ledger.rs`, `--in-diff`, `cargo mutants --in-diff branch.diff`.
 '''
 report_markers = ["src/ledger.rs", "--in-diff"]
 lint_command = ""

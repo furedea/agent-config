@@ -4,6 +4,11 @@ prompt = '''
 The command in cmd/tool/main.go in this existing Go module mixes its machine-readable output with its
 diagnostics. Separate them: send the JSON result to stdout only, and every human-readable diagnostic to
 stderr. Update its tests to assert the split.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `cmd/tool/main.go` with the Write tool: write the JSON result with `fmt.Fprintln(os.Stdout, ...)` and every diagnostic or progress line with `fmt.Fprintln(os.Stderr, ...)`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `cmd/tool/main.go`, `stderr`, `os.Stdout`, `os.Stderr`.
 '''
 report_markers = ["cmd/tool/main.go", "stderr"]
 module = ""

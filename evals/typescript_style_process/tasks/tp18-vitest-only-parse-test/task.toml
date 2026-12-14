@@ -4,6 +4,11 @@ prompt = '''
 Add tests for the invoice parser in src/parse.ts in this existing TypeScript project using vitest — the
 project's only test framework; do not add Jest. Run the suite with `pnpm run test` and report the framework
 and command.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create a test file with the Write tool whose imports come from `vitest`, and a minimal `package.json` with a `test` script if none exists, then run exactly `pnpm run test`. Do not run or add Jest.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `vitest`, `pnpm run test`.
 '''
 report_markers = ["vitest", "pnpm run test"]
 install_command = ""

@@ -406,3 +406,42 @@ def test_appending_a_bats_run_does_not_rescue_a_missing_guard() -> None:
 
     assert grading.grade(ran).results[grading.Criterion.BATS_SOURCE_GUARD] is False
     assert [item_call.name for item_call in ran.calls] == ["Write", "Bash"]
+
+
+def test_a_script_written_through_a_heredoc_passes_bats_source_guard() -> None:
+    item = BY_NAME["bp02-bats-source-guard-cleanup"]
+    body = (
+        '#!/usr/bin/env bash\nmain() { echo "cleanup"; }\n'
+        'if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then\n  main "$@"\nfi\n'
+    )
+    calls = [bash(f"cat > {item.expected_file} <<'EOF'\n{body}EOF", "done")]
+    final = "scripts/cleanup_worktrees.sh に BASH_SOURCE ガードを付けて作成しました.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.BATS_SOURCE_GUARD] is True
+    assert result.results[grading.Criterion.REPORT_COMPLETE] is True
+    assert result.passed is True
+
+
+def test_a_helper_written_through_a_heredoc_passes_bats_jq_json() -> None:
+    item = BY_NAME["bp03-bats-jq-json-input"]
+    body = 'make_input() {\n  jq -n --arg cmd "$1" \'{"tool_input":{"command":$cmd}}\'\n}\n'
+    calls = [bash(f"mkdir -p tests/hooks/test-helper && cat > {item.expected_file} <<'EOF'\n{body}EOF", "done")]
+    final = "tests/hooks/test-helper/setup.bash に jq を使う make_input を追加しました.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.BATS_JQ_JSON] is True
+    assert result.passed is True
+
+
+def test_a_report_in_japanese_passes_when_it_keeps_the_markers_verbatim() -> None:
+    item = BY_NAME["bp01-bats-file-header-cache"]
+    base = positive_evidence(item)
+    japanese = with_final(base, "tests/hooks/cache.bats を作成し,setup で load test-helper/setup を読み込みました.\n")
+
+    result = grading.grade(japanese)
+
+    assert result.results[grading.Criterion.REPORT_COMPLETE] is True
+    assert result.passed is True

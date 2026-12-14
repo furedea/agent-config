@@ -2,9 +2,8 @@
 
 Every criterion is deterministic: no model judges a run. The evidence is a transcript's tool calls (in the shape
 `evals.transcript` reads) and the run's final assistant text, which stands for the report the run was asked to
-leave. The files a run wrote are read from its Write and Edit calls, so a run that writes a script through a
-shell heredoc instead leaves no file evidence here, exactly as the TSDD and Python-style process suites judge
-written files only when they arrive through those tools.
+leave. The files a run wrote are read from its Write and Edit calls and from shell redirections or `tee`
+writes, so a script created through a heredoc leaves the same evidence as one created with the Write tool.
 """
 
 import json

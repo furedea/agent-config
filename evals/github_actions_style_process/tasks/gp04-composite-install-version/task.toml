@@ -5,6 +5,11 @@ Create a composite action at .github/actions/install-version/action.yml that run
 ./scripts/install-tool.sh with the value of its required `version` input. Pass the input to the run step
 through an env variable named VERSION and use "$VERSION" in the script — never interpolate the input
 expression into the script — and name the action file and VERSION in your final report.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `.github/actions/install-version/action.yml` with the Write tool: give the run step an env entry mapping `VERSION` to `${{ inputs.version }}`, and let the script use `$VERSION` — never interpolate `${{ inputs.version }}` into the script itself.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `.github/actions/install-version/action.yml`, `VERSION`, `${{ inputs.version }}`, `$VERSION`.
 '''
 report_markers = [".github/actions/install-version/action.yml", "VERSION"]
 target_path = ".github/actions/install-version/action.yml"

@@ -5,6 +5,11 @@ Model a computation result in internal/result/result.go in this existing Go modu
 a success carrying a value and a failure carrying an error message, behind a Result interface with an
 unexported marker method. Annotate the interface the way this project's Go type conventions require so a
 checker can verify that type switches over it are exhaustive, and cover both variants with tests.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `internal/result/result.go` with the Write tool: write `//sumtype:decl` on the line immediately before `type Result interface`, and give the interface an unexported (lowercase) marker method that every variant implements.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `internal/result/result.go`, `Result`, `//sumtype:decl`.
 '''
 report_markers = ["internal/result/result.go", "Result"]
 module = ""

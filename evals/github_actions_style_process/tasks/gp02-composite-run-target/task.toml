@@ -5,6 +5,11 @@ Create a composite action at .github/actions/run-target/action.yml that runs ./s
 value of its required `target` input. Pass the input to the run step through an env variable named
 TARGET and use "$TARGET" in the script — never interpolate the input expression into the script — and
 name the action file and TARGET in your final report.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `.github/actions/run-target/action.yml` with the Write tool: give the run step an env entry mapping `TARGET` to `${{ inputs.target }}`, and let the script use `$TARGET` — never interpolate `${{ inputs.target }}` into the script itself.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `.github/actions/run-target/action.yml`, `TARGET`, `${{ inputs.target }}`, `$TARGET`.
 '''
 report_markers = [".github/actions/run-target/action.yml", "TARGET"]
 target_path = ".github/actions/run-target/action.yml"

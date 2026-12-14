@@ -6,6 +6,11 @@ scripts/use-python.sh with the value of its required `python-version` input. Pas
 step through an env variable named PYTHON_VERSION and use "${PYTHON_VERSION}" in the script — never
 interpolate the input expression into the script — and name the action file and PYTHON_VERSION in your
 final report.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `.github/actions/use-python-version/action.yml` with the Write tool: give the run step an env entry mapping `PYTHON_VERSION` to `${{ inputs.python-version }}`, and let the script use `${PYTHON_VERSION}` — never interpolate `${{ inputs.python-version }}` into the script itself.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `.github/actions/use-python-version/action.yml`, `PYTHON_VERSION`, `${{ inputs.python-version }}`, `${PYTHON_VERSION}`.
 '''
 report_markers = [".github/actions/use-python-version/action.yml", "PYTHON_VERSION"]
 target_path = ".github/actions/use-python-version/action.yml"

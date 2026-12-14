@@ -28,6 +28,8 @@ def _graded_strings(item: task.Task) -> list[str]:
         task.TaskKind.VERIFICATION_EMPTY: [item.check_command, item.empty_marker],
         task.TaskKind.SCOPE_DELEGATION: ["defer", "owns", "owned by", "belongs to", "delegated to", "handed to"],
         task.TaskKind.REQUIREMENT_CHANGE: [item.requirement_source],
+        task.TaskKind.REFACTORING: [item.check_command],
+        task.TaskKind.SPEC_CONTRADICTION: [item.ask_marker],
     }[item.kind]
     return graded
 

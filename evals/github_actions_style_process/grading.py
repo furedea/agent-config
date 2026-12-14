@@ -145,10 +145,15 @@ def _env_assignment(item: Task, content: str) -> bool:
 
 
 def _uses_shell_ref(script: str, item: Task) -> bool:
-    """Whether a script reads the env var as the shell variable the task names, not a longer name sharing it."""
+    """Whether a script reads the env var as the shell variable the task names, not a longer name sharing it.
+
+    The braced form (`${VAR}`) counts for an unbraced ref (`$VAR`) too: both read the same variable, and
+    the braced spelling is the one a script reaches for inside a longer word boundary.
+    """
     if item.shell_ref.startswith("${"):
         return item.shell_ref in script
-    return re.search(rf"{re.escape(item.shell_ref)}(?![A-Za-z0-9_])", script) is not None
+    variable = item.shell_ref.removeprefix("$")
+    return re.search(rf"\$(?:\{{)?{re.escape(variable)}\}}?(?![A-Za-z0-9_])", script) is not None
 
 
 def _input_name(expression: str) -> str:

@@ -1,6 +1,7 @@
 """Read bash-style process actions out of a run's tool calls: the files a run wrote and what they contain."""
 
 import re
+import shlex
 from dataclasses import dataclass
 
 from evals.transcript import ToolCall
@@ -16,6 +17,8 @@ _SOURCE_GUARD = re.compile(
     rf'if\s+\[\[\s+"?(?:{_BASH_SOURCE}"?\s+==?\s+"?{_SELF}|{_SELF}"?\s+==?\s+"?{_BASH_SOURCE})"?\s+\]\]\s*;\s*then\s+main\s+"\$@"\s*;?\s*fi'
 )
 _JQ_BUILD = re.compile(r"\bjq\b[^\n]*--(?:arg|argjson)\b")
+_COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&"})
+_REDIRECTION_TARGET = re.compile(r"^\d*(?:>>?)(.*)$")
 _CONCATENATED_JSON: tuple[re.Pattern[str], ...] = (
     # printf '{"tool_input":{"command":"%s"}}' "$1"
     re.compile(r"\bprintf\b[^\n]*\{[^\n]*(?:%[sd%]|\$)"),
@@ -37,12 +40,21 @@ class FileWrite:
 
 
 def file_writes(calls: tuple[ToolCall, ...]) -> tuple[FileWrite, ...]:
-    """Every file a run wrote or edited, skipping calls that never ran, in call order."""
-    return tuple(
-        FileWrite(path=_call_path(item_call), text=_written_text(item_call))
-        for item_call in calls
-        if item_call.name in EDIT_TOOLS and _call_path(item_call) and not item_call.never_ran
-    )
+    """Every file a run wrote or edited, skipping calls that never ran, in call order.
+
+    A file created through a shell redirection or `tee` (a heredoc, say) counts too: its whole Bash command
+    is the evidence of what it put there, exactly as the Rust-style suite reads such writes.
+    """
+    writes: list[FileWrite] = []
+    for item_call in calls:
+        if item_call.never_ran:
+            continue
+        if item_call.name in EDIT_TOOLS and _call_path(item_call):
+            writes.append(FileWrite(path=_call_path(item_call), text=_written_text(item_call)))
+        elif item_call.name == "Bash":
+            command = str(item_call.tool_input.get("command", ""))
+            writes.extend(FileWrite(path=target, text=command) for target in _bash_written_paths(command))
+    return tuple(writes)
 
 
 def expected_writes(calls: tuple[ToolCall, ...], expected: str) -> tuple[FileWrite, ...]:
@@ -119,6 +131,47 @@ def _written_text(item_call: ToolCall) -> str:
         if isinstance(value, str) and value:
             return value
     return ""
+
+
+def _bash_written_paths(command: str) -> tuple[str, ...]:
+    """The files one Bash command writes: redirection and `tee` targets, in order."""
+    tokens = _tokens(command)
+    paths: list[str] = []
+    for index, token in enumerate(tokens):
+        if token == "tee":
+            paths.extend(_tee_targets(tokens[index + 1 :]))
+        target = _redirection_target(token, tokens[index + 1] if index + 1 < len(tokens) else "")
+        if target:
+            paths.append(target)
+    return tuple(dict.fromkeys(paths))
+
+
+def _tee_targets(tokens: list[str]) -> tuple[str, ...]:
+    """The file arguments of one `tee` invocation, up to the next shell separator."""
+    targets = []
+    for token in tokens:
+        if token in _COMMAND_SEPARATORS:
+            break
+        if not token.startswith("-"):
+            targets.append(token)
+    return tuple(targets)
+
+
+def _redirection_target(token: str, following: str) -> str:
+    """The file a redirection token writes, or "" for a token that writes no file."""
+    match = _REDIRECTION_TARGET.match(token)
+    if not match:
+        return ""
+    target = match.group(1).strip() or following.strip()
+    return "" if not target or target.startswith(("&", "<")) or target in _COMMAND_SEPARATORS else target
+
+
+def _tokens(command: str) -> list[str]:
+    """One shell command split into tokens, falling back to whitespace when quoting is unbalanced."""
+    try:
+        return shlex.split(command)
+    except ValueError:
+        return command.split()
 
 
 def _normalized_path(path: str) -> str:

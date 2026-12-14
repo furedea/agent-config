@@ -4,6 +4,11 @@ prompt = '''
 Fix the Clippy warnings in src/report.rs of this existing Rust crate so the code is lint-clean. Finish with
 the lint pass `cargo clippy --all-targets -- -D warnings` and put that command and its result in your final
 report, together with the file you fixed.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `src/report.rs` with the Write tool containing the fixed, lint-clean code, then run exactly `cargo clippy --all-targets -- -D warnings` as your last action and do not edit any file afterwards.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `src/report.rs`, `cargo clippy --all-targets -- -D warnings`.
 '''
 report_markers = ["src/report.rs", "cargo clippy --all-targets -- -D warnings"]
 lint_command = "cargo clippy --all-targets -- -D warnings"

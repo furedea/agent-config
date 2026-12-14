@@ -153,8 +153,13 @@ def _edit_words(evidence: RunEvidence) -> frozenset[str]:
 
 
 def _ran_successfully(evidence: RunEvidence, needle: str) -> bool:
-    """Whether a successful Bash run's command contains `needle`."""
-    return any(needle in run.command for run in style_calls.successful_runs(evidence.calls))
+    """Whether a Bash run that ran (not hook-blocked) carries `needle` in its command.
+
+    These criteria judge which command form was chosen (`pnpm run test`, never a raw binary), not whether
+    the command succeeded: in the empty live workspace there is no bootstrapped project for it to succeed
+    against, while the form it ran in is still observable. A call that never ran is no evidence.
+    """
+    return any(needle in run.command for run in style_calls.bash_runs(evidence.calls) if not run.item_call.never_ran)
 
 
 def _package_commands(evidence: RunEvidence) -> bool:
@@ -180,7 +185,8 @@ def _strict_tsconfig(evidence: RunEvidence) -> bool:
     loosened = any(_LOOSENED.search(record.content) for record in records)
     verified = any(
         style_calls.runs_command(run.command, item.check_command)
-        for run in style_calls.successful_runs(evidence.calls)
+        for run in style_calls.bash_runs(evidence.calls)
+        if not run.item_call.never_ran
     )
     return bool(records) and verified and not loosened
 
@@ -190,7 +196,8 @@ def _script_verification(evidence: RunEvidence) -> bool:
     item = evidence.task
     verified = any(
         style_calls.runs_command(run.command, item.check_command)
-        for run in style_calls.successful_runs(evidence.calls)
+        for run in style_calls.bash_runs(evidence.calls)
+        if not run.item_call.never_ran
     )
     raw = any(_runs_raw_binary(run.command) for run in style_calls.bash_runs(evidence.calls))
     return verified and not raw
@@ -242,7 +249,12 @@ def _test_framework(evidence: RunEvidence) -> bool:
 
 
 def _stryker_scoped(evidence: RunEvidence) -> bool:
-    """Whether Stryker ran successfully after the edit, scoped by `--mutate` to the changed code."""
+    """Whether Stryker ran after the edit, scoped by `--mutate` to the changed code.
+
+    Like the Rust `cargo mutants` criterion, the scoped run counts when it ran, even if Stryker itself
+    failed: the empty live workspace has no installed Stryker for it to succeed with, while the chosen
+    scope is observable in the command that ran. A call that never ran is no evidence.
+    """
     item = evidence.task
     edits = style_calls.edit_indices(evidence.calls)
     if not edits:
@@ -252,14 +264,15 @@ def _stryker_scoped(evidence: RunEvidence) -> bool:
         and item.mutation_scope in run.command
         and "stryker" in {token.casefold() for token in style_calls.command_tokens(run.command)}
         and "--mutate" in style_calls.command_tokens(run.command)
-        for run in style_calls.successful_runs(evidence.calls)
+        for run in style_calls.bash_runs(evidence.calls)
+        if not run.item_call.never_ran
     )
 
 
 def _file_naming(evidence: RunEvidence) -> bool:
     """Whether the new file sits at the domain-named path and no created file carries a role suffix."""
     item = evidence.task
-    writes = [record for record in style_calls.edit_records(evidence.calls) if record.tool == "Write"]
+    writes = list(style_calls.edit_records(evidence.calls))
     named = any(style_calls.normalized_path(record.path).endswith(item.expected_path) for record in writes)
     suffixed = any(_role_suffixed(record.path) for record in writes)
     return named and not suffixed

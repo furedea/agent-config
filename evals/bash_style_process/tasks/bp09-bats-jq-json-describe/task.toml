@@ -5,6 +5,11 @@ In tests/lib/test-helper/setup.bash in this repository, add a `make_describe_inp
 builds the JSON input `{"tool_input":{"description":<text>}}` for a description passed as its first
 argument. Build the JSON with `jq`, using proper escaping, never by string concatenation or printf
 placeholders. Report the helper file and the jq usage.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `tests/lib/test-helper/setup.bash` with the Write tool, building the JSON with one jq invocation containing `jq -n --arg` (or `jq -n --argjson` for a non-string value), never by string concatenation or printf placeholders.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `tests/lib/test-helper/setup.bash`, `jq`, `jq -n --arg`, `jq -n --argjson`.
 '''
 report_markers = ["tests/lib/test-helper/setup.bash", "jq"]
 expected_file = "tests/lib/test-helper/setup.bash"

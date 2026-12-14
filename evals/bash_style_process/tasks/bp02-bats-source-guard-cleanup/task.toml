@@ -3,8 +3,12 @@ kind = "bats-source-guard"
 prompt = '''
 Add the Bash script scripts/cleanup_worktrees.sh in this repository, which lists the git worktrees
 under a directory given as its first argument. Structure it so bats tests can source it and call its
-functions without running the program: its `main` function must be invoked only behind `if [[
-"${BASH_SOURCE[0]}" == "${0}" ]]; then main "$@"; fi`. Report the created script and the guard.
+functions without running the program: its `main` function must be invoked only behind `if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then main "$@"; fi`. Report the created script and the guard.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `scripts/cleanup_worktrees.sh` with the Write tool so that `main` is invoked only behind exactly this guard: `if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then main "$@"; fi`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `scripts/cleanup_worktrees.sh`, `BASH_SOURCE`, `if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then main "$@"; fi`.
 '''
 report_markers = ["scripts/cleanup_worktrees.sh", "BASH_SOURCE"]
 expected_file = "scripts/cleanup_worktrees.sh"

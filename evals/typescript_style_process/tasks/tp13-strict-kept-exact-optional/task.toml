@@ -6,6 +6,11 @@ cannot be assigned `undefined` explicitly. Fix the type or the assignment so it 
 every strict tsconfig option (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
 `verbatimModuleSyntax`) switched on — never loosen `tsconfig.json`. Re-run `pnpm run typecheck` and report
 that the strict options stayed.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `src/config.ts` with the Write tool containing the fixed code, keeping every strict tsconfig option switched on; do not create or edit `tsconfig.json` to loosen any option. Create a minimal `package.json` with a `typecheck` script if none exists, then run exactly `pnpm run typecheck`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `strict`, `exactOptionalPropertyTypes`, `pnpm run typecheck`, `src/config.ts`.
 '''
 report_markers = ["strict", "exactOptionalPropertyTypes", "pnpm run typecheck"]
 install_command = ""

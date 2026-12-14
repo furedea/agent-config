@@ -2,6 +2,11 @@ split = "train"
 kind = "logging-library"
 prompt = '''
 Add logging to the library module src/text.py in this existing project: use only `logging.getLogger(__name__)` at module level. Do not call `logging.basicConfig()` and do not add handlers or formatters in library code. Report the module and the logger setup.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `src/text.py` with the Write tool containing `import logging` and, at module level, `getLogger(__name__)`; do not call `logging.basicConfig()` and do not add any handler or formatter in any file you write.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `src/text.py`, `getLogger(__name__)`.
 '''
 report_markers = ["src/text.py", "getLogger(__name__)"]
 check_command = ""

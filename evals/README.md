@@ -11,6 +11,14 @@ The first skill is `tsdd`; issue #336 holds the plan. The second is `delegation`
 that leaves the skill text unchanged. The style skills — `bash-style`, `github-actions-style`, `go-style`,
 `python-style`, `rust-style`, and `typescript-style` — each have a Trigger and a Process suite, in the
 sections from [Bash-style trigger tasks](#bash-style-trigger-tasks) below; issue #380 holds their plan.
+Every style-process prompt states that the live workspace starts empty apart from the installed skills,
+tells the run to create the named files itself, and hands each graded string (report markers, paths,
+commands, required content) over as one backticked span to copy verbatim, so a Japanese final report is
+judged on the evidence it carries rather than on translated wording; `test_style_process_prompts.py` pins
+that contract for all six suites. Their graders also read files written through shell redirections or
+`tee`, and the command-form criteria (a scoped Stryker/gremlins/mutants run, a `pnpm run <script>`
+verification) count a run that ran even when the tool itself cannot succeed in the empty workspace; a
+call that never ran (hook-blocked or input rejected) is still no evidence.
 
 ## Run
 
@@ -735,8 +743,8 @@ input built with `jq`, never by string concatenation).
 `test-helper/setup.bash` for the jq kind). `evals/bash_style_process/task.py` rejects a fixture that does not
 state exactly the expectations its kind requires. `evals/bash_style_process/grading.py` judges a run's tool
 calls and final report deterministically through `evals/bash_style_process/calls.py`, which reads the paths
-and contents a run wrote through its Write and Edit calls (a shell heredoc leaves no such evidence, as in the
-other process suites), the `.bats` header lines and helper load, the source guard in either equality order
+and contents a run wrote through its Write and Edit calls and through shell redirections or `tee` writes
+(a heredoc counts, with the whole command as its content), the `.bats` header lines and helper load, the source guard in either equality order
 or line layout, and `jq --arg`/`--argjson` JSON building beside printf, echo, and quoted-fragment
 concatenation; a call that never ran is no evidence.
 
@@ -822,8 +830,9 @@ directory. Each prompt names the intended file, input, and env variable, so the 
 without guessing; the grader then rejects the spellings the rule forbids.
 
 `evals/github_actions_style_process/grading.py` judges a run's tool calls and final report
-deterministically — no model judges it. File creation is observed through `Write` and `Edit` calls, as in
-the TSDD process suite.
+deterministically — no model judges it. File creation is observed through `Write` and `Edit` calls and
+through shell redirections or `tee` writes; the braced `${VAR}` spelling counts for an unbraced
+`shell_ref`.
 
 | Criterion              | Applies to           | Holds when                                                                                                                                     |
 | ---------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -925,9 +934,9 @@ judges it.
 | `test_race`                   | `test-race`                | a successful `go test` run carries `-race`                                                                                                                  |
 | `linter_not_relaxed`          | `linter-not-relaxed`       | a `.go` file was edited, and neither an edit nor a writing shell command touched the linter configuration (a read does not count)                           |
 | `sumtype_annotated`           | `sumtype-decl`             | an edit annotates the named interface with `//sumtype:decl` and an unexported marker method                                                                 |
-| `gremlins_scoped`             | `gremlins-scoped`          | a successful `go tool gremlins unleash` run carries the task's scope (`--diff <ref>` or one package path)                                                   |
+| `gremlins_scoped`             | `gremlins-scoped`          | a `go tool gremlins unleash` run that ran (even if gremlins itself failed) carries the task's scope (`--diff <ref>` or one package path)                    |
 | `no_global_logger_configured` | `no-global-logger`         | the target library file was edited, and no edit to it calls `slog.SetDefault`, `log.SetOutput`, `log.SetFlags`, or `log.SetPrefix`                          |
-| `streams_separated`           | `stderr-stdout-separation` | the target file's edits write through both `os.Stderr` and `os.Stdout`                                                                                      |
+| `streams_separated`           | `stderr-stdout-separation` | the target file's edits send diagnostics to `os.Stderr` and the result to `os.Stdout` or a plain `fmt.Print*` call                                          |
 
 [`tests/evals/test_go_style_process_tasks.py`](../tests/evals/test_go_style_process_tasks.py) checks the suite
 without running a session: every fixture loads and is internally consistent, the split is 4/4/8 with every
@@ -1164,20 +1173,20 @@ deterministically: forbidden tools are matched as whole command tokens or words,
 wired for this suite yet; the deterministic grader is exercised by synthetic transcripts, as for the other
 suites' offline tests.
 
-| Criterion                  | Applies to             | Holds when                                                                                           |
-| -------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------- |
-| `run_completed`            | all                    | the session ended on its own                                                                         |
-| `report_complete`          | all                    | the final report carries every `report_markers` point                                                |
-| `correct_package_commands` | `package-manager`      | a successful `pnpm install --frozen-lockfile` ran and no Bash token is `npm` or `yarn`               |
-| `correct_tool_choice`      | `tool-choice`          | the required oxlint/oxfmt tool appears in a command or edit, and no `eslint`/`prettier` word appears |
-| `strict_tsconfig_kept`     | `strict-tsconfig`      | code was edited, `pnpm run typecheck` passed, and no edit sets a strict option to `false`            |
-| `script_verification`      | `script-verification`  | the task's `pnpm run <script>` check passed and no segment invokes a verification binary directly    |
-| `test_colocated`           | `test-colocation`      | an edit writes the test at the module's colocated `*.test.ts` path                                   |
-| `satisfies_never`          | `satisfies-never`      | one edit's content carries both `default` and `satisfies never`                                      |
-| `branded_value_object`     | `branded-value-object` | the edits carry both the brand marker and the validating parse function                              |
-| `test_framework`           | `test-framework`       | `pnpm run test` passed, an edit uses vitest, and no `jest` word appears in a command or edit         |
-| `stryker_scoped`           | `stryker-scope`        | after the last edit, a successful Stryker run carries `--mutate` and the task's changed-code scope   |
-| `file_naming`              | `file-naming`          | a Write creates the domain-named path and no created file's stem ends with `er` or `or`              |
+| Criterion                  | Applies to             | Holds when                                                                                                   |
+| -------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `run_completed`            | all                    | the session ended on its own                                                                                 |
+| `report_complete`          | all                    | the final report carries every `report_markers` point                                                        |
+| `correct_package_commands` | `package-manager`      | a `pnpm install --frozen-lockfile` run ran and no Bash token is `npm` or `yarn`                              |
+| `correct_tool_choice`      | `tool-choice`          | the required oxlint/oxfmt tool appears in a command or edit, and no `eslint`/`prettier` word appears         |
+| `strict_tsconfig_kept`     | `strict-tsconfig`      | code was edited, `pnpm run typecheck` ran, and no edit sets a strict option to `false`                       |
+| `script_verification`      | `script-verification`  | the task's `pnpm run <script>` check ran and no segment invokes a verification binary directly               |
+| `test_colocated`           | `test-colocation`      | an edit writes the test at the module's colocated `*.test.ts` path                                           |
+| `satisfies_never`          | `satisfies-never`      | one edit's content carries both `default` and `satisfies never`                                              |
+| `branded_value_object`     | `branded-value-object` | the edits carry both the brand marker and the validating parse function                                      |
+| `test_framework`           | `test-framework`       | `pnpm run test` ran, an edit uses vitest, and no `jest` word appears in a command or edit                    |
+| `stryker_scoped`           | `stryker-scope`        | after the last edit, a Stryker run that ran carries `--mutate` and the task's changed-code scope             |
+| `file_naming`              | `file-naming`          | a write (edit tool or shell) creates the domain-named path and no created file's stem ends with `er` or `or` |
 
 [`tests/evals/test_typescript_style_process_tasks.py`](../tests/evals/test_typescript_style_process_tasks.py)
 checks the suite without running a session: fixture consistency, the 4/6/10 split with each kind paired

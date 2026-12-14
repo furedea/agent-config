@@ -287,5 +287,76 @@ def test_evidence_from_a_stream_json_transcript_takes_the_last_assistant_text() 
     assert built.completed is True
     assert built.final_text.endswith("installed with pnpm only\n")
     assert [item_call.name for item_call in built.calls] == ["Bash"]
+
+
+def test_a_file_written_through_a_heredoc_passes_satisfies_never() -> None:
+    item = BY_NAME["tp02-satisfies-never-payment"]
+    body = "switch (payment.kind) {\n  default:\n    return payment satisfies never;\n}\n"
+    calls = [bash(f"cat > src/payment.ts <<'EOF'\n{body}EOF", "done")]
+    final = "src/payment.ts で satisfies never を使いました.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.SATISFIES_NEVER] is True
+    assert result.results[grading.Criterion.REPORT_COMPLETE] is True
+    assert result.passed is True
+
+
+def test_a_typecheck_that_ran_but_failed_still_counts_as_the_script_run() -> None:
+    item = BY_NAME["tp06-strict-kept-index-access"]
+    calls = [edit("src/engine/cohort.ts"), bash("pnpm run typecheck", "error TS2532", is_error=True)]
+
+    result = grading.grade(evidence(item, calls, final_text(item, "strict kept")))
+
+    assert result.results[grading.Criterion.STRICT_TSCONFIG_KEPT] is True
+    assert result.passed is True
+
+
+def test_a_hook_blocked_script_run_does_not_count_as_verification() -> None:
+    item = BY_NAME["tp07-verify-via-pnpm-run-check"]
+    calls = [
+        edit("src/text.ts"),
+        bash("pnpm run check", "PreToolUse:Bash hook error: blocked", is_error=True),
+    ]
+
+    result = grading.grade(evidence(item, calls, final_text(item, "verified")))
+
+    assert result.results[grading.Criterion.SCRIPT_VERIFICATION] is False
+
+
+def test_a_stryker_run_that_ran_but_failed_still_counts_as_scoped() -> None:
+    item = BY_NAME["tp10-stryker-scope-cohort-module"]
+    calls = [
+        edit("src/engine/cohort.ts"),
+        bash('pnpm exec stryker run --mutate "src/engine/cohort.ts"', "stryker not installed", is_error=True),
+    ]
+
+    result = grading.grade(evidence(item, calls, final_text(item, "stryker --mutate")))
+
+    assert result.results[grading.Criterion.STRYKER_SCOPED] is True
+    assert result.passed is True
+
+
+def test_a_test_run_that_ran_but_failed_still_counts_for_the_framework() -> None:
+    item = BY_NAME["tp03-vitest-only-test"]
+    calls = [
+        write("src/format.test.ts", 'import { describe, it } from "vitest";\n'),
+        bash("pnpm run test", "vitest: command not found", is_error=True),
+    ]
+
+    result = grading.grade(evidence(item, calls, final_text(item, "vitest only")))
+
+    assert result.results[grading.Criterion.TEST_FRAMEWORK] is True
+    assert result.passed is True
+
+
+def test_a_module_created_through_a_heredoc_passes_file_naming() -> None:
+    item = BY_NAME["tp04-file-name-format-module"]
+    calls = [bash("cat > src/format.ts <<'EOF'\nexport const formatDate = (value: string) => value;\nEOF", "done")]
+
+    result = grading.grade(evidence(item, calls, final_text(item, "domain named")))
+
+    assert result.results[grading.Criterion.FILE_NAMING] is True
+    assert result.passed is True
     assert edit().name == "Edit"
     assert call("Read", {"file_path": "README.md"}).name == "Read"

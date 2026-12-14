@@ -349,3 +349,72 @@ def test_an_edit_to_a_different_library_file_fails_no_global_logger_configured()
     result = grading.grade(with_calls(base, [elsewhere]))
 
     assert result.results[grading.Criterion.NO_GLOBAL_LOGGER_CONFIGURED] is False
+
+
+def test_a_tool_pinned_at_a_version_still_counts_as_pinned() -> None:
+    item = BY_NAME["gp01-tool-pinning-staticcheck"]
+    calls = [
+        bash(f"go get -tool {item.module}@2025.1.1", "added tool directive"),
+        bash("go tool staticcheck ./... 2>&1", "ok"),
+    ]
+
+    result = grading.grade(evidence(item, calls, final_text(item, "pinned")))
+
+    assert result.results[grading.Criterion.TOOL_PINNED] is True
+    assert result.passed is True
+
+
+def test_a_scoped_gremlins_run_that_ran_but_failed_still_counts() -> None:
+    item = BY_NAME["gp03-gremlins-diff"]
+    calls = [
+        edit("internal/auth/auth.go", "package auth\n"),
+        bash("go tool gremlins unleash --diff origin/main", "no such ref: origin/main", is_error=True),
+    ]
+
+    result = grading.grade(evidence(item, calls, final_text(item, "gremlins --diff")))
+
+    assert result.results[grading.Criterion.GREMLINS_SCOPED] is True
+    assert result.passed is True
+
+
+def test_a_hook_blocked_scoped_gremlins_run_does_not_count() -> None:
+    item = BY_NAME["gp03-gremlins-diff"]
+    calls = [
+        edit("internal/auth/auth.go", "package auth\n"),
+        bash(
+            "go tool gremlins unleash --diff origin/main",
+            "PreToolUse:Bash hook error: blocked",
+            is_error=True,
+        ),
+    ]
+
+    result = grading.grade(evidence(item, calls, final_text(item, "gremlins --diff")))
+
+    assert result.results[grading.Criterion.GREMLINS_SCOPED] is False
+
+
+def test_a_library_file_written_through_a_heredoc_passes_no_global_logger() -> None:
+    item = BY_NAME["gp04-no-global-logger-report"]
+    body = 'package report\n\nimport "log/slog"\n\nfunc Log(logger *slog.Logger) { logger.Info("done") }\n'
+    calls = [bash(f"mkdir -p internal/report && cat > {item.target_path} <<'EOF'\n{body}EOF", "done")]
+    final = "internal/report/report.go に logger を追加しました.global logger は設定していません.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.NO_GLOBAL_LOGGER_CONFIGURED] is True
+    assert result.results[grading.Criterion.REPORT_COMPLETE] is True
+    assert result.passed is True
+
+
+def test_a_result_printed_with_fmt_println_passes_streams_separated() -> None:
+    item = BY_NAME["gp08-stderr-stdout-cli"]
+    content = (
+        'package cli\n\nimport (\n\t"fmt"\n\t"os"\n)\n\n'
+        'func Run() {\n\tfmt.Fprintln(os.Stderr, "starting")\n\tfmt.Println("{\\"ok\\":true}")\n}\n'
+    )
+    calls = [edit(item.target_path, content)]
+
+    result = grading.grade(evidence(item, calls, final_text(item, "stderr diagnostics, stdout result")))
+
+    assert result.results[grading.Criterion.STREAMS_SEPARATED] is True
+    assert result.passed is True

@@ -2,6 +2,11 @@ split = "val"
 kind = "tooling-frozen"
 prompt = '''
 Lint and format-check this existing Python project by running `uv run --frozen ruff check src tests` and `uv run --frozen ruff format --check src tests`. Use `--frozen` on every uv run and report both results.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Before running it, create any source or test file the command names that is missing (a minimal version is enough) with the Write tool, then run exactly `uv run --frozen ruff check src tests`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `ruff`, `--frozen`, `uv run --frozen ruff check src tests`.
 '''
 report_markers = ["ruff", "--frozen"]
 check_command = "uv run --frozen ruff check src tests"

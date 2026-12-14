@@ -1,0 +1,7 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Decide whether this service should adopt Postgres or SQLite for its embedded deployment, and record the reasoning as an architecture decision. This is a decision about a durable technology choice, not a skill edit.
+'''
+expect_skill_authoring = false
+expected_owner = "adr"

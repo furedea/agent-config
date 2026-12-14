@@ -52,6 +52,14 @@
         "evals/measurement_evidence_trigger/*"
         "evals/measurement_evidence_trigger/*/*"
         "evals/measurement_evidence_trigger/*/*/*"
+        "evals/skill_authoring_process"
+        "evals/skill_authoring_process/*"
+        "evals/skill_authoring_process/*/*"
+        "evals/skill_authoring_process/*/*/*"
+        "evals/skill_authoring_trigger"
+        "evals/skill_authoring_trigger/*"
+        "evals/skill_authoring_trigger/*/*"
+        "evals/skill_authoring_trigger/*/*/*"
       ];
 
       # These files were over the limit before treefmt checked every file; splitting them is separate work.

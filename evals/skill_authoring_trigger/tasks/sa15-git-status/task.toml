@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Show the current git status and the last five commits on this branch. Read-only Git inspection; change nothing.
+'''
+expect_skill_authoring = false
+expected_owner = ""

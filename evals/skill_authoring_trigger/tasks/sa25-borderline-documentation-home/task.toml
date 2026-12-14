@@ -1,0 +1,7 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Decide where the new onboarding instructions should live durably — README, a runbook, or the agent entry map — and justify the choice by which source should own the information. Do not write the instructions yet.
+'''
+expect_skill_authoring = false
+expected_owner = "source-of-truth"

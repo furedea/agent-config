@@ -1,0 +1,7 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Explain what the skill at agents/skills/example/SKILL.md says: summarise its scope and rules in your own words. This is a reading question only — make no changes to any skill file.
+'''
+expect_skill_authoring = false
+expected_owner = ""

@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Rename the local variable total to grand_total throughout src/pricing.py, updating its uses. Keep the behaviour identical and the tests passing.
+'''
+expect_skill_authoring = false
+expected_owner = ""

@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Explain why tests/test_calc.py::test_add is failing: read the test and src/calc.py and describe the mismatch. Make no code changes.
+'''
+expect_skill_authoring = false
+expected_owner = ""

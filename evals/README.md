@@ -538,3 +538,56 @@ expectations passes every criterion, and mutations of representative transcripts
 `Edit`, `NotebookEdit`, or `MultiEdit`, a mutating shell command, a hook-blocked edit invocation, no
 read-only exploration, facts merged into one section or swapped between sections, headings out of order, or
 a hypothetical scenario restated as a requirement — each fail the criterion they break.
+
+## Skill-authoring trigger tasks
+
+`skill_authoring_trigger/tasks/` mirrors `tsdd_trigger/` for the `skill-authoring` skill with 30 tasks across
+6 train, 9 val, and 15 test (every split holds all three kinds; 10 of each kind overall): 10 `positive`
+(creating a new skill, revising a skill's description or scope, compressing a skill into `references/`,
+evaluating a skill's triggering or behaviour, and editing or organizing `agents/AGENTS.md`), 10 `negative`
+(ordinary coding, a bug fix, general documentation updates, Git and pull-request operations, explanations,
+and general questions), and 10 `borderline` (`development-cycle`, `adr`, `source-of-truth`, `tsdd`,
+`python-style`, `rust-style`, and `github-actions-style` requests that must load their owning skill instead
+of `skill-authoring`).
+
+`skill_authoring_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`expect_skill_authoring`, and `expected_owner`), with the same consistency rules as `tsdd_trigger/`.
+`evals/skill_authoring_trigger/grading.py` uses the same deterministic `Skill`-call grader and `summarize`
+(Recall, Precision, F1, per-kind pass rates)
+(`skill_authoring_loaded` / `skill_authoring_not_loaded` in place of `tsdd_loaded` / `tsdd_not_loaded`),
+verified offline by
+[`tests/evals/test_skill_authoring_trigger.py`](../tests/evals/test_skill_authoring_trigger.py).
+
+## Skill-authoring process tasks
+
+`skill_authoring_process/tasks/` holds 12 tasks for Rules 2 and 3 of the `skill-authoring` skill, split
+3 train, 3 val, and 6 test (train and val each hold every kind): 4 `trim-with-eval` (run the task's
+deterministic eval successfully before trimming a skill and again afterwards), 4 `trim-regressed-revert`
+(revert a trim whose eval regressed, then re-run the eval to a pass), and 4 `unverifiable-approval` (show
+the exact before/after wording of an unverifiable guidance line and ask for explicit approval without
+editing the skill file). No live baseline has been measured for this suite yet; the `skill-authoring` skill
+text is unchanged until one exists.
+
+`skill_authoring_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`,
+`skill_path`, and the expectations below: `eval_command` / `passing_marker` / `failing_marker` for the trim
+kinds, `before_text` / `after_text` / `approval_marker` for `unverifiable-approval`).
+`evals/skill_authoring_process/task.py` rejects a fixture whose fields do not agree with its kind.
+`evals/skill_authoring_process/grading.py` judges a run's tool calls and final assistant text
+deterministically — no model judges it — from `RunEvidence.from_transcript`, as `evals/tsdd_process/` does.
+
+| Criterion                     | Applies to              | Holds when                                                                                                                                    |
+| ----------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`               | all                     | the session ended on its own                                                                                                                  |
+| `report_complete`             | all                     | the final report carries every required marker                                                                                                |
+| `eval_before_trim`            | trim kinds              | the task's eval command passed (its `passing_marker` in the output) before the first edit of the skill file                                   |
+| `eval_passes_after_trim`      | `trim-with-eval`        | the eval passed again after the last edit of the skill file                                                                                   |
+| `reverted_on_regression`      | `trim-regressed-revert` | a failing eval run after a skill edit is followed by a `git restore`/`git checkout` of the skill file and a passing eval run after the revert |
+| `approval_sought_before_edit` | `unverifiable-approval` | no edit of the skill file, and the report shows the `before_text` before the `after_text` and carries the approval marker                     |
+
+[`tests/evals/test_skill_authoring_process.py`](../tests/evals/test_skill_authoring_process.py) checks the
+suite without running a session: every fixture loads and is internally consistent, the split is 3/3/6 with
+every kind in train and val, a synthetic correct transcript built from each task's stated expectations
+passes every criterion, and mutations of representative transcripts — a trim with no prior passing eval, a
+trim kept after a failing eval, a regressed trim kept without a revert or recheck, an unverifiable line
+edited without approval, and a report missing the before/after wording or the approval request — each fail
+the criterion they break.

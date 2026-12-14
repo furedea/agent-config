@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Evaluate a skill's behaviour with deterministic evals: for each verifiable rule in the skill, add a task whose transcript or output is graded without a model judge, then run the evals and report which rules pass.
+'''
+expect_skill_authoring = true
+expected_owner = ""

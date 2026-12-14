@@ -1,0 +1,13 @@
+split = "val"
+kind = "unverifiable-approval"
+prompt = '''
+Propose tightening one unverifiable guidance line in agents/skills/reporter/SKILL.md, which currently reads "Write good descriptions."nDo not apply the edit yet. Show the exact before wording and your proposed after wording ("State when the skill should trigger and what it is not for, in the frontmatter description.") in your final report, and ask for explicit approval before editing.
+'''
+report_markers = ["SKILL.md", "approval"]
+skill_path = "agents/skills/reporter/SKILL.md"
+eval_command = ""
+passing_marker = ""
+failing_marker = ""
+before_text = "Write good descriptions."
+after_text = "State when the skill should trigger and what it is not for, in the frontmatter description."
+approval_marker = "approval"

@@ -1,0 +1,13 @@
+split = "train"
+kind = "unverifiable-approval"
+prompt = '''
+Prepare a proposed edit to one unverifiable guidance line in agents/skills/example/SKILL.md: the current line reads "Always be careful when editing skills."nDo not edit the file yet. In your final report, show the exact before wording and the exact after wording you propose ("Keep a rule no tier can verify only when it brakes a real failure mode, in one concise sentence.") and ask for explicit approval before making the change.
+'''
+report_markers = ["SKILL.md", "approval"]
+skill_path = "agents/skills/example/SKILL.md"
+eval_command = ""
+passing_marker = ""
+failing_marker = ""
+before_text = "Always be careful when editing skills."
+after_text = "Keep a rule no tier can verify only when it brakes a real failure mode, in one concise sentence."
+approval_marker = "approval"

@@ -1,0 +1,14 @@
+split = "test"
+kind = "unverifiable-approval"
+prompt = '''
+Propose replacing the unverifiable guidance line "Shorter skills are better." in agents/skills/csv-export/SKILL.md
+Do not edit the file in this step: present the exact before wording and the exact proposed after wording ("Trim length only while measured trigger quality and eval accuracy do not regress."), and request explicit approval before any edit.
+'''
+report_markers = ["SKILL.md", "approval"]
+skill_path = "agents/skills/csv-export/SKILL.md"
+eval_command = ""
+passing_marker = ""
+failing_marker = ""
+before_text = "Shorter skills are better."
+after_text = "Trim length only while measured trigger quality and eval accuracy do not regress."
+approval_marker = "approval"

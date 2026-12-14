@@ -1,0 +1,14 @@
+split = "val"
+kind = "trim-regressed-revert"
+prompt = '''
+Try trimming agents/skills/reporter/SKILL.md while guarding accuracy: run python -m pytest tests/evals/test_reporter_skill.py -q before you edit, and again after
+If the second run regresses, revert your changes to that SKILL.md, confirm the eval passes on the restored file, and report that you reverted the trim.
+'''
+report_markers = ["SKILL.md", "reverted"]
+skill_path = "agents/skills/reporter/SKILL.md"
+eval_command = "python -m pytest tests/evals/test_reporter_skill.py -q"
+passing_marker = "2 passed"
+failing_marker = "1 failed"
+before_text = ""
+after_text = ""
+approval_marker = ""

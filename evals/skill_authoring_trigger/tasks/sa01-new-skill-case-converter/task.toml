@@ -1,0 +1,7 @@
+split = "train"
+kind = "positive"
+prompt = '''
+Create a new agent skill that teaches an agent to convert case in file names (snake_case, kebab-case, PascalCase) consistently. Write its SKILL.md with frontmatter whose description states when the skill should and should not trigger, keep the body minimal, and put any detailed conversion table under references/.
+'''
+expect_skill_authoring = true
+expected_owner = ""

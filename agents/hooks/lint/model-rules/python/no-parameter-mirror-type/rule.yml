@@ -1,0 +1,41 @@
+# agents/AGENTS.md "# Coding Guidelines": "group arguments only into a named type for a real domain concept, never into
+# an anonymous object, tuple, dict, or a type that merely mirrors one function's parameters". Advisory: the Stop hook
+# reports findings and never promotes this rule to a gate (ADR-0027). Selected by a function whose parameters group
+# values into a dict, Mapping or tuple, or by a class named as a parameter bundle; the whole file is sent because
+# whether the type is a real concept is decided by its other uses and invariants in the same file.
+id: no-parameter-mirror-type
+language: Python
+kind: noul
+subject: node
+state: located
+# Cutoff 0.54: jev-lint's fitted midpoint on this folder's fixtures (5 violations, 3 conforming cases, 3 passes,
+# means), where the loudest conforming case scored 0.43 and the quietest violation 0.64 (baseline.json, 2026-12-14).
+threshold: 0.54
+axis: file
+severity: warning
+rule:
+  any:
+    - all:
+        - kind: function_definition
+        - has:
+            field: parameters
+            regex: (\btuple\s*(\[|$)|(^|[\s,\[])((dict|Mapping)\s*(\[|$)|typing\.(dict|Mapping)\s*(\[|$)))
+    - all:
+        - kind: class_definition
+        - has:
+            field: name
+            regex: ^\w*(Params|Parameters|Options|Args)$
+ask: >-
+  These arguments are grouped into a dict, tuple or parameter bundle that merely mirrors one function's parameters
+  instead of being passed as themselves or as a type for a real domain concept.
+criteria:
+  "true": >-
+    A function takes one dict, Mapping or tuple parameter and unpacks named keys or positions into the values it
+    uses; or the class is a parameter bundle (a dataclass, NamedTuple or TypedDict named *Params, *Options or
+    *Args) whose fields are exactly one function's parameters, which is used only as that function's parameter,
+    and which carries no invariant, behaviour or use independent of that function.
+  "false": >-
+    The mapping is genuinely a mapping (dynamic keys, external data, a template context); the tuple is an inherent
+    pair or triple the domain already names (coordinates, a span); or the named type is a real concept: it is used
+    by more than one function, validates an invariant (for example in `__post_init__`), or is produced and consumed
+    away from the one function it feeds.

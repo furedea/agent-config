@@ -1,0 +1,14 @@
+default: clean
+note: >-
+  Defects are parameter bundles used by one function only, a dict parameter unpacked by key, and a tuple parameter
+  unpacked by position. Hard clean cases are a validated type two functions use, a template context mapping, and an
+  inherent coordinate pair.
+fixtures/subjects.py:
+  - { line: 6, label: bad, window: 1, why: "a dataclass mirroring place_order's parameters, used only there" }
+  - { line: 12, label: bad, window: 1, why: "a TypedDict mirroring charge_card's parameters, used only there" }
+  - { line: 18, label: bad, window: 1, why: "an options dataclass used only as send_parcel's parameter" }
+  - { line: 36, label: bad, window: 1, why: "a dict parameter whose keys are checkout's own arguments" }
+  - { line: 40, label: bad, window: 1, why: "a tuple parameter unpacked into configure_retry's arguments" }
+  - { line: 46, label: clean, window: 1, why: "validates its limit and is used by two functions" }
+  - { line: 63, label: clean, window: 1, why: "a template context, a genuinely dynamic mapping" }
+  - { line: 67, label: clean, window: 1, why: "an inherent pair of coordinates" }

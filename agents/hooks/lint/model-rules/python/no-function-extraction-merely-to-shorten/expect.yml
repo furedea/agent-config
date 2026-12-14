@@ -1,0 +1,20 @@
+default: clean
+note: >-
+  Defects are single-caller helpers whose name restates their few literal operations. Clean cases are a helper whose
+  name states a discount policy, a recursive walk, a helper two callers reuse, the callers themselves, and an entry
+  point nothing in the file calls.
+fixtures/subjects.py:
+  - { line: 1, label: bad, window: 1, why: "multiplies price by quantity under the name line total" }
+  - { line: 5, label: clean, window: 1, why: "the caller of the trivial helper, itself an entry point" }
+  - { line: 9, label: bad, window: 1, why: "joins two URL parts under the name join url" }
+  - { line: 13, label: clean, window: 1, why: "an entry point that calls the trivial helper" }
+  - { line: 17, label: bad, window: 1, why: "tests is_absolute under the name is local path" }
+  - { line: 21, label: clean, window: 1, why: "an entry point that branches on the trivial helper" }
+  - { line: 26, label: clean, window: 1, why: "the name states a discount policy, not its tier checks" }
+  - { line: 36, label: clean, window: 1, why: "an entry point that uses the policy helper" }
+  - { line: 40, label: clean, window: 1, why: "a recursive walk the name abstracts" }
+  - { line: 46, label: clean, window: 1, why: "an entry point that flattens through the walk" }
+  - { line: 51, label: clean, window: 1, why: "one trivial helper reused by two callers" }
+  - { line: 55, label: clean, window: 1, why: "the first caller of the reused helper" }
+  - { line: 59, label: clean, window: 1, why: "the second caller of the reused helper" }
+  - { line: 63, label: clean, window: 1, why: "a long single-purpose entry point nothing calls" }

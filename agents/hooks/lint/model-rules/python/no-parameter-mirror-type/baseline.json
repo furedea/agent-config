@@ -1,0 +1,244 @@
+{
+  "schema": "jev-lint-eval-1",
+  "recorded": "2026-12-14T10:19:31.176Z",
+  "model": "jev-1.14.0",
+  "suite": "python/no-parameter-mirror-type",
+  "rules": [
+    {
+      "id": "no-parameter-mirror-type",
+      "draft": "f980797424cf",
+      "at": 0.5
+    }
+  ],
+  "cutoffs": {},
+  "passes": [
+    [
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 6,
+        "endLine": 9,
+        "kind": "noul",
+        "value": 0.77,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 12,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.84,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 18,
+        "endLine": 21,
+        "kind": "noul",
+        "value": 0.77,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 36,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.64,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 40,
+        "endLine": 42,
+        "kind": "noul",
+        "value": 0.7,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 46,
+        "endLine": 52,
+        "kind": "noul",
+        "value": 0.09,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 63,
+        "endLine": 64,
+        "kind": "noul",
+        "value": 0.25,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 67,
+        "endLine": 68,
+        "kind": "noul",
+        "value": 0.42,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 6,
+        "endLine": 9,
+        "kind": "noul",
+        "value": 0.75,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 12,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.84,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 18,
+        "endLine": 21,
+        "kind": "noul",
+        "value": 0.78,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 36,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.67,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 40,
+        "endLine": 42,
+        "kind": "noul",
+        "value": 0.71,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 46,
+        "endLine": 52,
+        "kind": "noul",
+        "value": 0.1,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 63,
+        "endLine": 64,
+        "kind": "noul",
+        "value": 0.21,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 67,
+        "endLine": 68,
+        "kind": "noul",
+        "value": 0.39,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 6,
+        "endLine": 9,
+        "kind": "noul",
+        "value": 0.71,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 12,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.83,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 18,
+        "endLine": 21,
+        "kind": "noul",
+        "value": 0.75,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 36,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.61,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 40,
+        "endLine": 42,
+        "kind": "noul",
+        "value": 0.74,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 46,
+        "endLine": 52,
+        "kind": "noul",
+        "value": 0.1,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 63,
+        "endLine": 64,
+        "kind": "noul",
+        "value": 0.22,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/python/no-parameter-mirror-type/fixtures/subjects.py",
+        "line": 67,
+        "endLine": 68,
+        "kind": "noul",
+        "value": 0.47,
+        "confidence": null
+      }
+    ]
+  ],
+  "spent": {
+    "calls": 3,
+    "inputTokens": 12120,
+    "usd": 0.0005090400000000001,
+    "ms": 203
+  }
+}

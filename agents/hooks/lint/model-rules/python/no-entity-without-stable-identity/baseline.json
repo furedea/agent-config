@@ -1,0 +1,190 @@
+{
+  "schema": "jev-lint-eval-1",
+  "recorded": "2026-12-14T10:19:31.561Z",
+  "model": "jev-1.14.0",
+  "suite": "python/no-entity-without-stable-identity",
+  "rules": [
+    {
+      "id": "no-entity-without-stable-identity",
+      "draft": "abd027130937",
+      "at": 0.5
+    }
+  ],
+  "cutoffs": {},
+  "passes": [
+    [
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 6,
+        "endLine": 12,
+        "kind": "noul",
+        "value": 0.94,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 20,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.92,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 29,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.91,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 45,
+        "endLine": 50,
+        "kind": "noul",
+        "value": 0.07,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 58,
+        "endLine": 63,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 71,
+        "endLine": 73,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 6,
+        "endLine": 12,
+        "kind": "noul",
+        "value": 0.94,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 20,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.91,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 29,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.92,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 45,
+        "endLine": 50,
+        "kind": "noul",
+        "value": 0.08,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 58,
+        "endLine": 63,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 71,
+        "endLine": 73,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 6,
+        "endLine": 12,
+        "kind": "noul",
+        "value": 0.94,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 20,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.9,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 29,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.91,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 45,
+        "endLine": 50,
+        "kind": "noul",
+        "value": 0.07,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 58,
+        "endLine": 63,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/python/no-entity-without-stable-identity/fixtures/subjects.py",
+        "line": 71,
+        "endLine": 73,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      }
+    ]
+  ],
+  "spent": {
+    "calls": 3,
+    "inputTokens": 9018,
+    "usd": 0.000378756,
+    "ms": 168
+  }
+}

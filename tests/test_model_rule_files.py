@@ -19,7 +19,11 @@ RULES = REPO_ROOT / "agents/hooks/lint/model-rules"
 RULE_IDS = {"command-query-naming", "error-message-names-operation", "known-defect-marker-names-removal"}
 
 # These rules ask about every function or comment, so their counts restate the size of a sample, not a matcher.
-EVERYWHERE_RULE_IDS = {"function-single-purpose", "no-comment-restating-code"}
+EVERYWHERE_RULE_IDS = {
+    "function-single-purpose",
+    "no-comment-restating-code",
+    "no-function-extraction-merely-to-shorten",
+}
 
 pytestmark = pytest.mark.needs_jev_lint
 

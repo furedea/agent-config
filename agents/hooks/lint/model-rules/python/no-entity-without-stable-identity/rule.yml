@@ -1,0 +1,37 @@
+# agents/AGENTS.md "# Coding Guidelines": "Use Entities only when stable identity matters across state changes".
+# Advisory: the Stop hook reports findings and never promotes this rule to a gate (ADR-0027). Selected by a class
+# that carries an identity field (`id`, `*_id` or `uuid`, annotated or assigned in `__init__`); the whole file is
+# sent because whether that identity is stable and used is decided by the lookups and revisions elsewhere in it.
+# The matcher is a regex over the class text, so it also selects classes with a local `*_id` assignment in a
+# method; the criteria require the identity to be the class's own field.
+id: no-entity-without-stable-identity
+language: Python
+kind: noul
+subject: node
+state: located
+# Cutoff 0.49: jev-lint's fitted midpoint on this folder's fixtures (3 violations, 3 conforming cases, 3 passes,
+# means), where the loudest conforming case scored 0.07 and the quietest violation 0.91 (baseline.json, 2026-12-14).
+threshold: 0.49
+inconclusive: >-
+  Blind: the conforming cases score at most 0.07 and the violations at least 0.91, both a quarter of the scale or more
+  from the cutoff, so this corpus cannot see the rule drift. The hard conforming cases written for it (supplied
+  identities tracked across state changes) still answered far below the cutoff; a boundary case needs real code that
+  reviewers argue over, and none has been found yet.
+axis: file
+severity: warning
+rule:
+  all:
+    - kind: class_definition
+    - regex: (?m)(^\s*(self\.)?\w*_id\s*[:=]|self\.uuid\s*=|^\s*uuid\s*:|^\s*id\s*:)
+ask: >-
+  This class is modeled as an entity, but nothing gives it a stable identity that is used across its state changes.
+criteria:
+  "true": >-
+    The identity is made up per instance or per revision (a fresh uuid at construction or on every edit) and the
+    file never looks instances up, keys, deduplicates or compares them by it, comparing their fields instead; or
+    the object's whole lifecycle is one operation after which it is thrown away, so the identity distinguishes
+    nothing that outlives the operation.
+  "false": >-
+    The identity is supplied from outside (a constructor argument, an external system's key) and kept while the
+    object changes over time; or the file looks instances up, keys a dict by the identity, or deduplicates by it,
+    so the same entity is tracked across state changes.

@@ -1,0 +1,217 @@
+{
+  "schema": "jev-lint-eval-1",
+  "recorded": "2026-12-14T10:19:31.362Z",
+  "model": "jev-1.14.0",
+  "suite": "python/no-raw-collection-with-invariants",
+  "rules": [
+    {
+      "id": "no-raw-collection-with-invariants",
+      "draft": "6eba1ece1445",
+      "at": 0.5
+    }
+  ],
+  "cutoffs": {},
+  "passes": [
+    [
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 4,
+        "endLine": 15,
+        "kind": "noul",
+        "value": 0.91,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 18,
+        "endLine": 27,
+        "kind": "noul",
+        "value": 0.91,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 30,
+        "endLine": 39,
+        "kind": "noul",
+        "value": 0.75,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 42,
+        "endLine": 51,
+        "kind": "noul",
+        "value": 0.17,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 55,
+        "endLine": 56,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 59,
+        "endLine": 66,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 70,
+        "endLine": 75,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 4,
+        "endLine": 15,
+        "kind": "noul",
+        "value": 0.92,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 18,
+        "endLine": 27,
+        "kind": "noul",
+        "value": 0.89,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 30,
+        "endLine": 39,
+        "kind": "noul",
+        "value": 0.8,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 42,
+        "endLine": 51,
+        "kind": "noul",
+        "value": 0.19,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 55,
+        "endLine": 56,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 59,
+        "endLine": 66,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 70,
+        "endLine": 75,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 4,
+        "endLine": 15,
+        "kind": "noul",
+        "value": 0.91,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 18,
+        "endLine": 27,
+        "kind": "noul",
+        "value": 0.91,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 30,
+        "endLine": 39,
+        "kind": "noul",
+        "value": 0.81,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 42,
+        "endLine": 51,
+        "kind": "noul",
+        "value": 0.19,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 55,
+        "endLine": 56,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 59,
+        "endLine": 66,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/python/no-raw-collection-with-invariants/fixtures/subjects.py",
+        "line": 70,
+        "endLine": 75,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      }
+    ]
+  ],
+  "spent": {
+    "calls": 3,
+    "inputTokens": 10941,
+    "usd": 0.000459522,
+    "ms": 174
+  }
+}

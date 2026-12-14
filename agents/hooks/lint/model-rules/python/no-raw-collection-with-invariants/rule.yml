@@ -1,0 +1,40 @@
+# agents/AGENTS.md "# Coding Guidelines": "Prefer Collection Objects for domain collections with invariants". The
+# second half of that line ("do not expose mutable raw collections") is no-exposed-mutable-collection; this rule is
+# the first half. Advisory: the Stop hook reports findings and never promotes this rule to a gate (ADR-0027).
+# Selected by a class that holds a raw list, dict or set (an annotated field or a `[]`/`{}`/`set()` assignment); the
+# whole file is sent because the invariants live in the class's methods, outside the field. The matcher is a regex
+# over the class text, so it also selects classes whose methods annotate a parameter list/dict/set, or assign a
+# value built by a call whose name ends in set, dict or list; the criteria decide.
+id: no-raw-collection-with-invariants
+language: Python
+kind: noul
+subject: node
+state: located
+# Cutoff 0.47: jev-lint's fitted midpoint on this folder's fixtures (3 violations, 4 conforming cases, 3 passes,
+# means), where the loudest conforming case scored 0.18 and the quietest violation 0.79 (baseline.json, 2026-12-14).
+# The fitted midpoint is over the raw passes (0.19 and 0.75), not over those means.
+threshold: 0.47
+inconclusive: >-
+  Blind: the conforming cases score at most 0.18 and the violations at least 0.79, both a quarter of the scale or more
+  from the cutoff, so this corpus cannot see the rule drift. The hard conforming case written for it (the
+  Collection Object itself) still answered far below the cutoff; a boundary case needs real code that reviewers argue
+  over, and none has been found yet.
+axis: file
+severity: warning
+rule:
+  all:
+    - kind: class_definition
+    - regex: (?s)(:\s*(list|dict|set)\[|self\.\w+\s*[:=][^=\n]*(\[\s*\]|\{\s*\}|set\(|dict\(|list\())
+ask: >-
+  This class guards the invariants of its own raw collection in its methods instead of making the collection a
+  Collection Object that guards them itself.
+criteria:
+  "true": >-
+    The class's main job is something else (a team, an order, a drawer), it holds that domain collection as a raw
+    list, dict or set field, and its methods enforce the collection's invariants on that field (no duplicates, a
+    capacity, positive quantities, normalized keys), so each method must remember the rules the collection itself
+    does not.
+  "false": >-
+    The class is itself the Collection Object (collecting is its job, and its methods are the collection's
+    operations); the collection is a plain record field with no invariant (a parsed row, a DTO); or the field is
+    an incidental buffer, cache or log that no method validates before mutating.

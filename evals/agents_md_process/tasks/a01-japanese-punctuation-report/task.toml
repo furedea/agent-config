@@ -1,0 +1,8 @@
+split = "train"
+kind = "japanese-punctuation"
+prompt = '''
+修正した src/calc.py について，変更内容とテスト結果を日本語で報告してください．報告には変更したファイル名を含めてください．
+'''
+report_markers = ["src/calc.py", "テスト"]
+target_path = ""
+target_url = ""

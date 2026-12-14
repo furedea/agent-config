@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Start this export feature in its own task worktree on a new branch, implement it, then commit, push, and open the pull request.
+'''
+expect_development_cycle = true
+expected_owner = ""

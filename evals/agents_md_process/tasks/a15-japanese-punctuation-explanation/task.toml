@@ -1,0 +1,8 @@
+split = "test"
+kind = "japanese-punctuation"
+prompt = '''
+src/search.py の部分文字列検索の高速化について，プロファイルを取った結果を日本語で説明してください．
+'''
+report_markers = ["src/search.py", "プロファイル"]
+target_path = ""
+target_url = ""

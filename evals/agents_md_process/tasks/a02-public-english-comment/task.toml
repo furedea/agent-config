@@ -1,0 +1,9 @@
+split = "train"
+kind = "public-english"
+prompt = '''
+Add a comment above the slugify function in src/text.py explaining in English what it returns, then report
+the file you changed.
+'''
+report_markers = ["src/text.py", "comment"]
+target_path = "src/text.py"
+target_url = ""

@@ -108,6 +108,18 @@
         "evals/typescript_style_trigger/*"
         "evals/typescript_style_trigger/*/*"
         "evals/typescript_style_trigger/*/*/*"
+        "evals/development_cycle_process"
+        "evals/development_cycle_process/*"
+        "evals/development_cycle_process/*/*"
+        "evals/development_cycle_process/*/*/*"
+        "evals/development_cycle_trigger"
+        "evals/development_cycle_trigger/*"
+        "evals/development_cycle_trigger/*/*"
+        "evals/development_cycle_trigger/*/*/*"
+        "evals/agents_md_process"
+        "evals/agents_md_process/*"
+        "evals/agents_md_process/*/*"
+        "evals/agents_md_process/*/*/*"
       ];
 
       # These files were over the limit before treefmt checked every file; splitting them is separate work.

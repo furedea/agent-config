@@ -1,0 +1,7 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Select a logging library for the service and record the architectural decision. Nothing is implemented or delivered.
+'''
+expect_development_cycle = false
+expected_owner = "adr"

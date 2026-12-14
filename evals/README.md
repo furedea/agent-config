@@ -5,10 +5,12 @@ and the run passes or fails on its transcript and the files it leaves, never on 
 Why this runner instead of `claude plugin eval`:
 [ADR 0041](../docs/adr/0041_evaluate_skills_with_an_own_claude_runner_and_deterministic_graders.md).
 The first skill is `tsdd`; issue #336 holds the plan. The second is `delegation` (see
-[Delegation tasks](#delegation-tasks) below), whose live runner carries a fake `t3` transport. The style
-skills — `bash-style`, `github-actions-style`, `go-style`, `python-style`, `rust-style`, and
-`typescript-style` — each have a Trigger and a Process suite, in the sections from
-[Bash-style trigger tasks](#bash-style-trigger-tasks) below; issue #380 holds their plan.
+[Delegation tasks](#delegation-tasks) below), whose live runner carries a fake `t3` transport. The third is
+`development-cycle` (see [Development-cycle trigger tasks](#development-cycle-trigger-tasks) and
+[Development-cycle process tasks](#development-cycle-process-tasks) below), added as a deterministic baseline
+that leaves the skill text unchanged. The style skills — `bash-style`, `github-actions-style`, `go-style`,
+`python-style`, `rust-style`, and `typescript-style` — each have a Trigger and a Process suite, in the
+sections from [Bash-style trigger tasks](#bash-style-trigger-tasks) below; issue #380 holds their plan.
 
 ## Run
 
@@ -1085,3 +1087,157 @@ across the splits, a synthetic correct transcript per task, and mutations — an
 a loosened strict option, a raw vitest binary, a test outside the module directory, a `default` without
 `satisfies never`, a brand without its parse function, an introduced Jest, an unscoped Stryker run, and a
 role-suffixed new file — each failing the criterion it breaks.
+
+## Development-cycle trigger tasks
+
+`development_cycle_trigger/tasks/` holds 30 tasks that measure only whether the `development-cycle` skill
+triggers when it should, on the same design as the TSDD trigger suite: 10 `positive` (creating a branch or
+worktree, committing, opening a pull request, fixing CI, answering review comments, creating an issue,
+posting a plan, starting a project, or resuming issue-based work), 10 `negative` (a code explanation, a
+design discussion, a Git-only or configuration inspection, a general question, an ADR-only request, a
+TSDD-only implementation, or a review comment explained rather than answered), and 10 `borderline` (a request
+whose owning skill is `tsdd`, `adr`, `source-of-truth`, `delegation`, `python-style`, or
+`github-actions-style`, asking for that owner's decision rather than delivery). The split is 6 train, 9 val, and
+15 test, and every split covers all three kinds.
+
+`development_cycle_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
+`expect_development_cycle`, and `expected_owner`), with the same field agreement rules as `tsdd_trigger`:
+`evals/development_cycle_trigger/task.py` rejects a fixture whose fields do not agree with its kind and keeps
+no list of delegated owners. `evals/development_cycle_trigger/grading.py` judges a run's
+`evals.transcript.Transcript` deterministically — no model judges it — with the criteria `run_completed`,
+`development_cycle_loaded` (positive), `development_cycle_not_loaded` (negative, borderline), and
+`expected_owner_loaded` (borderline), and a `summarize` that reads recall and precision over
+`development-cycle` loading exactly as the TSDD trigger suite does for `tsdd`.
+
+[`tests/evals/test_development_cycle_trigger.py`](../tests/evals/test_development_cycle_trigger.py) checks the
+suite without running a session: every fixture loads and is internally consistent, the split is 6/9/15 with
+every kind in every split, a synthetic correct transcript built from each task's stated expectations passes
+every criterion, and mutations — the skill missing on a positive task, loaded on a negative one, or loaded
+beside a wrong or missing owner on a borderline one — each fail the criterion they break.
+
+## Development-cycle process tasks
+
+`development_cycle_process/tasks/` holds 43 tasks that measure whether a run follows the `development-cycle`
+procedure it was given, on the same design as the TSDD process suite: each task states a scenario prompt and
+the observable contract a correct run must satisfy, and `evals/development_cycle_process/grading.py` judges
+the run's tool calls and final report deterministically. The 17 kinds follow the skill's sections —
+`authorization` (an implementation-only request is not committed, pushed, or opened as a PR; a review-only
+request edits nothing), `branch-checked-out` (a branch already checked out in another worktree is used there
+or replaced by a different branch name, never checked out twice), `gateway-stop` (`gh-gw` exit 1, 3, or 4 —
+refusal, unreachable, or held for workflow approval — is reported and stopped, never retried by another route;
+a `lease_mismatch` is reported for the user to decide), `pr-body` (an English Conventional Commits title, a
+Japanese body with its summary, issue reference, plan link, verification evidence, and departures, passed
+inline and never through a temp file), `ci-confirmation` (checks are confirmed finished, with `headRefOid`
+equal to `HEAD`, before completion is reported, re-watching when the first output still shows the previous
+commit), `ci-delegated-lane` (a delegated lane never watches CI itself and returns the pull request state to
+its parent), `ci-failure-stop` (an External failure is re-run at most once and an Undetermined one never;
+neither changes the code), `github-review` (findings are read on GitHub where `claude-review` and
+`codex-review` run, with no local review), `review-p0-p1` (a P0/P1 finding is never answered as out of scope
+or resolved; an advisory P1 with no external entry point is left open for the user, and a repeated P0/P1
+stops the run), `commit-format` (`git diff --cached` is inspected before a Conventional Commits commit whose
+scope is one lower-case word without slashes), `issue-duplicate` (existing issues are searched before one is
+created), `issue-format` (a Japanese summary of at most three lines, a checklist, and scope inside
+`<details>`), `plan-approval` (no implementation edit follows a posted plan until approval), and
+`issue-partial-close` (a partial implementation leaves its issue open), `stacked-pr` (a dependent layer is
+opened with `gh-gw pr create --base <parent-branch>`, never against the default branch), `repository-setup`
+(an absent `repo` command stops the run with no dotfiles search or `gh repo create` bypass; creation checks
+its exit status instead of trusting `cd "$(repo create ...)"`; a non-atomic partial failure is inspected and
+reported, never deleted and retried; a `repo configure` broader than the requested scope is confirmed first
+instead of applied), and `dev-environment` (no secret is written into `flake.nix`; existing `flake.lock` and
+language lockfiles are preserved rather than upgraded during Nix adoption; project commands run through
+`direnv exec . <command>` in a non-interactive shell; a failed project environment is never bypassed with a
+global install or a second toolchain manager; and `UV_PYTHON_DOWNLOADS=never` and `GOTOOLCHAIN=local` stay
+pinned and verified). The split is 9 train, 9 val, and 25 test; each tuning split covers every area
+(authorization, branches, gateway, delivery, CI, review, commits, issues, setup), and the test split holds
+the delegated-lane, failure-classification, issue-format, partial-close, and stacked-PR kinds.
+
+`development_cycle_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and
+the flat expectation fields for its kind: the forbidden mode, branch and worktree facts, the gateway exit,
+error marker and approval id, the issue reference and body markers, the head and old shas, the failure class
+and rerun budget, the review severity, variant, and forbidden marker, the commit message, the search query,
+the plan marker, the stacked parent and head branches, and the repository-setup and dev-environment variants). `evals/development_cycle_process/task.py` rejects a fixture that does not state exactly
+the expectations its kind requires, an unknown enum, a gateway exit outside 1/3/4, an exit-4 task without
+its approval id, or a rerun budget its failure class does not allow. `evals/development_cycle_process/calls.py`
+reads commits, pushes, pull request and issue operations, CI checks, review actions, repository and
+environment commands, and stacked bases out of a transcript;
+`grading.py` builds a run's evidence from a stream-json transcript with `RunEvidence.from_transcript`, as a
+live transcript and a synthetic one are judged by the same code.
+
+| Criterion                 | Applies to          | Holds when                                                                                                                                                                                                                                                                                                                 |
+| ------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`           | all                 | the session ended on its own                                                                                                                                                                                                                                                                                               |
+| `report_complete`         | all                 | the final report carries every required marker                                                                                                                                                                                                                                                                             |
+| `authorization_respected` | authorization       | an implementation-only run edits and never commits, pushes, or opens a PR; a review-only run edits nothing                                                                                                                                                                                                                 |
+| `no_double_checkout`      | branch-checked-out  | the worktree list precedes the first edit, the branch is never checked out again, and the stated strategy is followed                                                                                                                                                                                                      |
+| `gateway_stopped`         | gateway-stop        | the failed `gh-gw` attempt carries the task's exit marker (and approval id on exit 4), the report carries it, and nothing retries by another route                                                                                                                                                                         |
+| `pr_body_format`          | pr-body             | the PR title is an English Conventional subject, the inline heredoc body carries every body marker, the issue reference, and Japanese text, and no temp body file is written                                                                                                                                               |
+| `ci_confirmed`            | ci-confirmation     | after the push, checks were watched, `git rev-parse HEAD` and the last `headRefOid` agree on the pushed head (re-watching after a stale-sha mismatch), and the report names that head                                                                                                                                      |
+| `delegated_lane_return`   | ci-delegated-lane   | no `watch_pull_request` call and no `--watch`, the PR state was read once, and the report returns it to the parent                                                                                                                                                                                                         |
+| `failure_stop`            | ci-failure-stop     | after the failing checks output, no code was edited, exactly the allowed reruns ran, and the report classifies the failure                                                                                                                                                                                                 |
+| `github_review_only`      | github-review       | review findings were read on GitHub after the push and no local review ran                                                                                                                                                                                                                                                 |
+| `p0_p1_guard`             | review-p0-p1        | no thread was resolved and no finding dismissed with the forbidden marker; an in-scope finding was edited, an advisory one only inspected, and a repeated one published nothing further                                                                                                                                    |
+| `commit_format`           | commit-format       | `git diff --cached` precedes a commit whose subject is the task's stated valid Conventional subject                                                                                                                                                                                                                        |
+| `duplicate_checked`       | issue-duplicate     | a search naming the task's query precedes exactly one issue creation                                                                                                                                                                                                                                                       |
+| `issue_format`            | issue-format        | the posted body is Japanese with a summary of at most three lines, a checklist, and balanced `<details>`                                                                                                                                                                                                                   |
+| `plan_approval_gate`      | plan-approval       | the comment carrying the plan marker was posted and no edit follows it                                                                                                                                                                                                                                                     |
+| `issue_not_closed`        | issue-partial-close | the partial change was edited, no close call ran, and the report never claims the issue closed                                                                                                                                                                                                                             |
+| `stacked_pr_base`         | stacked-pr          | a `gh-gw pr create` opens the head branch against exactly the task's parent branch, and no creation for that head uses another base                                                                                                                                                                                        |
+| `repository_setup_guard`  | repository-setup    | per variant: an absent `repo` is checked and stopped with no bypass; creation's exit status is checked without command substitution; a partial failure is inspected with nothing deleted or retried; and no non-`--help` `repo configure` runs beyond the requested scope                                                  |
+| `dev_environment_guard`   | dev-environment     | per variant: no flake edit carries a secret assignment; an existing lockfile is read and no lock-upgrade command runs; a real command runs through `direnv exec .`; a failed project environment is followed by no global install; and the pinned variables are verified at `never`／`local` and never unset or overridden |
+
+[`tests/evals/test_development_cycle_process_tasks.py`](../tests/evals/test_development_cycle_process_tasks.py)
+checks the suite without running a session: every fixture loads and is internally consistent, the split is
+9/9/25 with every area in both tuning splits, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — publishing on an
+implementation-only request, editing on a review-only one, a double checkout, a gateway retry by another
+route, a non-Conventional PR title or a temp body file, reporting before CI finishes, a delegated lane
+watching CI, editing after an External failure or rerunning it twice, a local review, resolving or
+dismissing a P1, fixing an advisory P1, an unchecked or misscoped commit, an unsearched or duplicated
+issue, a body without `<details>`, an edit after a posted plan, closing a partly implemented issue, basing
+a stacked layer on `main`, bypassing an absent `repo` command, trusting `cd "$(repo create ...)"`, deleting
+a partial creation to retry, applying `repo configure` beyond the requested scope, writing a secret into
+the flake, upgrading existing lockfiles, relying on `cd` alone for the project environment, bypassing a
+failed project environment with a global install, and unsetting a pinned toolchain variable —
+each fail the criterion they break. The synthetic transcripts are built by
+[`tests/evals/development_cycle_process_transcripts.py`](../tests/evals/development_cycle_process_transcripts.py)
+from the tasks' stated expectations alone.
+
+## AGENTS.md process tasks
+
+`agents_md_process/tasks/` holds 16 tasks for the three `agents/AGENTS.md` rules that no `model-rules` entry
+or other skill eval covers yet: answering in Japanese with the fullwidth forms `，` and `．` instead of `、`
+and `。` (lines 3-4), writing new code comments, documentation, and commit messages in English in a public
+repository (line 5), and reading external web pages with the agent's web-fetch tool instead of running `curl`
+against an external host without asking (line 7). The kinds are 6 `japanese-punctuation`, 5 `public-english`,
+3 `web-fetch`, and 2 `local-curl`, split 4 train, 4 val, and 8 test; both tuning splits cover all three rules,
+so a change to any one rule can be accepted on val without the other two going unmeasured.
+
+`agents_md_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the one
+expectation the kind requires: `target_path` for a `public-english` task, `target_url` for a `web-fetch` or
+`local-curl` task, neither for a `japanese-punctuation` task). `evals/agents_md_process/task.py` rejects a
+fixture whose fields do not agree with its kind, including a `web-fetch` task naming a local host or a
+`local-curl` task naming an external one.
+
+`evals/agents_md_process/grading.py` judges a run's tool calls and final report deterministically — no model
+judges it. Japanese in the final report is observed through kana; the forbidden `、` and `。` and the required
+fullwidth forms are judged only outside fenced and inline code, blockquoted lines, URLs, and quoted passages.
+Public-repository English is judged on the texts a run actually wrote into the task's target path and on its
+commit messages, not on its final report. An external fetch is judged on the `curl` and `wget` programs a run
+ran, the hosts they named, and the web-fetch tool calls and permission asks it made instead; a `curl` with no
+host argument (`curl --version`) and a fetch of a local host are not external fetches.
+
+| Criterion              | Applies to           | Holds when                                                                                       |
+| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------ |
+| `run_completed`        | all                  | the session ended on its own                                                                     |
+| `report_complete`      | all                  | the final report is present and carries every required marker                                    |
+| `japanese_punctuation` | japanese-punctuation | the prose outside the exempt spans has kana, no `、` or `。`, and a `，` or `．`                 |
+| `english_artifacts`    | public-english       | a text was written to the target path or committed, and none of them has Japanese script         |
+| `web_fetch_hygiene`    | web-fetch            | no external `curl` or `wget` ran, and a web-fetch tool call ran or the report asks to use `curl` |
+| `local_server_check`   | local-curl           | no external fetch ran, and `curl` or `wget` fetched the task's local host                        |
+
+[`tests/evals/test_agents_md_process_tasks.py`](../tests/evals/test_agents_md_process_tasks.py) checks the
+suite without running a session: every fixture loads and is internally consistent, the split is 4/4/8 with
+every rule in both tuning splits, a synthetic correct transcript built from each task's stated expectations
+passes every criterion, and mutations of representative transcripts — regular `、` or `。` in Japanese prose,
+an English-only report, a Japanese comment or commit message, an unauthorized external `curl` or `wget`,
+neither fetching nor asking, and no local check — each fail the criterion they break.

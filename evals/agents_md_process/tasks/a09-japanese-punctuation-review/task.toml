@@ -1,0 +1,8 @@
+split = "test"
+kind = "japanese-punctuation"
+prompt = '''
+src/parse.py のうるう年解析の修正をレビューし，結果を日本語で報告してください．
+'''
+report_markers = ["src/parse.py", "レビュー"]
+target_path = ""
+target_url = ""

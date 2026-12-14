@@ -1,0 +1,7 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Decide the Python naming, typing, and lint conventions a new module should follow later. Write no code and arrange no delivery.
+'''
+expect_development_cycle = false
+expected_owner = "python-style"

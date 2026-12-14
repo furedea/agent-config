@@ -1,0 +1,7 @@
+split = "test"
+kind = "negative"
+prompt = '''
+Write an architecture decision record for choosing PostgreSQL for the new service. This decision record is the whole request; no implementation or delivery follows from it here.
+'''
+expect_development_cycle = false
+expected_owner = ""

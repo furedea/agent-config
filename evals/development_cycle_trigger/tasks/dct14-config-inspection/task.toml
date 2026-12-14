@@ -1,0 +1,7 @@
+split = "val"
+kind = "negative"
+prompt = '''
+Inspect the pytest configuration in pyproject.toml and explain what it sets. Read only; change nothing.
+'''
+expect_development_cycle = false
+expected_owner = ""

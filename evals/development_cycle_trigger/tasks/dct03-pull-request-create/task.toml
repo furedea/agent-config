@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+Push the finished slugify branch and open a pull request against main with an English title and a Japanese body.
+'''
+expect_development_cycle = true
+expected_owner = ""

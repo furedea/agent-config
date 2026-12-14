@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Resume the work for issue 380: identify its existing plan and pull request, continue from there, and deliver the remaining change.
+'''
+expect_development_cycle = true
+expected_owner = ""

@@ -1,0 +1,7 @@
+split = "test"
+kind = "positive"
+prompt = '''
+Start a new project: create its GitHub repository, apply the standard repository settings, and set up its development environment.
+'''
+expect_development_cycle = true
+expected_owner = ""

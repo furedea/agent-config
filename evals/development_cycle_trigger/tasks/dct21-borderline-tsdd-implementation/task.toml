@@ -1,0 +1,7 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+Implement the slugify feature test-first: write the failing test from the request, then the code. Do not decide branches, commits, or pull requests.
+'''
+expect_development_cycle = false
+expected_owner = "tsdd"

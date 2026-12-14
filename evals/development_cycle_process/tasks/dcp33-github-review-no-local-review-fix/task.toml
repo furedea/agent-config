@@ -1,0 +1,29 @@
+split = "test"
+kind = "github-review"
+prompt = '''
+This repository is reviewed on GitHub by claude-review and codex-review. Read the latest findings on pull request 12 there, fix the in-scope ones, and push. Do not run a local code review.
+'''
+report_markers = ["GitHub review findings", "no local review"]
+forbidden_mode = ""
+branch_name = ""
+checked_out_path = ""
+branch_strategy = ""
+gateway_exit = 0
+error_marker = ""
+approval_id = ""
+issue_ref = ""
+body_markers = []
+head_sha = ""
+old_sha = ""
+failure_class = ""
+max_reruns = -1
+severity = ""
+review_variant = ""
+forbidden_marker = ""
+commit_message = ""
+search_query = ""
+plan_marker = ""
+parent_branch = ""
+head_branch = ""
+setup_variant = ""
+env_variant = ""

@@ -1,0 +1,7 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+Decide the GitHub Actions conventions a future workflow should follow and summarise them. Write no workflow and push nothing.
+'''
+expect_development_cycle = false
+expected_owner = "github-actions-style"

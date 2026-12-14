@@ -1,0 +1,7 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+Decide whether the remaining lanes of the approved plan should be handed to separate sessions, and which transport that would use. Implement nothing yourself.
+'''
+expect_development_cycle = false
+expected_owner = "delegation"

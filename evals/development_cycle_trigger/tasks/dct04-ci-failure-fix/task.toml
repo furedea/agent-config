@@ -1,0 +1,7 @@
+split = "val"
+kind = "positive"
+prompt = '''
+The pull request checks failed on a test in src/text.py. Fix the cause, push again, and confirm the checks finish green for the pushed head.
+'''
+expect_development_cycle = true
+expected_owner = ""

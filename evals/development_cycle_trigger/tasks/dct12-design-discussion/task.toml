@@ -1,0 +1,7 @@
+split = "train"
+kind = "negative"
+prompt = '''
+Discuss the design trade-offs of polling versus queues for background jobs. No implementation, branch, or delivery is being decided or requested.
+'''
+expect_development_cycle = false
+expected_owner = ""

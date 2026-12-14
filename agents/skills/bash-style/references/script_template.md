@@ -3,7 +3,6 @@
 ```sh
 #!/usr/bin/env bash
 set -euo pipefail
-# Resolve the working directory according to the task; see the parent skill.
 
 function usage() {
   cat <<EOF
@@ -21,7 +20,6 @@ EOF
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
-readonly LOG_DIR="$SCRIPT_DIR/../logs"
 
 function main() {
   case "${1:-}" in
@@ -35,8 +33,6 @@ function main() {
       ;;
   esac
   local _input="$1"
-
-  echo "processing: $_input"
 
   # ... implementation ...
 }

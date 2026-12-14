@@ -6,37 +6,19 @@ description: >
 
 # Shell Script Coding Style Guidelines
 
-## Working Directory and Tracing
+## Header, Working Directory, Tracing
 
-- Start every executable script with `#!/usr/bin/env bash`, followed by the strict-mode header:
-
-```sh
-#!/usr/bin/env bash
-set -euo pipefail
-```
-
-    - `-e`: exit on error
-    - `-u`: exit on undefined variable reference
-    - `-o pipefail`: fail if any command in a pipe chain fails
-
-The static shebang rule checks only files that already have one, so a missing shebang is not reported. Enable all
-three options before the first command that does work; if a section must turn one off, turn it back on afterwards.
-
-- Choose the working directory by responsibility. Hooks that operate on a project must use the
-    target project's working directory. Resolve bundled resources relative to the script's location.
-    Use `cd "$(dirname "$0")"` only when all relative operations should use that location.
-- `set -x` prints expanded commands to stderr before execution. Keep tracing off by default, and never
-    leave it on for scripts handling secrets or user input. Turn it on without editing the script: run
-    `bash -x ./script.sh`.
-- For a script that is debugged often, this opt-in line may follow the strict-mode header. It is optional, and no
-    rule requires it:
-
-```sh
-if [[ "${TRACE-0}" == "1" ]]; then set -o xtrace; fi
-```
-
-If tracing was enabled, suppress it around noisy or sensitive sections. Restore it only
-when subsequent commands are safe to trace:
+- Start every executable script with `#!/usr/bin/env bash` and `set -euo pipefail` before the first
+    command that does work; turn an option back on after any section that turns it off. `-e` exits on
+    error, `-u` on undefined variables, `pipefail` if any pipeline command fails. The static shebang
+    rule only checks files that already have a shebang, so a missing one is not reported.
+- Choose the working directory by responsibility. Hooks that operate on a project use the target
+    project's directory; resolve bundled resources relative to the script's location. Use
+    `cd "$(dirname "$0")"` only when every relative operation should use that location.
+- Keep `set -x` tracing off by default, and never on for scripts handling secrets or user input. Enable
+    it without editing the script (`bash -x ./script.sh`), or opt in after the header with
+    `if [[ "${TRACE-0}" == "1" ]]; then set -o xtrace; fi` (optional; no rule requires it). Suppress it
+    around noisy or sensitive sections, and restore it only where tracing is safe:
 
 ```sh
 set +x
@@ -44,9 +26,9 @@ set +x
 set -x
 ```
 
-## usage Function
+## usage, Constants, Variables
 
-A script that takes arguments defines a `usage` function that prints its documentation with a heredoc inside its body:
+A script that takes arguments defines `usage`, printing its documentation from a heredoc in the body:
 
 ```sh
 function usage() {
@@ -58,40 +40,26 @@ Usage:
     $0 [OPTIONS] <FILE>
 
 Options:
-    --version, -v: print "$(basename "$0")" version
     --help, -h: print this
 EOF
 }
 ```
 
-For requested help (`--help`/`-h`), call `usage` and `exit 0`. For missing or invalid arguments,
-call `usage >&2` and `exit 1`.
+Requested help (`--help`/`-h`): `usage`, then `exit 0`. Missing or invalid arguments: `usage >&2`, then
+`exit 1`.
 
-## Constants
-
-Declare constants with `readonly`:
+Declare constants with `readonly` and SCREAMING_SNAKE_CASE names. Default variables that may be empty
+or undefined, and fail fast for required ones:
 
 ```sh
 readonly INPUT_DIR="$SCRIPT_DIR/../data/input"
 readonly MAX_RETRY=3
+readonly OUTPUT="${1:-output.txt}"   # default value
+readonly NAME="${NAME:?NAME is required}"  # error if unset/empty
 ```
 
-## Variables
-
-- Use default values for variables that may be empty or undefined:
-    ```sh
-    readonly OUTPUT="${1:-output.txt}"   # default value
-    readonly NAME="${NAME:?NAME is required}"  # error if unset/empty
-    ```
-- Define variables just before first use (minimize lifetime)
-
-## Naming
-
-Variables use `snake_case`, for example `input_file="..."`.
-
-## Local Variables
-
-Declare function-local variables with `local`:
+- Define variables just before first use (minimize lifetime).
+- Variables and functions use `snake_case`. Declare function locals with `local` and a leading `_`:
 
 ```sh
 function build_output() {
@@ -101,16 +69,12 @@ function build_output() {
 }
 ```
 
-## Formatting
+## Formatting and References
 
-Indent with **2 spaces** (Google Shell Style Guide convention). Configure via `.editorconfig` at the project root; `shfmt` reads it automatically. Run `shfmt -d <file>` to check.
+Indent with 2 spaces (`.editorconfig` at the project root; `shfmt` reads it automatically). Check with
+`shfmt -d <file>`. Shell scripts are tested with bats; the tools are bats, shellcheck, and shfmt.
 
-## Task-Specific References
+Read only the reference relevant to the task:
 
-- When creating a new script and a complete skeleton is useful, read
-    [script_template.md](references/script_template.md).
-- When designing, writing, or reviewing bats tests, read
-    [bats_testing.md](references/bats_testing.md) for layout, fixtures, assertions, and test commands.
-    Shell scripts use bats for tests; available tools are bats, shellcheck, and shfmt.
-
-Read only the reference relevant to the task.
+- New script and a complete skeleton is useful: [script_template.md](references/script_template.md)
+- bats tests — layout, fixtures, assertions, commands: [bats_testing.md](references/bats_testing.md)

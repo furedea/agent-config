@@ -123,6 +123,10 @@ def test_read_only_gh_behind_a_benign_env_prefix_runs_without_review(command: st
         pytest.param("GH_PAGER=less gh pr list --repo furedea/agent-config", id="a pager other than cat"),
         pytest.param('GH_PAGER="cat -n" gh pr list --repo furedea/agent-config', id="a pager with flags"),
         pytest.param("GH_PAGER=$PAGER_CMD gh pr list --repo furedea/agent-config", id="a pager known at run time"),
+        pytest.param("GH_PAGER+=cat gh pr list --repo furedea/agent-config", id="an append assignment"),
+        pytest.param(
+            "GH_PAGER=cat GH_PAGER+=cat gh pr list --repo furedea/agent-config", id="a benign assignment then append"
+        ),
         pytest.param(
             "GH_PAGER=$(printf cat) gh pr list --repo furedea/agent-config", id="a pager from a substitution"
         ),

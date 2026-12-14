@@ -47,6 +47,9 @@ def plain_assignments(node: dict, data: bytes) -> list[Assignment] | None:
 
 def _literal_value(assign: dict, data: bytes) -> str | None:
     """The value an assignment gives when the tree proves it static, or None when the shell computes it."""
+    # An append (`+=`) gives the old value plus this one, so the literal here is not the value gh gets.
+    if assign.get("Append"):
+        return None
     value = assign.get("Value")
     if value is None:
         return ""

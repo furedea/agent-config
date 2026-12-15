@@ -1,6 +1,7 @@
 """Tokenize shell words, quote state, and command separators for Python evidence grading."""
 
 import re
+from collections.abc import Mapping
 
 COMMAND_PREFIX_WORDS = frozenset({"if", "then", "elif", "else", "while", "until", "do", "time", "!", "coproc"})
 _ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -49,7 +50,7 @@ def after_arithmetic(line: str, start: int) -> int:
     return len(line)
 
 
-def invoked_functions(chunk: str, definitions: dict[str, list[str]]) -> tuple[str, ...]:
+def invoked_functions(chunk: str, definitions: Mapping[str, object]) -> tuple[str, ...]:
     """The defined function names invoked in command position in `chunk`."""
     invoked: list[str] = []
     at_start = True

@@ -16,6 +16,8 @@ from evals.python_style_process.shell_words import (
     split_command_segments,
 )
 
+FunctionDefinitions = dict[str, tuple[list[str], bool]]
+
 _FUNCTION_OPEN = re.compile(
     r"^\s*(?:function\s+([A-Za-z_][A-Za-z0-9_:-]*)(?:\s*\(\s*\))?|"
     r"([A-Za-z_][A-Za-z0-9_:-]*)\s*\(\s*\))\s*\{"
@@ -84,7 +86,7 @@ def _expand_functions(raw_chunks: list[str]) -> list[str]:
     return _process_chunks(raw_chunks, {}, frozenset())
 
 
-def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:
+def _process_chunks(raw_chunks: list[str], definitions: FunctionDefinitions, active: frozenset[str]) -> list[str]:
     """Collect definitions in `raw_chunks` and emit only executable, invoked chunks."""
     chunks: list[str] = []
     remaining = list(raw_chunks)
@@ -108,7 +110,7 @@ def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], ac
         else:
             body = [body_text] if body_text else []
             index += consumed
-        definitions[name] = body
+        definitions[name] = (body, delimiter == "(")
         if tail:
             remaining.insert(index, tail)
     return chunks
@@ -120,7 +122,10 @@ def _strip_case_pattern(chunk: str, state: tuple[bool, bool]) -> tuple[str, tupl
     stripped = chunk.strip()
     if not active:
         starts_case = stripped == "case" or stripped.startswith("case ")
-        return chunk, (True, True) if starts_case else state
+        if not starts_case:
+            return chunk, state
+        ongoing = "esac" not in stripped
+        return chunk, (ongoing, ongoing)
     if stripped.startswith("esac"):
         return chunk, (False, False)
     if expecting_pattern:
@@ -133,7 +138,7 @@ def _strip_case_pattern(chunk: str, state: tuple[bool, bool]) -> tuple[str, tupl
     return chunk, next_state
 
 
-def _execute_chunk(chunk: str, definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:
+def _execute_chunk(chunk: str, definitions: FunctionDefinitions, active: frozenset[str]) -> list[str]:
     """Process one non-definition chunk segment by segment, applying unset before later calls."""
     executed: list[str] = []
     for segment in split_command_segments(chunk):
@@ -142,7 +147,7 @@ def _execute_chunk(chunk: str, definitions: dict[str, list[str]], active: frozen
     return executed
 
 
-def _remove_unset_functions(chunk: str, definitions: dict[str, list[str]]) -> None:
+def _remove_unset_functions(chunk: str, definitions: FunctionDefinitions) -> None:
     """Remove functions named by `unset -f` in `chunk` from the collected definitions."""
     for segment in split_command_segments(chunk):
         for name in _unset_function_names(segment):
@@ -328,7 +333,7 @@ def _is_brace_token(text: str, index: int) -> bool:
     return before and after
 
 
-def _expand_invoked(chunk: str, definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:
+def _expand_invoked(chunk: str, definitions: FunctionDefinitions, active: frozenset[str]) -> list[str]:
     """Expand collected function calls in `chunk`, keeping the chunk itself only when no function resolves."""
     names = invoked_functions(chunk, definitions)
     if not names:
@@ -336,7 +341,9 @@ def _expand_invoked(chunk: str, definitions: dict[str, list[str]], active: froze
     expanded: list[str] = []
     for name in names:
         if name not in active:
-            expanded.extend(_process_chunks(definitions[name], definitions, active | {name}))
+            body, subshell = definitions[name]
+            scoped = dict(definitions) if subshell else definitions
+            expanded.extend(_process_chunks(body, scoped, active | {name}))
     return expanded
 
 

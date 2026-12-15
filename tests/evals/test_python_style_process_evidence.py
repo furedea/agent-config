@@ -180,3 +180,43 @@ def test_a_prompt_module_written_through_a_heredoc_passes_file_naming() -> None:
 
     assert result.results[grading.Criterion.FILE_NAMING] is True
     assert result.passed is True
+
+
+def test_a_failed_frozen_run_in_the_empty_workspace_still_counts() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    final = "pytest --frozen: no pyproject.toml.\n"
+    calls = [bash(item.check_command, "error: No `pyproject.toml` found", is_error=True)]
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+def test_a_frozen_ty_check_after_a_heredoc_with_a_group_flag_counts() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = (
+        "mkdir -p src tests\n"
+        "cat > src/text.py <<'EOF'\n"
+        "def slugify(text: str) -> str:\n"
+        "    return text\n"
+        "EOF\n"
+        "uv run --frozen --group typecheck ty check src tests"
+    )
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_heredoc_body_naming_pytest_does_not_count_as_a_bare_run() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = "cat > tests/test_text.py <<'EOF'\npytest\nEOF\nuv run --frozen pytest -q"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True

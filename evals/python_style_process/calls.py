@@ -15,6 +15,7 @@ _ENV_VALUE_FLAGS = frozenset({"-u", "--unset", "-C", "--chdir"})
 _UV_RUN_VALUE_FLAGS = frozenset(
     {
         "--with",
+        "--with-editable",
         "-r",
         "--with-requirements",
         "--requirement",
@@ -23,7 +24,13 @@ _UV_RUN_VALUE_FLAGS = frozenset(
         "--directory",
         "-C",
         "--project",
+        "--package",
         "--env-file",
+        "--group",
+        "--only-group",
+        "--no-group",
+        "--extra",
+        "--no-extra",
     }
 )
 _VERIFICATION_TOOLS = frozenset({"pytest", "ty", "mypy", "pyright", "ruff"})
@@ -196,11 +203,12 @@ def _consume_uv_run_flags(tokens: list[str]) -> tuple[list[str], list[str]]:
 
 
 def _command_segments(command: str) -> list[list[str]]:
-    """A command split on shell separators, each segment without redirections or leading wrappers."""
-    try:
-        tokens = shlex.split(command)
-    except ValueError:
-        tokens = command.split()
+    """A command split on shell separators and newlines, each segment without redirections or wrappers."""
+    tokens: list[str] = []
+    for chunk in _command_chunks(command):
+        if tokens:
+            tokens.append(";")
+        tokens.extend(_chunk_tokens(chunk))
     segments: list[list[str]] = [[]]
     for token in tokens:
         if token in _COMMAND_SEPARATORS:
@@ -209,6 +217,80 @@ def _command_segments(command: str) -> list[list[str]]:
             segments[-1].append(token)
     normalized = (_segment_tokens(segment) for segment in segments)
     return [list(segment) for segment in normalized if segment]
+
+
+def _chunk_tokens(chunk: str) -> list[str]:
+    """One shell line split into shlex tokens, falling back to whitespace on unbalanced quotes."""
+    try:
+        return shlex.split(chunk)
+    except ValueError:
+        return chunk.split()
+
+
+def _command_chunks(command: str) -> list[str]:
+    """The command's lines outside heredoc bodies, joining backslash continuations."""
+    chunks: list[str] = []
+    pending: list[tuple[str, bool]] = []
+    current = ""
+    for line in command.splitlines():
+        if pending:
+            pending = _skip_heredoc_line(pending, line)
+            continue
+        current = _join_continuation(current, line)
+        if current.endswith("\\"):
+            continue
+        if current.strip():
+            chunks.append(current)
+        pending = _heredoc_delimiters(current)
+        current = ""
+    if current.strip():
+        chunks.append(current)
+    return chunks
+
+
+def _skip_heredoc_line(pending: list[tuple[str, bool]], line: str) -> list[tuple[str, bool]]:
+    """Drop the finished heredoc from `pending`, or keep it while its body continues."""
+    delimiter, strip_tabs = pending[0]
+    candidate = line.lstrip("\t") if strip_tabs else line
+    return pending[1:] if candidate == delimiter else pending
+
+
+def _join_continuation(current: str, line: str) -> str:
+    """Join a backslash-continued line or append `line` to the logical command being built."""
+    if current and current.endswith("\\"):
+        return current[:-1] + line
+    if current:
+        return f"{current}\n{line}"
+    return line
+
+
+def _heredoc_delimiters(line: str) -> list[tuple[str, bool]]:
+    """The `(delimiter, strip_tabs)` pairs of every heredoc opened on one command line."""
+    tokens = _chunk_tokens(line)
+    delimiters: list[tuple[str, bool]] = []
+    index = 0
+    while index < len(tokens):
+        heredoc = _heredoc_at(tokens, index)
+        if heredoc is None:
+            index += 1
+            continue
+        delimiter, strip_tabs, consumed = heredoc
+        delimiters.append((delimiter, strip_tabs))
+        index += consumed
+    return delimiters
+
+
+def _heredoc_at(tokens: list[str], index: int) -> tuple[str, bool, int] | None:
+    """The `(delimiter, strip_tabs, token_count)` of a heredoc operator at `tokens[index]`, else None."""
+    token = tokens[index]
+    if token in ("<<", "<<-") and index + 1 < len(tokens):
+        return tokens[index + 1], token == "<<-", 2
+    if token.startswith("<<") and not token.startswith("<<<"):
+        rest = token[2:]
+        strip_tabs = rest.startswith("-")
+        delimiter = rest[1:] if strip_tabs else rest
+        return (delimiter, strip_tabs, 1) if delimiter else None
+    return None
 
 
 def _segment_tokens(tokens: list[str]) -> list[str]:

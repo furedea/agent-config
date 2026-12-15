@@ -262,3 +262,39 @@ def test_a_case_closing_with_esac_does_not_strip_following_commands() -> None:
     result = grading.grade(evidence(item, calls, final))
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+def test_an_uninvoked_function_redirection_is_not_executed_as_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = 'verify() { :; } >"$(uv run --frozen ty check src)"'
+    calls = [bash(command, "ok")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_invoked_function_redirection_is_evaluated_as_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = 'verify() { :; } >"$(true ; uv run --frozen ty check src)"\nverify'
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_combined_flag_array_declaration_is_not_execution_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "declare -ar notes=(\nuv run --frozen ty check src\n)"
+    calls = [bash(command, "ok")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

@@ -117,6 +117,9 @@ def _process_chunks(raw_chunks: list[str], definitions: FunctionDefinitions, act
         else:
             body = [body_text] if body_text else []
             index += consumed
+        if tail and _is_function_redirection(tail):
+            body.append(tail)
+            tail = ""
         definitions[name] = (body, delimiter == "(")
         if tail:
             remaining.insert(index, tail)
@@ -167,6 +170,11 @@ def _unset_function_names(segment: str) -> tuple[str, ...]:
         options = False
         names.append(token)
     return tuple(names) if functions else ()
+
+
+def _is_function_redirection(tail: str) -> bool:
+    """Whether trailing function text is a redirection attached to the definition itself."""
+    return re.match(r"^\s*(?:&>>?|\d*[<>])", tail) is not None
 
 
 def _is_definition_segment(segment: str) -> bool:

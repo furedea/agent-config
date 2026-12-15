@@ -10,7 +10,7 @@ from evals.python_style_process.shell_words import (
     substitution_inner,
 )
 
-_ARRAY_OPEN = re.compile(r"^\s*(?:(?:declare|local)\s+-a\s+)?[A-Za-z_][A-Za-z0-9_]*\+?=\(")
+_ARRAY_OPEN = re.compile(r"^\s*(?:(?:declare|local|typeset)\s+-[A-Za-z]*a[A-Za-z]*\s+)?[A-Za-z_][A-Za-z0-9_]*\+?=\(")
 
 
 def drop_array_assignments(raw_chunks: list[str]) -> list[str]:

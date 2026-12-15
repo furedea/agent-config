@@ -95,6 +95,10 @@ def _heredoc_delimiters(line: str) -> list[tuple[str, bool]]:
     index = 0
     while index < len(line):
         char = line[index]
+        arithmetic = _arithmetic_start(line, index)
+        if arithmetic is not None:
+            index = _after_arithmetic(line, arithmetic)
+            continue
         if char in ("'", '"'):
             index = _after_quoted(line, index)
             continue
@@ -118,6 +122,31 @@ def _heredoc_delimiters(line: str) -> list[tuple[str, bool]]:
         delimiters.append((delimiter, strip_tabs))
         index = next_index
     return delimiters
+
+
+def _arithmetic_start(line: str, index: int) -> int | None:
+    """The index after an arithmetic expansion opener at `index`, or None when there is none."""
+    if line.startswith("$((", index):
+        return index + 3
+    if line.startswith("((", index):
+        return index + 2
+    return None
+
+
+def _after_arithmetic(line: str, start: int) -> int:
+    """The index after the arithmetic expression beginning just after `((` or `$((`."""
+    depth = 0
+    index = start
+    while index < len(line):
+        char = line[index]
+        if char == "(":
+            depth += 1
+        elif char == ")" and depth == 0 and line.startswith("))", index):
+            return index + 2
+        elif char == ")":
+            depth = max(0, depth - 1)
+        index += 1
+    return len(line)
 
 
 def _after_quoted(line: str, start: int) -> int:

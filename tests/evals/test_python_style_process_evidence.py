@@ -256,3 +256,15 @@ def test_a_quoted_heredoc_literal_does_not_skip_the_following_frozen_run() -> No
     result = grading.grade(evidence(item, calls, final))
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+@pytest.mark.parametrize("prefix", ["echo $((1<<2))", "(( x = 1 << 3 ))"])
+def test_arithmetic_shift_is_not_treated_as_a_heredoc(prefix: str) -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = f"{prefix}\nuv run --frozen pytest -q"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True

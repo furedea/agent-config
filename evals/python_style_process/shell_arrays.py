@@ -2,7 +2,7 @@
 
 import re
 
-from evals.python_style_process.shell_words import quote_opener, scan_quote_char
+from evals.python_style_process.shell_words import quote_opener, scan_quote_char, split_command_segments
 
 _ARRAY_OPEN = re.compile(r"^\s*(?:(?:declare|local)\s+-a\s+)?[A-Za-z_][A-Za-z0-9_]*\+?=\(")
 
@@ -13,15 +13,26 @@ def drop_array_assignments(raw_chunks: list[str]) -> list[str]:
     index = 0
     while index < len(raw_chunks):
         chunk = raw_chunks[index]
-        depth = _array_open_depth(chunk)
-        if depth == 0:
+        segments = split_command_segments(chunk)
+        opener = _array_segment_index(segments)
+        if opener is None:
             kept.append(chunk)
             index += 1
             continue
+        kept.extend(segments[:opener])
+        depth = _array_open_depth(segments[opener])
         tail, index = _collect_array_assignment(raw_chunks, index + 1, depth)
         if tail:
             kept.append(tail)
     return kept
+
+
+def _array_segment_index(segments: list[str]) -> int | None:
+    """The first segment index that begins a multiline array assignment, else None."""
+    for index, segment in enumerate(segments):
+        if _array_open_depth(segment) > 0:
+            return index
+    return None
 
 
 def _collect_array_assignment(raw_chunks: list[str], index: int, depth: int) -> tuple[str, int]:

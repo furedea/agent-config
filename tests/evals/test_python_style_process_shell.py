@@ -398,3 +398,27 @@ def test_a_function_called_inside_a_brace_group_is_expanded() -> None:
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_multiline_array_assignment_after_a_separator_is_not_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = ":; notes=(\nuv run --frozen ty check src\n)\nprintf '%s\\n' \"${notes[@]}\""
+    calls = [bash(command, "error")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_function_invocation_before_unset_still_counts() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() {\n true ; uv run --frozen ty check src\n}\nverify; unset -f verify"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

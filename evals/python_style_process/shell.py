@@ -96,8 +96,7 @@ def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], ac
             continue
         definition, consumed = _definition_at(remaining, index)
         if definition is None:
-            _remove_unset_functions(chunk, definitions)
-            chunks.extend(_expand_invoked(chunk, definitions, active))
+            chunks.extend(_execute_chunk(chunk, definitions, active))
             index += 1
             continue
         name, body_text, depth, tail, delimiter = definition
@@ -111,6 +110,15 @@ def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], ac
         if tail:
             remaining.insert(index, tail)
     return chunks
+
+
+def _execute_chunk(chunk: str, definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:
+    """Process one non-definition chunk segment by segment, applying unset before later calls."""
+    executed: list[str] = []
+    for segment in split_command_segments(chunk):
+        _remove_unset_functions(segment, definitions)
+        executed.extend(_expand_invoked(segment, definitions, active))
+    return executed
 
 
 def _remove_unset_functions(chunk: str, definitions: dict[str, list[str]]) -> None:

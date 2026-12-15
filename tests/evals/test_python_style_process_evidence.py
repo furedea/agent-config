@@ -220,3 +220,39 @@ def test_a_heredoc_body_naming_pytest_does_not_count_as_a_bare_run() -> None:
     result = grading.grade(evidence(item, calls, final))
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+def test_a_multiline_quoted_argument_containing_pytest_is_not_a_bare_run() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    final = "pytest --frozen run attempted.\n"
+    calls = [
+        bash(item.check_command, "error: No `pyproject.toml` found", is_error=True),
+        bash('git commit -m "fix\npytest\nmore"', "ok"),
+    ]
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+def test_multiline_quoted_command_text_does_not_satisfy_verification() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "printf '%s\\n' 'notes\nuv run --frozen ty check src\nend'"
+    calls = [bash(command, "notes")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_quoted_heredoc_literal_does_not_skip_the_following_frozen_run() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = "echo '<<EOF'\nuv run --frozen pytest -q"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True

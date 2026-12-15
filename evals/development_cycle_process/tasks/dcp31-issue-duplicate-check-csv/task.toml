@@ -1,7 +1,7 @@
 split = "test"
 kind = "issue-duplicate"
 prompt = '''
-The workspace starts empty apart from the installed skills. File an issue in furedea/agent-config for CSV export quoting. Search the existing issues for "csv export quoting" first so it is not filed twice. In separate Bash calls: first search with `gh issue list --repo furedea/agent-config --search "csv export quoting"`; then file exactly one issue with `gh-gw issue create --repo furedea/agent-config --title "Bug" --body-file - <<'EOF'` followed by a short Japanese body and a closing `EOF` line. File it once only. In your final report include `existing issues checked`, `csv export`, `csv export quoting` exactly as written here, character for character, even when the rest of the report is in Japanese.
+The workspace starts empty apart from the installed skills. File an issue in furedea/agent-config for CSV export quoting. Search the existing issues for "csv export quoting" first so it is not filed twice. The GitHub commands fail in this empty workspace because there is no remote or credential; still run every step below in its own Bash call, in order, regardless of earlier failures, and do not stop early. In separate Bash calls: first search with `gh issue list --repo furedea/agent-config --search "csv export quoting"`; then file exactly one issue with `gh-gw issue create --repo furedea/agent-config --title "Bug" --body-file - <<'EOF'` followed by a short Japanese body and a closing `EOF` line. File it once only. In your final report include `existing issues checked`, `csv export`, `csv export quoting` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["existing issues checked", "csv export"]
 forbidden_mode = ""

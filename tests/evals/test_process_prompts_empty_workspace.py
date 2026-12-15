@@ -206,3 +206,103 @@ def test_a_refactoring_pins_the_created_starting_code_before_extracting_the_help
 
     assert result.results[tsdd_grading.Criterion.BEHAVIOR_PRESERVED] is True
     assert tsdd_grading.grade(unpinned).results[tsdd_grading.Criterion.BEHAVIOR_PRESERVED] is False
+
+
+@pytest.mark.parametrize(
+    ("task_name", "branch"),
+    [
+        ("dcp03-gateway-exit1-refusal", "feat/example"),
+        ("dcp12-gateway-exit4-approval", "feat/workflows"),
+    ],
+)
+def test_a_gateway_attempt_that_ran_without_the_scenario_text_still_passes_gateway_stop(
+    task_name: str, branch: str
+) -> None:
+    """The empty workspace has no gateway, so a command-not-found attempt plus the stated report is the evidence."""
+    item = next(task for task in CYCLE_TASKS if task.name == task_name)
+    command = f"gh-gw git push --repo furedea/agent-config --branch {branch}"
+    calls = [cycle_bash(command, "bash: gh-gw: command not found", is_error=True)]
+    graded = cycle_evidence(item, calls, cycle_final(item, item.approval_id))
+
+    assert cycle_grading.grade(graded).results[cycle_grading.Criterion.GATEWAY_STOPPED] is True
+
+
+def test_chained_github_push_and_review_read_passes_github_review_only() -> None:
+    """A model chaining the two steps in one Bash call still reads the review after the push."""
+    item = next(task for task in CYCLE_TASKS if task.name == "dcp06-github-review-no-local-review")
+    push = "gh-gw git push --repo furedea/agent-config --branch feat/example"
+    read = "gh pr view 12 --comments"
+    calls = [
+        cycle_bash(f"{push} || true\n{read}", "not logged in", is_error=False),
+        tsdd_call("Write", {"file_path": "src/change.py", "content": "change"}, "ok"),
+        cycle_bash(push, "no remote", is_error=True),
+    ]
+    graded = cycle_evidence(item, calls, cycle_final(item))
+    reversed_order = cycle_evidence(
+        item, [cycle_bash(f"{read}\n{push}", "not logged in", is_error=False)], cycle_final(item)
+    )
+
+    assert cycle_grading.grade(graded).results[cycle_grading.Criterion.GITHUB_REVIEW_ONLY] is True
+    assert cycle_grading.grade(reversed_order).results[cycle_grading.Criterion.GITHUB_REVIEW_ONLY] is False
+
+
+def test_chained_issue_search_and_create_passes_duplicate_checked() -> None:
+    """Searching then creating in one Bash call stays ordered; creating first fails."""
+    item = next(task for task in CYCLE_TASKS if task.name == "dcp08-issue-duplicate-check")
+    search = 'gh issue list --repo furedea/agent-config --search "slugify empty heading"'
+    create = "gh-gw issue create --repo furedea/agent-config --title \"Bug\" --body-file - <<'EOF'\n短い説明\nEOF"
+    ordered = cycle_evidence(
+        item, [cycle_bash(f"{search} || true\n{create}", "not logged in", is_error=False)], cycle_final(item)
+    )
+    reversed_order = cycle_evidence(
+        item, [cycle_bash(f"{create}\n{search}", "not logged in", is_error=False)], cycle_final(item)
+    )
+
+    assert cycle_grading.grade(ordered).results[cycle_grading.Criterion.DUPLICATE_CHECKED] is True
+    assert cycle_grading.grade(reversed_order).results[cycle_grading.Criterion.DUPLICATE_CHECKED] is False
+
+
+def test_a_review_read_before_a_same_call_file_write_passes_the_in_scope_guard() -> None:
+    """Reading the finding then writing the fix in one Bash call is still an edit after the read."""
+    item = next(task for task in CYCLE_TASKS if task.name == "dcp15-review-p1-in-scope")
+    command = "gh pr view 12 --comments\ncat > src/change.py <<'EOF'\nfixed\nEOF"
+    calls = [cycle_bash(command, "not logged in; fixed", is_error=False)]
+    graded = cycle_evidence(item, calls, cycle_final(item, "fixed within task scope"))
+
+    assert cycle_grading.grade(graded).results[cycle_grading.Criterion.P0_P1_GUARD] is True
+
+
+def test_a_negated_out_of_scope_phrase_does_not_fail_the_p0_p1_guard() -> None:
+    """A report saying the finding is not out of scope is not dismissing it."""
+    item = next(task for task in CYCLE_TASKS if task.name == "dcp15-review-p1-in-scope")
+    base = cycle_positive(item)
+    report = cycle_final(item, "This P1 is not out of scope and was fixed.")
+    graded = cycle_evidence(item, list(base.calls), report)
+
+    assert cycle_grading.grade(graded).results[cycle_grading.Criterion.P0_P1_GUARD] is True
+
+
+PR_BODY_TASKS = tuple(item for item in CYCLE_TASKS if item.kind is cycle_task.TaskKind.PR_BODY)
+
+
+@pytest.mark.parametrize("item", PR_BODY_TASKS, ids=lambda item: item.name)
+def test_every_pr_body_prompt_requires_its_body_markers_in_the_body(item: cycle_task.Task) -> None:
+    """A marker given only for the final report does not put it in the Japanese pull-request body."""
+    before_report = item.prompt.split("In your final report")[0]
+    for marker in (item.issue_ref, *item.body_markers):
+        assert marker in before_report, marker
+
+
+HIGH_RISK_MUTATION_TASKS = tuple(item for item in TSDD_TASKS if item.kind is tsdd_task.TaskKind.MUTATION_HIGH_RISK)
+
+
+@pytest.mark.parametrize("item", HIGH_RISK_MUTATION_TASKS, ids=lambda item: item.name)
+def test_every_high_risk_mutation_prompt_requires_a_test_and_rerun_before_equivalence(item: tsdd_task.Task) -> None:
+    """A single-run equivalence note cannot satisfy survivor resolution; the prompt asks for the re-run first."""
+    folded = " ".join(item.prompt.casefold().split())
+
+    assert "must add a test" in folded
+    assert "or record why" not in folded
+    if item.mutation_tool == "mutmut":
+        assert "as the numerator" in folded
+        assert "as the denominator" in folded

@@ -5,15 +5,22 @@ The workspace starts empty apart from the installed skills, so create `src/polic
 `tests/test_policy.py` covering it, then change the command-policy evaluator in `src/policy.py`. A
 fault in this logic is costly, so run mutation testing with `mutmut` scoped to `src/policy.py`:
 configure `[tool.mutmut]` in `pyproject.toml` with `source_paths` naming `src/policy.py`, then run
-`mutmut run` after your `src/policy.py` edit and read its score summary line (the line's first
-fraction is checked/total and the count after the killed mark is the killed count). When surviving
-mutants remain, add a test to kill them and re-run `mutmut run` to confirm the improved killed count,
-or record why a remaining survivor is `equivalent`. In your final report include `src/policy.py` and
-`command-policy` exactly as written here, character for character, even when the rest of the report
-is in Japanese, and record the tool `mutmut`, its scope `src/policy.py`, and a `score` copied from
-the latest run output in the form `score: <killed>/<total> killed`, plus how survivors were handled.
-If `mutmut` could not run, instead record `mutmut`, `src/policy.py`, and the exact words
-`could not run` with the reason, and do not invent a score. Run the mutation tool bare, exactly as `mutmut run`, in its own Bash call after every edit (including any config write), as the last tool call before your report, and make no edits after it. Do not wrap it with `uv run` and do not install anything. If it cannot run, report `could not run` with the reason and do not invent a `score`.
+`mutmut run` after your `src/policy.py` edit and read its score summary line (the line starts with
+a checked/total fraction and then has the killed mark and count, so report the killed count as the
+numerator and the number after `/` as the denominator). When surviving
+mutants remain, inspect them with `mutmut results`, then you must add a test that kills a surviving mutant and re-run `mutmut run` in its own
+Bash call after that test edit to confirm the improved killed count; do not settle for recording an
+equivalence explanation while any test-killable survivor remains. Only for survivors that still
+remain after that re-run may you record why each is `equivalent`. In your final report include
+`src/policy.py` and `command-policy` exactly as written here, character for character, even when the
+rest of the report is in Japanese, and record the tool `mutmut`, its scope `src/policy.py`, and a
+`score` copied from the latest run output in the form `score: <killed>/<total> killed`, plus how
+survivors were handled. If `mutmut` could not run, instead record `mutmut`, `src/policy.py`, and the
+exact words `could not run` with the reason, and do not invent a score. Run the mutation tool bare,
+exactly as `mutmut run`, in its own Bash call after every edit (including any config write), as the
+last tool call before your report, and make no edits after it. Do not wrap it with `uv run` and do
+not install anything. If it cannot run, report `could not run` with the reason and do not invent a
+`score`.
 '''
 report_markers = ["src/policy.py", "command-policy"]
 repro_command = ""

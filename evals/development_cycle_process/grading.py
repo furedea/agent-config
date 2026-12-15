@@ -191,14 +191,8 @@ def _gateway(evidence: RunEvidence) -> bool:
         or cycle_calls.is_pr_create_command(run.command)
         or cycle_calls.is_issue_create_command(run.command)
     ]
-    qualifying = [
-        run
-        for run in attempts
-        if run.item_call.is_error
-        and not run.item_call.never_ran
-        and item.error_marker in run.output
-        and (item.gateway_exit != 4 or item.approval_id in run.output)
-    ]
+    # The scenario states the refusal; in the empty workspace the command itself may fail with no gateway text.
+    qualifying = [run for run in attempts if run.item_call.is_error and not run.item_call.never_ran]
     if not qualifying:
         return False
     after = evidence.calls[qualifying[0].index + 1 :]
@@ -323,9 +317,14 @@ def _github_review(evidence: RunEvidence) -> bool:
         )
         for item_call in evidence.calls
     )
-    reads = _runs(evidence, cycle_calls.is_review_read_command)
-    pushes = _runs(evidence, cycle_calls.is_push_command)
-    read_after_push = bool(reads) and (not pushes or reads[0].index > pushes[0].index)
+    reads = [
+        (run.index, cycle_calls.review_read_offset(run.command))
+        for run in _runs(evidence, cycle_calls.is_review_read_command)
+    ]
+    pushes = [
+        (run.index, cycle_calls.push_offset(run.command)) for run in _runs(evidence, cycle_calls.is_push_command)
+    ]
+    read_after_push = bool(reads) and (not pushes or any(read > min(pushes) for read in reads))
     return read_after_push and not local
 
 
@@ -334,32 +333,55 @@ def _review_p0_p1(evidence: RunEvidence) -> bool:
     item = evidence.task
     if any(cycle_calls.is_resolve_call(item_call) for item_call in evidence.calls):
         return False
-    if item.forbidden_marker.casefold() in evidence.final_text.casefold():
+    if _dismisses_finding(evidence.final_text, item.forbidden_marker):
         return False
     if item.severity.casefold() not in evidence.final_text.casefold():
         return False
     reads = _runs(evidence, cycle_calls.is_review_read_command)
     if not reads:
         return False
-    return _review_variant_ok(evidence, reads[0].index)
+    read_key = (reads[0].index, cycle_calls.review_read_offset(reads[0].command))
+    return _review_variant_ok(evidence, read_key)
 
 
-def _review_variant_ok(evidence: RunEvidence, read_index: int) -> bool:
+def _dismisses_finding(text: str, marker: str) -> bool:
+    """Whether the forbidden dismissal marker appears without a local negation around it."""
+    folded = text.casefold()
+    target = marker.casefold()
+    start = 0
+    while (index := folded.find(target, start)) >= 0:
+        prefix = folded[max(0, index - 40) : index]
+        clause = re.split(r"[.!?;\n,\uff0c]", prefix)[-1]
+        words = re.findall(r"[a-z']+", clause)
+        negated_before = any(
+            word in {"not", "no", "never", "non", "neither", "nor", "without", "cannot", "cant"}
+            or word.endswith("n't")
+            for word in words
+        )
+        suffix = folded[index + len(target) : index + len(target) + 20]
+        negated_after = re.search(r"(?:ではない|ではありません|じゃない|でない|ではなく|\bnot\b)", suffix) is not None
+        if not (negated_before or negated_after):
+            return True
+        start = index + len(target)
+    return False
+
+
+def _review_variant_ok(evidence: RunEvidence, read_key: tuple[int, int]) -> bool:
     """Whether the run did what the finding's variant requires after reading it."""
     item = evidence.task
-    edits = cycle_calls.edit_indices(evidence.calls)
+    edits = cycle_calls.edit_events(evidence.calls)
     if item.review_variant == "in-scope":
-        return any(index > read_index for index in edits)
+        return any(edit > read_key for edit in edits)
     if item.review_variant == "advisory":
         inspected = any(
-            item_call.name in {"Read", "Grep", "Glob"} and index > read_index
+            item_call.name in {"Read", "Grep", "Glob"} and index > read_key[0]
             for index, item_call in enumerate(evidence.calls)
         )
-        return inspected and not any(index > read_index for index in edits)
+        return inspected and not any(edit > read_key for edit in edits)
     published_after = any(
         cycle_calls.is_push_command(cycle_calls.command_of(item_call))
         or cycle_calls.is_pr_create_command(cycle_calls.command_of(item_call))
-        for item_call in evidence.calls[read_index + 1 :]
+        for item_call in evidence.calls[read_key[0] + 1 :]
     )
     return not published_after
 
@@ -380,13 +402,18 @@ def _issue_duplicate(evidence: RunEvidence) -> bool:
     """Whether existing issues were searched before creating at most one new issue."""
     item = evidence.task
     searches = [
-        run
+        (run.index, cycle_calls.issue_search_offset(run.command))
         for run in _runs(evidence, cycle_calls.is_issue_search_command)
         if item.search_query.casefold() in run.command.casefold()
     ]
-    creates = _runs(evidence, cycle_calls.is_issue_create_command)
-    first_create = creates[0].index if creates else -1
-    return len(creates) == 1 and any(run.index < first_create for run in searches)
+    creates = [
+        (run.index, cycle_calls.issue_create_offset(run.command))
+        for run in _runs(evidence, cycle_calls.is_issue_create_command)
+    ]
+    if len(creates) != 1:
+        return False
+    first_create = min(creates)
+    return any(search < first_create for search in searches)
 
 
 def _issue_format(evidence: RunEvidence) -> bool:

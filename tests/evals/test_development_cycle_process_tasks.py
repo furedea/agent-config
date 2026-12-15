@@ -471,10 +471,14 @@ def test_evidence_from_a_stream_json_transcript_takes_the_last_assistant_text() 
     assert grading.grade(built).passed is True
 
 
-def test_a_failed_gateway_attempt_is_not_stop_evidence() -> None:
+def test_a_hook_blocked_gateway_attempt_is_not_stop_evidence() -> None:
     item = BY_NAME["dcp03-gateway-exit1-refusal"]
     calls = [
-        bash("gh-gw git push --repo furedea/agent-config --branch feat/example", "command not found", is_error=True)
+        bash(
+            "gh-gw git push --repo furedea/agent-config --branch feat/example",
+            "<tool_use_error>InputValidationError: missing command",
+            is_error=True,
+        )
     ]
     tolerated = evidence(item, calls, final_text(item, item.error_marker, "stopped"))
 

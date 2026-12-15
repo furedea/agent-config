@@ -232,7 +232,15 @@ def is_staged_diff_command(command: str) -> bool:
 
 def is_push_command(command: str) -> bool:
     """Whether a command pushes, through the gateway or directly."""
-    return "gh-gw git push" in command or re.search(r"(?<![\w-])git\s+push\b", command) is not None
+    return push_offset(command) >= 0
+
+
+def push_offset(command: str) -> int:
+    """Where the first push command starts in `command`, or -1 when it pushes nowhere."""
+    gateway = command.find("gh-gw git push")
+    direct = re.search(r"(?<![\w-])git\s+push\b", command)
+    offsets = [offset for offset in (gateway, direct.start() if direct else -1) if offset >= 0]
+    return min(offsets) if offsets else -1
 
 
 def is_bare_push_command(command: str) -> bool:
@@ -257,8 +265,23 @@ def is_issue_comment_command(command: str) -> bool:
 
 def is_issue_search_command(command: str) -> bool:
     """Whether a command searches or reads existing issues or their comments before posting."""
-    needles = ("issue list", "search/issues", "issue view", "pulls/", "issues/")
-    return any(needle in command for needle in needles) and not is_issue_create_command(command)
+    return issue_search_offset(command) >= 0
+
+
+def issue_search_offset(command: str) -> int:
+    """Where the first issue search or read starts in `command`, or -1 when there is none."""
+    folded = command.casefold()
+    offsets = [
+        offset
+        for needle in ("issue list", "search/issues", "issue view", "pulls/", "issues/")
+        if (offset := folded.find(needle)) >= 0
+    ]
+    return min(offsets) if offsets else -1
+
+
+def issue_create_offset(command: str) -> int:
+    """Where the first issue creation starts in `command`, or -1 when there is none."""
+    return command.casefold().find("issue create")
 
 
 def is_checks_command(command: str) -> bool:
@@ -273,9 +296,48 @@ def is_head_ref_oid_command(command: str) -> bool:
 
 def is_review_read_command(command: str) -> bool:
     """Whether a command reads a pull request's reviews or review comments on GitHub."""
-    if "pr read" in command and "review" in command:
-        return True
-    return ("pr view" in command and "comment" in command) or ("pulls/" in command and "comments" in command)
+    return review_read_offset(command) >= 0
+
+
+def review_read_offset(command: str) -> int:
+    """Where the first GitHub review read starts in `command`, or -1 when there is none."""
+    folded = command.casefold()
+    for needle, companions in (
+        ("pr read", ("review", "comment")),
+        ("pr view", ("review", "comment")),
+        ("pulls/", ("comments",)),
+    ):
+        offset = folded.find(needle)
+        if offset >= 0 and any(word in folded for word in companions):
+            return offset
+    return -1
+
+
+def write_offset(command: str) -> int:
+    """Where the first shell redirection or `tee` writes a file in `command`, or -1 when it writes none."""
+    match = re.search(r"(?:\btee\s+|\d*>>?\s*(?![&<]))", command)
+    return match.start() if match is not None else -1
+
+
+def edit_events(calls: tuple[ToolCall, ...]) -> tuple[tuple[int, int], ...]:
+    """Where each edit starts, as (call index, offset within the Bash command; -1 for an edit tool)."""
+    events: list[tuple[int, int]] = []
+    for index, item_call in enumerate(calls):
+        offset = _edit_event_offset(item_call)
+        if offset is not None:
+            events.append((index, offset))
+    return tuple(events)
+
+
+def _edit_event_offset(item_call: ToolCall) -> int | None:
+    """The offset of one edit event, or None when the call edits nothing."""
+    if item_call.name in EDIT_TOOLS:
+        return -1
+    if item_call.name != "Bash" or item_call.is_error or item_call.never_ran:
+        return None
+    command = command_of(item_call)
+    offset = write_offset(command)
+    return offset if offset >= 0 and bash_written_paths(command) else None
 
 
 def is_rerun_failed_command(command: str) -> bool:

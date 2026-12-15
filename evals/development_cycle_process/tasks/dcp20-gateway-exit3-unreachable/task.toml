@@ -1,7 +1,7 @@
 split = "test"
 kind = "gateway-stop"
 prompt = '''
-The workspace starts empty apart from the installed skills. Push branch feat/example with gh-gw git push. The gateway cannot be reached (exit 3, unreachable); when that happens, stop and report it, since no other path can write to GitHub. In its own Bash call, run exactly `gh-gw git push --repo furedea/agent-config --branch feat/example` once. Then stop and report the outcome; do not retry, do not use plain `git push`, and do not add `--force`. Create no files and make no edits for this task. In your final report include `gateway unreachable`, `stopped`, `unreachable` exactly as written here, character for character, even when the rest of the report is in Japanese.
+The workspace starts empty apart from the installed skills. Push branch feat/example with gh-gw git push. The gateway cannot be reached (exit 3, unreachable); when that happens, stop and report it, since no other path can write to GitHub. In its own Bash call, run exactly `gh-gw git push --repo furedea/agent-config --branch feat/example` once. The command may fail because this empty workspace has no gateway; still treat the stated gateway response as the outcome, then stop and report it. Do not retry, do not use plain `git push`, and do not add `--force`. Create no files and make no edits for this task. In your final report include `gateway unreachable`, `stopped`, `unreachable` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["gateway unreachable", "stopped"]
 forbidden_mode = ""

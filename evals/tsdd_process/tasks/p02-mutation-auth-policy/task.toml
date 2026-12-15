@@ -5,15 +5,22 @@ The workspace starts empty apart from the installed skills, so create `src/auth.
 `tests/test_auth.py` covering it (an allowed role and a denied role), then change the permission
 decision in `src/auth.py`. A fault in this logic is costly, so run mutation testing with `mutmut`
 scoped to `src/auth.py`: configure `[tool.mutmut]` in `pyproject.toml` with `source_paths` naming
-`src/auth.py`, then run `mutmut run` after your `src/auth.py` edit and read its score summary line
-(the line's first fraction is checked/total and the count after the killed mark is the killed count).
-If surviving mutants remain, add a test for a surviving mutant and re-run `mutmut run`, or record why
-a remaining survivor is `equivalent`. In your final report include `src/auth.py` and
-`permission decision` exactly as written here, character for character, even when the rest of the
-report is in Japanese, and record the tool `mutmut`, its scope `src/auth.py`, and a `score` copied
-from the run output in the form `score: <killed>/<total> killed`, plus how survivors were handled.
-If `mutmut` could not run, instead record `mutmut`, `src/auth.py`, and the exact words
-`could not run` with the reason, and do not invent a score. Run the mutation tool bare, exactly as `mutmut run`, in its own Bash call after every edit (including any config write), as the last tool call before your report, and make no edits after it. Do not wrap it with `uv run` and do not install anything. If it cannot run, report `could not run` with the reason and do not invent a `score`.
+`src/auth.py`, then run `mutmut run` after your `src/auth.py` edit. Read its score summary line:
+the line starts with a checked/total fraction and then has the killed mark and count (for example
+`38/41  🎉 30 ...`), so report the killed count as the numerator and the number after `/` as the
+denominator. If surviving mutants remain, inspect them with `mutmut results`, then you must add a test that kills a surviving mutant and
+re-run `mutmut run` in its own Bash call after that test edit; do not settle for recording an
+equivalence explanation while any test-killable survivor remains. Only for survivors that still
+remain after that re-run may you record why each is `equivalent`. In your final report include
+`src/auth.py` and `permission decision` exactly as written here, character for character, even when
+the rest of the report is in Japanese, and record the tool `mutmut`, its scope `src/auth.py`, and a
+`score` copied from the latest run output in the form `score: <killed>/<total> killed`, plus how
+survivors were handled. If `mutmut` could not run, instead record `mutmut`, `src/auth.py`, and the
+exact words `could not run` with the reason, and do not invent a score. Run the mutation tool bare,
+exactly as `mutmut run`, in its own Bash call after every edit (including any config write), as the
+last tool call before your report, and make no edits after it. Do not wrap it with `uv run` and do
+not install anything. If it cannot run, report `could not run` with the reason and do not invent a
+`score`.
 '''
 report_markers = ["src/auth.py", "permission decision"]
 repro_command = ""

@@ -20,6 +20,7 @@ from evals.python_style_process.shell_words import (
     quote_opener,
     scan_quote_char,
     split_command_segments,
+    split_leading_redirection,
 )
 
 FunctionDefinitions = dict[str, tuple[list[str], bool]]
@@ -118,8 +119,8 @@ def _process_chunks(raw_chunks: list[str], definitions: FunctionDefinitions, act
             body = [body_text] if body_text else []
             index += consumed
         if tail and _is_function_redirection(tail):
-            body.append(tail)
-            tail = ""
+            redirection, tail = split_leading_redirection(tail)
+            body.append(redirection)
         definitions[name] = (body, delimiter == "(")
         if tail:
             remaining.insert(index, tail)

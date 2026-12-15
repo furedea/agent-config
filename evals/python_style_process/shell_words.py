@@ -271,6 +271,46 @@ def _after_parameter(text: str, start: int) -> int:
     return len(text)
 
 
+def split_leading_redirection(text: str) -> tuple[str, str]:
+    """Split a leading redirection prefix from commands after a shell control separator."""
+    quote: str | None = None
+    escaped = False
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if escaped:
+            escaped = False
+            index += 1
+            continue
+        if quote:
+            quote, escaped = scan_quote_char(char, quote)
+            index += 1
+            continue
+        if char == "$" and index + 1 < len(text) and text[index + 1] == "{":
+            index = _after_parameter(text, index)
+            continue
+        next_index, expanded = _skip_expansion(text, index)
+        if expanded:
+            index = next_index
+            continue
+        opening = quote_opener(text, index)
+        if opening is not None:
+            quote = opening
+            index += 2 if opening == "$'" else 1
+            continue
+        if char == "\\":
+            escaped = True
+            index += 1
+            continue
+        redirect_ampersand = char == "&" and (
+            (index > 0 and text[index - 1] in "><") or (index + 1 < len(text) and text[index + 1] == ">")
+        )
+        if char in ";|&" and not redirect_ampersand:
+            return text[:index].strip(), text[index:].strip()
+        index += 1
+    return text.strip(), ""
+
+
 def split_command_segments(text: str) -> list[str]:
     """Split `text` at unquoted shell control separators, trimming each segment."""
     segments: list[str] = []

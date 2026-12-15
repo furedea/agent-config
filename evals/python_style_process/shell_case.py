@@ -40,18 +40,21 @@ def _case_continuation(remainder: str) -> tuple[str, tuple[bool, bool]]:
 
 
 def _strip_trailing_esac(text: str) -> tuple[str, bool]:
-    """Remove a trailing `esac` keyword and separators before it, returning whether one was found."""
+    """Remove an `esac` keyword and join any command text before and after it."""
     match = re.search(r"\besac\b", text)
     if match is None:
         return text, False
-    return text[: match.start()].strip().rstrip(";& \t"), True
+    before = text[: match.start()].strip().rstrip(";& \t")
+    after = text[match.end() :].strip()
+    if before and after:
+        separator = " " if after.startswith((";", "|", "&")) else " ; "
+        return before + separator + after, True
+    return before or after, True
 
 
 def _one_line_case_remainder(stripped: str) -> str:
-    """The command text after a one-line case pattern, before its esac and trailing separators."""
+    """The command text after a one-line case pattern, keeping text after its esac."""
     close = stripped.find(")")
     if close == -1:
         return stripped
-    match = re.search(r"\besac\b", stripped)
-    end = match.start() if match is not None else len(stripped)
-    return stripped[close + 1 : end].strip().rstrip(";& \t")
+    return _strip_trailing_esac(stripped[close + 1 :].strip())[0]

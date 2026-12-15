@@ -298,3 +298,27 @@ def test_a_combined_flag_array_declaration_is_not_execution_evidence() -> None:
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_function_redirection_preserves_following_commands() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "f() { :; } >/dev/null ; uv run --frozen ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_one_line_case_preserves_commands_after_esac() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "case x in x) : ;; esac ; uv run --frozen ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

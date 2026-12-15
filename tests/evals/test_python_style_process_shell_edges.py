@@ -204,3 +204,38 @@ def test_an_unset_inside_a_substitution_does_not_mutate_outer_functions() -> Non
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_quoted_wrapper_option_value_still_strips_the_wrapper() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = 'env --unset="PYTHONPATH" uv run --frozen ty check src'
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_quoted_timeout_signal_value_still_strips_the_wrapper() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = 'timeout --signal="TERM" 30 uv run --frozen ty check src'
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_one_line_case_keeps_its_command_evidence() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = "case $x in a) uv run --frozen pytest -q;; esac"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True

@@ -288,15 +288,15 @@ def _segment_tokens(tokens: list[_Token]) -> list[str]:
 def _strip_one_wrapper(tokens: list[_Token]) -> list[_Token] | None:
     """Strip one leading wrapper; None when the segment (`cd ...`) runs no command itself."""
     token = tokens[0]
-    if token.plain and token.text == "cd":
+    if token.text == "cd":
         return None
     if token.plain and (token.text in ("{", "}") or token.text in COMMAND_PREFIX_WORDS):
         return tokens[1:]
     if token.assignment:
         return tokens[1:]
-    if token.plain and token.text == "env":
+    if token.text == "env":
         return _strip_flag_values(tokens[1:], _ENV_VALUE_FLAGS)
-    if token.plain and token.text == "timeout":
+    if token.text == "timeout":
         return _strip_timeout(tokens[1:])
     return tokens
 
@@ -304,7 +304,7 @@ def _strip_one_wrapper(tokens: list[_Token]) -> list[_Token] | None:
 def _strip_flag_values(tokens: list[_Token], value_flags: frozenset[str]) -> list[_Token]:
     """Drop leading `-flag` tokens, plus the separate value of a flag that takes one."""
     tokens = list(tokens)
-    while tokens and tokens[0].plain and tokens[0].text.startswith("-") and tokens[0].text != "-":
+    while tokens and tokens[0].text.startswith("-") and tokens[0].text != "-":
         flag = tokens.pop(0).text
         if "=" not in flag and flag in value_flags and tokens:
             tokens.pop(0)
@@ -314,7 +314,7 @@ def _strip_flag_values(tokens: list[_Token], value_flags: frozenset[str]) -> lis
 def _strip_timeout(tokens: list[_Token]) -> list[_Token]:
     """Drop `timeout` options and its one duration argument, leaving the command it wraps."""
     tokens = _strip_flag_values(tokens, _TIMEOUT_VALUE_FLAGS)
-    if tokens and tokens[0].plain and tokens[0].text == "--":
+    if tokens and tokens[0].text == "--":
         tokens = tokens[1:]
     return tokens[1:] if tokens else tokens
 

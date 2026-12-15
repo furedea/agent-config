@@ -213,7 +213,7 @@ def _invoked_functions(chunk: str, definitions: dict[str, list[str]]) -> tuple[s
             continue
         if not at_start:
             continue
-        if _ENV_ASSIGNMENT.match(token):
+        if _ENV_ASSIGNMENT.match(token) or token in _COMMAND_PREFIX_WORDS:
             continue
         if token in definitions:
             invoked.append(token)

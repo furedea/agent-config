@@ -126,7 +126,12 @@ def _hex_escape(line: str, start: int, limit: int) -> tuple[str | None, int]:
         end += 1
     if end == start:
         return None, start
-    return chr(int(line[start:end], 16)), end
+    digits = line[start:end]
+    value = int(digits, 16)
+    if value > 0x10FFFF:
+        prefix = line[start - 1] if start > 0 else "U"
+        return "\\" + prefix + digits, end
+    return chr(value), end
 
 
 def _octal_escape(line: str, start: int) -> tuple[str, int]:

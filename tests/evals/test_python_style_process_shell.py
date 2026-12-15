@@ -102,3 +102,26 @@ def test_a_quoted_heredoc_closes_after_a_literal_backslash_line() -> None:
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_function_called_after_if_is_emitted_as_evidence() -> None:
+    item = BY_NAME["pp05-tooling-ty-check-src"]
+    command = "run_checks() {\n uv run --frozen ty check src\n}\nif run_checks; then echo ok; fi"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_an_out_of_range_ansi_c_escape_does_not_crash_grading() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "cat <<$'\\UFFFFFFFF'\nbody\nEOF\nuv run --frozen ty check src"
+    calls = [bash(command, "body")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

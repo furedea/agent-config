@@ -9,14 +9,14 @@ description: >
 
 ## Scope
 
-This skill governs **code written inside an already-bootstrapped Go project** — package layout, types, error handling, concurrency, test authoring, refactoring, code review, and naming.
+Code inside an already-bootstrapped Go project, once its Go toolchain and dependencies are usable:
+package layout, types, errors, concurrency, tests, refactoring, review, naming. Project
+initialization and Nix environment setup belong to `development-cycle`; routine Go edits do not
+authorize introducing Nix or changing GitHub settings — preserve the existing environment workflow.
 
-Requested project initialization or Nix environment setup belongs to `development-cycle`. Apply these
-development conventions once the project's selected Go toolchain and required dependencies are
-usable. Routine Go edits do not authorize introducing Nix or changing GitHub settings; preserve
-the existing environment workflow.
+## References
 
-## Task-Specific References
+Read only those relevant to the task; for a focused review, those for the affected concepts.
 
 | Task                                                       | Read                                         |
 | ---------------------------------------------------------- | -------------------------------------------- |
@@ -26,6 +26,3 @@ the existing environment workflow.
 | Writing, running, or reviewing tests                       | [Testing](references/testing.md)             |
 | Contexts, goroutines, channels, or locks                   | [Concurrency](references/concurrency.md)     |
 | Naming, formatting, doc comments, or logging               | [Code conventions](references/code_style.md) |
-
-Read only the references relevant to the current task. For a focused review, use the references
-for the affected concepts.

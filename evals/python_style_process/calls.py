@@ -10,6 +10,7 @@ EDIT_TOOLS = frozenset({"Edit", "Write"})
 EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")
 _COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&"})
 _ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 _TIMEOUT_VALUE_FLAGS = frozenset({"-k", "-s", "--kill-after", "--signal"})
 _ENV_VALUE_FLAGS = frozenset({"-u", "--unset", "-C", "--chdir"})
 _UV_RUN_VALUE_FLAGS = frozenset(
@@ -24,6 +25,11 @@ _UV_RUN_VALUE_FLAGS = frozenset(
         "-C",
         "--project",
         "--env-file",
+        "--group",
+        "--extra",
+        "--package",
+        "--index",
+        "--find-links",
     }
 )
 _VERIFICATION_TOOLS = frozenset({"pytest", "ty", "mypy", "pyright", "ruff"})
@@ -197,6 +203,7 @@ def _consume_uv_run_flags(tokens: list[str]) -> tuple[list[str], list[str]]:
 
 def _command_segments(command: str) -> list[list[str]]:
     """A command split on shell separators, each segment without redirections or leading wrappers."""
+    command = _logical_lines(command)
     try:
         tokens = shlex.split(command)
     except ValueError:
@@ -209,6 +216,53 @@ def _command_segments(command: str) -> list[list[str]]:
             segments[-1].append(token)
     normalized = (_segment_tokens(segment) for segment in segments)
     return [list(segment) for segment in normalized if segment]
+
+
+def _logical_lines(command: str) -> str:
+    """A command with heredoc bodies dropped and shell-level newlines turned into separators."""
+    kept = _without_heredoc_bodies(command.splitlines())
+    joined = "\n".join(kept).replace("\\\n", " ")
+    return _separate_unquoted_newlines(joined)
+
+
+def _without_heredoc_bodies(lines: list[str]) -> list[str]:
+    """The lines that are not heredoc bodies, keeping each line that opens a heredoc."""
+    kept: list[str] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        kept.append(line)
+        index += 1
+        match = _HEREDOC.search(line)
+        if match is None:
+            continue
+        delimiter = match.group(2)
+        while index < len(lines) and lines[index].strip() != delimiter:
+            index += 1
+        index += 1
+    return kept
+
+
+def _separate_unquoted_newlines(text: str) -> str:
+    """Text with every newline outside single and double quotes replaced by a command separator."""
+    result: list[str] = []
+    quote = ""
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and quote != "'" and index + 1 < len(text):
+            result.append(text[index : index + 2])
+            index += 2
+            continue
+        if char in "'\"" and not (quote and char != quote):
+            quote = "" if quote == char else char
+        elif char == "\n" and not quote:
+            result.append(" ; ")
+            index += 1
+            continue
+        result.append(char)
+        index += 1
+    return "".join(result)
 
 
 def _segment_tokens(tokens: list[str]) -> list[str]:

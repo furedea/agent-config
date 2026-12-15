@@ -138,13 +138,11 @@ def _function_definition(chunk: str) -> tuple[str, str, int, str] | None:
         return None
     name = match.group(1) or match.group(2)
     prefix = chunk[match.end() :]
-    depth = 1 + _brace_delta(prefix)
-    if depth > 0:
-        return name, prefix.strip(), depth, ""
     close = _brace_close_index(prefix, 1)
-    if close is None:
-        return name, prefix.strip(), 0, ""
-    return name, prefix[:close].strip(), 0, prefix[close + 1 :].strip()
+    if close is not None:
+        return name, prefix[:close].strip(), 0, prefix[close + 1 :].strip()
+    depth = 1 + _brace_delta(prefix)
+    return name, prefix.strip(), depth, ""
 
 
 def _collect_function_body(raw_chunks: list[str], index: int, depth: int) -> tuple[list[str], str, int]:

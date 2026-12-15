@@ -204,3 +204,15 @@ def test_other_uv_run_value_flags_keep_the_ty_check_command(flag: str, value: st
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_completed_function_followed_by_a_brace_group_keeps_the_group_command() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "setup() { :; }; {\n true ; uv run --frozen ty check src\n}"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

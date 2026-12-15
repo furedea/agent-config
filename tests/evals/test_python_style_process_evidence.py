@@ -432,3 +432,39 @@ def test_a_backslash_in_a_double_quoted_heredoc_delimiter_stays_literal() -> Non
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_invoked_nested_function_definition_is_not_execution_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "outer() {\n inner() {\n uv run --frozen ty check src\n }\n :\n}\nouter"
+    calls = [bash(command, "ok")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_empty_quoted_word_does_not_move_a_name_into_command_position() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() { uv run --frozen ty check src; }\n'' verify"
+    calls = [bash(command, "empty command")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_escaped_space_keeps_a_following_hash_inside_a_quoted_word() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "printf '%s\\n' foo\\ #'notes\nuv run --frozen ty check src\nend'"
+    calls = [bash(command, "text")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

@@ -62,15 +62,19 @@ def _raw_command_chunks(command: str) -> list[str]:
 
 def _expand_functions(raw_chunks: list[str]) -> list[str]:
     """Emit executable chunks, resolving calls to functions defined earlier in the same command."""
+    return _process_chunks(raw_chunks, {}, frozenset())
+
+
+def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:
+    """Collect definitions in `raw_chunks` and emit only executable, invoked chunks."""
     chunks: list[str] = []
-    definitions: dict[str, list[str]] = {}
     remaining = list(raw_chunks)
     index = 0
     while index < len(remaining):
         chunk = remaining[index]
         definition = _function_definition(chunk)
         if definition is None:
-            chunks.extend(_expand_invoked(chunk, definitions, frozenset()))
+            chunks.extend(_expand_invoked(chunk, definitions, active))
             index += 1
             continue
         name, body_text, depth, tail = definition
@@ -194,15 +198,7 @@ def _expand_invoked(chunk: str, definitions: dict[str, list[str]], active: froze
     expanded = [chunk]
     for name in _invoked_functions(chunk, definitions):
         if name not in active:
-            expanded.extend(_expand_body(name, definitions, active))
-    return expanded
-
-
-def _expand_body(name: str, definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:
-    """Expand every chunk of the body of function `name`."""
-    expanded: list[str] = []
-    for body_chunk in definitions[name]:
-        expanded.extend(_expand_invoked(body_chunk, definitions, active | {name}))
+            expanded.extend(_process_chunks(definitions[name], definitions, active | {name}))
     return expanded
 
 
@@ -228,6 +224,7 @@ def _command_words(text: str) -> list[tuple[str, bool]]:
     """Unquoted shell words paired with whether each token is an unquoted control separator."""
     words: list[tuple[str, bool]] = []
     parts: list[str] = []
+    started = False
     quote: str | None = None
     index = 0
     while index < len(text):
@@ -238,28 +235,33 @@ def _command_words(text: str) -> list[tuple[str, bool]]:
             continue
         if char == "\\":
             parts.extend(text[index + 1 : index + 2])
+            started = True
             index += 2
             continue
         if char in ("'", '"'):
             quote = char
+            started = True
             index += 1
             continue
-        if char.isspace() and parts:
+        if char.isspace() and started:
             words.append(("".join(parts), False))
             parts = []
+            started = False
         if char.isspace():
             index += 1
             continue
-        if char in ";|&()" and parts:
+        if char in ";|&()" and started:
             words.append(("".join(parts), False))
             parts = []
+            started = False
         if char in ";|&()":
             words.append(("", True))
             index += 1
             continue
         parts.append(char)
+        started = True
         index += 1
-    if parts:
+    if started:
         words.append(("".join(parts), False))
     return words
 
@@ -278,39 +280,38 @@ def _quoted_word_step(text: str, parts: list[str], quote: str) -> tuple[str | No
 
 def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None, bool, str]:
     """Carry shell quote state through one line and drop any shell comment at its end."""
-    previous = ""
+    at_word_start = quote is None
     for index, char in enumerate(line):
         if escaped:
             escaped = False
-            previous = char
+            at_word_start = False
             continue
         if quote == "'":
             quote = None if char == "'" else quote
-            previous = char
+            at_word_start = False
             continue
         if quote == '"':
             escaped = char == "\\"
             quote = None if char == '"' else quote
-            previous = char
+            at_word_start = False
             continue
         if char == "\\":
             escaped = True
-        elif char in ("'", '"'):
+            at_word_start = False
+            continue
+        if char in ("'", '"'):
             quote = char
-        elif _starts_comment(char, previous):
+            at_word_start = False
+            continue
+        if char == "#" and at_word_start:
             return quote, False, line[:index]
-        previous = char
+        at_word_start = char.isspace() or char in ";&|()"
     return quote, escaped, line
 
 
 def _brace_delta(text: str) -> int:
     """The net number of structural `{` minus `}` braces in `text`."""
     return sum(1 if char == "{" else -1 for _index, char in _structural_braces(text))
-
-
-def _starts_comment(char: str, previous: str) -> bool:
-    """Whether `char` begins a shell comment after `previous`."""
-    return char == "#" and (not previous or previous in " \t;&|(")
 
 
 def _append_line(current: str, line: str, join_next: bool) -> str:
@@ -345,8 +346,6 @@ def _heredoc_delimiters(line: str) -> list[tuple[str, bool]]:
         if char == "\\":
             index += 2
             continue
-        if char == "#" and _starts_comment(char, line[index - 1] if index else ""):
-            break
         if line.startswith("<<<", index):
             index += 3
             continue

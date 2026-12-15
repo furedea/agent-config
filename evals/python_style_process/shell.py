@@ -3,6 +3,8 @@
 import re
 import shlex
 
+from evals.python_style_process.shell_arrays import drop_array_assignments
+
 _FUNCTION_OPEN = re.compile(
     r"^\s*(?:function\s+([A-Za-z_][A-Za-z0-9_:-]*)(?:\s*\(\s*\))?|"
     r"([A-Za-z_][A-Za-z0-9_:-]*)\s*\(\s*\))\s*\{"
@@ -25,7 +27,7 @@ def command_chunks(command: str) -> list[str]:
     A multiline function body is kept aside and emitted only when the function is later called; a one-line
     function definition follows the same rule, so defining a helper is never execution evidence by itself.
     """
-    return _expand_functions(_raw_command_chunks(command))
+    return _expand_functions(drop_array_assignments(_raw_command_chunks(command)))
 
 
 def _raw_command_chunks(command: str) -> list[str]:
@@ -440,7 +442,7 @@ def _double_quoted_part(line: str, start: int) -> tuple[str, int]:
     while index < len(line):
         if line[index] == '"':
             return "".join(parts), index + 1
-        if line[index] == "\\" and index + 1 < len(line):
+        if line[index] == "\\" and index + 1 < len(line) and line[index + 1] in '$`"\\':
             parts.append(line[index + 1])
             index += 2
             continue

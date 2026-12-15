@@ -408,3 +408,27 @@ def test_a_quoted_separator_argument_does_not_invoke_a_defined_function() -> Non
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_multiline_array_assignment_is_not_execution_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "notes=(\nintro\nuv run --frozen ty check src\n)\nprintf '%s\\n' \"${notes[@]}\""
+    calls = [bash(command, "intro")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_backslash_in_a_double_quoted_heredoc_delimiter_stays_literal() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = 'cat <<"E\\OF"\nEOF\nuv run --frozen ty check src\nE\\OF'
+    calls = [bash(command, "EOF\\nuv run --frozen ty check src")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

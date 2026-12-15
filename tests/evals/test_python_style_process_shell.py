@@ -1,0 +1,56 @@
+"""Regression tests for shell parsing in the Python-style process grader."""
+
+import pytest
+from evals.python_style_process import grading, task
+from tests.evals.python_style_process_transcripts import bash, evidence, final_text
+from tests.runtime import REPO_ROOT
+
+TASKS = task.load_tasks(REPO_ROOT / "evals/python_style_process/tasks")
+BY_NAME = {item.name: item for item in TASKS}
+
+
+def test_mutually_recursive_functions_terminate_without_verification_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "a() {\n b\n}\nb() {\n a\n}\na"
+    calls = [bash(command, "ok")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_one_line_function_definition_preserves_trailing_commands() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "setup() { echo setup; } ; uv run --frozen ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+@pytest.mark.parametrize(
+    ("flag", "value"),
+    [
+        ("--only-group", "typecheck"),
+        ("--no-group", "dev"),
+        ("--extra", "dev"),
+        ("--no-extra", "dev"),
+        ("--package", "demo"),
+        ("--with-editable", "."),
+    ],
+)
+def test_a_frozen_ty_check_with_uv_run_value_flags_counts(flag: str, value: str) -> None:
+    item = BY_NAME["pp05-tooling-ty-check-src"]
+    command = f"uv run --frozen {flag} {value} ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

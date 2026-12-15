@@ -4,9 +4,11 @@ import re
 import shlex
 
 _FUNCTION_OPEN = re.compile(
-    r"^\s*(?:(?:function\s+[A-Za-z_][A-Za-z0-9_:-]*\s*(?:\(\s*\))?)|"
-    r"(?:[A-Za-z_][A-Za-z0-9_:-]*\s*\(\s*\)))\s*\{"
+    r"^\s*(?:function\s+([A-Za-z_][A-Za-z0-9_:-]*)(?:\s*\(\s*\))?|"
+    r"([A-Za-z_][A-Za-z0-9_:-]*)\s*\(\s*\))\s*\{"
 )
+_COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&", "&"})
+_ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 
 def chunk_tokens(chunk: str) -> list[str]:
@@ -18,6 +20,15 @@ def chunk_tokens(chunk: str) -> list[str]:
 
 
 def command_chunks(command: str) -> list[str]:
+    """The command's executable logical chunks outside heredoc bodies and function definitions.
+
+    A multiline function body is kept aside and emitted only when the function is later called; a one-line
+    function definition follows the same rule, so defining a helper is never execution evidence by itself.
+    """
+    return _expand_functions(_raw_command_chunks(command))
+
+
+def _raw_command_chunks(command: str) -> list[str]:
     """The command's logical lines outside heredoc bodies, splitting only on unquoted newlines."""
     chunks: list[str] = []
     pending: list[tuple[str, bool]] = []
@@ -25,13 +36,9 @@ def command_chunks(command: str) -> list[str]:
     escaped = False
     current = ""
     join_next = False
-    function_depth = 0
     for line in command.splitlines():
         if pending:
             pending = _skip_heredoc_line(pending, line)
-            continue
-        if function_depth:
-            function_depth = max(0, function_depth + _brace_delta(line))
             continue
         quote, escaped, text = _scan_line(line, quote, escaped)
         continued = escaped
@@ -42,14 +49,106 @@ def command_chunks(command: str) -> list[str]:
         join_next = continued
         if quote is not None or continued:
             continue
-        function_depth = _function_body_depth(current) if current.strip() else 0
-        if current.strip() and not function_depth:
+        if current.strip():
             chunks.append(current)
         pending = _heredoc_delimiters(current)
         current = ""
     if current.strip():
         chunks.append(current)
     return chunks
+
+
+def _expand_functions(raw_chunks: list[str]) -> list[str]:
+    """Emit executable chunks, resolving calls to functions defined earlier in the same command."""
+    chunks: list[str] = []
+    definitions: dict[str, list[str]] = {}
+    index = 0
+    while index < len(raw_chunks):
+        chunk = raw_chunks[index]
+        definition = _function_definition(chunk)
+        if definition is None:
+            chunks.extend(_expand_invoked(chunk, definitions, frozenset()))
+            index += 1
+            continue
+        name, body_text, depth = definition
+        if depth > 0:
+            more, index = _collect_function_body(raw_chunks, index + 1, depth)
+            body = ([body_text] if body_text else []) + more
+        else:
+            body = [body_text] if body_text else []
+            index += 1
+        definitions[name] = body
+    return chunks
+
+
+def _function_definition(chunk: str) -> tuple[str, str, int] | None:
+    """A function's `(name, initial_body_text, open_brace_depth)` when `chunk` defines one, else None."""
+    match = _FUNCTION_OPEN.match(chunk)
+    if match is None:
+        return None
+    name = match.group(1) or match.group(2)
+    depth = _brace_delta(chunk)
+    prefix = chunk[match.end() :]
+    if depth > 0:
+        return name, prefix.strip(), depth
+    close = prefix.rfind("}")
+    return name, (prefix[:close] if close >= 0 else prefix).strip(), 0
+
+
+def _collect_function_body(raw_chunks: list[str], index: int, depth: int) -> tuple[list[str], int]:
+    """Collect a multiline function body until its braces close, returning the body and next index."""
+    body: list[str] = []
+    while index < len(raw_chunks):
+        chunk = raw_chunks[index]
+        depth += _brace_delta(chunk)
+        if depth <= 0:
+            before = _before_closing_brace(chunk)
+            body.extend([before] if before else [])
+            return body, index + 1
+        body.append(chunk)
+        index += 1
+    return body, index
+
+
+def _before_closing_brace(chunk: str) -> str:
+    """The text before a chunk's final closing brace, stripped."""
+    close = chunk.rfind("}")
+    return (chunk[:close] if close >= 0 else chunk).strip()
+
+
+def _expand_invoked(chunk: str, definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:
+    """Return `chunk` followed by the bodies of any defined functions it invokes, guarding recursion."""
+    expanded = [chunk]
+    for name in _invoked_functions(chunk, definitions):
+        if name not in active:
+            expanded.extend(_expand_body(name, definitions, active))
+    return expanded
+
+
+def _expand_body(name: str, definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:
+    """Expand every chunk of the body of function `name`."""
+    expanded: list[str] = []
+    for body_chunk in definitions[name]:
+        expanded.extend(_expand_invoked(body_chunk, definitions, active | {name}))
+    return expanded
+
+
+def _invoked_functions(chunk: str, definitions: dict[str, list[str]]) -> tuple[str, ...]:
+    """The defined function names invoked in command position in `chunk`."""
+    invoked: list[str] = []
+    at_start = True
+    for token in chunk_tokens(chunk):
+        if token in _COMMAND_SEPARATORS:
+            at_start = True
+            continue
+        if not at_start:
+            continue
+        if _ENV_ASSIGNMENT.match(token):
+            continue
+        if token in definitions:
+            invoked.append(token)
+        at_start = False
+    return tuple(dict.fromkeys(invoked))
 
 
 def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None, bool, str]:
@@ -77,13 +176,6 @@ def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None,
             return quote, False, line[:index]
         previous = char
     return quote, escaped, line
-
-
-def _function_body_depth(chunk: str) -> int:
-    """The open-brace depth when `chunk` starts a multiline function definition, else 0."""
-    if _FUNCTION_OPEN.match(chunk) is None:
-        return 0
-    return max(0, _brace_delta(chunk))
 
 
 def _brace_delta(text: str) -> int:

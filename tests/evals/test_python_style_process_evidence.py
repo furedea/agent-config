@@ -322,3 +322,25 @@ def test_an_uninvoked_function_body_is_not_execution_evidence() -> None:
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_invoked_multiline_function_body_counts_as_execution_evidence() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = "verify() {\n  uv run --frozen pytest -q\n}\nverify"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+def test_a_one_line_function_definition_alone_is_not_execution_evidence() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = "verify() { uv run --frozen pytest -q; }\nprintf 'not verified\\n'"
+    calls = [bash(command, "not verified")]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False

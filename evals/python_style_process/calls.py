@@ -32,6 +32,20 @@ _UV_RUN_VALUE_FLAGS = frozenset(
         "--no-group",
         "--extra",
         "--no-extra",
+        "--index",
+        "--default-index",
+        "--index-url",
+        "-i",
+        "--find-links",
+        "-f",
+        "--upgrade-package",
+        "-P",
+        "--reinstall-package",
+        "--no-install-package",
+        "--exclude-newer",
+        "--config-file",
+        "--cache-dir",
+        "--python-platform",
     }
 )
 _VERIFICATION_TOOLS = frozenset({"pytest", "ty", "mypy", "pyright", "ruff"})

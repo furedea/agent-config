@@ -149,3 +149,58 @@ def test_an_ansi_c_quoted_argument_with_an_escaped_apostrophe_is_data() -> None:
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_function_definition_after_a_separator_is_not_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = ": ; verify() {\n uv run --frozen ty check src\n}\nprintf 'not verified\\n'"
+    calls = [bash(command, "not verified")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_arithmetic_variable_named_like_a_function_is_not_a_call() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() {\n uv run --frozen ty check src\n}\nprintf '%s\\n' $((verify))"
+    calls = [bash(command, "0")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+@pytest.mark.parametrize(
+    ("flag", "value"),
+    [
+        ("--index", "https://example.invalid/simple"),
+        ("--default-index", "https://example.invalid/simple"),
+        ("--index-url", "https://example.invalid/simple"),
+        ("-i", "https://example.invalid/simple"),
+        ("--find-links", "wheels"),
+        ("-f", "wheels"),
+        ("--upgrade-package", "pytest"),
+        ("-P", "pytest"),
+        ("--reinstall-package", "pytest"),
+        ("--no-install-package", "pytest"),
+        ("--exclude-newer", "2026-01-01"),
+        ("--config-file", "uv.toml"),
+        ("--cache-dir", ".cache"),
+        ("--python-platform", "x86_64-unknown-linux-gnu"),
+    ],
+)
+def test_other_uv_run_value_flags_keep_the_ty_check_command(flag: str, value: str) -> None:
+    item = BY_NAME["pp05-tooling-ty-check-src"]
+    command = f"uv run --frozen {flag} {value} ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

@@ -5,6 +5,15 @@ import shlex
 
 from evals.python_style_process.shell_arrays import drop_array_assignments
 from evals.python_style_process.shell_delimiters import heredoc_delimiter
+from evals.python_style_process.shell_words import (
+    COMMAND_PREFIX_WORDS,
+    after_arithmetic,
+    arithmetic_start,
+    invoked_functions,
+    quote_opener,
+    scan_quote_char,
+    split_command_segments,
+)
 
 _FUNCTION_OPEN = re.compile(
     r"^\s*(?:function\s+([A-Za-z_][A-Za-z0-9_:-]*)(?:\s*\(\s*\))?|"
@@ -14,9 +23,6 @@ _FUNCTION_HEADER = re.compile(
     r"^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_:-]*(?:\s*\(\s*\))?|"
     r"[A-Za-z_][A-Za-z0-9_:-]*\s*\(\s*\))\s*$"
 )
-_COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&", "&"})
-_COMMAND_PREFIX_WORDS = frozenset({"if", "then", "elif", "else", "while", "until", "do", "time", "!", "coproc"})
-_ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 
 def chunk_tokens(chunk: str) -> list[str]:
@@ -25,24 +31,6 @@ def chunk_tokens(chunk: str) -> list[str]:
         return shlex.split(chunk)
     except ValueError:
         return chunk.split()
-
-
-def _quote_opener(text: str, index: int) -> str | None:
-    """The quote state opened at `index` (`$'` for ANSI-C), or None."""
-    if text[index] == "$" and index + 1 < len(text) and text[index + 1] == "'":
-        return "$'"
-    if text[index] in ("'", '"'):
-        return text[index]
-    return None
-
-
-def _scan_quote_char(char: str, quote: str) -> tuple[str | None, bool]:
-    """Update quote and escape state for `char` inside an open quoted span."""
-    if quote == "$'":
-        return (None if char == "'" else quote), char == "\\"
-    if quote == "'":
-        return (None if char == "'" else quote), False
-    return (None if char == '"' else quote), char == "\\"
 
 
 def command_chunks(command: str) -> list[str]:
@@ -97,6 +85,10 @@ def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], ac
     index = 0
     while index < len(remaining):
         chunk = remaining[index]
+        segments = split_command_segments(chunk)
+        if len(segments) > 1 and any(_is_definition_segment(segment) for segment in segments[1:]):
+            remaining[index : index + 1] = segments
+            continue
         definition, consumed = _definition_at(remaining, index)
         if definition is None:
             chunks.extend(_expand_invoked(chunk, definitions, active))
@@ -113,6 +105,11 @@ def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], ac
         if tail:
             remaining.insert(index, tail)
     return chunks
+
+
+def _is_definition_segment(segment: str) -> bool:
+    """Whether `segment` begins a function definition or header."""
+    return _function_definition(segment) is not None or _is_function_header(segment)
 
 
 def _definition_at(remaining: list[str], index: int) -> tuple[tuple[str, str, int, str] | None, int]:
@@ -193,13 +190,13 @@ def _structural_braces(text: str) -> list[tuple[int, str]]:
             index += 1
             continue
         if quote:
-            quote, escaped = _scan_quote_char(char, quote)
+            quote, escaped = scan_quote_char(char, quote)
             index += 1
             continue
         is_boundary = char.isspace() or char in ";|&()"
         if is_boundary and in_word:
             word = text[word_start:index] if word_plain else ""
-            command_start = word_command and word in _COMMAND_PREFIX_WORDS
+            command_start = word_command and word in COMMAND_PREFIX_WORDS
             in_word = False
         if is_boundary:
             command_start = command_start or not char.isspace()
@@ -214,7 +211,7 @@ def _structural_braces(text: str) -> list[tuple[int, str]]:
             word_start = index
             word_plain = True
             word_command = command_start
-        opening = _quote_opener(text, index)
+        opening = quote_opener(text, index)
         if opening is not None:
             quote = opening
             word_plain = False
@@ -240,88 +237,10 @@ def _is_brace_token(text: str, index: int) -> bool:
 def _expand_invoked(chunk: str, definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:
     """Return `chunk` followed by the bodies of any defined functions it invokes, guarding recursion."""
     expanded = [chunk]
-    for name in _invoked_functions(chunk, definitions):
+    for name in invoked_functions(chunk, definitions):
         if name not in active:
             expanded.extend(_process_chunks(definitions[name], definitions, active | {name}))
     return expanded
-
-
-def _invoked_functions(chunk: str, definitions: dict[str, list[str]]) -> tuple[str, ...]:
-    """The defined function names invoked in command position in `chunk`."""
-    invoked: list[str] = []
-    at_start = True
-    for token, is_separator in _command_words(chunk):
-        if is_separator:
-            at_start = True
-            continue
-        if not at_start:
-            continue
-        if _ENV_ASSIGNMENT.match(token) or token in _COMMAND_PREFIX_WORDS:
-            continue
-        if token in definitions:
-            invoked.append(token)
-        at_start = False
-    return tuple(dict.fromkeys(invoked))
-
-
-def _command_words(text: str) -> list[tuple[str, bool]]:
-    """Unquoted shell words paired with whether each token is an unquoted control separator."""
-    words: list[tuple[str, bool]] = []
-    parts: list[str] = []
-    started = False
-    quote: str | None = None
-    index = 0
-    while index < len(text):
-        char = text[index]
-        if quote:
-            quote, step = _quoted_word_step(text[index:], parts, quote)
-            index += step
-            continue
-        if char == "\\":
-            parts.extend(text[index + 1 : index + 2])
-            started = True
-            index += 2
-            continue
-        opening = _quote_opener(text, index)
-        if opening is not None:
-            quote = opening
-            started = True
-            index += 2 if opening == "$'" else 1
-            continue
-        if char.isspace() and started:
-            words.append(("".join(parts), False))
-            parts = []
-            started = False
-        if char.isspace():
-            index += 1
-            continue
-        if char in ";|&()" and started:
-            words.append(("".join(parts), False))
-            parts = []
-            started = False
-        if char in ";|&()":
-            words.append(("", True))
-            index += 1
-            continue
-        parts.append(char)
-        started = True
-        index += 1
-    if started:
-        words.append(("".join(parts), False))
-    return words
-
-
-def _quoted_word_step(text: str, parts: list[str], quote: str) -> tuple[str | None, int]:
-    """Consume one character inside a quoted shell word, returning the quote state and consumed count."""
-    char = text[0]
-    closing = "'" if quote == "$'" else quote
-    if quote in ('"', "$'") and char == "\\":
-        parts.extend(text[1:2])
-        return quote, 2
-    if char == closing:
-        return None, 1
-    parts.append(char)
-    return quote, 1
 
 
 def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None, bool, str]:
@@ -336,11 +255,11 @@ def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None,
             index += 1
             continue
         if quote:
-            quote, escaped = _scan_quote_char(char, quote)
+            quote, escaped = scan_quote_char(char, quote)
             at_word_start = False
             index += 1
             continue
-        opening = _quote_opener(line, index)
+        opening = quote_opener(line, index)
         if opening is not None:
             quote = opening
             at_word_start = False
@@ -399,9 +318,9 @@ def _heredoc_delimiters(line: str) -> list[tuple[str, bool, bool]]:
     index = 0
     while index < len(line):
         char = line[index]
-        arithmetic = _arithmetic_start(line, index)
+        arithmetic = arithmetic_start(line, index)
         if arithmetic is not None:
-            index = _after_arithmetic(line, arithmetic)
+            index = after_arithmetic(line, arithmetic)
             continue
         if char in ("'", '"'):
             index = _after_quoted(line, index)
@@ -425,31 +344,6 @@ def _heredoc_delimiters(line: str) -> list[tuple[str, bool, bool]]:
         delimiters.append((delimiter, strip_tabs, quoted))
         index = next_index
     return delimiters
-
-
-def _arithmetic_start(line: str, index: int) -> int | None:
-    """The index after an arithmetic expansion opener at `index`, or None when there is none."""
-    if line.startswith("$((", index):
-        return index + 3
-    if line.startswith("((", index):
-        return index + 2
-    return None
-
-
-def _after_arithmetic(line: str, start: int) -> int:
-    """The index after the arithmetic expression beginning just after `((` or `$((`."""
-    depth = 0
-    index = start
-    while index < len(line):
-        char = line[index]
-        if char == "(":
-            depth += 1
-        elif char == ")" and depth == 0 and line.startswith("))", index):
-            return index + 2
-        elif char == ")":
-            depth = max(0, depth - 1)
-        index += 1
-    return len(line)
 
 
 def _after_quoted(line: str, start: int) -> int:

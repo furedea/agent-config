@@ -132,6 +132,7 @@ class Suite:
     tasks_root: Path
     task_module: ModuleType
     grading_module: ModuleType
+    environment_module: ModuleType | None = None
 
     @classmethod
     def load(cls, name: str) -> Self:
@@ -144,6 +145,7 @@ class Suite:
             tasks_root=SUITES_ROOT / name / "tasks",
             task_module=importlib.import_module(f"evals.{name}.task"),
             grading_module=importlib.import_module(f"evals.{name}.grading"),
+            environment_module=_optional_module(f"evals.{name}.environment"),
         )
 
     def grade(self, task: EvalTask, transcript: Transcript, lines: Sequence[str]) -> GradedRun:
@@ -160,7 +162,8 @@ class Suite:
         """Prepare a fresh workspace, run one child session in it, and grade its transcript."""
         directory.root.mkdir(parents=True, exist_ok=False)
         _prepare_workspace(task, directory)
-        _run_child(task, directory, settings)
+        self._prepare_environment(task, directory)
+        _run_child(ChildRun(task, directory, settings, self))
         lines = _lines(directory.transcript)
         transcript = Transcript.from_lines(lines)
         verdict = self.grade(task, transcript, lines)
@@ -180,6 +183,37 @@ class Suite:
         )
         (directory.root / "record.json").write_text(json.dumps(asdict(record), indent=2) + "\n")
         return record
+
+    def _prepare_environment(self, task: EvalTask, directory: RunDirectory) -> None:
+        """Run the suite's optional per-run preparation hook, when its environment module provides one."""
+        if self.environment_module is not None and hasattr(self.environment_module, "prepare_run"):
+            self.environment_module.prepare_run(task, directory)
+
+    def environment(self, directory: RunDirectory, environment: dict[str, str]) -> dict[str, str]:
+        """Apply the suite's optional child-environment hook to the runner's isolated environment."""
+        if self.environment_module is None or not hasattr(self.environment_module, "child_environment"):
+            return environment
+        return environment | self.environment_module.child_environment(directory, environment)
+
+
+@dataclass(frozen=True, slots=True)
+class ChildRun:
+    """One child session's task, run directory, settings, and suite environment hook."""
+
+    task: EvalTask
+    directory: RunDirectory
+    settings: ChildSettings
+    suite: Suite
+
+
+def _optional_module(name: str) -> ModuleType | None:
+    """Import an optional suite hook module, returning None only when that module itself is absent."""
+    try:
+        return importlib.import_module(name)
+    except ModuleNotFoundError as error:
+        if error.name == name:
+            return None
+        raise
 
 
 def main(arguments: Sequence[str]) -> int:
@@ -275,7 +309,9 @@ def _prepare_workspace(task: EvalTask, directory: RunDirectory) -> None:
         subprocess.run(["git", *command], cwd=directory.workspace, env=environment, check=True, timeout=60)
 
 
-def _run_child(task: EvalTask, directory: RunDirectory, settings: ChildSettings) -> None:
+def _run_child(run: ChildRun) -> None:
+    task, directory, settings = run.task, run.directory, run.settings
+    environment = run.suite.environment(directory, child_environment(directory))
     # The session leads its own process group, so commands it left running are stopped before grading reads files.
     with (
         directory.transcript.open("w", encoding="utf-8") as transcript,
@@ -283,7 +319,7 @@ def _run_child(task: EvalTask, directory: RunDirectory, settings: ChildSettings)
         subprocess.Popen(
             child_command(task, settings),
             cwd=directory.workspace,
-            env=child_environment(directory),
+            env=environment,
             stdin=subprocess.DEVNULL,
             stdout=transcript,
             stderr=err,

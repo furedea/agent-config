@@ -1,5 +1,5 @@
 {
   "defaultProvider": "command-code",
-  "defaultModel": "meta/muse-ember-1.1:free",
-  "defaultThinkingLevel": "max"
+  "defaultModel": "meta/muse-ember-1.1",
+  "defaultThinkingLevel": "high"
 }

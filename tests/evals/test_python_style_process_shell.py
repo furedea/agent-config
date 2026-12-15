@@ -54,3 +54,27 @@ def test_a_frozen_ty_check_with_uv_run_value_flags_counts(flag: str, value: str)
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_brace_group_after_then_inside_an_uninvoked_function_is_not_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() {\n if true; then {\n :\n }; fi\n uv run --frozen ty check src\n}\nprintf 'not verified\\n'"
+    calls = [bash(command, "not verified")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_ansi_c_quoted_heredoc_delimiter_hides_its_body() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "cat <<$'EOF'\ntext\nEOF\ntrue ; uv run --frozen ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

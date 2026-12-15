@@ -4,12 +4,14 @@ import re
 import shlex
 
 from evals.python_style_process.shell_arrays import drop_array_assignments
+from evals.python_style_process.shell_delimiters import heredoc_delimiter
 
 _FUNCTION_OPEN = re.compile(
     r"^\s*(?:function\s+([A-Za-z_][A-Za-z0-9_:-]*)(?:\s*\(\s*\))?|"
     r"([A-Za-z_][A-Za-z0-9_:-]*)\s*\(\s*\))\s*\{"
 )
 _COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&", "&"})
+_COMMAND_PREFIX_WORDS = frozenset({"if", "then", "elif", "else", "while", "until", "do", "time", "!", "coproc"})
 _ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 
@@ -138,6 +140,9 @@ def _structural_braces(text: str) -> list[tuple[int, str]]:
     escaped = False
     command_start = True
     in_word = False
+    word_start = 0
+    word_plain = True
+    word_command = False
     index = 0
     while index < len(text):
         char = text[index]
@@ -150,35 +155,30 @@ def _structural_braces(text: str) -> list[tuple[int, str]]:
             quote = None if char == quote else quote
             index += 1
             continue
-        if char == "\\":
-            escaped = True
-            command_start = False
-            in_word = True
-            index += 1
-            continue
-        if char in ("'", '"'):
-            quote = char
-            command_start = False
-            in_word = True
-            index += 1
-            continue
-        if char.isspace():
+        is_boundary = char.isspace() or char in ";|&()"
+        if is_boundary and in_word:
+            word = text[word_start:index] if word_plain else ""
+            command_start = word_command and word in _COMMAND_PREFIX_WORDS
             in_word = False
-            index += 1
-            continue
-        if char in ";|&()":
-            command_start = True
-            in_word = False
+        if is_boundary:
+            command_start = command_start or not char.isspace()
             index += 1
             continue
         if _is_brace_token(text, index):
             events.extend([(index, char)] if command_start else [])
-            in_word = True
             index += 1
             continue
         if not in_word:
-            command_start = False
             in_word = True
+            word_start = index
+            word_plain = True
+            word_command = command_start
+        if char == "\\":
+            escaped = True
+            word_plain = False
+        elif char in ("'", '"'):
+            quote = char
+            word_plain = False
         index += 1
     return events
 
@@ -354,7 +354,7 @@ def _heredoc_delimiters(line: str) -> list[tuple[str, bool]]:
             continue
         strip_tabs = line.startswith("<<-", index)
         start = index + (3 if strip_tabs else 2)
-        parsed = _heredoc_delimiter(line, start)
+        parsed = heredoc_delimiter(line, start)
         if parsed is None:
             index = start
             continue
@@ -401,50 +401,3 @@ def _after_quoted(line: str, start: int) -> int:
             return index + 1
         index += 1
     return len(line)
-
-
-def _heredoc_delimiter(line: str, start: int) -> tuple[str, int] | None:
-    """The quote-stripped delimiter word after a heredoc operator, and the index after it."""
-    index = start
-    while index < len(line) and line[index] in " \t":
-        index += 1
-    parts: list[str] = []
-    started = False
-    while index < len(line):
-        char = line[index]
-        if char in " \t\r\n;&|<>()":
-            break
-        started = True
-        if char == "'":
-            end = line.find("'", index + 1)
-            end = len(line) if end == -1 else end
-            parts.append(line[index + 1 : end])
-            index = end + 1
-            continue
-        if char == '"':
-            part, index = _double_quoted_part(line, index + 1)
-            parts.append(part)
-            continue
-        if char == "\\" and index + 1 < len(line):
-            parts.append(line[index + 1])
-            index += 2
-            continue
-        parts.append(char)
-        index += 1
-    return ("".join(parts), index) if started else None
-
-
-def _double_quoted_part(line: str, start: int) -> tuple[str, int]:
-    """The unescaped text of a delimiter's double-quoted part and the index after its close."""
-    parts: list[str] = []
-    index = start
-    while index < len(line):
-        if line[index] == '"':
-            return "".join(parts), index + 1
-        if line[index] == "\\" and index + 1 < len(line) and line[index + 1] in '$`"\\':
-            parts.append(line[index + 1])
-            index += 2
-            continue
-        parts.append(line[index])
-        index += 1
-    return "".join(parts), index

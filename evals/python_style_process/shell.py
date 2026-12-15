@@ -11,6 +11,7 @@ from evals.python_style_process.shell_arrays import (
 )
 from evals.python_style_process.shell_case import strip_case_pattern
 from evals.python_style_process.shell_delimiters import heredoc_delimiter
+from evals.python_style_process.shell_groups import collect_subshell_group, is_subshell_open
 from evals.python_style_process.shell_words import (
     COMMAND_PREFIX_WORDS,
     after_arithmetic,
@@ -102,6 +103,11 @@ def _process_chunks(raw_chunks: list[str], definitions: FunctionDefinitions, act
     case_state = (False, False)
     while index < len(remaining):
         chunk, case_state = strip_case_pattern(remaining[index], case_state)
+        if is_subshell_open(chunk):
+            body, tail, index = collect_subshell_group(remaining, index + 1)
+            chunks.extend(_process_chunks(body, dict(definitions), active))
+            remaining[index:index] = [tail] if tail else []
+            continue
         segments = split_command_segments(chunk)
         if len(segments) > 1 and any(_is_definition_segment(segment) for segment in segments[1:]):
             remaining[index : index + 1] = segments

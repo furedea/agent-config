@@ -331,9 +331,9 @@ def split_command_segments(text: str) -> list[str]:
         if char == "$" and index + 1 < len(text) and text[index + 1] == "{":
             index = _after_parameter(text, index)
             continue
-        arithmetic = arithmetic_start(text, index)
-        if arithmetic is not None:
-            index = after_arithmetic(text, arithmetic)
+        next_index, expanded = _skip_expansion(text, index)
+        if expanded:
+            index = next_index
             continue
         opening = quote_opener(text, index)
         if opening is not None:

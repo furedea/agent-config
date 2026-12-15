@@ -322,3 +322,27 @@ def test_a_one_line_case_preserves_commands_after_esac() -> None:
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_command_substitution_with_separators_keeps_isolated_definitions() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "printf %s $( :; uv() { :; })\ntrue ; uv run --frozen ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_definitions_inside_a_parenthesized_subshell_do_not_leak() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "(\nuv() { :; }\n)\ntrue ; uv run --frozen ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

@@ -386,3 +386,15 @@ def test_an_ansi_c_quoted_array_element_does_not_close_the_array_early() -> None
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_function_called_inside_a_brace_group_is_expanded() -> None:
+    item = BY_NAME["pp05-tooling-ty-check-src"]
+    command = "setup() {\n uv run --frozen ty check src\n}\n{ setup; }"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

@@ -61,7 +61,7 @@ def invoked_functions(chunk: str, definitions: dict[str, list[str]]) -> tuple[st
             continue
         if plain and _ENV_ASSIGNMENT.match(token):
             continue
-        if plain and token in COMMAND_PREFIX_WORDS:
+        if plain and (token in COMMAND_PREFIX_WORDS or token in ("{", "}")):
             continue
         if token in definitions:
             invoked.append(token)

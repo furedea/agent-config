@@ -23,11 +23,11 @@ def command_chunks(command: str) -> list[str]:
         if pending:
             pending = _skip_heredoc_line(pending, line)
             continue
-        quote, escaped = _scan_line(line, quote, escaped)
+        quote, escaped, text = _scan_line(line, quote, escaped)
         continued = escaped
         if continued:
             escaped = False
-        text = line[:-1] if continued else line
+            text = text[:-1]
         current = _append_line(current, text, join_next)
         join_next = continued
         if quote is not None or continued:
@@ -41,10 +41,10 @@ def command_chunks(command: str) -> list[str]:
     return chunks
 
 
-def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None, bool]:
-    """Carry shell quote and escape state through one physical line."""
+def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None, bool, str]:
+    """Carry shell quote state through one line and drop any shell comment at its end."""
     previous = ""
-    for char in line:
+    for index, char in enumerate(line):
         if escaped:
             escaped = False
             previous = char
@@ -63,9 +63,9 @@ def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None,
         elif char in ("'", '"'):
             quote = char
         elif _starts_comment(char, previous):
-            return quote, False
+            return quote, False, line[:index]
         previous = char
-    return quote, escaped
+    return quote, escaped, line
 
 
 def _starts_comment(char: str, previous: str) -> bool:

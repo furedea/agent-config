@@ -268,3 +268,33 @@ def test_arithmetic_shift_is_not_treated_as_a_heredoc(prefix: str) -> None:
     result = grading.grade(evidence(item, calls, final))
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+@pytest.mark.parametrize(
+    "comment",
+    [
+        "# run pytest; ruff check",
+        "# don't run pytest && ty check",
+        "echo hi # a; ruff check",
+    ],
+)
+def test_a_shell_comment_does_not_create_a_bare_verification_segment(comment: str) -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = f"{comment}\nuv run --frozen pytest -q"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+def test_a_backslash_continued_frozen_command_counts() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = "uv run --frozen \\\n  pytest -q"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True

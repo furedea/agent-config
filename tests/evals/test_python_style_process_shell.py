@@ -269,3 +269,39 @@ def test_further_uv_run_value_flags_keep_the_ty_check_command(flag: str, value: 
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_an_uninvoked_subshell_function_body_is_not_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() (\n uv run --frozen ty check src\n)\nprintf 'not verified\\n'"
+    calls = [bash(command, "not verified")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_invoked_subshell_function_body_counts_as_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() (\n uv run --frozen ty check src\n)\nverify"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_quoted_reserved_word_does_not_move_a_function_into_command_position() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() {\n uv run --frozen ty check src\n}\n'if' verify"
+    calls = [bash(command, "if: command not found")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

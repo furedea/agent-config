@@ -3,7 +3,7 @@
 import re
 import shlex
 
-from evals.python_style_process.shell_arrays import drop_array_assignments
+from evals.python_style_process.shell_arrays import drop_array_assignments, paren_scan
 from evals.python_style_process.shell_delimiters import heredoc_delimiter
 from evals.python_style_process.shell_words import (
     COMMAND_PREFIX_WORDS,
@@ -18,6 +18,10 @@ from evals.python_style_process.shell_words import (
 _FUNCTION_OPEN = re.compile(
     r"^\s*(?:function\s+([A-Za-z_][A-Za-z0-9_:-]*)(?:\s*\(\s*\))?|"
     r"([A-Za-z_][A-Za-z0-9_:-]*)\s*\(\s*\))\s*\{"
+)
+_FUNCTION_SUBSHELL_OPEN = re.compile(
+    r"^\s*(?:function\s+([A-Za-z_][A-Za-z0-9_:-]*)(?:\s*\(\s*\))?|"
+    r"([A-Za-z_][A-Za-z0-9_:-]*)\s*\(\s*\))\s*\("
 )
 _FUNCTION_HEADER = re.compile(
     r"^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_:-]*(?:\s*\(\s*\))?|"
@@ -94,9 +98,9 @@ def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], ac
             chunks.extend(_expand_invoked(chunk, definitions, active))
             index += 1
             continue
-        name, body_text, depth, tail = definition
+        name, body_text, depth, tail, delimiter = definition
         if depth > 0:
-            more, tail, index = _collect_function_body(remaining, index + consumed, depth)
+            more, tail, index = _collect_function_body(remaining, index + consumed, (depth, delimiter))
             body = ([body_text] if body_text else []) + more
         else:
             body = [body_text] if body_text else []
@@ -112,7 +116,7 @@ def _is_definition_segment(segment: str) -> bool:
     return _function_definition(segment) is not None or _is_function_header(segment)
 
 
-def _definition_at(remaining: list[str], index: int) -> tuple[tuple[str, str, int, str] | None, int]:
+def _definition_at(remaining: list[str], index: int) -> tuple[tuple[str, str, int, str, str] | None, int]:
     """The function definition beginning at `index`, with how many chunks its header consumed."""
     chunk = remaining[index]
     definition = _function_definition(chunk)
@@ -121,7 +125,7 @@ def _definition_at(remaining: list[str], index: int) -> tuple[tuple[str, str, in
     if not _is_function_header(chunk) or index + 1 >= len(remaining):
         return None, 1
     opener = remaining[index + 1]
-    if not opener.lstrip().startswith("{"):
+    if not opener.lstrip().startswith(("{", "(")):
         return None, 1
     return _function_definition(f"{chunk} {opener}"), 2
 
@@ -131,22 +135,39 @@ def _is_function_header(chunk: str) -> bool:
     return _FUNCTION_HEADER.match(chunk) is not None
 
 
-def _function_definition(chunk: str) -> tuple[str, str, int, str] | None:
-    """A function's `(name, body_text, open_depth, trailing_text)` when `chunk` defines one, else None."""
+def _function_definition(chunk: str) -> tuple[str, str, int, str, str] | None:
+    """A function's `(name, body_text, open_depth, trailing_text, delimiter)` when `chunk` defines one."""
     match = _FUNCTION_OPEN.match(chunk)
+    delimiter = "{"
+    if match is None:
+        match = _FUNCTION_SUBSHELL_OPEN.match(chunk)
+        delimiter = "("
     if match is None:
         return None
     name = match.group(1) or match.group(2)
     prefix = chunk[match.end() :]
+    if delimiter == "(":
+        depth, close = paren_scan(prefix, 0, 1)
+        if close is not None:
+            return name, prefix[:close].strip(), 0, prefix[close + 1 :].strip(), delimiter
+        return name, prefix.strip(), depth, "", delimiter
     close = _brace_close_index(prefix, 1)
     if close is not None:
-        return name, prefix[:close].strip(), 0, prefix[close + 1 :].strip()
+        return name, prefix[:close].strip(), 0, prefix[close + 1 :].strip(), delimiter
     depth = 1 + _brace_delta(prefix)
-    return name, prefix.strip(), depth, ""
+    return name, prefix.strip(), depth, "", delimiter
 
 
-def _collect_function_body(raw_chunks: list[str], index: int, depth: int) -> tuple[list[str], str, int]:
-    """Collect a multiline function body until its braces close, returning body, trailing text, next index."""
+def _collect_function_body(raw_chunks: list[str], index: int, state: tuple[int, str]) -> tuple[list[str], str, int]:
+    """Collect a multiline function body until its delimiter closes, returning body, trailing text, index."""
+    depth, delimiter = state
+    if delimiter == "(":
+        return _collect_subshell_body(raw_chunks, index, depth)
+    return _collect_brace_body(raw_chunks, index, depth)
+
+
+def _collect_brace_body(raw_chunks: list[str], index: int, depth: int) -> tuple[list[str], str, int]:
+    """Collect a multiline brace function body until its braces close."""
     body: list[str] = []
     while index < len(raw_chunks):
         chunk = raw_chunks[index]
@@ -157,6 +178,21 @@ def _collect_function_body(raw_chunks: list[str], index: int, depth: int) -> tup
             return body, chunk[close + 1 :].strip(), index + 1
         body.append(chunk)
         depth += _brace_delta(chunk)
+        index += 1
+    return body, "", index
+
+
+def _collect_subshell_body(raw_chunks: list[str], index: int, depth: int) -> tuple[list[str], str, int]:
+    """Collect a multiline subshell function body until its parentheses close."""
+    body: list[str] = []
+    while index < len(raw_chunks):
+        chunk = raw_chunks[index]
+        depth, close = paren_scan(chunk, 0, depth)
+        if close is not None:
+            before = chunk[:close].strip()
+            body.extend([before] if before else [])
+            return body, chunk[close + 1 :].strip(), index + 1
+        body.append(chunk)
         index += 1
     return body, "", index
 

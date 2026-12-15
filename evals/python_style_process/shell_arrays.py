@@ -26,7 +26,7 @@ def _collect_array_assignment(raw_chunks: list[str], index: int, depth: int) -> 
     """Skip a multiline array's elements until its closing `)`, returning any trailing command and index."""
     while index < len(raw_chunks):
         chunk = raw_chunks[index]
-        depth, close = _paren_scan(chunk, 0, depth)
+        depth, close = paren_scan(chunk, 0, depth)
         if close is not None:
             return chunk[close + 1 :].strip(), index + 1
         index += 1
@@ -38,11 +38,11 @@ def _array_open_depth(chunk: str) -> int:
     match = _ARRAY_OPEN.match(chunk)
     if match is None:
         return 0
-    depth, _close = _paren_scan(chunk, match.end() - 1, 0)
+    depth, _close = paren_scan(chunk, match.end() - 1, 0)
     return max(0, depth)
 
 
-def _paren_scan(text: str, start: int, depth: int) -> tuple[int, int | None]:
+def paren_scan(text: str, start: int, depth: int) -> tuple[int, int | None]:
     """Scan unquoted parentheses from `start`, returning remaining depth and any zero-depth close index."""
     quote: str | None = None
     escaped = False

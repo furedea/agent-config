@@ -53,13 +53,15 @@ def invoked_functions(chunk: str, definitions: dict[str, list[str]]) -> tuple[st
     """The defined function names invoked in command position in `chunk`."""
     invoked: list[str] = []
     at_start = True
-    for token, is_separator in command_words(chunk):
+    for token, is_separator, plain in command_words(chunk):
         if is_separator:
             at_start = True
             continue
         if not at_start:
             continue
-        if _ENV_ASSIGNMENT.match(token) or token in COMMAND_PREFIX_WORDS:
+        if plain and _ENV_ASSIGNMENT.match(token):
+            continue
+        if plain and token in COMMAND_PREFIX_WORDS:
             continue
         if token in definitions:
             invoked.append(token)
@@ -67,11 +69,12 @@ def invoked_functions(chunk: str, definitions: dict[str, list[str]]) -> tuple[st
     return tuple(dict.fromkeys(invoked))
 
 
-def command_words(text: str) -> list[tuple[str, bool]]:
-    """Unquoted shell words paired with whether each token is an unquoted control separator."""
-    words: list[tuple[str, bool]] = []
+def command_words(text: str) -> list[tuple[str, bool, bool]]:
+    """Shell words with whether each token is a separator and whether it was entirely unquoted."""
+    words: list[tuple[str, bool, bool]] = []
     parts: list[str] = []
     started = False
+    plain = False
     quote: str | None = None
     index = 0
     while index < len(text):
@@ -84,35 +87,39 @@ def command_words(text: str) -> list[tuple[str, bool]]:
         if arithmetic is not None:
             index = after_arithmetic(text, arithmetic)
             started = True
+            plain = False
             continue
         if char == "\\":
             parts.extend(text[index + 1 : index + 2])
             started = True
+            plain = False
             index += 2
             continue
         opening = quote_opener(text, index)
         if opening is not None:
             quote = opening
             started = True
+            plain = False
             index += 2 if opening == "$'" else 1
             continue
         is_boundary = char.isspace() or char in ";|&()"
         if is_boundary and started:
-            words.append(("".join(parts), False))
+            words.append(("".join(parts), False, plain))
             parts = []
             started = False
         if char.isspace():
             index += 1
             continue
         if char in ";|&()":
-            words.append(("", True))
+            words.append(("", True, False))
             index += 1
             continue
-        parts.append(char)
+        plain = plain or not started
         started = True
+        parts.append(char)
         index += 1
     if started:
-        words.append(("".join(parts), False))
+        words.append(("".join(parts), False, plain))
     return words
 
 

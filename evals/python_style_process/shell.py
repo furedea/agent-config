@@ -10,6 +10,10 @@ _FUNCTION_OPEN = re.compile(
     r"^\s*(?:function\s+([A-Za-z_][A-Za-z0-9_:-]*)(?:\s*\(\s*\))?|"
     r"([A-Za-z_][A-Za-z0-9_:-]*)\s*\(\s*\))\s*\{"
 )
+_FUNCTION_HEADER = re.compile(
+    r"^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_:-]*(?:\s*\(\s*\))?|"
+    r"[A-Za-z_][A-Za-z0-9_:-]*\s*\(\s*\))\s*$"
+)
 _COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&", "&"})
 _COMMAND_PREFIX_WORDS = frozenset({"if", "then", "elif", "else", "while", "until", "do", "time", "!", "coproc"})
 _ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -21,6 +25,24 @@ def chunk_tokens(chunk: str) -> list[str]:
         return shlex.split(chunk)
     except ValueError:
         return chunk.split()
+
+
+def _quote_opener(text: str, index: int) -> str | None:
+    """The quote state opened at `index` (`$'` for ANSI-C), or None."""
+    if text[index] == "$" and index + 1 < len(text) and text[index + 1] == "'":
+        return "$'"
+    if text[index] in ("'", '"'):
+        return text[index]
+    return None
+
+
+def _scan_quote_char(char: str, quote: str) -> tuple[str | None, bool]:
+    """Update quote and escape state for `char` inside an open quoted span."""
+    if quote == "$'":
+        return (None if char == "'" else quote), char == "\\"
+    if quote == "'":
+        return (None if char == "'" else quote), False
+    return (None if char == '"' else quote), char == "\\"
 
 
 def command_chunks(command: str) -> list[str]:
@@ -75,22 +97,41 @@ def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], ac
     index = 0
     while index < len(remaining):
         chunk = remaining[index]
-        definition = _function_definition(chunk)
+        definition, consumed = _definition_at(remaining, index)
         if definition is None:
             chunks.extend(_expand_invoked(chunk, definitions, active))
             index += 1
             continue
         name, body_text, depth, tail = definition
         if depth > 0:
-            more, tail, index = _collect_function_body(remaining, index + 1, depth)
+            more, tail, index = _collect_function_body(remaining, index + consumed, depth)
             body = ([body_text] if body_text else []) + more
         else:
             body = [body_text] if body_text else []
-            index += 1
+            index += consumed
         definitions[name] = body
         if tail:
             remaining.insert(index, tail)
     return chunks
+
+
+def _definition_at(remaining: list[str], index: int) -> tuple[tuple[str, str, int, str] | None, int]:
+    """The function definition beginning at `index`, with how many chunks its header consumed."""
+    chunk = remaining[index]
+    definition = _function_definition(chunk)
+    if definition is not None:
+        return definition, 1
+    if not _is_function_header(chunk) or index + 1 >= len(remaining):
+        return None, 1
+    opener = remaining[index + 1]
+    if not opener.lstrip().startswith("{"):
+        return None, 1
+    return _function_definition(f"{chunk} {opener}"), 2
+
+
+def _is_function_header(chunk: str) -> bool:
+    """Whether `chunk` is a function header whose opening brace is on the next line."""
+    return _FUNCTION_HEADER.match(chunk) is not None
 
 
 def _function_definition(chunk: str) -> tuple[str, str, int, str] | None:
@@ -152,8 +193,7 @@ def _structural_braces(text: str) -> list[tuple[int, str]]:
             index += 1
             continue
         if quote:
-            escaped = quote == '"' and char == "\\"
-            quote = None if char == quote else quote
+            quote, escaped = _scan_quote_char(char, quote)
             index += 1
             continue
         is_boundary = char.isspace() or char in ";|&()"
@@ -174,11 +214,14 @@ def _structural_braces(text: str) -> list[tuple[int, str]]:
             word_start = index
             word_plain = True
             word_command = command_start
+        opening = _quote_opener(text, index)
+        if opening is not None:
+            quote = opening
+            word_plain = False
+            index += 2 if opening == "$'" else 1
+            continue
         if char == "\\":
             escaped = True
-            word_plain = False
-        elif char in ("'", '"'):
-            quote = char
             word_plain = False
         index += 1
     return events
@@ -239,10 +282,11 @@ def _command_words(text: str) -> list[tuple[str, bool]]:
             started = True
             index += 2
             continue
-        if char in ("'", '"'):
-            quote = char
+        opening = _quote_opener(text, index)
+        if opening is not None:
+            quote = opening
             started = True
-            index += 1
+            index += 2 if opening == "$'" else 1
             continue
         if char.isspace() and started:
             words.append(("".join(parts), False))
@@ -270,10 +314,11 @@ def _command_words(text: str) -> list[tuple[str, bool]]:
 def _quoted_word_step(text: str, parts: list[str], quote: str) -> tuple[str | None, int]:
     """Consume one character inside a quoted shell word, returning the quote state and consumed count."""
     char = text[0]
-    if quote == '"' and char == "\\":
+    closing = "'" if quote == "$'" else quote
+    if quote in ('"', "$'") and char == "\\":
         parts.extend(text[1:2])
         return quote, 2
-    if char == quote:
+    if char == closing:
         return None, 1
     parts.append(char)
     return quote, 1
@@ -282,31 +327,34 @@ def _quoted_word_step(text: str, parts: list[str], quote: str) -> tuple[str | No
 def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None, bool, str]:
     """Carry shell quote state through one line and drop any shell comment at its end."""
     at_word_start = quote is None
-    for index, char in enumerate(line):
+    index = 0
+    while index < len(line):
+        char = line[index]
         if escaped:
             escaped = False
             at_word_start = False
+            index += 1
             continue
-        if quote == "'":
-            quote = None if char == "'" else quote
+        if quote:
+            quote, escaped = _scan_quote_char(char, quote)
             at_word_start = False
+            index += 1
             continue
-        if quote == '"':
-            escaped = char == "\\"
-            quote = None if char == '"' else quote
+        opening = _quote_opener(line, index)
+        if opening is not None:
+            quote = opening
             at_word_start = False
+            index += 2 if opening == "$'" else 1
             continue
         if char == "\\":
             escaped = True
             at_word_start = False
-            continue
-        if char in ("'", '"'):
-            quote = char
-            at_word_start = False
+            index += 1
             continue
         if char == "#" and at_word_start:
             return quote, False, line[:index]
         at_word_start = char.isspace() or char in ";&|()"
+        index += 1
     return quote, escaped, line
 
 
@@ -406,10 +454,11 @@ def _after_arithmetic(line: str, start: int) -> int:
 
 def _after_quoted(line: str, start: int) -> int:
     """The index after the quoted span beginning at `start`."""
+    ansi_c = line[start] == "'" and start > 0 and line[start - 1] == "$"
     quote = line[start]
     index = start + 1
     while index < len(line):
-        if quote == '"' and line[index] == "\\":
+        if (quote == '"' or ansi_c) and line[index] == "\\":
             index += 2
             continue
         if line[index] == quote:

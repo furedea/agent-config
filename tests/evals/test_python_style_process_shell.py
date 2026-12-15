@@ -125,3 +125,27 @@ def test_an_out_of_range_ansi_c_escape_does_not_crash_grading() -> None:
     result = grading.grade(evidence(item, calls, final))
 
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_function_header_with_the_brace_on_the_next_line_is_not_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify()\n{\n uv run --frozen ty check src\n}\nprintf 'not verified\\n'"
+    calls = [bash(command, "not verified")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_ansi_c_quoted_argument_with_an_escaped_apostrophe_is_data() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "printf '%s\\n' $'it\\'s\\nuv run --frozen ty check src\\nend'"
+    calls = [bash(command, "it's")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

@@ -21,7 +21,9 @@ def drop_array_assignments(raw_chunks: list[str]) -> list[str]:
             continue
         kept.extend(segments[:opener])
         depth = _array_open_depth(segments[opener])
-        tail, index = _collect_array_assignment(raw_chunks, index + 1, depth)
+        body, tail, index = _collect_array_assignment(raw_chunks, index + 1, depth)
+        array_text = "\n".join([segments[opener], *body])
+        kept.extend(_array_substitutions(array_text))
         if tail:
             kept.append(tail)
     return kept
@@ -35,15 +37,96 @@ def _array_segment_index(segments: list[str]) -> int | None:
     return None
 
 
-def _collect_array_assignment(raw_chunks: list[str], index: int, depth: int) -> tuple[str, int]:
-    """Skip a multiline array's elements until its closing `)`, returning any trailing command and index."""
+def _collect_array_assignment(raw_chunks: list[str], index: int, depth: int) -> tuple[list[str], str, int]:
+    """Collect a multiline array body until `)`, returning its body chunks, trailing text, and index."""
+    body: list[str] = []
     while index < len(raw_chunks):
         chunk = raw_chunks[index]
         depth, close = paren_scan(chunk, 0, depth)
         if close is not None:
-            return chunk[close + 1 :].strip(), index + 1
+            body.append(chunk[:close])
+            return body, chunk[close + 1 :].strip(), index + 1
+        body.append(chunk)
         index += 1
-    return "", index
+    return body, "", index
+
+
+def _array_substitutions(text: str) -> list[str]:
+    """The command substitutions executed inside array assignment text."""
+    substitutions: list[str] = []
+    quote: str | None = None
+    escaped = False
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if escaped:
+            escaped = False
+            index += 1
+            continue
+        if quote in ("'", "$'"):
+            quote, escaped = scan_quote_char(char, quote)
+            index += 1
+            continue
+        if quote == '"':
+            escaped = char == "\\"
+            quote = None if char == '"' else quote
+            index += 1
+            continue
+        if (opening := quote_opener(text, index)) is not None:
+            quote = opening
+            index += 2 if opening == "$'" else 1
+            continue
+        if char == "$" and index + 1 < len(text) and text[index + 1] == "(" and not text.startswith("$((", index):
+            inner, index = _substitution_inner(text, index + 2)
+            substitutions.append(inner.strip())
+            continue
+        if char == "\\":
+            escaped = True
+        index += 1
+    return [substitution for substitution in substitutions if substitution]
+
+
+def _substitution_inner(text: str, start: int) -> tuple[str, int]:
+    """The command text inside one `$(` substitution beginning body at `start`, and the next index."""
+    parts: list[str] = []
+    quote: str | None = None
+    escaped = False
+    depth = 1
+    index = start
+    while index < len(text):
+        char = text[index]
+        if escaped:
+            parts.append(char)
+            escaped = False
+            index += 1
+            continue
+        if quote in ("'", "$'"):
+            quote, escaped = scan_quote_char(char, quote)
+            parts.append(char)
+            index += 1
+            continue
+        if quote == '"':
+            escaped = char == "\\"
+            quote = None if char == '"' else quote
+            parts.append(char)
+            index += 1
+            continue
+        opening = quote_opener(text, index)
+        if opening is not None:
+            quote = opening
+            step = 2 if opening == "$'" else 1
+            parts.append(text[index : index + step])
+            index += step
+            continue
+        if char == "(":
+            depth += 1
+        elif char == ")" and depth == 1:
+            return "".join(parts), index + 1
+        elif char == ")":
+            depth -= 1
+        parts.append(char)
+        index += 1
+    return "".join(parts), index
 
 
 def _array_open_depth(chunk: str) -> int:

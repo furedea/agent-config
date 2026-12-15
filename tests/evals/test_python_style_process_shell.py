@@ -422,3 +422,46 @@ def test_a_function_invocation_before_unset_still_counts() -> None:
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_command_substitution_inside_an_array_still_counts_as_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "notes=(\n$(true ; uv run --frozen ty check src)\n)"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_case_pattern_matching_a_function_name_is_not_a_call() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() {\n uv run --frozen ty check src\n}\ncase other in\nverify) : ;;\nesac"
+    calls = [bash(command, "ok")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "uv run --frozen --group=typecheck ty check src",
+        "uv run --frozen --index=https://example.invalid/simple ty check src",
+        "uv run --frozen --no-sync ty check src",
+    ],
+)
+def test_equals_form_and_boolean_uv_flags_keep_the_command(command: str) -> None:
+    item = BY_NAME["pp05-tooling-ty-check-src"]
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

@@ -88,8 +88,9 @@ def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], ac
     chunks: list[str] = []
     remaining = list(raw_chunks)
     index = 0
+    case_state = (False, False)
     while index < len(remaining):
-        chunk = remaining[index]
+        chunk, case_state = _strip_case_pattern(remaining[index], case_state)
         segments = split_command_segments(chunk)
         if len(segments) > 1 and any(_is_definition_segment(segment) for segment in segments[1:]):
             remaining[index : index + 1] = segments
@@ -110,6 +111,25 @@ def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], ac
         if tail:
             remaining.insert(index, tail)
     return chunks
+
+
+def _strip_case_pattern(chunk: str, state: tuple[bool, bool]) -> tuple[str, tuple[bool, bool]]:
+    """Strip a case pattern prefix while carrying shell case context across chunks."""
+    active, expecting_pattern = state
+    stripped = chunk.strip()
+    if not active:
+        starts_case = stripped == "case" or stripped.startswith("case ")
+        return chunk, (True, True) if starts_case else state
+    if stripped.startswith("esac"):
+        return chunk, (False, False)
+    if expecting_pattern:
+        close = stripped.find(")")
+        if close == -1:
+            return chunk, state
+        remainder = stripped[close + 1 :].strip()
+        return remainder, (True, ";;" in remainder)
+    next_state = (True, True) if ";;" in stripped else state
+    return chunk, next_state
 
 
 def _execute_chunk(chunk: str, definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:

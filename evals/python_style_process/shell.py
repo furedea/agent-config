@@ -9,11 +9,11 @@ from evals.python_style_process.shell_arrays import (
     heredoc_substitutions,
     paren_scan,
 )
+from evals.python_style_process.shell_braces import brace_close_index, brace_delta
 from evals.python_style_process.shell_case import strip_case_pattern
 from evals.python_style_process.shell_delimiters import heredoc_delimiter
 from evals.python_style_process.shell_groups import collect_subshell_group, is_subshell_open
 from evals.python_style_process.shell_words import (
-    COMMAND_PREFIX_WORDS,
     after_arithmetic,
     arithmetic_start,
     command_words,
@@ -61,13 +61,13 @@ def _raw_command_chunks(command: str) -> list[str]:
     """The command's logical lines outside heredoc bodies, splitting only on unquoted newlines."""
     chunks: list[str] = []
     pending: list[tuple[str, bool, bool]] = []
-    continuation = ""
+    heredoc_state: tuple[str, str] = ("", "")
     scan_state: tuple[str | None, bool, bool] = (None, False, True)
     current = ""
     join_next = False
     for line in command.splitlines():
         if pending:
-            pending, continuation, substitutions = _skip_heredoc_line(pending, line, continuation)
+            pending, heredoc_state, substitutions = _skip_heredoc_line(pending, line, heredoc_state)
             chunks.extend(substitutions)
             continue
         scan_state, text = _scan_line(line, scan_state)
@@ -224,10 +224,10 @@ def _function_definition(chunk: str) -> tuple[str, str, int, str, str] | None:
         if close is not None:
             return name, prefix[:close].strip(), 0, prefix[close + 1 :].strip(), delimiter
         return name, prefix.strip(), depth, "", delimiter
-    close = _brace_close_index(prefix, 1)
+    close = brace_close_index(prefix, 1)
     if close is not None:
         return name, prefix[:close].strip(), 0, prefix[close + 1 :].strip(), delimiter
-    depth = 1 + _brace_delta(prefix)
+    depth = 1 + brace_delta(prefix)
     return name, prefix.strip(), depth, "", delimiter
 
 
@@ -244,13 +244,13 @@ def _collect_brace_body(raw_chunks: list[str], index: int, depth: int) -> tuple[
     body: list[str] = []
     while index < len(raw_chunks):
         chunk = raw_chunks[index]
-        close = _brace_close_index(chunk, depth)
+        close = brace_close_index(chunk, depth)
         if close is not None:
             before = chunk[:close].strip()
             body.extend([before] if before else [])
             return body, chunk[close + 1 :].strip(), index + 1
         body.append(chunk)
-        depth += _brace_delta(chunk)
+        depth += brace_delta(chunk)
         index += 1
     return body, "", index
 
@@ -268,77 +268,6 @@ def _collect_subshell_body(raw_chunks: list[str], index: int, depth: int) -> tup
         body.append(chunk)
         index += 1
     return body, "", index
-
-
-def _brace_close_index(text: str, depth: int) -> int | None:
-    """The index of the structural closing brace that reduces `depth` to zero, else None."""
-    for index, char in _structural_braces(text):
-        depth += 1 if char == "{" else -1
-        if depth == 0:
-            return index
-    return None
-
-
-def _structural_braces(text: str) -> list[tuple[int, str]]:
-    """The positions and characters of unquoted braces that appear as shell words in command position."""
-    events: list[tuple[int, str]] = []
-    quote: str | None = None
-    escaped = False
-    command_start = True
-    in_word = False
-    word_start = 0
-    word_plain = True
-    word_command = False
-    index = 0
-    while index < len(text):
-        char = text[index]
-        if escaped:
-            escaped = False
-            index += 1
-            continue
-        if quote:
-            quote, escaped = scan_quote_char(char, quote)
-            index += 1
-            continue
-        is_boundary = char.isspace() or char in ";|&()"
-        if is_boundary and in_word:
-            word = text[word_start:index] if word_plain else ""
-            command_start = word_command and word in COMMAND_PREFIX_WORDS
-            in_word = False
-        if is_boundary:
-            command_start = command_start or not char.isspace()
-            index += 1
-            continue
-        if _is_brace_token(text, index):
-            events.extend([(index, char)] if command_start else [])
-            index += 1
-            continue
-        if not in_word:
-            in_word = True
-            word_start = index
-            word_plain = True
-            word_command = command_start
-        opening = quote_opener(text, index)
-        if opening is not None:
-            quote = opening
-            word_plain = False
-            index += 2 if opening == "$'" else 1
-            continue
-        if char == "\\":
-            escaped = True
-            word_plain = False
-        index += 1
-    return events
-
-
-def _is_brace_token(text: str, index: int) -> bool:
-    """Whether `text[index]` is a brace delimited as its own shell word."""
-    if text[index] not in "{}":
-        return False
-    boundaries = " \t\r\n;|&()"
-    before = index == 0 or text[index - 1] in boundaries
-    after = index + 1 == len(text) or text[index + 1] in boundaries
-    return before and after
 
 
 def _expand_invoked(chunk: str, definitions: FunctionDefinitions, active: frozenset[str]) -> list[str]:
@@ -389,11 +318,6 @@ def _scan_line(line: str, state: tuple[str | None, bool, bool]) -> tuple[tuple[s
     return (quote, escaped, at_word_start), line
 
 
-def _brace_delta(text: str) -> int:
-    """The net number of structural `{` minus `}` braces in `text`."""
-    return sum(1 if char == "{" else -1 for _index, char in _structural_braces(text))
-
-
 def _append_line(current: str, line: str, join_next: bool) -> str:
     """Append one physical line to the logical command, joining backslash continuations."""
     if join_next:
@@ -404,20 +328,23 @@ def _append_line(current: str, line: str, join_next: bool) -> str:
 
 
 def _skip_heredoc_line(
-    pending: list[tuple[str, bool, bool]], line: str, continuation: str
-) -> tuple[list[tuple[str, bool, bool]], str, list[str]]:
-    """Consume one heredoc line, joining unquoted continuations and extracting executed substitutions."""
+    pending: list[tuple[str, bool, bool]], line: str, state: tuple[str, str]
+) -> tuple[list[tuple[str, bool, bool]], tuple[str, str], list[str]]:
+    """Consume one heredoc line, accumulating unquoted body text until its delimiter closes."""
+    continuation, body_text = state
     delimiter, strip_tabs, quoted = pending[0]
     if quoted:
         candidate = line.lstrip("\t") if strip_tabs else line
-        return (pending[1:] if candidate == delimiter else pending), "", []
+        return (pending[1:] if candidate == delimiter else pending), ("", ""), []
     combined = continuation + line
     if _ends_with_continuation(line):
-        return pending, combined[:-1], []
+        return pending, (combined[:-1], body_text), []
     candidate = combined.lstrip("\t") if strip_tabs else combined
     if candidate == delimiter:
-        return pending[1:], "", []
-    return pending, "", [f"$({item})" for item in heredoc_substitutions(combined)]
+        substitutions = [f"$({item})" for item in heredoc_substitutions(body_text)]
+        return pending[1:], ("", ""), substitutions
+    next_body = f"{body_text}\n{combined}" if body_text else combined
+    return pending, ("", next_body), []
 
 
 def _ends_with_continuation(line: str) -> bool:

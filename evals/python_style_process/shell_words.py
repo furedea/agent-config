@@ -236,7 +236,7 @@ def substitution_inner(text: str, start: int) -> tuple[str, int]:
     return "".join(parts), index
 
 
-def _after_parameter(text: str, start: int) -> int:
+def after_parameter(text: str, start: int) -> int:
     """The index after the `${...}` parameter expansion beginning at `start`."""
     depth = 0
     quote: str | None = None
@@ -287,7 +287,7 @@ def split_leading_redirection(text: str) -> tuple[str, str]:
             index += 1
             continue
         if char == "$" and index + 1 < len(text) and text[index + 1] == "{":
-            index = _after_parameter(text, index)
+            index = after_parameter(text, index)
             continue
         next_index, expanded = _skip_expansion(text, index)
         if expanded:
@@ -329,7 +329,7 @@ def split_command_segments(text: str) -> list[str]:
             index += 1
             continue
         if char == "$" and index + 1 < len(text) and text[index + 1] == "{":
-            index = _after_parameter(text, index)
+            index = after_parameter(text, index)
             continue
         next_index, expanded = _skip_expansion(text, index)
         if expanded:

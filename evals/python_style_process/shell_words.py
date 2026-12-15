@@ -70,6 +70,17 @@ def invoked_functions(chunk: str, definitions: Mapping[str, object]) -> tuple[st
     return tuple(dict.fromkeys(invoked))
 
 
+def _skip_expansion(text: str, index: int) -> tuple[int, bool]:
+    """Skip an arithmetic or command expansion at `index`, returning its end and whether one was found."""
+    arithmetic = arithmetic_start(text, index)
+    if arithmetic is not None:
+        return after_arithmetic(text, arithmetic), True
+    if is_substitution_start(text, index):
+        _inner, end = substitution_inner(text, index + 2)
+        return end, True
+    return index, False
+
+
 class _WordState:
     """Mutable accumulator for one shell word being scanned."""
 
@@ -89,7 +100,7 @@ class _WordState:
         self.unquoted_prefix = False
 
     def add_arithmetic(self) -> None:
-        """Mark the current word as containing an arithmetic expansion."""
+        """Mark the current word as containing an expansion."""
         self.started = True
         self.plain = False
         self.unquoted_prefix = False
@@ -131,9 +142,9 @@ def command_words(text: str) -> list[tuple[str, bool, bool, bool]]:
             state.quote, step = _quoted_word_step(text[index:], state.parts, state.quote)
             index += step
             continue
-        arithmetic = arithmetic_start(text, index)
-        if arithmetic is not None:
-            index = after_arithmetic(text, arithmetic)
+        next_index, expanded = _skip_expansion(text, index)
+        if expanded:
+            index = next_index
             state.add_arithmetic()
             continue
         if char == "\\":
@@ -179,6 +190,56 @@ def _quoted_word_step(text: str, parts: list[str], quote: str) -> tuple[str | No
         return None, 1
     parts.append(char)
     return quote, 1
+
+
+def is_substitution_start(text: str, index: int) -> bool:
+    """Whether `$(` at `index` begins a command substitution rather than arithmetic `$((`."""
+    return (
+        index + 1 < len(text) and text[index] == "$" and text[index + 1] == "(" and not text.startswith("$((", index)
+    )
+
+
+def substitution_inner(text: str, start: int) -> tuple[str, int]:
+    """The command text inside one `$(` substitution beginning body at `start`, and the next index."""
+    parts: list[str] = []
+    quote: str | None = None
+    escaped = False
+    depth = 1
+    index = start
+    while index < len(text):
+        char = text[index]
+        if escaped:
+            parts.append(char)
+            escaped = False
+            index += 1
+            continue
+        if quote in ("'", "$'"):
+            quote, escaped = scan_quote_char(char, quote)
+            parts.append(char)
+            index += 1
+            continue
+        if quote == '"':
+            escaped = char == "\\"
+            quote = None if char == '"' else quote
+            parts.append(char)
+            index += 1
+            continue
+        opening = quote_opener(text, index)
+        if opening is not None:
+            quote = opening
+            step = 2 if opening == "$'" else 1
+            parts.append(text[index : index + step])
+            index += step
+            continue
+        if char == "(":
+            depth += 1
+        elif char == ")" and depth == 1:
+            return "".join(parts), index + 1
+        elif char == ")":
+            depth -= 1
+        parts.append(char)
+        index += 1
+    return "".join(parts), index
 
 
 def _after_parameter(text: str, start: int) -> int:

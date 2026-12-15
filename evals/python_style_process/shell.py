@@ -3,7 +3,12 @@
 import re
 import shlex
 
-from evals.python_style_process.shell_arrays import command_substitutions, drop_array_assignments, paren_scan
+from evals.python_style_process.shell_arrays import (
+    command_substitutions,
+    drop_array_assignments,
+    heredoc_substitutions,
+    paren_scan,
+)
 from evals.python_style_process.shell_delimiters import heredoc_delimiter
 from evals.python_style_process.shell_words import (
     COMMAND_PREFIX_WORDS,
@@ -412,7 +417,7 @@ def _skip_heredoc_line(
     candidate = combined.lstrip("\t") if strip_tabs else combined
     if candidate == delimiter:
         return pending[1:], "", []
-    return pending, "", command_substitutions(combined)
+    return pending, "", heredoc_substitutions(combined)
 
 
 def _ends_with_continuation(line: str) -> bool:

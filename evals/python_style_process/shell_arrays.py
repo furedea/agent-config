@@ -2,7 +2,13 @@
 
 import re
 
-from evals.python_style_process.shell_words import quote_opener, scan_quote_char, split_command_segments
+from evals.python_style_process.shell_words import (
+    is_substitution_start,
+    quote_opener,
+    scan_quote_char,
+    split_command_segments,
+    substitution_inner,
+)
 
 _ARRAY_OPEN = re.compile(r"^\s*(?:(?:declare|local)\s+-a\s+)?[A-Za-z_][A-Za-z0-9_]*\+?=\(")
 
@@ -71,8 +77,8 @@ def command_substitutions(text: str) -> list[str]:
             escaped = True
             index += 1
             continue
-        if quote == '"' and char == "$" and _is_substitution_start(text, index):
-            inner, index = _substitution_inner(text, index + 2)
+        if quote == '"' and char == "$" and is_substitution_start(text, index):
+            inner, index = substitution_inner(text, index + 2)
             substitutions.append(inner.strip())
             continue
         if quote == '"':
@@ -83,64 +89,14 @@ def command_substitutions(text: str) -> list[str]:
             quote = opening
             index += 2 if opening == "$'" else 1
             continue
-        if char == "$" and _is_substitution_start(text, index):
-            inner, index = _substitution_inner(text, index + 2)
+        if char == "$" and is_substitution_start(text, index):
+            inner, index = substitution_inner(text, index + 2)
             substitutions.append(inner.strip())
             continue
         if char == "\\":
             escaped = True
         index += 1
     return [substitution for substitution in substitutions if substitution]
-
-
-def _is_substitution_start(text: str, index: int) -> bool:
-    """Whether `$(` at `index` begins a command substitution rather than arithmetic `$((`."""
-    return (
-        index + 1 < len(text) and text[index] == "$" and text[index + 1] == "(" and not text.startswith("$((", index)
-    )
-
-
-def _substitution_inner(text: str, start: int) -> tuple[str, int]:
-    """The command text inside one `$(` substitution beginning body at `start`, and the next index."""
-    parts: list[str] = []
-    quote: str | None = None
-    escaped = False
-    depth = 1
-    index = start
-    while index < len(text):
-        char = text[index]
-        if escaped:
-            parts.append(char)
-            escaped = False
-            index += 1
-            continue
-        if quote in ("'", "$'"):
-            quote, escaped = scan_quote_char(char, quote)
-            parts.append(char)
-            index += 1
-            continue
-        if quote == '"':
-            escaped = char == "\\"
-            quote = None if char == '"' else quote
-            parts.append(char)
-            index += 1
-            continue
-        opening = quote_opener(text, index)
-        if opening is not None:
-            quote = opening
-            step = 2 if opening == "$'" else 1
-            parts.append(text[index : index + step])
-            index += step
-            continue
-        if char == "(":
-            depth += 1
-        elif char == ")" and depth == 1:
-            return "".join(parts), index + 1
-        elif char == ")":
-            depth -= 1
-        parts.append(char)
-        index += 1
-    return "".join(parts), index
 
 
 def _array_open_depth(chunk: str) -> int:
@@ -150,6 +106,29 @@ def _array_open_depth(chunk: str) -> int:
         return 0
     depth, _close = paren_scan(chunk, match.end() - 1, 0)
     return max(0, depth)
+
+
+def heredoc_substitutions(text: str) -> list[str]:
+    """Command substitutions executed in an unquoted heredoc body, where quotes are literal."""
+    substitutions: list[str] = []
+    escaped = False
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if escaped:
+            escaped = False
+            index += 1
+            continue
+        if char == "\\":
+            escaped = True
+            index += 1
+            continue
+        if is_substitution_start(text, index):
+            inner, index = substitution_inner(text, index + 2)
+            substitutions.append(inner.strip())
+            continue
+        index += 1
+    return [substitution for substitution in substitutions if substitution]
 
 
 def paren_scan(text: str, start: int, depth: int) -> tuple[int, int | None]:

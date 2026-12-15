@@ -120,3 +120,27 @@ def test_a_fully_quoted_assignment_is_not_an_environment_prefix() -> None:
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_function_inside_a_substitution_keeps_the_enclosing_command() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "src_dir() { printf src; }\ntrue ; uv run --frozen ty check $(src_dir)"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_single_quotes_do_not_suppress_substitutions_in_unquoted_heredocs() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "cat <<EOF\n'$(true ; uv run --frozen ty check src)'\nEOF"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

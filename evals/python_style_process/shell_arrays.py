@@ -14,7 +14,7 @@ _ARRAY_OPEN = re.compile(r"^\s*(?:(?:declare|local)\s+-a\s+)?[A-Za-z_][A-Za-z0-9
 
 
 def drop_array_assignments(raw_chunks: list[str]) -> list[str]:
-    """Remove multiline array assignments, keeping any command that follows a closing `)`."""
+    """Remove single-line and multiline array assignments while keeping executed commands around them."""
     kept: list[str] = []
     index = 0
     while index < len(raw_chunks):
@@ -26,21 +26,39 @@ def drop_array_assignments(raw_chunks: list[str]) -> list[str]:
             index += 1
             continue
         kept.extend(segments[:opener])
-        depth = _array_open_depth(segments[opener])
+        segment = segments[opener]
+        close = _array_close_index(segment)
+        if close is not None:
+            kept.extend(command_substitutions(segment[: close + 1]))
+            tail = segment[close + 1 :].strip()
+            kept.extend([tail] if tail else [])
+            kept.extend(segments[opener + 1 :])
+            index += 1
+            continue
+        depth = _array_open_depth(segment)
         body, tail, index = _collect_array_assignment(raw_chunks, index + 1, depth)
-        array_text = "\n".join([segments[opener], *body])
-        kept.extend(command_substitutions(array_text))
+        kept.extend(command_substitutions("\n".join([segment, *body])))
         if tail:
             kept.append(tail)
+        kept.extend(segments[opener + 1 :])
     return kept
 
 
 def _array_segment_index(segments: list[str]) -> int | None:
-    """The first segment index that begins a multiline array assignment, else None."""
+    """The first segment index that begins an array assignment, else None."""
     for index, segment in enumerate(segments):
-        if _array_open_depth(segment) > 0:
+        if _ARRAY_OPEN.match(segment) is not None:
             return index
     return None
+
+
+def _array_close_index(segment: str) -> int | None:
+    """The closing `)` index when `segment` is a complete single-line array assignment, else None."""
+    match = _ARRAY_OPEN.match(segment)
+    if match is None:
+        return None
+    _depth, close = paren_scan(segment, match.end() - 1, 0)
+    return close
 
 
 def _collect_array_assignment(raw_chunks: list[str], index: int, depth: int) -> tuple[list[str], str, int]:

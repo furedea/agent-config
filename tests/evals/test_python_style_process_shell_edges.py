@@ -144,3 +144,39 @@ def test_single_quotes_do_not_suppress_substitutions_in_unquoted_heredocs() -> N
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_single_line_array_assignment_is_not_execution_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() { uv run --frozen ty check src; }\nnotes=(verify)"
+    calls = [bash(command, "ok")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_single_line_array_keeps_its_executed_substitution() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "notes=($(true ; uv run --frozen ty check src))"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_an_uninvoked_function_definition_inside_substitution_is_not_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "printf '%s\\n' \"$(verify() { :; uv run --frozen ty check src; }; :)\""
+    calls = [bash(command, "")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

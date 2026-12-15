@@ -151,8 +151,14 @@ def _execute_chunk(chunk: str, definitions: FunctionDefinitions, active: frozens
         _remove_unset_functions(segment, definitions)
         executed.extend(_expand_invoked(segment, definitions, active))
         for substitution in command_substitutions(segment):
-            executed.extend(_execute_chunk(substitution, definitions, active))
+            executed.extend(_execute_substitution(substitution, definitions, active))
     return executed
+
+
+def _execute_substitution(substitution: str, definitions: FunctionDefinitions, active: frozenset[str]) -> list[str]:
+    """Run substitution contents in an isolated definition scope with full definition collection."""
+    raw = drop_array_assignments(_raw_command_chunks(substitution))
+    return _process_chunks(raw, dict(definitions), active)
 
 
 def _remove_unset_functions(chunk: str, definitions: FunctionDefinitions) -> None:

@@ -208,8 +208,8 @@ def _invoked_functions(chunk: str, definitions: dict[str, list[str]]) -> tuple[s
     """The defined function names invoked in command position in `chunk`."""
     invoked: list[str] = []
     at_start = True
-    for token in chunk_tokens(chunk):
-        if token in _COMMAND_SEPARATORS:
+    for token, is_separator in _command_words(chunk):
+        if is_separator:
             at_start = True
             continue
         if not at_start:
@@ -220,6 +220,58 @@ def _invoked_functions(chunk: str, definitions: dict[str, list[str]]) -> tuple[s
             invoked.append(token)
         at_start = False
     return tuple(dict.fromkeys(invoked))
+
+
+def _command_words(text: str) -> list[tuple[str, bool]]:
+    """Unquoted shell words paired with whether each token is an unquoted control separator."""
+    words: list[tuple[str, bool]] = []
+    parts: list[str] = []
+    quote: str | None = None
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if quote:
+            quote, step = _quoted_word_step(text[index:], parts, quote)
+            index += step
+            continue
+        if char == "\\":
+            parts.extend(text[index + 1 : index + 2])
+            index += 2
+            continue
+        if char in ("'", '"'):
+            quote = char
+            index += 1
+            continue
+        if char.isspace() and parts:
+            words.append(("".join(parts), False))
+            parts = []
+        if char.isspace():
+            index += 1
+            continue
+        if char in ";|&()" and parts:
+            words.append(("".join(parts), False))
+            parts = []
+        if char in ";|&()":
+            words.append(("", True))
+            index += 1
+            continue
+        parts.append(char)
+        index += 1
+    if parts:
+        words.append(("".join(parts), False))
+    return words
+
+
+def _quoted_word_step(text: str, parts: list[str], quote: str) -> tuple[str | None, int]:
+    """Consume one character inside a quoted shell word, returning the quote state and consumed count."""
+    char = text[0]
+    if quote == '"' and char == "\\":
+        parts.extend(text[1:2])
+        return quote, 2
+    if char == quote:
+        return None, 1
+    parts.append(char)
+    return quote, 1
 
 
 def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None, bool, str]:

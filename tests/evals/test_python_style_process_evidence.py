@@ -396,3 +396,15 @@ def test_a_literal_opening_brace_argument_does_not_hide_a_later_bare_run() -> No
     result = grading.grade(evidence(item, calls, final))
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+
+
+def test_a_quoted_separator_argument_does_not_invoke_a_defined_function() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() {\n uv run --frozen ty check src\n}\nprintf '%s\\n' ';' verify"
+    calls = [bash(command, "two arguments")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

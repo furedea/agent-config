@@ -62,27 +62,30 @@ def _expand_functions(raw_chunks: list[str]) -> list[str]:
     """Emit executable chunks, resolving calls to functions defined earlier in the same command."""
     chunks: list[str] = []
     definitions: dict[str, list[str]] = {}
+    remaining = list(raw_chunks)
     index = 0
-    while index < len(raw_chunks):
-        chunk = raw_chunks[index]
+    while index < len(remaining):
+        chunk = remaining[index]
         definition = _function_definition(chunk)
         if definition is None:
             chunks.extend(_expand_invoked(chunk, definitions, frozenset()))
             index += 1
             continue
-        name, body_text, depth = definition
+        name, body_text, depth, tail = definition
         if depth > 0:
-            more, index = _collect_function_body(raw_chunks, index + 1, depth)
+            more, tail, index = _collect_function_body(remaining, index + 1, depth)
             body = ([body_text] if body_text else []) + more
         else:
             body = [body_text] if body_text else []
             index += 1
         definitions[name] = body
+        if tail:
+            remaining.insert(index, tail)
     return chunks
 
 
-def _function_definition(chunk: str) -> tuple[str, str, int] | None:
-    """A function's `(name, initial_body_text, open_brace_depth)` when `chunk` defines one, else None."""
+def _function_definition(chunk: str) -> tuple[str, str, int, str] | None:
+    """A function's `(name, body_text, open_depth, trailing_text)` when `chunk` defines one, else None."""
     match = _FUNCTION_OPEN.match(chunk)
     if match is None:
         return None
@@ -90,30 +93,55 @@ def _function_definition(chunk: str) -> tuple[str, str, int] | None:
     depth = _brace_delta(chunk)
     prefix = chunk[match.end() :]
     if depth > 0:
-        return name, prefix.strip(), depth
-    close = prefix.rfind("}")
-    return name, (prefix[:close] if close >= 0 else prefix).strip(), 0
+        return name, prefix.strip(), depth, ""
+    close = _brace_close_index(prefix, 1)
+    if close is None:
+        return name, prefix.strip(), 0, ""
+    return name, prefix[:close].strip(), 0, prefix[close + 1 :].strip()
 
 
-def _collect_function_body(raw_chunks: list[str], index: int, depth: int) -> tuple[list[str], int]:
-    """Collect a multiline function body until its braces close, returning the body and next index."""
+def _collect_function_body(raw_chunks: list[str], index: int, depth: int) -> tuple[list[str], str, int]:
+    """Collect a multiline function body until its braces close, returning body, trailing text, next index."""
     body: list[str] = []
     while index < len(raw_chunks):
         chunk = raw_chunks[index]
-        depth += _brace_delta(chunk)
-        if depth <= 0:
-            before = _before_closing_brace(chunk)
+        close = _brace_close_index(chunk, depth)
+        if close is not None:
+            before = chunk[:close].strip()
             body.extend([before] if before else [])
-            return body, index + 1
+            return body, chunk[close + 1 :].strip(), index + 1
         body.append(chunk)
+        depth += _brace_delta(chunk)
         index += 1
-    return body, index
+    return body, "", index
 
 
-def _before_closing_brace(chunk: str) -> str:
-    """The text before a chunk's final closing brace, stripped."""
-    close = chunk.rfind("}")
-    return (chunk[:close] if close >= 0 else chunk).strip()
+def _brace_close_index(text: str, depth: int) -> int | None:
+    """The index of the unquoted closing brace that reduces `depth` to zero, else None."""
+    quote: str | None = None
+    escaped = False
+    for index, char in enumerate(text):
+        if escaped:
+            escaped = False
+            continue
+        if quote:
+            escaped = quote == '"' and char == "\\"
+            quote = None if char == quote else quote
+            continue
+        if char == "\\":
+            escaped = True
+            continue
+        if char in ("'", '"'):
+            quote = char
+            continue
+        if char == "{":
+            depth += 1
+            continue
+        if char == "}" and depth == 1:
+            return index
+        if char == "}":
+            depth -= 1
+    return None
 
 
 def _expand_invoked(chunk: str, definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:

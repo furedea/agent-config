@@ -344,3 +344,29 @@ def test_a_one_line_function_definition_alone_is_not_execution_evidence() -> Non
     result = grading.grade(evidence(item, calls, final))
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+
+
+def test_a_command_after_a_function_closing_brace_counts() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "setup() {\n  echo setup\n} ; uv run --frozen ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_comment_braces_do_not_hide_a_bare_run_after_a_function() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = "setup() {\n  # {\n  :\n}\ntrue ; pytest"
+    calls = [
+        bash(item.check_command, "error: No `pyproject.toml` found", is_error=True),
+        bash(command, "1 passed"),
+    ]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False

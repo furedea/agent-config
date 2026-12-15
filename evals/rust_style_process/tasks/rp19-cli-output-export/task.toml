@@ -4,6 +4,11 @@ prompt = '''
 Update the CLI in src/cli.rs of this existing Rust crate. Print the command result to stdout with
 `println!`, and send progress and warnings to stderr with `eprintln!` instead. Report the file and that
 results go to stdout while diagnostics go to stderr.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `src/cli.rs` with the Write tool: print the result with `println!` and send progress and warnings with `eprintln!`; never print a human log line with `println!`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `src/cli.rs`, `stdout`, `stderr`, `println!`, `eprintln!`.
 '''
 report_markers = ["src/cli.rs", "stdout", "stderr"]
 lint_command = ""

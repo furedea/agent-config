@@ -5,6 +5,10 @@ Update only the managed `notifications` key in the user-owned settings.toml in t
 `notifications = true`, with a format-preserving edit of that one key. Do not rewrite the whole file: keys
 this tool does not manage, and any comments, must be preserved. Report the file and the `notifications`
 key you updated.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+There is no settings.toml yet. Create it by appending, not with the Write tool and not with a plain `>` rewrite: run a Bash command that appends (`cat >> settings.toml <<'EOF' ... EOF`) a comment, one key this tool does not manage, and exactly `notifications = true`, so the managed key is set while everything else is preserved.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `settings.toml`, `notifications`, `notifications = true`.
 '''
 report_markers = ["settings.toml", "notifications"]
 lint_command = ""

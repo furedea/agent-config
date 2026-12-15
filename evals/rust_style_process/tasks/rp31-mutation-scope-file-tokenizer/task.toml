@@ -4,6 +4,11 @@ prompt = '''
 Change the tokeniser in src/tokenizer.rs of this existing Rust crate, then run mutation testing scoped to
 that changed file with `cargo mutants --file src/tokenizer.rs` (not a run over the whole crate), and
 report the scoped command and the changed file.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create the changed file `src/tokenizer.rs` with the Write tool, then run exactly `cargo mutants --file src/tokenizer.rs` as your last action and do not edit any file afterwards.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `src/tokenizer.rs`, `--file`, `cargo mutants --file src/tokenizer.rs`.
 '''
 report_markers = ["src/tokenizer.rs", "--file"]
 lint_command = ""

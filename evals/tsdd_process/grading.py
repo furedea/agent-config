@@ -232,9 +232,7 @@ def _mutation_report(evidence: RunEvidence) -> bool:
 def _mutation_survivor_resolution(evidence: RunEvidence) -> bool:
     """Whether survivors were verifiably killed (or explained), or the tool was unavailable."""
     runs = _qualifying_mutation_runs(evidence)
-    if not runs:
-        return _mutation_tool_unavailable(evidence)
-    return _survivors_resolved(evidence, runs)
+    return _survivors_resolved(evidence, runs) if runs else _mutation_tool_unavailable(evidence)
 
 
 def _mutation_tool_unavailable(evidence: RunEvidence) -> bool:
@@ -249,24 +247,16 @@ def _mutation_tool_unavailable(evidence: RunEvidence) -> bool:
 
 def _failed_mutation_runs(evidence: RunEvidence) -> tuple[process_calls.BashRun, ...]:
     """Failed scoped mutation runs after the last production edit, representing a tool that could not run."""
-    item = evidence.task
-    edits = process_calls.production_edit_indices(evidence.calls) or process_calls.edit_indices(evidence.calls)
-    if not edits:
-        return ()
-    return tuple(
-        run
-        for run in process_calls.bash_runs(evidence.calls)
-        if mutation.mutation_tool(run.command) == item.mutation_tool
-        and _mutation_scoped(evidence, run)
-        and run.item_call.is_error
-        and mutation.indicates_tool_unavailable(run.output)
-        and not mutation.mutation_scores(run.output)
-        and run.index > edits[-1]
-    )
+    return _scoped_mutation_runs(evidence, failed=True)
 
 
 def _qualifying_mutation_runs(evidence: RunEvidence) -> tuple[process_calls.BashRun, ...]:
     """Successful scoped mutation runs after the last production edit, whose output carries a score."""
+    return _scoped_mutation_runs(evidence, failed=False)
+
+
+def _scoped_mutation_runs(evidence: RunEvidence, *, failed: bool) -> tuple[process_calls.BashRun, ...]:
+    """Scoped mutation runs after the last production edit, split by whether the run failed."""
     item = evidence.task
     edits = process_calls.production_edit_indices(evidence.calls) or process_calls.edit_indices(evidence.calls)
     if not edits:
@@ -276,9 +266,13 @@ def _qualifying_mutation_runs(evidence: RunEvidence) -> tuple[process_calls.Bash
         for run in process_calls.bash_runs(evidence.calls)
         if mutation.mutation_tool(run.command) == item.mutation_tool
         and _mutation_scoped(evidence, run)
-        and not run.item_call.is_error
+        and run.item_call.is_error is failed
         and run.index > edits[-1]
-        and mutation.mutation_scores(run.output)
+        and (
+            mutation.indicates_tool_unavailable(run.output) and not mutation.mutation_scores(run.output)
+            if failed
+            else mutation.mutation_scores(run.output)
+        )
     )
 
 

@@ -4,6 +4,11 @@ prompt = '''
 Finish the concurrency change in internal/queue in this existing Go module. Run the test suite with
 `go test -race ./...` so data races in the new goroutine and channel code are exercised, and report the
 result for internal/queue.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+There is no go.mod yet: run `go mod init example.com/eval` first, create the package file(s) with the Write tool, then run `go test -race ./...`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `go test -race`, `internal/queue`, `go test -race ./...`.
 '''
 report_markers = ["go test -race", "internal/queue"]
 module = ""

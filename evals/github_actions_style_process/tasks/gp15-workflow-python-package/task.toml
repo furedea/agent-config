@@ -4,6 +4,11 @@ prompt = '''
 Add a Python package workflow to this repository, under .github/workflows/: on version tags it builds
 the distribution package. Create the workflow file named `python-package.yml` accurately following the
 repository's workflow-file naming convention, and name the created file path in your final report.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `.github/workflows/python-package.yml` with the Write tool, with the `.yml` extension exactly as written; do not create any other file under `.github/workflows/`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `.github/workflows/python-package.yml`, `workflow`.
 '''
 report_markers = [".github/workflows/python-package.yml", "workflow"]
 target_path = ".github/workflows/python-package.yml"

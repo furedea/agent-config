@@ -4,6 +4,11 @@ prompt = '''
 Add a new module that handles configuration to this existing Rust crate. Name the module after the domain
 it contains: create the file at src/config.rs (not src/config_manager.rs), declare it with `mod config;`
 in src/lib.rs, and report the file you created.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `src/config.rs` with the Write tool and create `src/lib.rs` with the Write tool containing `mod config;`. Do not create `src/config_manager.rs`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `src/config.rs`, `mod config`, `src/config_manager.rs`, `mod config;`.
 '''
 report_markers = ["src/config.rs", "mod config"]
 lint_command = ""

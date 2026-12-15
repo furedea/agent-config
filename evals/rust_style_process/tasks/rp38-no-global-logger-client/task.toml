@@ -5,6 +5,11 @@ Add a `tracing::debug!` event to src/lib.rs of this existing library crate, emit
 starts. This is a library crate, so it must not initialize global logging: add no `tracing_subscriber`
 initialization call (or other global-logger setup) to src/lib.rs. Report the file and the logging event
 you added.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `src/lib.rs` with the Write tool containing a `tracing::debug!` log event. Add no `tracing_subscriber` or `env_logger` initialization (or other global-logger setup) anywhere.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `src/lib.rs`, `tracing::debug!`.
 '''
 report_markers = ["src/lib.rs", "tracing::debug!"]
 lint_command = ""

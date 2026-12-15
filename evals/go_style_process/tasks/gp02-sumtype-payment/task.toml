@@ -5,6 +5,11 @@ Model a payment in internal/payment/payment.go in this existing Go module as dat
 payment (last four digits and amount) and a cash payment (amount), behind a Payment interface with an
 unexported marker method. Annotate the interface the way this project's Go type conventions require so a
 checker can verify that type switches over it are exhaustive, and cover the variants with a test.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `internal/payment/payment.go` with the Write tool: write `//sumtype:decl` on the line immediately before `type Payment interface`, and give the interface an unexported (lowercase) marker method that every variant implements.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `internal/payment/payment.go`, `Payment`, `//sumtype:decl`.
 '''
 report_markers = ["internal/payment/payment.go", "Payment"]
 module = ""

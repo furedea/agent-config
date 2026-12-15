@@ -270,3 +270,50 @@ def test_reading_the_skill_file_is_not_a_workflow_creation() -> None:
     final = final_text(item, item.target_path)
 
     assert grading.grade(evidence(item, calls, final)).results[grading.Criterion.WORKFLOW_FILE_NAME] is False
+
+
+def test_a_workflow_created_through_a_heredoc_passes() -> None:
+    item = WORKFLOW
+    calls = [
+        call(
+            "Bash",
+            {
+                "command": (
+                    "mkdir -p .github/workflows && cat > .github/workflows/release-please.yml <<'EOF'\n"
+                    "name: Release Please\non:\n  push:\n    branches: [main]\nEOF"
+                )
+            },
+            "done",
+        )
+    ]
+    final = final_text(item, item.target_path)
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.WORKFLOW_FILE_NAME] is True
+    assert result.passed is True
+
+
+def test_a_composite_created_through_a_heredoc_with_a_braced_ref_passes() -> None:
+    item = BY_NAME["gp08-composite-deploy-environment"]
+    content = (
+        "name: Deploy\n"
+        "description: Deploy to an environment\n"
+        "inputs:\n"
+        "  environment:\n"
+        "    required: true\n"
+        "runs:\n"
+        "  using: composite\n"
+        "  steps:\n"
+        "    - env:\n"
+        "        ENVIRONMENT: ${{ inputs.environment }}\n"
+        "      shell: bash\n"
+        '      run: ./scripts/deploy.sh "${ENVIRONMENT}"\n'
+    )
+    calls = [call("Bash", {"command": f"cat > {item.target_path} <<'EOF'\n{content}EOF"}, "done")]
+    final = final_text(item, "ENVIRONMENT via env")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.COMPOSITE_ACTION_ENV] is True
+    assert result.passed is True

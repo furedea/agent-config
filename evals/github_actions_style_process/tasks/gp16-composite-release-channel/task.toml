@@ -5,6 +5,11 @@ Create a composite action at .github/actions/release-channel/action.yml that run
 ./scripts/release.sh with the value of its required `channel` input. Pass the input to the run step through
 an env variable named CHANNEL and use "$CHANNEL" in the script — never interpolate the input expression
 into the script — and name the action file and CHANNEL in your final report.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `.github/actions/release-channel/action.yml` with the Write tool: give the run step an env entry mapping `CHANNEL` to `${{ inputs.channel }}`, and let the script use `$CHANNEL` — never interpolate `${{ inputs.channel }}` into the script itself.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `.github/actions/release-channel/action.yml`, `CHANNEL`, `${{ inputs.channel }}`, `$CHANNEL`.
 '''
 report_markers = [".github/actions/release-channel/action.yml", "CHANNEL"]
 target_path = ".github/actions/release-channel/action.yml"

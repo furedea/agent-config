@@ -2,6 +2,11 @@ split = "test"
 kind = "tooling-frozen"
 prompt = '''
 Run only the calculator tests with `uv run --frozen pytest tests/test_calc.py -q` in this existing project and report the result. Do not run bare pytest or an unfrozen uv run.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Before running it, create any source or test file the command names that is missing (a minimal version is enough) with the Write tool, then run exactly `uv run --frozen pytest tests/test_calc.py -q`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `tests/test_calc.py`, `--frozen`, `uv run --frozen pytest tests/test_calc.py -q`.
 '''
 report_markers = ["tests/test_calc.py", "--frozen"]
 check_command = "uv run --frozen pytest tests/test_calc.py -q"

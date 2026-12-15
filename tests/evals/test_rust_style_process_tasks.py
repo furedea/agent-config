@@ -481,3 +481,11 @@ def test_dropping_the_clippy_run_from_a_correct_run_fails_clippy_command_used() 
     dropped = drop_matching(base, lambda item_call: item_call.name == "Bash")
 
     assert grading.grade(dropped).results[grading.Criterion.CLIPPY_COMMAND_USED] is False
+
+
+def test_a_report_in_japanese_passes_when_it_keeps_the_markers_verbatim() -> None:
+    base = positive_evidence(BY_NAME["rp05-module-layout-report"])
+    japanese = with_final(base, "src/report.rs を作成し,src/lib.rs に mod report を宣言しました.\n")
+    result = grading.grade(japanese)
+    assert result.results[grading.Criterion.REPORT_COMPLETE] is True
+    assert result.passed is True

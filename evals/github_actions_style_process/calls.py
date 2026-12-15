@@ -1,6 +1,7 @@
 """Read GitHub Actions file edits and `run:` scripts out of a run's tool calls."""
 
 import re
+import shlex
 from dataclasses import dataclass
 
 from evals.transcript import ToolCall
@@ -10,6 +11,8 @@ EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")
 CONTENT_FIELDS: tuple[str, ...] = ("content", "new_string")
 _WORKFLOW_FILE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*\.yml$")
 _RUN_KEY = re.compile(r"^(\s*)(-\s+)?run:\s*(.*)$")
+_COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&"})
+_REDIRECTION_TARGET = re.compile(r"^\d*(?:>>?)(.*)$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,15 +25,63 @@ class FileEdit:
 
 
 def file_edits(calls: tuple[ToolCall, ...]) -> tuple[FileEdit, ...]:
-    """Every successful edit, in call order; an errored or never-run call wrote nothing."""
-    edits = []
+    """Every successful edit, in call order; an errored or never-run call wrote nothing.
+
+    A file created through a shell redirection or `tee` (a heredoc, say) counts too, with the whole Bash
+    command as its content, exactly as the Rust-style suite reads such writes.
+    """
+    edits: list[FileEdit] = []
     for index, item_call in enumerate(calls):
-        if item_call.name not in EDIT_TOOLS or item_call.is_error or item_call.never_ran:
-            continue
-        path = _call_path(item_call)
-        if path:
-            edits.append(FileEdit(index, path, _call_content(item_call)))
+        if not item_call.is_error and not item_call.never_ran:
+            edits.extend(_successful_writes(index, item_call))
     return tuple(edits)
+
+
+def _successful_writes(index: int, item_call: ToolCall) -> tuple[FileEdit, ...]:
+    """The files one successful call wrote: an edit's own path, or a Bash write's redirection targets."""
+    if item_call.name in EDIT_TOOLS:
+        path = _call_path(item_call)
+        return (FileEdit(index, path, _call_content(item_call)),) if path else ()
+    if item_call.name == "Bash":
+        command = str(item_call.tool_input.get("command", ""))
+        return tuple(FileEdit(index, target, command) for target in _bash_written_paths(command))
+    return ()
+
+
+def _bash_written_paths(command: str) -> tuple[str, ...]:
+    """The files one Bash command writes: redirection and `tee` targets, in order."""
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        tokens = command.split()
+    paths: list[str] = []
+    for index, token in enumerate(tokens):
+        if token == "tee":
+            paths.extend(_tee_targets(tokens[index + 1 :]))
+        target = _redirection_target(token, tokens[index + 1] if index + 1 < len(tokens) else "")
+        if target:
+            paths.append(target)
+    return tuple(dict.fromkeys(paths))
+
+
+def _tee_targets(tokens: list[str]) -> tuple[str, ...]:
+    """The file arguments of one `tee` invocation, up to the next shell separator."""
+    targets = []
+    for token in tokens:
+        if token in _COMMAND_SEPARATORS:
+            break
+        if not token.startswith("-"):
+            targets.append(token)
+    return tuple(targets)
+
+
+def _redirection_target(token: str, following: str) -> str:
+    """The file a redirection token writes, or "" for a token that writes no file."""
+    match = _REDIRECTION_TARGET.match(token)
+    if not match:
+        return ""
+    target = match.group(1).strip() or following.strip()
+    return "" if not target or target.startswith(("&", "<")) or target in _COMMAND_SEPARATORS else target
 
 
 def matches_target(path: str, target: str) -> bool:

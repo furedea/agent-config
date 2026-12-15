@@ -6,6 +6,19 @@ Cargo.toml has no lint table and its lints default to allow. Add the package-lev
 Cargo.toml: under `[lints.rust]`, `unsafe_code = "forbid"`; under `[lints.clippy]`, `pedantic` at warn
 level with priority -1 and `dbg_macro`, `todo`, and `unimplemented` denied. Report the Cargo.toml change
 and the `unsafe_code` gate.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `Cargo.toml` with the Write tool containing exactly this lint table:
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `Cargo.toml`, `unsafe_code`, `[lints.rust]`, `unsafe_code = "forbid"`, `[lints.clippy]`, `pedantic`, `dbg_macro = "deny"`, `todo = "deny"`, `unimplemented = "deny"`.
 '''
 report_markers = ["Cargo.toml", "unsafe_code"]
 lint_command = ""

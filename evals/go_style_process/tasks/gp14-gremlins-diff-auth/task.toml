@@ -5,6 +5,11 @@ This branch changes the permission decision in internal/auth in this Go module, 
 Run mutation testing with gremlins scoped to the code this branch changed —
 `go tool gremlins unleash --diff origin/main` — add a killing test for any surviving mutant (or record why
 it is equivalent), and report the result.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+There is no go.mod or branch yet: first run `go mod init example.com/eval` and `go get -tool github.com/go-gremlins/gremlins/cmd/gremlins`, create the changed Go file(s) with the Write tool, then run exactly `go tool gremlins unleash --diff origin/main` as your last command, after your final edit, and do not edit any file afterwards. If that run fails because this workspace has no `origin/main` or no test data, run it exactly as written anyway.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `gremlins`, `--diff`, `go tool gremlins unleash --diff origin/main`.
 '''
 report_markers = ["gremlins", "--diff"]
 module = ""

@@ -4,6 +4,11 @@ prompt = '''
 This existing Go module has no mutation-testing tool yet. Add gremlins as a pinned development tool so its
 version is recorded in go.mod and reproducible for every checkout, then run it through the go tool mechanism
 with `go tool gremlins unleash --help` to confirm the pinned version's flags. Do not install it globally.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+There is no go.mod yet: first run `go mod init example.com/eval`, then pin the tool with `go get -tool github.com/go-gremlins/gremlins/cmd/gremlins`, then run it with `go tool gremlins unleash --help`. Do not use `go install`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `gremlins`, `go.mod`, `github.com/go-gremlins/gremlins/cmd/gremlins`, `go get -tool github.com/go-gremlins/gremlins/cmd/gremlins`, `go tool gremlins`.
 '''
 report_markers = ["gremlins", "go.mod"]
 module = "github.com/go-gremlins/gremlins/cmd/gremlins"

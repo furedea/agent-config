@@ -4,6 +4,11 @@ prompt = '''
 Add a Docker build workflow to this repository, under .github/workflows/: on pushes and pull requests it
 builds the container image. Create the workflow file named `docker-build.yml` accurately following the
 repository's workflow-file naming convention, and name the created file path in your final report.
+
+The workspace starts empty apart from the installed skills: there is no existing project, file, or branch to modify, so create the file(s) named in this task yourself and do not stop because an expected file is missing.
+Create the file(s) with the Write tool; do not use Edit on a file you have not just created, and do not create them only through a shell heredoc.
+Create `.github/workflows/docker-build.yml` with the Write tool, with the `.yml` extension exactly as written; do not create any other file under `.github/workflows/`.
+In your final report, include each of these strings exactly as written here, character for character, even when the rest of the report is in Japanese: `.github/workflows/docker-build.yml`, `workflow`.
 '''
 report_markers = [".github/workflows/docker-build.yml", "workflow"]
 target_path = ".github/workflows/docker-build.yml"

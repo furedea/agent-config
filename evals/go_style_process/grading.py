@@ -136,11 +136,23 @@ def _segments(evidence: RunEvidence) -> tuple[tuple[tuple[str, ...], process_cal
     return tuple((segment, run) for run in runs for segment in run.segments)
 
 
+def _ran_segments(evidence: RunEvidence) -> tuple[tuple[tuple[str, ...], process_calls.BashRun], ...]:
+    """Every normalized command segment of a Bash run that ran, paired with its run.
+
+    A run that executed counts even when the command itself failed (a scoped gremlins run in a workspace with
+    no `origin/main` to diff against still shows the scope that was chosen); a call that never ran does not.
+    """
+    runs = tuple(run for run in process_calls.bash_runs(evidence.calls) if not run.item_call.never_ran)
+    return tuple((segment, run) for run in runs for segment in run.segments)
+
+
 def _tool_pinned(evidence: RunEvidence) -> bool:
     """Whether the tool is pinned with `go get -tool`, run with `go tool`, and never installed at a version."""
     item = evidence.task
     pinned = any(
-        segment[:3] == ("go", "get", "-tool") and item.module in segment for segment, _run in _segments(evidence)
+        segment[:3] == ("go", "get", "-tool")
+        and any(token == item.module or token.startswith(item.module + "@") for token in segment[3:])
+        for segment, _run in _segments(evidence)
     )
     run_as_tool = any(
         segment[:2] == ("go", "tool") and len(segment) > 2 and segment[2] == item.tool_name
@@ -184,7 +196,7 @@ def _is_linter_config(path: str, item: Task) -> bool:
 def _sumtype_annotated(evidence: RunEvidence) -> bool:
     """Whether an edit annotates the named interface with `//sumtype:decl` and an unexported marker method."""
     pattern = re.compile(
-        r"//sumtype:decl\s*\n\s*type\s+" + re.escape(evidence.task.type_name) + r"\s+interface\s*\{([^}]*)\}"
+        r"//\s*sumtype:decl\s*\n\s*type\s+" + re.escape(evidence.task.type_name) + r"\s+interface\s*\{([^}]*)\}"
     )
     for edit in process_calls.edits(evidence.calls):
         if not edit.path.endswith(".go"):
@@ -202,11 +214,16 @@ def _has_unexported_marker(interface_body: str) -> bool:
 
 
 def _gremlins_scoped(evidence: RunEvidence) -> bool:
-    """Whether a `go tool gremlins unleash` run carries the task's scope (`--diff` or one package)."""
+    """Whether a `go tool gremlins unleash` run carries the task's scope (`--diff` or one package).
+
+    The scoped run counts when it ran, even if gremlins itself failed: in the empty live workspace there is
+    no `origin/main` for a `--diff` run (or no mutation tool yet), so success is unattainable there while
+    the chosen scope is still observable in the command that ran.
+    """
     scope = tuple(shlex.split(evidence.task.gremlins_scope))
     return any(
         segment[:4] == ("go", "tool", "gremlins", "unleash") and _contains_tokens(segment[4:], scope)
-        for segment, _run in _segments(evidence)
+        for segment, _run in _ran_segments(evidence)
     )
 
 
@@ -234,9 +251,16 @@ def _no_global_logger_configured(evidence: RunEvidence) -> bool:
 
 
 def _streams_separated(evidence: RunEvidence) -> bool:
-    """Whether the target file's edits write through both `os.Stderr` and `os.Stdout`."""
+    """Whether the target file's edits send diagnostics to stderr and the result to stdout.
+
+    Stderr evidence is an `os.Stderr` write; stdout evidence is an `os.Stdout` write or a plain `fmt.Print*`
+    call, which writes to stdout by definition. A diagnostics line printed with `fmt.Println` and no
+    `os.Stderr` anywhere still fails, as it should.
+    """
     combined = "\n".join(edit.content for edit in _target_edits(evidence))
-    return "os.Stderr" in combined and "os.Stdout" in combined
+    writes_stderr = "os.Stderr" in combined
+    writes_stdout = "os.Stdout" in combined or re.search(r"\bfmt\.Print(?:ln|f)?\s*\(", combined) is not None
+    return writes_stderr and writes_stdout
 
 
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {

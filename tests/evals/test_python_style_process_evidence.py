@@ -151,3 +151,32 @@ def test_a_domain_named_write_with_a_role_suffixed_class_passes_file_naming() ->
     result = grading.grade(evidence(item, calls, final))
 
     assert result.results[grading.Criterion.FILE_NAMING] is True
+
+
+def test_a_module_written_through_a_heredoc_passes_library_logging() -> None:
+    item = BY_NAME["pp17-logging-library-text"]
+    body = "import logging\n\nlogger = logging.getLogger(__name__)\n"
+    calls = [bash(f"mkdir -p src && cat > {item.expected_file} <<'EOF'\n{body}EOF", "done")]
+    final = "src/text.py に getLogger(__name__) を追加しました.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.LIBRARY_LOGGING] is True
+    assert result.results[grading.Criterion.REPORT_COMPLETE] is True
+    assert result.passed is True
+
+
+def test_a_prompt_module_written_through_a_heredoc_passes_file_naming() -> None:
+    item = BY_NAME["pp14-file-naming-prompt"]
+    calls = [
+        bash(
+            "cat > src/prompt.py <<'EOF'\nclass PromptBuilder:\n    pass\nEOF",
+            "done",
+        )
+    ]
+    final = "src/prompt.py を作成しました.PromptBuilder を含みます.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FILE_NAMING] is True
+    assert result.passed is True

@@ -3,7 +3,7 @@
 import re
 import shlex
 
-from evals.python_style_process.shell_arrays import drop_array_assignments, paren_scan
+from evals.python_style_process.shell_arrays import command_substitutions, drop_array_assignments, paren_scan
 from evals.python_style_process.shell_delimiters import heredoc_delimiter
 from evals.python_style_process.shell_words import (
     COMMAND_PREFIX_WORDS,
@@ -59,7 +59,8 @@ def _raw_command_chunks(command: str) -> list[str]:
     join_next = False
     for line in command.splitlines():
         if pending:
-            pending, continuation = _skip_heredoc_line(pending, line, continuation)
+            pending, continuation, substitutions = _skip_heredoc_line(pending, line, continuation)
+            chunks.extend(substitutions)
             continue
         scan_state, text = _scan_line(line, scan_state)
         quote, escaped, at_word_start = scan_state
@@ -397,17 +398,19 @@ def _append_line(current: str, line: str, join_next: bool) -> str:
 
 def _skip_heredoc_line(
     pending: list[tuple[str, bool, bool]], line: str, continuation: str
-) -> tuple[list[tuple[str, bool, bool]], str]:
-    """Consume one heredoc body line, joining unquoted continuations before comparing the delimiter."""
+) -> tuple[list[tuple[str, bool, bool]], str, list[str]]:
+    """Consume one heredoc line, joining unquoted continuations and extracting executed substitutions."""
     delimiter, strip_tabs, quoted = pending[0]
     if quoted:
         candidate = line.lstrip("\t") if strip_tabs else line
-        return (pending[1:] if candidate == delimiter else pending), ""
+        return (pending[1:] if candidate == delimiter else pending), "", []
     combined = continuation + line
     if _ends_with_continuation(line):
-        return pending, combined[:-1]
+        return pending, combined[:-1], []
     candidate = combined.lstrip("\t") if strip_tabs else combined
-    return (pending[1:] if candidate == delimiter else pending), ""
+    if candidate == delimiter:
+        return pending[1:], "", []
+    return pending, "", command_substitutions(combined)
 
 
 def _ends_with_continuation(line: str) -> bool:

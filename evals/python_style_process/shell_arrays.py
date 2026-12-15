@@ -23,7 +23,7 @@ def drop_array_assignments(raw_chunks: list[str]) -> list[str]:
         depth = _array_open_depth(segments[opener])
         body, tail, index = _collect_array_assignment(raw_chunks, index + 1, depth)
         array_text = "\n".join([segments[opener], *body])
-        kept.extend(_array_substitutions(array_text))
+        kept.extend(command_substitutions(array_text))
         if tail:
             kept.append(tail)
     return kept
@@ -51,8 +51,8 @@ def _collect_array_assignment(raw_chunks: list[str], index: int, depth: int) -> 
     return body, "", index
 
 
-def _array_substitutions(text: str) -> list[str]:
-    """The command substitutions executed inside array assignment text."""
+def command_substitutions(text: str) -> list[str]:
+    """The command substitutions executed inside shell text."""
     substitutions: list[str] = []
     quote: str | None = None
     escaped = False

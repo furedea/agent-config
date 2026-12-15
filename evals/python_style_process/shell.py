@@ -9,6 +9,7 @@ from evals.python_style_process.shell_words import (
     COMMAND_PREFIX_WORDS,
     after_arithmetic,
     arithmetic_start,
+    command_words,
     invoked_functions,
     quote_opener,
     scan_quote_char,
@@ -95,6 +96,7 @@ def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], ac
             continue
         definition, consumed = _definition_at(remaining, index)
         if definition is None:
+            _remove_unset_functions(chunk, definitions)
             chunks.extend(_expand_invoked(chunk, definitions, active))
             index += 1
             continue
@@ -109,6 +111,35 @@ def _process_chunks(raw_chunks: list[str], definitions: dict[str, list[str]], ac
         if tail:
             remaining.insert(index, tail)
     return chunks
+
+
+def _remove_unset_functions(chunk: str, definitions: dict[str, list[str]]) -> None:
+    """Remove functions named by `unset -f` in `chunk` from the collected definitions."""
+    for segment in split_command_segments(chunk):
+        for name in _unset_function_names(segment):
+            definitions.pop(name, None)
+
+
+def _unset_function_names(segment: str) -> tuple[str, ...]:
+    """The function names removed by one `unset -f` segment, if it is such a call."""
+    words = [word for word in command_words(segment) if not word[1]]
+    if not words or not words[0][2] or words[0][0] != "unset":
+        return ()
+    functions = False
+    options = True
+    names: list[str] = []
+    for token, _separator, _plain in words[1:]:
+        if options and token == "--":
+            options = False
+            continue
+        if options and token == "-f":
+            functions = True
+            continue
+        if options and token.startswith("-"):
+            continue
+        options = False
+        names.append(token)
+    return tuple(names) if functions else ()
 
 
 def _is_definition_segment(segment: str) -> bool:

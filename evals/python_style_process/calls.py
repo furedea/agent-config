@@ -71,6 +71,10 @@ _UV_RUN_VALUE_FLAGS = frozenset(
         "--constraints",
         "-c",
         "--overrides",
+        "--python-preference",
+        "--build-constraints",
+        "-b",
+        "--torch-backend",
     }
 )
 _VERIFICATION_TOOLS = frozenset({"pytest", "ty", "mypy", "pyright", "ruff"})

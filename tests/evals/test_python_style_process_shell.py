@@ -305,3 +305,36 @@ def test_a_quoted_reserved_word_does_not_move_a_function_into_command_position()
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_unset_function_is_not_expanded_as_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() { uv run --frozen ty check src; }\nunset -f verify\nverify"
+    calls = [bash(command, "verify: command not found")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+@pytest.mark.parametrize(
+    ("flag", "value"),
+    [
+        ("--python-preference", "only-system"),
+        ("--build-constraints", "constraints.txt"),
+        ("-b", "constraints.txt"),
+        ("--torch-backend", "cpu"),
+    ],
+)
+def test_latest_uv_run_value_flags_keep_the_ty_check_command(flag: str, value: str) -> None:
+    item = BY_NAME["pp05-tooling-ty-check-src"]
+    command = f"uv run --frozen {flag} {value} ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

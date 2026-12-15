@@ -370,3 +370,27 @@ def test_a_multiline_substitution_in_an_unquoted_heredoc_counts() -> None:
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_multiple_array_assignments_on_one_line_are_all_data() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() { uv run --frozen ty check src; }\nnotes=(x) more=(verify)"
+    calls = [bash(command, "ok")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_multiline_command_substitution_keeps_isolated_definitions() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "out=$(\nuv() { :; }\n)\ntrue ; uv run --frozen ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

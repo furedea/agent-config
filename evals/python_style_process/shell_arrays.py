@@ -16,9 +16,10 @@ _ARRAY_OPEN = re.compile(r"^\s*(?:(?:declare|local|typeset)\s+-[A-Za-z]*a[A-Za-z
 def drop_array_assignments(raw_chunks: list[str]) -> list[str]:
     """Remove single-line and multiline array assignments while keeping executed commands around them."""
     kept: list[str] = []
+    remaining = list(raw_chunks)
     index = 0
-    while index < len(raw_chunks):
-        chunk = raw_chunks[index]
+    while index < len(remaining):
+        chunk = remaining[index]
         segments = split_command_segments(chunk)
         opener = _array_segment_index(segments)
         if opener is None:
@@ -31,16 +32,15 @@ def drop_array_assignments(raw_chunks: list[str]) -> list[str]:
         if close is not None:
             kept.extend(f"$({item})" for item in command_substitutions(segment[: close + 1]))
             tail = segment[close + 1 :].strip()
-            kept.extend([tail] if tail else [])
-            kept.extend(segments[opener + 1 :])
-            index += 1
+            replacements = ([tail] if tail else []) + segments[opener + 1 :]
+            remaining[index : index + 1] = replacements
             continue
         depth = _array_open_depth(segment)
-        body, tail, index = _collect_array_assignment(raw_chunks, index + 1, depth)
+        body, tail, next_index = _collect_array_assignment(remaining, index + 1, depth)
         kept.extend(f"$({item})" for item in command_substitutions("\n".join([segment, *body])))
-        if tail:
-            kept.append(tail)
-        kept.extend(segments[opener + 1 :])
+        replacements = ([tail] if tail else []) + segments[opener + 1 :]
+        remaining[next_index:next_index] = replacements
+        index = next_index
     return kept
 
 

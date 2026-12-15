@@ -18,6 +18,7 @@ from evals.python_style_process.shell_words import (
     arithmetic_start,
     command_words,
     invoked_functions,
+    is_substitution_start,
     quote_opener,
     scan_quote_char,
     split_command_segments,
@@ -62,7 +63,7 @@ def _raw_command_chunks(command: str) -> list[str]:
     chunks: list[str] = []
     pending: list[tuple[str, bool, bool]] = []
     heredoc_state: tuple[str, str] = ("", "")
-    scan_state: tuple[str | None, bool, bool] = (None, False, True)
+    scan_state: tuple[str | None, bool, bool, int] = (None, False, True, 0)
     current = ""
     join_next = False
     for line in command.splitlines():
@@ -71,20 +72,20 @@ def _raw_command_chunks(command: str) -> list[str]:
             chunks.extend(substitutions)
             continue
         scan_state, text = _scan_line(line, scan_state)
-        quote, escaped, at_word_start = scan_state
+        quote, escaped, at_word_start, sub_depth = scan_state
         continued = escaped
         if continued:
             text = text[:-1]
-            scan_state = (quote, False, at_word_start)
+            scan_state = (quote, False, at_word_start, sub_depth)
         current = _append_line(current, text, join_next)
         join_next = continued
-        if quote is not None or continued:
+        if quote is not None or continued or sub_depth > 0:
             continue
         if current.strip():
             chunks.append(current)
         pending = _heredoc_delimiters(current)
         current = ""
-        scan_state = (None, False, True)
+        scan_state = (None, False, True, 0)
     if current.strip():
         chunks.append(current)
     return chunks
@@ -284,9 +285,9 @@ def _expand_invoked(chunk: str, definitions: FunctionDefinitions, active: frozen
     return expanded
 
 
-def _scan_line(line: str, state: tuple[str | None, bool, bool]) -> tuple[tuple[str | None, bool, bool], str]:
-    """Carry quote and word-boundary state through one line, dropping any trailing shell comment."""
-    quote, escaped, at_word_start = state
+def _scan_line(line: str, state: tuple[str | None, bool, bool, int]) -> tuple[tuple[str | None, bool, bool, int], str]:
+    """Carry quote, word-boundary, and multiline substitution state through one line."""
+    quote, escaped, at_word_start, sub_depth = state
     index = 0
     while index < len(line):
         char = line[index]
@@ -297,6 +298,16 @@ def _scan_line(line: str, state: tuple[str | None, bool, bool]) -> tuple[tuple[s
             continue
         if quote:
             quote, escaped = scan_quote_char(char, quote)
+            at_word_start = False
+            index += 1
+            continue
+        if sub_depth == 0 and is_substitution_start(line, index):
+            sub_depth = 1
+            at_word_start = False
+            index += 2
+            continue
+        if sub_depth > 0 and char in "()":
+            sub_depth += 1 if char == "(" else -1
             at_word_start = False
             index += 1
             continue
@@ -312,10 +323,10 @@ def _scan_line(line: str, state: tuple[str | None, bool, bool]) -> tuple[tuple[s
             index += 1
             continue
         if char == "#" and at_word_start:
-            return (quote, False, at_word_start), line[:index]
+            return (quote, False, at_word_start, sub_depth), line[:index]
         at_word_start = char.isspace() or char in ";&|()"
         index += 1
-    return (quote, escaped, at_word_start), line
+    return (quote, escaped, at_word_start, sub_depth), line
 
 
 def _append_line(current: str, line: str, join_next: bool) -> str:

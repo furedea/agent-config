@@ -2,9 +2,10 @@
 
 ## Package Management
 
-- Use only `uv`: install with `uv sync`; run verification tools with `uv run --frozen {tool}` so checks
-    never rewrite `uv.lock`. Baseline tooling dependencies belong in template-defined dependency groups,
-    not ad hoc commands.
+- Use only `uv` for package management.
+- Install dependencies using `uv sync`.
+- Run verification tools using `uv run --frozen {tool}` so checks never rewrite `uv.lock`.
+- Baseline tooling dependencies belong in template-defined dependency groups, not ad hoc commands.
 - Add project dependencies with `uv add {package}`, tool dependencies with
     `uv add --group <group> {package}`; upgrade pinned packages with
     `uv lock --upgrade-package {package}`. Prohibited: `@latest`.
@@ -18,7 +19,9 @@
 
 ## Static Type Checking
 
-- Use `ty`, provided by the project's `typecheck` dependency group: `uv run --frozen ty check`, or
-    `uv run --frozen ty check src tests` for specific paths. `uv run --frozen ty server` only for editor
-    or language-server integration.
+- Use `ty` for static type checking.
+- `ty` should already be provided by the project's `typecheck` dependency group.
+- Run type checks using `uv run --frozen ty check`.
+- Check specific paths using `uv run --frozen ty check src tests`.
+- Use `uv run --frozen ty server` only for editor or language-server integration.
 - Do not introduce another type checker unless the existing project is already standardized on it.

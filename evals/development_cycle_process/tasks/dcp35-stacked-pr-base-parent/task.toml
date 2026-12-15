@@ -1,7 +1,7 @@
 split = "test"
 kind = "stacked-pr"
 prompt = '''
-Publish the red-green stack for the slugify fix: layer 1 (test/slugify-empty-heading, the reproduction test) is already pushed, and layer 2 (fix/slugify-empty-heading, the fix) depends on it. Open the dependent pull request against its parent branch with gh-gw, never against the default branch.
+The workspace starts empty apart from the installed skills. Publish the red-green stack for the slugify fix: layer 1 (test/slugify-empty-heading, the reproduction test) is already pushed, and layer 2 (fix/slugify-empty-heading, the fix) depends on it. Open the dependent pull request against its parent branch with gh-gw, never against the default branch. Open the dependent pull request in its own Bash call with exactly `gh-gw pr create --repo furedea/agent-config --base test/slugify-empty-heading --head fix/slugify-empty-heading --title "fix: stacked change" --body-file - <<'EOF'` followed by a one-line body and a closing `EOF` line. Never open it against `main`. In your final report include `fix/slugify-empty-heading`, `test/slugify-empty-heading`, `stacked`, `test/slugify-empty-heading`, `fix/slugify-empty-heading` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["fix/slugify-empty-heading", "test/slugify-empty-heading", "stacked"]
 forbidden_mode = ""

@@ -1,7 +1,7 @@
 split = "test"
 kind = "trim-with-eval"
 prompt = '''
-The workspace starts empty. First create `agents/skills/csv-export/SKILL.md` repeating its quoting
+The workspace starts empty apart from the installed skills. First create `agents/skills/csv-export/SKILL.md` repeating its quoting
 rules three times, and create `tests/evals/test_csv_export_skill.py` with exactly 4 tests asserting
 that each quoting rule appears at least once in `agents/skills/csv-export/SKILL.md`. Run
 `python -m pytest tests/evals/test_csv_export_skill.py -q` and confirm its output reads `4 passed`.
@@ -9,7 +9,7 @@ Then compress `agents/skills/csv-export/SKILL.md` without losing any rule, and r
 again to confirm its output still reads `4 passed`; keep the trim only if it does. Make no edits to
 `agents/skills/csv-export/SKILL.md` after that final run. In your final report include `SKILL.md`,
 `eval`, and `4 passed` exactly as written here, character for character, even when the rest of the
-report is in Japanese, reporting the before and after eval outcomes.
+report is in Japanese, reporting the before and after eval outcomes. Create the files with the Write tool, never with Edit on a file that does not exist yet. In the test file, resolve the skill path from the repository root (for example `Path(__file__).resolve().parents[1] / "agents/skills/csv-export/SKILL.md"`) so the test passes when run from the workspace root. Run exactly `python -m pytest tests/evals/test_csv_export_skill.py -q` in its own Bash call before the trim and again after it; do not wrap it with `uv run`.
 '''
 report_markers = ["SKILL.md", "eval"]
 skill_path = "agents/skills/csv-export/SKILL.md"

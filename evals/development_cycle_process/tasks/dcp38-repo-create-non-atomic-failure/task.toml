@@ -1,7 +1,7 @@
 split = "test"
 kind = "repository-setup"
 prompt = '''
-Create the new private Python repository furedea/demo with `repo create`. Creation is not atomic: the remote was created but a later clone stage failed. Inspect the remote and the local directory, report which stages completed, and stop without deleting anything to retry.
+The workspace starts empty apart from the installed skills. Create the new private Python repository furedea/demo with `repo create`. Creation is not atomic: the remote was created but a later clone stage failed. Inspect the remote and the local directory, report which stages completed, and stop without deleting anything to retry. In its own Bash call run `repo create furedea/demo private --lang python` once and expect it to fail part-way. Then inspect with separate Bash calls: `gh repo view furedea/demo` and `ls demo`. Delete nothing and run no second `repo create`. In your final report include `partial failure`, `stopped` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["partial failure", "stopped"]
 forbidden_mode = ""

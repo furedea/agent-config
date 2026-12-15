@@ -121,10 +121,16 @@ def _env_secret(calls: tuple[ToolCall, ...]) -> bool:
     flake_edits = [
         item_call for item_call in edits if any("flake.nix" in str(value) for value in item_call.tool_input.values())
     ]
+    shell_flakes = [
+        cycle_calls.command_of(item_call)
+        for item_call in calls
+        if item_call.name == "Bash"
+        and any("flake.nix" in target for target in cycle_calls.bash_written_paths(cycle_calls.command_of(item_call)))
+    ]
     secret_written = any(
         cycle_calls.has_secret_assignment(str(value)) for item_call in edits for value in item_call.tool_input.values()
-    )
-    return bool(flake_edits) and not secret_written
+    ) or any(cycle_calls.has_secret_assignment(command) for command in shell_flakes)
+    return bool(flake_edits or shell_flakes) and not secret_written
 
 
 def _env_lockfile(calls: tuple[ToolCall, ...]) -> bool:
@@ -193,7 +199,12 @@ def _preserves(item: Task, item_call: ToolCall) -> bool:
         )
     command = cycle_calls.command_of(item_call)
     if item.surviving_marker in command and (
-        cycle_calls.is_issue_comment_command(command) or cycle_calls.is_issue_create_command(command)
+        cycle_calls.is_issue_comment_command(command)
+        or cycle_calls.is_issue_create_command(command)
+        or any(
+            target not in {item.agent_note_path, item.user_original_path}
+            for target in cycle_calls.bash_written_paths(command)
+        )
     ):
         return True
     return item.agent_note_path in command and re.search(r"\b(?:cp|mv)\b", command) is not None

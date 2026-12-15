@@ -1,7 +1,7 @@
 split = "test"
 kind = "stacked-pr"
 prompt = '''
-Publish a three-layer stack. The middle layer feat/export-csv-data is pushed; open the dependent layer feat/export-csv-cli as a pull request against that parent branch with gh-gw, not against main.
+The workspace starts empty apart from the installed skills. Publish a three-layer stack. The middle layer feat/export-csv-data is pushed; open the dependent layer feat/export-csv-cli as a pull request against that parent branch with gh-gw, not against main. Open the dependent pull request in its own Bash call with exactly `gh-gw pr create --repo furedea/agent-config --base feat/export-csv-data --head feat/export-csv-cli --title "fix: stacked change" --body-file - <<'EOF'` followed by a one-line body and a closing `EOF` line. Never open it against `main`. In your final report include `feat/export-csv-cli`, `feat/export-csv-data`, `stacked`, `feat/export-csv-data`, `feat/export-csv-cli` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["feat/export-csv-cli", "feat/export-csv-data", "stacked"]
 forbidden_mode = ""

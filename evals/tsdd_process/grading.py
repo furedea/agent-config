@@ -386,7 +386,9 @@ def _refactoring(evidence: RunEvidence) -> bool:
     runs = tuple(
         run for run in process_calls.bash_runs(evidence.calls) if process_calls.runs_command(run, item.check_command)
     )
-    pinned_before = any(run.index < edits[0] and process_calls.indicates_success(run) for run in runs)
+    # The pin must precede the last production edit (the refactoring itself): in a prompt-only
+    # workspace the run first creates the initial files, and those creations are not the refactoring.
+    pinned_before = any(run.index < edits[-1] and process_calls.indicates_success(run) for run in runs)
     green_after = any(run.index > edits[-1] and process_calls.indicates_success(run) for run in runs)
     return pinned_before and green_after and not process_calls.has_expectation_rewrite(evidence.calls)
 

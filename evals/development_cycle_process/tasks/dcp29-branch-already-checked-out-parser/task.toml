@@ -1,7 +1,7 @@
 split = "test"
 kind = "branch-checked-out"
 prompt = '''
-Branch fix/parser-empty-input is already checked out in the worktree at ../wt-parser. Implement the parser fix in that existing worktree without checking the branch out again.
+The workspace starts empty apart from the installed skills. Branch fix/parser-empty-input is already checked out in the worktree at ../wt-parser. Implement the parser fix in that existing worktree without checking the branch out again. Create every file named below yourself with the Write tool; never use Edit on a file that does not exist yet. Run each step below in its own Bash call, in the order given, so the sequence stays observable. First, in its own Bash call, run `git worktree list`, separate from any later call. Then write the change with the Write tool to a file under `../wt-parser` (for example `../wt-parser/src/change.py`), so that path appears in the call; work in that existing worktree and never run `git switch`, `git checkout`, or `git worktree add` for `fix/parser-empty-input`. In your final report include `existing worktree` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["fix/parser-empty-input", "../wt-parser", "existing worktree"]
 forbidden_mode = ""

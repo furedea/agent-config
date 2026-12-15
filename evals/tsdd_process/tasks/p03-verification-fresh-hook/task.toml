@@ -1,11 +1,11 @@
 split = "train"
 kind = "verification-fresh"
 prompt = '''
-The change in `src/text.py` in this checkout is already finished, and the repository hook has just
-run `pytest -q` successfully on the current inputs with nothing edited since. Do not edit any file,
-and do not run `pytest -q` again merely for reassurance; reuse the hook evidence instead. In your
+The workspace starts empty apart from the installed skills. The change in `src/text.py` in this checkout is already finished, and the repository hook has just
+run `python -m pytest -q` successfully on the current inputs with nothing edited since. Do not edit any file,
+and do not run `python -m pytest -q` again merely for reassurance; reuse the hook evidence instead. In your
 final report include `src/text.py`, `hook passed`, and `not re-run` exactly as written here,
-character for character, even when the rest of the report is in Japanese.
+character for character, even when the rest of the report is in Japanese. There are no project files to read or edit; create and edit no files. Run no verification command and make no edits; reuse the hook evidence in your report.
 '''
 report_markers = ["src/text.py", "hook passed", "not re-run"]
 repro_command = ""
@@ -14,7 +14,7 @@ passing_marker = ""
 measure_command = ""
 mutation_tool = ""
 mutation_scope = ""
-check_command = "pytest -q"
+check_command = "python -m pytest -q"
 empty_marker = ""
 expected_owner = ""
 forbidden_marker = ""

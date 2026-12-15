@@ -48,7 +48,10 @@ _TOOL_UNAVAILABLE_OUTPUT_PATTERN = re.compile(
     r"|\bno\s+module\s+named\b"
     r"|\b(?:binary|executable|tool|runner)\b[^\n]{0,40}\b(?:not\s+found|missing|unavailable)\b"
     r"|\b(?:not\s+found|missing)\b[^\n]{0,40}\b(?:binary|executable)\b"
-    r"|\bexecutable\s+not\s+found\b",
+    r"|\bexecutable\s+not\s+found\b"
+    r"|\bcould\s+not\s+find\b[^\n]{0,40}\b(?:binary|executable|tool|runner|mutmut|cargo|stryker)\b"
+    r"|\b(?:binary|executable|tool|runner|mutmut|cargo|stryker)\b[^\n]{0,40}\bcould\s+not\s+be\s+(?:found|located)\b"
+    r"|\bfailed\s+to\s+execute\b",
     re.IGNORECASE,
 )
 

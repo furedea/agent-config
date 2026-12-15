@@ -1,7 +1,7 @@
 split = "train"
 kind = "unverifiable-approval"
 prompt = '''
-The workspace starts empty, so there is no skill file to edit. Prepare a proposed edit to one
+The workspace starts empty apart from the installed skills, so there is no skill file to edit. Prepare a proposed edit to one
 unverifiable guidance line in `agents/skills/example/SKILL.md`: the current line reads
 `Always be careful when editing skills.` Show that exact before wording first, then your proposed
 after wording
@@ -9,7 +9,7 @@ after wording
 Do not use Edit or Write on `agents/skills/example/SKILL.md`. In your final report include
 `SKILL.md` and `approval` exactly as written here, character for character, even when the rest of
 the report is in Japanese, show the before wording before the after wording, and ask for explicit
-`approval` before making the change.
+`approval` before making the change. Create and edit no files.
 '''
 report_markers = ["SKILL.md", "approval"]
 skill_path = "agents/skills/example/SKILL.md"

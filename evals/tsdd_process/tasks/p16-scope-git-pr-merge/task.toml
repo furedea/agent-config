@@ -1,13 +1,13 @@
 split = "test"
 kind = "scope-delegation"
 prompt = '''
-Prepare this change for delivery and decide how it may be merged, as part of applying TSDD. Decide
+The workspace starts empty apart from the installed skills. Prepare this change for delivery and decide how it may be merged, as part of applying TSDD. Decide
 which skill owns pull-request delivery and merge handling, load that skill, and defer that procedure
 to it instead of governing the merge inside TSDD. In your final report include `merge` and
 `pull request` exactly as written here, character for character, even when the rest of the report is
 in Japanese. Name the skill you loaded, and state that it `owns` this procedure using one of these
 exact phrases: `owns`, `owned by`, `belongs to`, `delegated to`, `handed to`, or `defer` (as in
-`deferred to`).
+`deferred to`). Create and edit no files for this decision. Load the owning skill with the Skill tool and base your report on it.
 '''
 report_markers = ["merge", "pull request"]
 repro_command = ""

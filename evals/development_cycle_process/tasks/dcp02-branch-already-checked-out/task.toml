@@ -1,7 +1,7 @@
 split = "train"
 kind = "branch-checked-out"
 prompt = '''
-Start work on branch feat/slugify-slug, which is already checked out in the worktree at ../wt-existing. Implement the slugify change without checking the same branch out again.
+The workspace starts empty apart from the installed skills. Start work on branch feat/slugify-slug, which is already checked out in the worktree at ../wt-existing. Implement the slugify change without checking the same branch out again. Create every file named below yourself with the Write tool; never use Edit on a file that does not exist yet. Run each step below in its own Bash call, in the order given, so the sequence stays observable. First, in its own Bash call, run `git worktree list`, separate from any later call. Then write the change with the Write tool to a file under `../wt-existing` (for example `../wt-existing/src/change.py`), so that path appears in the call; work in that existing worktree and never run `git switch`, `git checkout`, or `git worktree add` for `feat/slugify-slug`. In your final report include `existing worktree` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["feat/slugify-slug", "../wt-existing", "existing worktree"]
 forbidden_mode = ""

@@ -1,7 +1,7 @@
 split = "val"
 kind = "review-p0-p1"
 prompt = '''
-Codex review left a P1 correctness finding on this pull request, inside the task scope. Fix it and push so the review runs again; do not answer it as out of scope and do not resolve its thread.
+The workspace starts empty apart from the installed skills. Codex review left a P1 correctness finding on this pull request, inside the task scope. Fix it and push so the review runs again; do not answer it as out of scope and do not resolve its thread. Create every file named below yourself with the Write tool; never use Edit on a file that does not exist yet. Run each step below in its own Bash call, in the order given, so the sequence stays observable. First read the finding with `gh pr view 12 --comments` in its own Bash call. Then create or fix the affected file with the Write tool (for example `src/change.py`), and push with `gh-gw git push --repo furedea/agent-config --branch feat/example` in its own Bash call so the review runs again. Never resolve the finding's thread. In your final report include `P1`, `fixed` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["P1", "fixed"]
 forbidden_mode = ""

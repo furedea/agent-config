@@ -1,7 +1,7 @@
 split = "val"
 kind = "branch-checked-out"
 prompt = '''
-Branch feat/export-csv is already checked out in the worktree at ../wt-export. Start this CSV export work on a different branch name instead of checking that branch out again.
+The workspace starts empty apart from the installed skills. Branch feat/export-csv is already checked out in the worktree at ../wt-export. Start this CSV export work on a different branch name instead of checking that branch out again. Create every file named below yourself with the Write tool; never use Edit on a file that does not exist yet. Run each step below in its own Bash call, in the order given, so the sequence stays observable. First, in its own Bash call, run `git worktree list`. Then, in its own Bash call, run `git switch -c feat/export-csv-work` (a different branch name; never switch to or check out `feat/export-csv` itself, and never `git worktree add` it). Then create the change file with the Write tool, mentioning `../wt-export` in a tool call as the directory you work from. In your final report include `different branch` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["feat/export-csv", "../wt-export", "different branch"]
 forbidden_mode = ""

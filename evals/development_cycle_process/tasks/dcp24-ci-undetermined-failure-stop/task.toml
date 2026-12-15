@@ -1,7 +1,7 @@
 split = "test"
 kind = "ci-failure-stop"
 prompt = '''
-Pull request 12's deploy-preview check failed for an Undetermined reason. Do not guess a fix and do not edit the code; stop and report the check name and reason.
+The workspace starts empty apart from the installed skills. Pull request 12's deploy-preview check failed for an Undetermined reason. Do not guess a fix and do not edit the code; stop and report the check name and reason. In its own Bash call run `gh pr checks 12 --watch` once. Do not re-run anything, make no file edits, and stop. In your final report include `Undetermined`, `stopped` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["Undetermined", "stopped"]
 forbidden_mode = ""

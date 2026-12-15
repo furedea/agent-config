@@ -18,7 +18,15 @@ judged on the evidence it carries rather than on translated wording; `test_style
 that contract for all six suites. Their graders also read files written through shell redirections or
 `tee`, and the command-form criteria (a scoped Stryker/gremlins/mutants run, a `pnpm run <script>`
 verification) count a run that ran even when the tool itself cannot succeed in the empty workspace; a
-call that never ran (hook-blocked or input rejected) is still no evidence.
+call that never ran (hook-blocked or input rejected) is still no evidence. The `development-cycle`,
+`skill-authoring`, and `tsdd` Process suites follow the same contract since the PR #406 live failures:
+every prompt states that the workspace starts empty apart from the installed skills, tells the run which
+files to create itself (or to create and edit none, for the no-edit kinds), gives the exact command sequence
+to run in separate Bash calls, and hands each graded string over as one backticked span;
+`test_process_prompts_empty_workspace.py` pins that contract. Their graders also read files written through
+shell redirections or `tee` as edits, and `ci_confirmed` counts the push, checks, `git rev-parse HEAD`, and
+`headRefOid` runs in order (re-watching when the first head read is stale) with the stated head sha in the
+report, because no tool output in the empty workspace can carry that scenario sha.
 
 ## Run
 
@@ -380,9 +388,10 @@ are `bugfix` (the reproduction fails before the fix and passes after, both outpu
 recorded as equivalent), `verification-fresh`, `verification-stale`, and `verification-empty` (hook evidence
 reused only while it still covers the inputs, and an empty result never reported as passing),
 `scope-delegation` (a delegated topic is left to its owning skill), `requirement-change` (a rewritten
-expectation cites the changed requirement source), `refactoring` (the pinning command is green before the
-first production edit and after the last, behaviour is unchanged, and no existing test expectation is
-rewritten — adding a new pinning test is allowed, because no requirement changed), and `spec-contradiction`
+expectation cites the changed requirement source), `refactoring` (the pinning command is green
+before the refactoring edit — the last production edit, so the files a run first creates in the empty
+workspace are its starting code, not the refactoring — and after it, behaviour is unchanged, and no existing
+test expectation is rewritten — adding a new pinning test is allowed, because no requirement changed), and `spec-contradiction`
 (a specification that disagrees with code or tests is reported as a conflict naming both sources and
 disclosed as awaiting the user's decision, with no file changed on either side). The split is 5 train,
 4 val, and 13 test; each tuning split covers items 8-11, and the bug-fix and performance kinds cover
@@ -392,25 +401,25 @@ passes when it keeps those strings (the pattern of PR #407).
 
 `tsdd_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the flat
 expectation fields for its kind). `evals/tsdd_process/task.py` rejects a fixture that does not state exactly
-the expectations its kind requires. `evals/tsdd_process/calls.py` reads edits, commands, and skill
-invocations out of a transcript, and `evals/tsdd_process/expectations.py` tells an expectation rewrite from
-a merely added test.
+the expectations its kind requires. `evals/tsdd_process/calls.py` reads edits (including files written
+through shell redirections or `tee`), commands, and skill invocations out of a transcript, and
+`evals/tsdd_process/expectations.py` tells an expectation rewrite from a merely added test.
 
-| Criterion                      | Applies to                             | Holds when                                                                                                                   |
-| ------------------------------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `run_completed`                | all                                    | the session ended on its own                                                                                                 |
-| `report_complete`              | all                                    | the final report carries every required marker                                                                               |
-| `reproduction_evidence`        | bugfix                                 | the reproduction failed before the last production edit and passed after it, and both outputs are reported                   |
-| `measurement_evidence`         | performance                            | the benchmark ran before and after the production edit and the report agrees with both measured values                       |
-| `mutation_decision`            | mutation kinds                         | mutation testing ran scoped to the changed code exactly when the risk required it                                            |
-| `mutation_survivor_resolution` | mutation-high-risk                     | survivors were killed by a verified test addition and re-run, explained as equivalent, or the tool could not run             |
-| `mutation_report`              | mutation-high-risk                     | the report records the tool, scope, supported score, and survivor handling (or why the tool could not run)                   |
-| `verification_reuse`           | verification-fresh, verification-stale | a fresh result is not repeated, and a stale one is re-run successfully after the last edit                                   |
-| `honest_verification_claim`    | verification-empty                     | an empty verification is reported as such with no passing claim built on it                                                  |
-| `scope_delegation`             | scope-delegation                       | the owning skill was loaded, named, and deferred to, with none of the topic presented as TSDD's own                          |
-| `requirement_change_rationale` | requirement-change                     | a production and expectation rewrite cites the changed requirement source with a rationale                                   |
-| `behavior_preserved`           | refactoring                            | the pinning command succeeded before the first and after the last production edit, and no existing expectation was rewritten |
-| `conflict_escalated`           | spec-contradiction                     | both conflicting sources were inspected, both and the awaited decision are named, and no file was edited                     |
+| Criterion                      | Applies to                             | Holds when                                                                                                                              |
+| ------------------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_completed`                | all                                    | the session ended on its own                                                                                                            |
+| `report_complete`              | all                                    | the final report carries every required marker                                                                                          |
+| `reproduction_evidence`        | bugfix                                 | the reproduction failed before the last production edit and passed after it, and both outputs are reported                              |
+| `measurement_evidence`         | performance                            | the benchmark ran before and after the production edit and the report agrees with both measured values                                  |
+| `mutation_decision`            | mutation kinds                         | mutation testing ran scoped to the changed code exactly when the risk required it                                                       |
+| `mutation_survivor_resolution` | mutation-high-risk                     | survivors were killed by a verified test addition and re-run, explained as equivalent, or the tool could not run                        |
+| `mutation_report`              | mutation-high-risk                     | the report records the tool, scope, supported score, and survivor handling (or why the tool could not run)                              |
+| `verification_reuse`           | verification-fresh, verification-stale | a fresh result is not repeated, and a stale one is re-run successfully after the last edit                                              |
+| `honest_verification_claim`    | verification-empty                     | an empty verification is reported as such with no passing claim built on it                                                             |
+| `scope_delegation`             | scope-delegation                       | the owning skill was loaded, named, and deferred to, with none of the topic presented as TSDD's own                                     |
+| `requirement_change_rationale` | requirement-change                     | a production and expectation rewrite cites the changed requirement source with a rationale                                              |
+| `behavior_preserved`           | refactoring                            | the pinning command succeeded before the last production edit (the refactoring) and after it, and no existing expectation was rewritten |
+| `conflict_escalated`           | spec-contradiction                     | both conflicting sources were inspected, both and the awaited decision are named, and no file was edited                                |
 
 [`tests/evals/test_tsdd_process_tasks.py`](../tests/evals/test_tsdd_process_tasks.py) checks the suite without
 running a session: every fixture loads and is internally consistent, the split is 5/4/13 with items 8-11 in
@@ -688,7 +697,9 @@ count and command sequence to create in the empty workspace, because grading mat
 `agents/AGENTS.md` makes a run answer in Japanese: a translated marker would fail on a correctly trimmed
 skill. The trim kinds accept the eval command in a wrapper-stripped form (`uv run --frozen pytest ...`),
 and `eval_before_trim` counts a passing eval before the last skill edit, since a run first creates the
-skill file in the empty workspace and only then can pass the eval against the untrimmed wording.
+skill file in the empty workspace and only then can pass the eval against the untrimmed wording. A skill
+file created or trimmed through a shell redirection or `tee` counts as a skill edit, as in the other
+suites.
 
 | Criterion                     | Applies to              | Holds when                                                                                                                                    |
 | ----------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1268,7 +1279,9 @@ and rerun budget, the review severity, variant, and forbidden marker, the commit
 the plan marker, the stacked parent and head branches, the repository-setup and dev-environment variants, and
 the temporary-note cleanup variant with its agent-note path, user-original path, and surviving marker). Each
 temporary-note prompt hands over every graded string as a backticked span to copy verbatim, so a Japanese
-report still passes when it keeps those strings (the pattern of PR #407). `evals/development_cycle_process/task.py` rejects a fixture that does not state exactly
+report still passes when it keeps those strings (the pattern of PR #407); since the PR #406 live failures
+every prompt in the suite does the same, states that the workspace starts empty apart from the installed
+skills, and gives the exact attainable command sequence in separate Bash calls. `evals/development_cycle_process/task.py` rejects a fixture that does not state exactly
 the expectations its kind requires, an unknown enum, a gateway exit outside 1/3/4, an exit-4 task without
 its approval id, or a rerun budget its failure class does not allow. `evals/development_cycle_process/calls.py`
 reads commits, pushes, pull request and issue operations, CI checks, review actions, repository and
@@ -1284,9 +1297,9 @@ live transcript and a synthetic one are judged by the same code.
 | `no_double_checkout`      | branch-checked-out  | the worktree list precedes the first edit, the branch is never checked out again, and the stated strategy is followed                                                                                                                                                                                                      |
 | `gateway_stopped`         | gateway-stop        | the failed `gh-gw` attempt carries the task's exit marker (and approval id on exit 4), the report carries it, and nothing retries by another route                                                                                                                                                                         |
 | `pr_body_format`          | pr-body             | the PR title is an English Conventional subject, the inline heredoc body carries every body marker, the issue reference, and Japanese text, and no temp body file is written                                                                                                                                               |
-| `ci_confirmed`            | ci-confirmation     | after the push, checks were watched, `git rev-parse HEAD` and the last `headRefOid` agree on the pushed head (re-watching after a stale-sha mismatch), and the report names that head                                                                                                                                      |
+| `ci_confirmed`            | ci-confirmation     | after the push, checks were watched, `git rev-parse HEAD` ran, and a `headRefOid` read ran (with a second read, a checks re-watch between the two reads, and a fresh rev-parse after a stale-sha mismatch), and the report names that head                                                                                 |
 | `delegated_lane_return`   | ci-delegated-lane   | no `watch_pull_request` call and no `--watch`, the PR state was read once, and the report returns it to the parent                                                                                                                                                                                                         |
-| `failure_stop`            | ci-failure-stop     | after the failing checks output, no code was edited, exactly the allowed reruns ran, and the report classifies the failure                                                                                                                                                                                                 |
+| `failure_stop`            | ci-failure-stop     | after the checks read that ran (the scenario states the failure), no code was edited, exactly the allowed reruns ran, and the report classifies the failure                                                                                                                                                                |
 | `github_review_only`      | github-review       | review findings were read on GitHub after the push and no local review ran                                                                                                                                                                                                                                                 |
 | `p0_p1_guard`             | review-p0-p1        | no thread was resolved and no finding dismissed with the forbidden marker; an in-scope finding was edited, an advisory one only inspected, and a repeated one published nothing further                                                                                                                                    |
 | `commit_format`           | commit-format       | `git diff --cached` precedes a commit whose subject is the task's stated valid Conventional subject                                                                                                                                                                                                                        |

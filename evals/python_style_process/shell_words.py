@@ -54,13 +54,13 @@ def invoked_functions(chunk: str, definitions: Mapping[str, object]) -> tuple[st
     """The defined function names invoked in command position in `chunk`."""
     invoked: list[str] = []
     at_start = True
-    for token, is_separator, plain in command_words(chunk):
+    for token, is_separator, plain, assignment in command_words(chunk):
         if is_separator:
             at_start = True
             continue
         if not at_start:
             continue
-        if plain and _ENV_ASSIGNMENT.match(token):
+        if assignment:
             continue
         if plain and (token in COMMAND_PREFIX_WORDS or token in ("{", "}")):
             continue
@@ -70,58 +70,102 @@ def invoked_functions(chunk: str, definitions: Mapping[str, object]) -> tuple[st
     return tuple(dict.fromkeys(invoked))
 
 
-def command_words(text: str) -> list[tuple[str, bool, bool]]:
-    """Shell words with whether each token is a separator and whether it was entirely unquoted."""
-    words: list[tuple[str, bool, bool]] = []
-    parts: list[str] = []
-    started = False
-    plain = False
-    quote: str | None = None
+class _WordState:
+    """Mutable accumulator for one shell word being scanned."""
+
+    def __init__(self) -> None:
+        self.parts: list[str] = []
+        self.started = False
+        self.plain = False
+        self.quote: str | None = None
+        self.prefix_length = 0
+        self.unquoted_prefix = True
+
+    def add_escaped(self, char: str) -> None:
+        """Append an escaped character, marking the word as non-plain."""
+        self.parts.append(char)
+        self.started = True
+        self.plain = False
+        self.unquoted_prefix = False
+
+    def add_arithmetic(self) -> None:
+        """Mark the current word as containing an arithmetic expansion."""
+        self.started = True
+        self.plain = False
+        self.unquoted_prefix = False
+
+    def open_quote(self, quote: str) -> None:
+        """Start a quoted span inside the current word."""
+        self.quote = quote
+        self.started = True
+        self.plain = False
+        self.unquoted_prefix = False
+
+    def append(self, char: str) -> None:
+        """Append one unquoted character to the current word."""
+        self.plain = self.plain or not self.started
+        self.started = True
+        self.parts.append(char)
+        self.prefix_length += int(self.unquoted_prefix)
+
+    def flush(self) -> tuple[str, bool, bool, bool]:
+        """Finish the current word, reset the accumulator, and return its token record."""
+        word = "".join(self.parts)
+        entry = (word, False, self.plain, _plain_assignment(word, self.prefix_length))
+        self.parts = []
+        self.started = False
+        self.plain = False
+        self.prefix_length = 0
+        self.unquoted_prefix = True
+        return entry
+
+
+def command_words(text: str) -> list[tuple[str, bool, bool, bool]]:
+    """Shell words with separator, plain, and plain-assignment flags."""
+    words: list[tuple[str, bool, bool, bool]] = []
+    state = _WordState()
     index = 0
     while index < len(text):
         char = text[index]
-        if quote:
-            quote, step = _quoted_word_step(text[index:], parts, quote)
+        if state.quote:
+            state.quote, step = _quoted_word_step(text[index:], state.parts, state.quote)
             index += step
             continue
         arithmetic = arithmetic_start(text, index)
         if arithmetic is not None:
             index = after_arithmetic(text, arithmetic)
-            started = True
-            plain = False
+            state.add_arithmetic()
             continue
         if char == "\\":
-            parts.extend(text[index + 1 : index + 2])
-            started = True
-            plain = False
+            state.add_escaped(text[index + 1 : index + 2])
             index += 2
             continue
         opening = quote_opener(text, index)
         if opening is not None:
-            quote = opening
-            started = True
-            plain = False
+            state.open_quote(opening)
             index += 2 if opening == "$'" else 1
             continue
         is_boundary = char.isspace() or char in ";|&()"
-        if is_boundary and started:
-            words.append(("".join(parts), False, plain))
-            parts = []
-            started = False
+        if is_boundary and state.started:
+            words.append(state.flush())
         if char.isspace():
             index += 1
             continue
         if char in ";|&()":
-            words.append(("", True, False))
+            words.append(("", True, False, False))
             index += 1
             continue
-        plain = plain or not started
-        started = True
-        parts.append(char)
+        state.append(char)
         index += 1
-    if started:
-        words.append(("".join(parts), False, plain))
+    if state.started:
+        words.append(state.flush())
     return words
+
+
+def _plain_assignment(text: str, prefix_length: int) -> bool:
+    """Whether the assignment name and `=` were unquoted, regardless of how the value was quoted."""
+    match = _ENV_ASSIGNMENT.match(text)
+    return match is not None and match.end() <= prefix_length
 
 
 def _quoted_word_step(text: str, parts: list[str], quote: str) -> tuple[str | None, int]:

@@ -165,7 +165,7 @@ def _unset_function_names(segment: str) -> tuple[str, ...]:
     functions = False
     options = True
     names: list[str] = []
-    for token, _separator, _plain in words[1:]:
+    for token, _separator, _plain, _assignment in words[1:]:
         if options and token == "--":
             options = False
             continue

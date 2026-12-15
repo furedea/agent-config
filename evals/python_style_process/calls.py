@@ -11,7 +11,6 @@ from evals.transcript import ToolCall
 EDIT_TOOLS = frozenset({"Edit", "Write"})
 EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")
 _COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&"})
-_ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _TIMEOUT_VALUE_FLAGS = frozenset({"-k", "-s", "--kill-after", "--signal"})
 _ENV_VALUE_FLAGS = frozenset({"-u", "--unset", "-C", "--chdir"})
 _UV_RUN_VALUE_FLAGS = frozenset(
@@ -248,10 +247,11 @@ def _consume_uv_run_flags(tokens: list[str]) -> tuple[list[str], list[str]]:
 
 @dataclass(frozen=True, slots=True)
 class _Token:
-    """One shell token with whether it appeared entirely unquoted."""
+    """One shell token with whether it was entirely unquoted and whether it is a plain assignment."""
 
     text: str
     plain: bool
+    assignment: bool
 
 
 def _command_segments(command: str) -> list[list[str]]:
@@ -259,7 +259,11 @@ def _command_segments(command: str) -> list[list[str]]:
     segments: list[list[str]] = []
     for chunk in shell_commands.command_chunks(command):
         for part in split_command_segments(chunk):
-            tokens = [_Token(word, plain) for word, is_sep, plain in command_words(part) if not is_sep]
+            tokens = [
+                _Token(word, plain, assignment)
+                for word, is_sep, plain, assignment in command_words(part)
+                if not is_sep
+            ]
             normalized = _segment_tokens(tokens)
             segments.extend([normalized] if normalized else [])
     return segments
@@ -288,7 +292,7 @@ def _strip_one_wrapper(tokens: list[_Token]) -> list[_Token] | None:
         return None
     if token.plain and (token.text in ("{", "}") or token.text in COMMAND_PREFIX_WORDS):
         return tokens[1:]
-    if token.plain and _ENV_ASSIGNMENT.match(token.text):
+    if token.assignment:
         return tokens[1:]
     if token.plain and token.text == "env":
         return _strip_flag_values(tokens[1:], _ENV_VALUE_FLAGS)
@@ -326,7 +330,7 @@ def _without_redirections(tokens: list[_Token]) -> list[_Token]:
             index += 1
         else:
             advance, prefix = outcome
-            kept.append(_Token(prefix, tokens[index].plain) if prefix is not None else None)
+            kept.append(_Token(prefix, tokens[index].plain, False) if prefix is not None else None)
             index += advance
     return [token for token in kept if token is not None]
 

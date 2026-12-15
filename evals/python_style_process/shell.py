@@ -1,6 +1,12 @@
 """Split shell commands into logical chunks without losing quoted or heredoc context."""
 
+import re
 import shlex
+
+_FUNCTION_OPEN = re.compile(
+    r"^\s*(?:(?:function\s+[A-Za-z_][A-Za-z0-9_:-]*\s*(?:\(\s*\))?)|"
+    r"(?:[A-Za-z_][A-Za-z0-9_:-]*\s*\(\s*\)))\s*\{"
+)
 
 
 def chunk_tokens(chunk: str) -> list[str]:
@@ -19,9 +25,13 @@ def command_chunks(command: str) -> list[str]:
     escaped = False
     current = ""
     join_next = False
+    function_depth = 0
     for line in command.splitlines():
         if pending:
             pending = _skip_heredoc_line(pending, line)
+            continue
+        if function_depth:
+            function_depth = max(0, function_depth + _brace_delta(line))
             continue
         quote, escaped, text = _scan_line(line, quote, escaped)
         continued = escaped
@@ -32,7 +42,8 @@ def command_chunks(command: str) -> list[str]:
         join_next = continued
         if quote is not None or continued:
             continue
-        if current.strip():
+        function_depth = _function_body_depth(current) if current.strip() else 0
+        if current.strip() and not function_depth:
             chunks.append(current)
         pending = _heredoc_delimiters(current)
         current = ""
@@ -66,6 +77,35 @@ def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None,
             return quote, False, line[:index]
         previous = char
     return quote, escaped, line
+
+
+def _function_body_depth(chunk: str) -> int:
+    """The open-brace depth when `chunk` starts a multiline function definition, else 0."""
+    if _FUNCTION_OPEN.match(chunk) is None:
+        return 0
+    return max(0, _brace_delta(chunk))
+
+
+def _brace_delta(text: str) -> int:
+    """The net number of unquoted `{` minus `}` braces in `text`."""
+    delta = 0
+    quote: str | None = None
+    escaped = False
+    for char in text:
+        if escaped:
+            escaped = False
+        elif quote:
+            escaped = quote == '"' and char == "\\"
+            quote = None if char == quote else quote
+        elif char == "\\":
+            escaped = True
+        elif char in ("'", '"'):
+            quote = char
+        elif char == "{":
+            delta += 1
+        elif char == "}":
+            delta -= 1
+    return delta
 
 
 def _starts_comment(char: str, previous: str) -> bool:
@@ -115,10 +155,11 @@ def _heredoc_delimiters(line: str) -> list[tuple[str, bool]]:
             continue
         strip_tabs = line.startswith("<<-", index)
         start = index + (3 if strip_tabs else 2)
-        delimiter, next_index = _heredoc_delimiter(line, start)
-        if not delimiter:
+        parsed = _heredoc_delimiter(line, start)
+        if parsed is None:
             index = start
             continue
+        delimiter, next_index = parsed
         delimiters.append((delimiter, strip_tabs))
         index = next_index
     return delimiters
@@ -163,16 +204,18 @@ def _after_quoted(line: str, start: int) -> int:
     return len(line)
 
 
-def _heredoc_delimiter(line: str, start: int) -> tuple[str, int]:
+def _heredoc_delimiter(line: str, start: int) -> tuple[str, int] | None:
     """The quote-stripped delimiter word after a heredoc operator, and the index after it."""
     index = start
     while index < len(line) and line[index] in " \t":
         index += 1
     parts: list[str] = []
+    started = False
     while index < len(line):
         char = line[index]
         if char in " \t\r\n;&|<>()":
             break
+        started = True
         if char == "'":
             end = line.find("'", index + 1)
             end = len(line) if end == -1 else end
@@ -189,7 +232,7 @@ def _heredoc_delimiter(line: str, start: int) -> tuple[str, int]:
             continue
         parts.append(char)
         index += 1
-    return "".join(parts), index
+    return ("".join(parts), index) if started else None
 
 
 def _double_quoted_part(line: str, start: int) -> tuple[str, int]:

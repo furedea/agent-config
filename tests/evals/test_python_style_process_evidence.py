@@ -298,3 +298,27 @@ def test_a_backslash_continued_frozen_command_counts() -> None:
     result = grading.grade(evidence(item, calls, final))
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+def test_an_empty_quoted_heredoc_delimiter_hides_its_body() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "cat <<''\nuv run --frozen ty check src\n\n"
+    calls = [bash(command, "uv run --frozen ty check src")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_uninvoked_function_body_is_not_execution_evidence() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "verify() {\n  uv run --frozen ty check src\n}\nprintf 'not verified\\n'"
+    calls = [bash(command, "not verified")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

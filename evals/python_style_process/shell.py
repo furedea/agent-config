@@ -9,6 +9,7 @@ from evals.python_style_process.shell_arrays import (
     heredoc_substitutions,
     paren_scan,
 )
+from evals.python_style_process.shell_case import strip_case_pattern
 from evals.python_style_process.shell_delimiters import heredoc_delimiter
 from evals.python_style_process.shell_words import (
     COMMAND_PREFIX_WORDS,
@@ -99,7 +100,7 @@ def _process_chunks(raw_chunks: list[str], definitions: FunctionDefinitions, act
     index = 0
     case_state = (False, False)
     while index < len(remaining):
-        chunk, case_state = _strip_case_pattern(remaining[index], case_state)
+        chunk, case_state = strip_case_pattern(remaining[index], case_state)
         segments = split_command_segments(chunk)
         if len(segments) > 1 and any(_is_definition_segment(segment) for segment in segments[1:]):
             remaining[index : index + 1] = segments
@@ -120,43 +121,6 @@ def _process_chunks(raw_chunks: list[str], definitions: FunctionDefinitions, act
         if tail:
             remaining.insert(index, tail)
     return chunks
-
-
-def _strip_case_pattern(chunk: str, state: tuple[bool, bool]) -> tuple[str, tuple[bool, bool]]:
-    """Strip a case pattern prefix while carrying shell case context across chunks."""
-    active, expecting_pattern = state
-    stripped = chunk.strip()
-    if not active:
-        return _start_case_pattern(chunk, stripped, state)
-    if re.match(r"esac(?:\s|$)", stripped):
-        return chunk, (False, False)
-    if expecting_pattern:
-        close = stripped.find(")")
-        if close == -1:
-            return chunk, state
-        remainder = stripped[close + 1 :].strip()
-        return remainder, (True, ";;" in remainder)
-    next_state = (True, True) if ";;" in stripped else state
-    return chunk, next_state
-
-
-def _start_case_pattern(chunk: str, stripped: str, state: tuple[bool, bool]) -> tuple[str, tuple[bool, bool]]:
-    """Enter case-pattern context when `chunk` starts a case statement."""
-    if re.match(r"case(?:\s|$)", stripped) is None:
-        return chunk, state
-    if re.search(r"\besac\b", stripped) is not None:
-        return _one_line_case_remainder(stripped), (False, False)
-    return chunk, (True, True)
-
-
-def _one_line_case_remainder(stripped: str) -> str:
-    """The command text after a one-line case pattern, before its esac and trailing separators."""
-    close = stripped.find(")")
-    if close == -1:
-        return stripped
-    match = re.search(r"\besac\b", stripped)
-    end = match.start() if match is not None else len(stripped)
-    return stripped[close + 1 : end].strip().rstrip(";& \t")
 
 
 def _execute_chunk(chunk: str, definitions: FunctionDefinitions, active: frozenset[str]) -> list[str]:
@@ -438,7 +402,7 @@ def _skip_heredoc_line(
     candidate = combined.lstrip("\t") if strip_tabs else combined
     if candidate == delimiter:
         return pending[1:], "", []
-    return pending, "", heredoc_substitutions(combined)
+    return pending, "", [f"$({item})" for item in heredoc_substitutions(combined)]
 
 
 def _ends_with_continuation(line: str) -> bool:

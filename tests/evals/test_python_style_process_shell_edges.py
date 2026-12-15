@@ -239,3 +239,26 @@ def test_a_one_line_case_keeps_its_command_evidence() -> None:
     result = grading.grade(evidence(item, calls, final))
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+def test_a_function_defined_in_an_array_substitution_does_not_leak() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "notes=(\n$(uv() { :; })\n)\ntrue ; uv run --frozen ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_case_closing_with_esac_does_not_strip_following_commands() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = 'case $x in\n*) echo b ;; esac\nuv run --frozen pytest "$(pwd)"'
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True

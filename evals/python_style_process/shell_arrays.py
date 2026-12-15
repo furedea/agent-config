@@ -29,7 +29,7 @@ def drop_array_assignments(raw_chunks: list[str]) -> list[str]:
         segment = segments[opener]
         close = _array_close_index(segment)
         if close is not None:
-            kept.extend(command_substitutions(segment[: close + 1]))
+            kept.extend(f"$({item})" for item in command_substitutions(segment[: close + 1]))
             tail = segment[close + 1 :].strip()
             kept.extend([tail] if tail else [])
             kept.extend(segments[opener + 1 :])
@@ -37,7 +37,7 @@ def drop_array_assignments(raw_chunks: list[str]) -> list[str]:
             continue
         depth = _array_open_depth(segment)
         body, tail, index = _collect_array_assignment(raw_chunks, index + 1, depth)
-        kept.extend(command_substitutions("\n".join([segment, *body])))
+        kept.extend(f"$({item})" for item in command_substitutions("\n".join([segment, *body])))
         if tail:
             kept.append(tail)
         kept.extend(segments[opener + 1 :])

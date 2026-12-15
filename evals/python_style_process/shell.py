@@ -90,8 +90,8 @@ def _function_definition(chunk: str) -> tuple[str, str, int, str] | None:
     if match is None:
         return None
     name = match.group(1) or match.group(2)
-    depth = _brace_delta(chunk)
     prefix = chunk[match.end() :]
+    depth = 1 + _brace_delta(prefix)
     if depth > 0:
         return name, prefix.strip(), depth, ""
     close = _brace_close_index(prefix, 1)
@@ -117,31 +117,74 @@ def _collect_function_body(raw_chunks: list[str], index: int, depth: int) -> tup
 
 
 def _brace_close_index(text: str, depth: int) -> int | None:
-    """The index of the unquoted closing brace that reduces `depth` to zero, else None."""
+    """The index of the structural closing brace that reduces `depth` to zero, else None."""
+    for index, char in _structural_braces(text):
+        depth += 1 if char == "{" else -1
+        if depth == 0:
+            return index
+    return None
+
+
+def _structural_braces(text: str) -> list[tuple[int, str]]:
+    """The positions and characters of unquoted braces that appear as shell words in command position."""
+    events: list[tuple[int, str]] = []
     quote: str | None = None
     escaped = False
-    for index, char in enumerate(text):
+    command_start = True
+    in_word = False
+    index = 0
+    while index < len(text):
+        char = text[index]
         if escaped:
             escaped = False
+            index += 1
             continue
         if quote:
             escaped = quote == '"' and char == "\\"
             quote = None if char == quote else quote
+            index += 1
             continue
         if char == "\\":
             escaped = True
+            command_start = False
+            in_word = True
+            index += 1
             continue
         if char in ("'", '"'):
             quote = char
+            command_start = False
+            in_word = True
+            index += 1
             continue
-        if char == "{":
-            depth += 1
+        if char.isspace():
+            in_word = False
+            index += 1
             continue
-        if char == "}" and depth == 1:
-            return index
-        if char == "}":
-            depth -= 1
-    return None
+        if char in ";|&()":
+            command_start = True
+            in_word = False
+            index += 1
+            continue
+        if _is_brace_token(text, index):
+            events.extend([(index, char)] if command_start else [])
+            in_word = True
+            index += 1
+            continue
+        if not in_word:
+            command_start = False
+            in_word = True
+        index += 1
+    return events
+
+
+def _is_brace_token(text: str, index: int) -> bool:
+    """Whether `text[index]` is a brace delimited as its own shell word."""
+    if text[index] not in "{}":
+        return False
+    boundaries = " \t\r\n;|&()"
+    before = index == 0 or text[index - 1] in boundaries
+    after = index + 1 == len(text) or text[index + 1] in boundaries
+    return before and after
 
 
 def _expand_invoked(chunk: str, definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:
@@ -207,25 +250,8 @@ def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None,
 
 
 def _brace_delta(text: str) -> int:
-    """The net number of unquoted `{` minus `}` braces in `text`."""
-    delta = 0
-    quote: str | None = None
-    escaped = False
-    for char in text:
-        if escaped:
-            escaped = False
-        elif quote:
-            escaped = quote == '"' and char == "\\"
-            quote = None if char == quote else quote
-        elif char == "\\":
-            escaped = True
-        elif char in ("'", '"'):
-            quote = char
-        elif char == "{":
-            delta += 1
-        elif char == "}":
-            delta -= 1
-    return delta
+    """The net number of structural `{` minus `}` braces in `text`."""
+    return sum(1 if char == "{" else -1 for _index, char in _structural_braces(text))
 
 
 def _starts_comment(char: str, previous: str) -> bool:

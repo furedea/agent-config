@@ -52,19 +52,19 @@ def _raw_command_chunks(command: str) -> list[str]:
     chunks: list[str] = []
     pending: list[tuple[str, bool, bool]] = []
     continuation = ""
-    quote: str | None = None
-    escaped = False
+    scan_state: tuple[str | None, bool, bool] = (None, False, True)
     current = ""
     join_next = False
     for line in command.splitlines():
         if pending:
             pending, continuation = _skip_heredoc_line(pending, line, continuation)
             continue
-        quote, escaped, text = _scan_line(line, quote, escaped)
+        scan_state, text = _scan_line(line, scan_state)
+        quote, escaped, at_word_start = scan_state
         continued = escaped
         if continued:
-            escaped = False
             text = text[:-1]
+            scan_state = (quote, False, at_word_start)
         current = _append_line(current, text, join_next)
         join_next = continued
         if quote is not None or continued:
@@ -73,6 +73,7 @@ def _raw_command_chunks(command: str) -> list[str]:
             chunks.append(current)
         pending = _heredoc_delimiters(current)
         current = ""
+        scan_state = (None, False, True)
     if current.strip():
         chunks.append(current)
     return chunks
@@ -328,17 +329,20 @@ def _is_brace_token(text: str, index: int) -> bool:
 
 
 def _expand_invoked(chunk: str, definitions: dict[str, list[str]], active: frozenset[str]) -> list[str]:
-    """Return `chunk` followed by the bodies of any defined functions it invokes, guarding recursion."""
-    expanded = [chunk]
-    for name in invoked_functions(chunk, definitions):
+    """Expand collected function calls in `chunk`, keeping the chunk itself only when no function resolves."""
+    names = invoked_functions(chunk, definitions)
+    if not names:
+        return [chunk]
+    expanded: list[str] = []
+    for name in names:
         if name not in active:
             expanded.extend(_process_chunks(definitions[name], definitions, active | {name}))
     return expanded
 
 
-def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None, bool, str]:
-    """Carry shell quote state through one line and drop any shell comment at its end."""
-    at_word_start = quote is None
+def _scan_line(line: str, state: tuple[str | None, bool, bool]) -> tuple[tuple[str | None, bool, bool], str]:
+    """Carry quote and word-boundary state through one line, dropping any trailing shell comment."""
+    quote, escaped, at_word_start = state
     index = 0
     while index < len(line):
         char = line[index]
@@ -364,10 +368,10 @@ def _scan_line(line: str, quote: str | None, escaped: bool) -> tuple[str | None,
             index += 1
             continue
         if char == "#" and at_word_start:
-            return quote, False, line[:index]
+            return (quote, False, at_word_start), line[:index]
         at_word_start = char.isspace() or char in ";&|()"
         index += 1
-    return quote, escaped, line
+    return (quote, escaped, at_word_start), line
 
 
 def _brace_delta(text: str) -> int:

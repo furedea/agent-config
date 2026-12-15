@@ -465,3 +465,27 @@ def test_equals_form_and_boolean_uv_flags_keep_the_command(command: str) -> None
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_backslash_continuation_preserves_word_boundary_before_hash() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "printf foo\\\n#'notes\nuv run --frozen ty check src\nend'"
+    calls = [bash(command, "text")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_function_shadowing_uv_does_not_credit_the_external_command() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "uv() { :; }\nuv run --frozen ty check src"
+    calls = [bash(command, "noop")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

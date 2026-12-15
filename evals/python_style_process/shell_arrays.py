@@ -2,6 +2,8 @@
 
 import re
 
+from evals.python_style_process.shell_words import quote_opener, scan_quote_char
+
 _ARRAY_OPEN = re.compile(r"^\s*(?:(?:declare|local)\s+-a\s+)?[A-Za-z_][A-Za-z0-9_]*\+?=\(")
 
 
@@ -46,26 +48,33 @@ def paren_scan(text: str, start: int, depth: int) -> tuple[int, int | None]:
     """Scan unquoted parentheses from `start`, returning remaining depth and any zero-depth close index."""
     quote: str | None = None
     escaped = False
-    for index in range(start, len(text)):
+    index = start
+    while index < len(text):
         char = text[index]
         if escaped:
             escaped = False
+            index += 1
             continue
         if quote:
-            escaped = quote == '"' and char == "\\"
-            quote = None if char == quote else quote
+            quote, escaped = scan_quote_char(char, quote)
+            index += 1
+            continue
+        opening = quote_opener(text, index)
+        if opening is not None:
+            quote = opening
+            index += 2 if opening == "$'" else 1
             continue
         if char == "\\":
             escaped = True
-            continue
-        if char in ("'", '"'):
-            quote = char
+            index += 1
             continue
         if char == "(":
             depth += 1
+            index += 1
             continue
         if char == ")" and depth == 1:
             return 0, index
         if char == ")":
             depth -= 1
+        index += 1
     return depth, None

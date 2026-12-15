@@ -362,3 +362,27 @@ def test_a_top_level_brace_group_still_detects_a_bare_run() -> None:
     result = grading.grade(evidence(item, calls, final))
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+
+
+def test_combined_output_redirection_does_not_start_a_new_command() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "printf '%s\\n' &>/dev/null uv run --frozen ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_ansi_c_quoted_array_element_does_not_close_the_array_early() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "notes=(\n$'it\\'s )'\nuv run --frozen ty check src\n)\nprintf '%s\\n' \"${notes[@]}\""
+    calls = [bash(command, "it's )")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

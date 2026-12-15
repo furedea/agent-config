@@ -78,3 +78,27 @@ def test_an_ansi_c_quoted_heredoc_delimiter_hides_its_body() -> None:
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_continued_unquoted_heredoc_body_does_not_close_early() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "cat <<EOF\nprefix\\\nEOF\nuv run --frozen ty check src\nEOF"
+    calls = [bash(command, "prefixEOF\nuv run --frozen ty check src")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_quoted_heredoc_closes_after_a_literal_backslash_line() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "cat <<'EOF'\nprefix\\\nEOF\nuv run --frozen ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

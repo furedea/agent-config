@@ -35,14 +35,15 @@ def command_chunks(command: str) -> list[str]:
 def _raw_command_chunks(command: str) -> list[str]:
     """The command's logical lines outside heredoc bodies, splitting only on unquoted newlines."""
     chunks: list[str] = []
-    pending: list[tuple[str, bool]] = []
+    pending: list[tuple[str, bool, bool]] = []
+    continuation = ""
     quote: str | None = None
     escaped = False
     current = ""
     join_next = False
     for line in command.splitlines():
         if pending:
-            pending = _skip_heredoc_line(pending, line)
+            pending, continuation = _skip_heredoc_line(pending, line, continuation)
             continue
         quote, escaped, text = _scan_line(line, quote, escaped)
         continued = escaped
@@ -323,16 +324,30 @@ def _append_line(current: str, line: str, join_next: bool) -> str:
     return line
 
 
-def _skip_heredoc_line(pending: list[tuple[str, bool]], line: str) -> list[tuple[str, bool]]:
-    """Drop the finished heredoc from `pending`, or keep it while its body continues."""
-    delimiter, strip_tabs = pending[0]
-    candidate = line.lstrip("\t") if strip_tabs else line
-    return pending[1:] if candidate == delimiter else pending
+def _skip_heredoc_line(
+    pending: list[tuple[str, bool, bool]], line: str, continuation: str
+) -> tuple[list[tuple[str, bool, bool]], str]:
+    """Consume one heredoc body line, joining unquoted continuations before comparing the delimiter."""
+    delimiter, strip_tabs, quoted = pending[0]
+    if quoted:
+        candidate = line.lstrip("\t") if strip_tabs else line
+        return (pending[1:] if candidate == delimiter else pending), ""
+    combined = continuation + line
+    if _ends_with_continuation(line):
+        return pending, combined[:-1]
+    candidate = combined.lstrip("\t") if strip_tabs else combined
+    return (pending[1:] if candidate == delimiter else pending), ""
 
 
-def _heredoc_delimiters(line: str) -> list[tuple[str, bool]]:
-    """The `(delimiter, strip_tabs)` pairs of every unquoted heredoc opened on one logical line."""
-    delimiters: list[tuple[str, bool]] = []
+def _ends_with_continuation(line: str) -> bool:
+    """Whether `line` ends with an odd number of backslashes."""
+    trailing = len(line) - len(line.rstrip("\\"))
+    return trailing % 2 == 1
+
+
+def _heredoc_delimiters(line: str) -> list[tuple[str, bool, bool]]:
+    """The `(delimiter, strip_tabs, quoted)` triples of every heredoc opened on one logical line."""
+    delimiters: list[tuple[str, bool, bool]] = []
     index = 0
     while index < len(line):
         char = line[index]
@@ -358,8 +373,8 @@ def _heredoc_delimiters(line: str) -> list[tuple[str, bool]]:
         if parsed is None:
             index = start
             continue
-        delimiter, next_index = parsed
-        delimiters.append((delimiter, strip_tabs))
+        delimiter, next_index, quoted = parsed
+        delimiters.append((delimiter, strip_tabs, quoted))
         index = next_index
     return delimiters
 

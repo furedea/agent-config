@@ -1,13 +1,14 @@
 """Decode heredoc delimiter words, including Bash quote removal and ANSI-C escapes."""
 
 
-def heredoc_delimiter(line: str, start: int) -> tuple[str, int] | None:
-    """The quote-stripped delimiter word after a heredoc operator, and the index after it."""
+def heredoc_delimiter(line: str, start: int) -> tuple[str, int, bool] | None:
+    """The quote-stripped delimiter, index after it, and whether any quoting appeared."""
     index = start
     while index < len(line) and line[index] in " \t":
         index += 1
     parts: list[str] = []
     started = False
+    quoted = False
     while index < len(line):
         char = line[index]
         if char in " \t\r\n;&|<>()":
@@ -16,28 +17,33 @@ def heredoc_delimiter(line: str, start: int) -> tuple[str, int] | None:
         if char == "$" and index + 1 < len(line) and line[index + 1] == "'":
             part, index = _ansi_c_part(line, index + 2)
             parts.append(part)
+            quoted = True
             continue
         if char == "$" and index + 1 < len(line) and line[index + 1] == '"':
             part, index = _double_quoted_part(line, index + 2)
             parts.append(part)
+            quoted = True
             continue
         if char == "'":
             end = line.find("'", index + 1)
             end = len(line) if end == -1 else end
             parts.append(line[index + 1 : end])
             index = end + 1
+            quoted = True
             continue
         if char == '"':
             part, index = _double_quoted_part(line, index + 1)
             parts.append(part)
+            quoted = True
             continue
         if char == "\\" and index + 1 < len(line):
             parts.append(line[index + 1])
             index += 2
+            quoted = True
             continue
         parts.append(char)
         index += 1
-    return ("".join(parts), index) if started else None
+    return ("".join(parts), index, quoted) if started else None
 
 
 def _double_quoted_part(line: str, start: int) -> tuple[str, int]:

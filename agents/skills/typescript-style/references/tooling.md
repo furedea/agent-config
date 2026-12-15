@@ -2,34 +2,34 @@
 
 ## Package Management
 
-- Use pnpm only; do not mix in npm or yarn, and do not introduce a competing lock file.
-- Install from the lock with `pnpm install --frozen-lockfile`.
-- Add dependencies with `pnpm add <package>` and development dependencies with `pnpm add -D <package>`.
-- Do not use `@latest`-style version shortcuts in documentation or committed commands.
-- Do not edit `pnpm-lock.yaml` manually.
-- Do not add a dependency only because it is common. Add it when it removes real boundary complexity or prevents error-prone code.
+- Use pnpm only — no npm or yarn, no competing lock file, and no manual edits to
+    `pnpm-lock.yaml`.
+- Install with `pnpm install --frozen-lockfile`; add with `pnpm add <package>`
+    (`pnpm add -D <package>` for development). Never use `@latest`-style shortcuts in
+    documentation or committed commands.
+- Add a dependency only when it removes real boundary complexity or prevents error-prone
+    code — not merely because it is common.
 
 ## Tool Set
 
-- Formatting is oxfmt, linting is oxlint, and type checking is `oxlint --type-aware --type-check`.
-- Do not add ESLint, Prettier, or another type checker.
+- Formatting is oxfmt, linting is oxlint, and type checking is
+    `oxlint --type-aware --type-check`; do not add ESLint, Prettier, or another type checker.
 - Keep the strict `tsconfig.json` options (`strict`, `noUncheckedIndexedAccess`,
-    `exactOptionalPropertyTypes`, `verbatimModuleSyntax`) and never loosen them to make code compile;
-    fix the code instead.
+    `exactOptionalPropertyTypes`, `verbatimModuleSyntax`) on; never loosen them to make code
+    compile — fix the code instead.
 
 ## Directory Structure
 
-- Store production code in `src/`.
-- Colocate unit tests with the module as `*.test.ts`.
-- Store end-to-end tests in `tests/`.
-- Enforce layer boundaries with `no-restricted-imports` instead of review alone. Example: a pure
+- Production code in `src/`; unit tests colocated with the module as `*.test.ts`; end-to-end
+    tests in `tests/`.
+- Enforce layer boundaries with `no-restricted-imports` instead of review alone — e.g. a pure
     calculation layer such as `src/engine/` imports no copy, data, or UI modules.
 
 ## Quality Gates
 
-Confirm the relevant verification results before finishing TypeScript changes. Follow `tsdd`'s
-Automatic Verification policy for execution needs and reuse of successful hook evidence. Run
-verification through the `package.json` scripts, not the underlying binaries:
+Follow `tsdd`'s Automatic Verification policy (execution needs, reuse of successful hook
+evidence) and confirm the relevant results before finishing. Run verification through the
+`package.json` scripts, not the underlying binaries:
 
 ```bash
 pnpm run format:check

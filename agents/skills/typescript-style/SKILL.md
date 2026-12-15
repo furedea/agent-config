@@ -9,22 +9,20 @@ description: >
 
 ## Scope
 
-This skill governs **code written inside an already-bootstrapped TypeScript project** — types, error handling, test authoring, refactoring, code review, naming, and imports.
-
-Requested project initialization or Nix environment setup belongs to `development-cycle`. Apply these
-development conventions once the project's selected Node/pnpm environment and required
-dependencies are usable. Routine TypeScript edits do not authorize introducing Nix or changing
-GitHub settings; preserve the existing environment workflow.
+For code in an already-bootstrapped TypeScript project: types, error handling, tests,
+refactoring, review, naming, and imports. Initialization and Nix setup belong to
+`development-cycle` — apply these conventions once the selected Node/pnpm environment and
+dependencies are usable; routine edits must not introduce Nix, change GitHub settings, or
+override the existing environment workflow.
 
 ## Task-Specific References
 
-| Task                                                         | Read                                         |
-| ------------------------------------------------------------ | -------------------------------------------- |
-| Dependencies, source layout, tool commands, or type checking | [Project tooling](references/tooling.md)     |
-| Unions, Value Objects, immutability, or input parsing        | [Types](references/types.md)                 |
-| Fallible operations, error values, throwing, or promises     | [Error handling](references/errors.md)       |
-| Writing, running, or reviewing tests                         | [Testing](references/testing.md)             |
-| File naming, comments, or user-facing wording                | [Code conventions](references/code_style.md) |
+| Task                                               | Read                                         |
+| -------------------------------------------------- | -------------------------------------------- |
+| Dependencies, layout, tool commands, type checking | [Project tooling](references/tooling.md)     |
+| Unions, value objects, immutability, input parsing | [Types](references/types.md)                 |
+| Expected failures, throwing, promises              | [Error handling](references/errors.md)       |
+| Tests                                              | [Testing](references/testing.md)             |
+| File naming, comments, user-facing wording         | [Code conventions](references/code_style.md) |
 
-Read only the references relevant to the current task. For a focused review, use the references
-for the affected concepts.
+Read only the references relevant to the task.

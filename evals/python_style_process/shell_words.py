@@ -137,6 +137,41 @@ def _quoted_word_step(text: str, parts: list[str], quote: str) -> tuple[str | No
     return quote, 1
 
 
+def _after_parameter(text: str, start: int) -> int:
+    """The index after the `${...}` parameter expansion beginning at `start`."""
+    depth = 0
+    quote: str | None = None
+    escaped = False
+    index = start
+    while index < len(text):
+        char = text[index]
+        if escaped:
+            escaped = False
+            index += 1
+            continue
+        if quote:
+            quote, escaped = scan_quote_char(char, quote)
+            index += 1
+            continue
+        opening = quote_opener(text, index)
+        if opening is not None:
+            quote = opening
+            index += 2 if opening == "$'" else 1
+            continue
+        if char == "\\":
+            escaped = True
+            index += 1
+            continue
+        if char == "{":
+            depth += 1
+        elif char == "}" and depth == 1:
+            return index + 1
+        elif char == "}":
+            depth -= 1
+        index += 1
+    return len(text)
+
+
 def split_command_segments(text: str) -> list[str]:
     """Split `text` at unquoted shell control separators, trimming each segment."""
     segments: list[str] = []
@@ -153,6 +188,9 @@ def split_command_segments(text: str) -> list[str]:
         if quote:
             quote, escaped = scan_quote_char(char, quote)
             index += 1
+            continue
+        if char == "$" and index + 1 < len(text) and text[index + 1] == "{":
+            index = _after_parameter(text, index)
             continue
         arithmetic = arithmetic_start(text, index)
         if arithmetic is not None:

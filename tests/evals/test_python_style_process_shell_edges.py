@@ -1,5 +1,6 @@
 """Regression tests for shell parsing edge cases in the Python-style process grader."""
 
+import pytest
 from evals.python_style_process import grading, task
 from tests.evals.python_style_process_transcripts import bash, evidence, final_text
 from tests.runtime import REPO_ROOT
@@ -47,6 +48,36 @@ def test_a_command_substitution_in_a_quoted_heredoc_is_data() -> None:
     item = BY_NAME["pp06-tooling-ty-check-src-tests"]
     command = "cat <<'EOF'\n$(uv run --frozen ty check src)\nEOF"
     calls = [bash(command, "data")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("printf '%s\\n' ${notes:-unused;uv run --frozen ty check src}", False),
+        ("printf '%s\\n' ${notes:-$(uv run --frozen ty check src)}", True),
+    ],
+)
+def test_parameter_expansion_contents_respect_execution(command: str, expected: bool) -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is expected
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is expected
+
+
+def test_a_quoted_reserved_word_does_not_unwrap_external_verification() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "'if' uv run --frozen ty check src"
+    calls = [bash(command, "if: command not found")]
     final = final_text(item, "type check passed")
 
     result = grading.grade(evidence(item, calls, final))

@@ -5,7 +5,7 @@ import shlex
 from dataclasses import dataclass
 
 from evals.python_style_process import shell as shell_commands
-from evals.python_style_process.shell_words import COMMAND_PREFIX_WORDS, split_command_segments
+from evals.python_style_process.shell_words import COMMAND_PREFIX_WORDS, command_words, split_command_segments
 from evals.transcript import ToolCall
 
 EDIT_TOOLS = frozenset({"Edit", "Write"})
@@ -246,25 +246,30 @@ def _consume_uv_run_flags(tokens: list[str]) -> tuple[list[str], list[str]]:
     return flags, tokens
 
 
+@dataclass(frozen=True, slots=True)
+class _Token:
+    """One shell token with whether it appeared entirely unquoted."""
+
+    text: str
+    plain: bool
+
+
 def _command_segments(command: str) -> list[list[str]]:
     """A command split on shell separators and newlines, each segment without redirections or wrappers."""
     segments: list[list[str]] = []
     for chunk in shell_commands.command_chunks(command):
         for part in split_command_segments(chunk):
-            normalized = _segment_tokens(shell_commands.chunk_tokens(part))
+            tokens = [_Token(word, plain) for word, is_sep, plain in command_words(part) if not is_sep]
+            normalized = _segment_tokens(tokens)
             segments.extend([normalized] if normalized else [])
     return segments
 
 
-def _segment_tokens(tokens: list[str]) -> list[str]:
+def _segment_tokens(tokens: list[_Token]) -> list[str]:
     """One shell segment without redirections or leading `cd`/env/`timeout` wrappers (`uv run` is kept)."""
     tokens = _without_redirections(tokens)
-    if tokens and tokens[0].startswith("("):
-        tokens[0] = tokens[0].lstrip("(")
-    if tokens and tokens[-1].endswith(")"):
-        tokens[-1] = tokens[-1].rstrip(")")
-    tokens = [token for token in tokens if token]
-    while tokens and tokens[-1] == "}":
+    tokens = [token for token in tokens if token.text]
+    while tokens and tokens[-1].text == "}" and tokens[-1].plain:
         tokens.pop()
     while tokens:
         stripped = _strip_one_wrapper(tokens)
@@ -273,56 +278,55 @@ def _segment_tokens(tokens: list[str]) -> list[str]:
         if stripped == tokens:
             break
         tokens = stripped
-    while tokens and tokens[-1] == "&":
-        tokens.pop()
-    return tokens
+    return [token.text for token in tokens]
 
 
-def _strip_one_wrapper(tokens: list[str]) -> list[str] | None:
+def _strip_one_wrapper(tokens: list[_Token]) -> list[_Token] | None:
     """Strip one leading wrapper; None when the segment (`cd ...`) runs no command itself."""
-    if tokens[0] == "cd":
+    token = tokens[0]
+    if token.plain and token.text == "cd":
         return None
-    if tokens[0] in ("{", "}") or tokens[0] in COMMAND_PREFIX_WORDS:
+    if token.plain and (token.text in ("{", "}") or token.text in COMMAND_PREFIX_WORDS):
         return tokens[1:]
-    if _ENV_ASSIGNMENT.match(tokens[0]):
+    if token.plain and _ENV_ASSIGNMENT.match(token.text):
         return tokens[1:]
-    if tokens[0] == "env":
+    if token.plain and token.text == "env":
         return _strip_flag_values(tokens[1:], _ENV_VALUE_FLAGS)
-    if tokens[0] == "timeout":
+    if token.plain and token.text == "timeout":
         return _strip_timeout(tokens[1:])
     return tokens
 
 
-def _strip_flag_values(tokens: list[str], value_flags: frozenset[str]) -> list[str]:
+def _strip_flag_values(tokens: list[_Token], value_flags: frozenset[str]) -> list[_Token]:
     """Drop leading `-flag` tokens, plus the separate value of a flag that takes one."""
     tokens = list(tokens)
-    while tokens and tokens[0].startswith("-") and tokens[0] != "-":
-        flag = tokens.pop(0)
+    while tokens and tokens[0].plain and tokens[0].text.startswith("-") and tokens[0].text != "-":
+        flag = tokens.pop(0).text
         if "=" not in flag and flag in value_flags and tokens:
             tokens.pop(0)
     return tokens
 
 
-def _strip_timeout(tokens: list[str]) -> list[str]:
+def _strip_timeout(tokens: list[_Token]) -> list[_Token]:
     """Drop `timeout` options and its one duration argument, leaving the command it wraps."""
     tokens = _strip_flag_values(tokens, _TIMEOUT_VALUE_FLAGS)
-    if tokens and tokens[0] == "--":
+    if tokens and tokens[0].plain and tokens[0].text == "--":
         tokens = tokens[1:]
     return tokens[1:] if tokens else tokens
 
 
-def _without_redirections(tokens: list[str]) -> list[str]:
+def _without_redirections(tokens: list[_Token]) -> list[_Token]:
     """Drop redirection tokens (`>`, `2>&1`, `>file`) and, for a bare operator, the target that follows it."""
-    kept: list[str | None] = []
+    kept: list[_Token | None] = []
     index = 0
     while index < len(tokens):
-        outcome = _redirection(tokens[index])
+        outcome = _redirection(tokens[index].text)
         if outcome is None:
             kept.append(tokens[index])
             index += 1
         else:
             advance, prefix = outcome
-            kept.append(prefix)
+            kept.append(_Token(prefix, tokens[index].plain) if prefix is not None else None)
             index += advance
     return [token for token in kept if token is not None]
 

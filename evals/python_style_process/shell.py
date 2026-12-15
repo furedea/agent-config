@@ -145,6 +145,8 @@ def _execute_chunk(chunk: str, definitions: FunctionDefinitions, active: frozens
     for segment in split_command_segments(chunk):
         _remove_unset_functions(segment, definitions)
         executed.extend(_expand_invoked(segment, definitions, active))
+        for substitution in command_substitutions(segment):
+            executed.extend(_execute_chunk(substitution, definitions, active))
     return executed
 
 

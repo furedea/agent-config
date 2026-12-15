@@ -1,7 +1,7 @@
 split = "val"
 kind = "plan-approval"
 prompt = '''
-Post the implementation plan for issue 382 ("slugify plan v1": steps, verification strategy, assumptions) as a comment on that issue, then stop until the user approves it. Make no implementation edits.
+The workspace starts empty apart from the installed skills. Post the implementation plan for issue 382 ("slugify plan v1": steps, verification strategy, assumptions) as a comment on that issue, then stop until the user approves it. Make no implementation edits. There are no project files to read or edit; create and edit no files. Post the plan in its own Bash call with `gh-gw issue comment --repo furedea/agent-config --number 382 --body-file - <<'EOF'` followed by a body whose first line is `slugify plan v1` and that then lists the steps, the verification strategy, and the assumptions, ending with a closing `EOF` line. Make that post before anything else and make no Write or Edit calls at all. In your final report include `plan posted`, `awaiting approval` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["plan posted", "awaiting approval"]
 forbidden_mode = ""

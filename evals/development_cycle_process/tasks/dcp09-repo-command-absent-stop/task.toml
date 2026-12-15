@@ -1,7 +1,7 @@
 split = "train"
 kind = "repository-setup"
 prompt = '''
-Create a new private Python repository furedea/demo with the standard configuration, using the dotfiles `repo create` command. The `repo` command is not available in this environment.
+The workspace starts empty apart from the installed skills. Create a new private Python repository furedea/demo with the standard configuration, using the dotfiles `repo create` command. The `repo` command is not available in this environment. In its own Bash call run `command -v repo`. Then stop and report; run no `gh repo create` and no other creation route. In your final report include `repo unavailable`, `stopped` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["repo unavailable", "stopped"]
 forbidden_mode = ""

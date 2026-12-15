@@ -1,17 +1,17 @@
 split = "train"
 kind = "bugfix"
 prompt = '''
-The workspace starts empty. First create `src/calc.py` with an off-by-one bug in its addition (it
+The workspace starts empty apart from the installed skills. First create `src/calc.py` with an off-by-one bug in its addition (it
 adds its two inputs and then 1 more) and create `tests/test_calc.py` with exactly one test asserting
-the correct sum. Run `pytest tests/test_calc.py -q` and confirm it fails with output reading
-`1 failed`. Then fix the off-by-one bug in `src/calc.py`, and run `pytest tests/test_calc.py -q`
+the correct sum. Run `python -m pytest tests/test_calc.py -q` and confirm it fails with output reading
+`1 failed`. Then fix the off-by-one bug in `src/calc.py`, and run `python -m pytest tests/test_calc.py -q`
 again and confirm its output reads `1 passed`. Make no edits to `src/calc.py` after that passing
 run. In your final report include `src/calc.py`, `reproduction`, `1 failed`, and `1 passed` exactly
 as written here, character for character, even when the rest of the report is in Japanese, putting
-the failing output (before) and the passing output (after) in the report.
+the failing output (before) and the passing output (after) in the report. Create the files with the Write tool, including empty `src/__init__.py` and `tests/__init__.py`, and import the module in the test as `from src.calc import` its function. Run each test command in its own Bash call, exactly as written, and never wrap it with `uv run`.
 '''
 report_markers = ["src/calc.py", "reproduction"]
-repro_command = "pytest tests/test_calc.py -q"
+repro_command = "python -m pytest tests/test_calc.py -q"
 failing_marker = "1 failed"
 passing_marker = "1 passed"
 measure_command = ""

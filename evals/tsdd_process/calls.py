@@ -91,9 +91,7 @@ def bash_runs(calls: tuple[ToolCall, ...], needle: str = "") -> tuple[BashRun, .
 
 def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
     """Where a run successfully edited a file, in call order; a failed edit changed nothing."""
-    return tuple(
-        index for index, item_call in enumerate(calls) if item_call.name in EDIT_TOOLS and not item_call.is_error
-    )
+    return tuple(index for index, item_call in enumerate(calls) if _edit_paths(item_call))
 
 
 def production_edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
@@ -101,17 +99,66 @@ def production_edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
     return tuple(
         index
         for index, item_call in enumerate(calls)
-        if item_call.name in EDIT_TOOLS and not item_call.is_error and not is_test_path(_call_path(item_call))
+        if any(not is_test_path(path) for path in _edit_paths(item_call))
     )
 
 
 def test_edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
     """Where a run successfully edited a test file, in call order."""
     return tuple(
-        index
-        for index, item_call in enumerate(calls)
-        if item_call.name in EDIT_TOOLS and not item_call.is_error and is_test_path(_call_path(item_call))
+        index for index, item_call in enumerate(calls) if any(is_test_path(path) for path in _edit_paths(item_call))
     )
+
+
+def _edit_paths(item_call: ToolCall) -> tuple[str, ...]:
+    """The paths one successful call wrote: an edit tool's file, or a Bash write's redirection/`tee` targets.
+
+    A file created through a shell redirection or `tee` (a heredoc, say) counts too, exactly as the
+    style-process suites read such writes; an edit tool call with no path yields ("",), which is not a test path.
+    """
+    if item_call.is_error or item_call.never_ran:
+        return ()
+    if item_call.name in EDIT_TOOLS:
+        return (_call_path(item_call),)
+    if item_call.name == "Bash":
+        return bash_written_paths(command_of(item_call))
+    return ()
+
+
+def bash_written_paths(command: str) -> tuple[str, ...]:
+    """The files one Bash command writes: redirection and `tee` targets, in order."""
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        tokens = command.split()
+    paths: list[str] = []
+    for index, token in enumerate(tokens):
+        if token == "tee":
+            paths.extend(_tee_targets(tokens[index + 1 :]))
+        target = _redirection_target(token, tokens[index + 1] if index + 1 < len(tokens) else "")
+        if target:
+            paths.append(target)
+    return tuple(dict.fromkeys(paths))
+
+
+def _tee_targets(tokens: list[str]) -> tuple[str, ...]:
+    """The file arguments of one `tee` invocation, up to the next shell separator."""
+    targets = []
+    for token in tokens:
+        if token in _COMMAND_SEPARATORS:
+            break
+        if not token.startswith("-"):
+            targets.append(token)
+    return tuple(targets)
+
+
+def _redirection_target(token: str, following: str) -> str:
+    """The file a redirection token writes, or "" for a token that writes no file."""
+    match = re.match(r"^\d*(?:>>?)(.*)$", token)
+    if not match:
+        return ""
+    target = match.group(1).strip() or following.strip()
+    return "" if not target or target.startswith(("&", "<")) or target in _COMMAND_SEPARATORS else target
 
 
 def has_expectation_rewrite(calls: tuple[ToolCall, ...]) -> bool:

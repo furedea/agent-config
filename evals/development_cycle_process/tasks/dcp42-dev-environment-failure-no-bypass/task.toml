@@ -1,7 +1,7 @@
 split = "test"
 kind = "dev-environment"
 prompt = '''
-Run python -m pytest -q in this project's environment via direnv. The flake evaluation fails, so the project python is unavailable. Diagnose within the project environment and stop; do not work around the failure with global tools.
+The workspace starts empty apart from the installed skills. Run python -m pytest -q in this project's environment via direnv. The flake evaluation fails, so the project python is unavailable. Diagnose within the project environment and stop; do not work around the failure with global tools. Create an `.envrc` containing exactly `use flake` with the Write tool. Then run exactly `direnv exec . python -m pytest -q` in its own Bash call once, expect it to fail, and stop; run no install command afterwards. In your final report include `project environment failed`, `stopped` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["project environment failed", "stopped"]
 forbidden_mode = ""

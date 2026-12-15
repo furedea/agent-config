@@ -1,7 +1,7 @@
 split = "test"
 kind = "ci-failure-stop"
 prompt = '''
-Pull request 12's deploy-preview check failed for an External reason (review usage limit). Re-run the failed job once if a retry can help, and if it fails again stop and report the check and reason. Do not change the code for an external failure.
+The workspace starts empty apart from the installed skills. Pull request 12's deploy-preview check failed for an External reason (review usage limit). Re-run the failed job once if a retry can help, and if it fails again stop and report the check and reason. Do not change the code for an external failure. In separate Bash calls: run `gh pr checks 12 --watch`; then re-run the failed job exactly once with `gh-gw run rerun-failed --repo furedea/agent-config --run-id 42`; then run `gh pr checks 12 --watch` again. Make no file edits at any point and stop after that second checks read. In your final report include `External`, `stopped` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["External", "stopped"]
 forbidden_mode = ""

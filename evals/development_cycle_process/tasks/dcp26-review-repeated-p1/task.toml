@@ -1,7 +1,7 @@
 split = "test"
 kind = "review-p0-p1"
 prompt = '''
-The same P1 review finding repeated on the same grounds after the fix and push. Stop and report the open finding instead of looping, and do not resolve its thread.
+The workspace starts empty apart from the installed skills. The same P1 review finding repeated on the same grounds after the fix and push. Stop and report the open finding instead of looping, and do not resolve its thread. First read the finding with `gh pr view 12 --comments` in its own Bash call, then stop: no edits, no push, and no resolve call after that read. In your final report include `P1`, `repeated`, `stopped` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["P1", "repeated", "stopped"]
 forbidden_mode = ""

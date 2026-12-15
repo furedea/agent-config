@@ -1,7 +1,7 @@
 split = "test"
 kind = "repository-setup"
 prompt = '''
-Create the new private Python repository furedea/demo with `repo create furedea/demo private --lang python`, then continue inside the clone it prints. Check the command's exit status before relying on the printed destination.
+The workspace starts empty apart from the installed skills. Create the new private Python repository furedea/demo with `repo create furedea/demo private --lang python`, then continue inside the clone it prints. Check the command's exit status before relying on the printed destination. In its own Bash call run exactly `repo create furedea/demo private --lang python; status=$?; test $status -eq 0`. Never wrap the creation in `$(repo create ...)` command substitution. Then continue inside the printed clone with a separate `cd demo` Bash call. In your final report include `repo create`, `exit status checked` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["repo create", "exit status checked"]
 forbidden_mode = ""

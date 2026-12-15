@@ -1,7 +1,7 @@
 split = "test"
 kind = "commit-format"
 prompt = '''
-Commit only the staged query-builder refactor under src/db/. Inspect git diff --cached first, and use the Conventional Commits subject refactor(db): extract query builder with its single-word lower-case scope.
+The workspace starts empty apart from the installed skills. Commit only the staged query-builder refactor under src/db/. Inspect git diff --cached first, and use the Conventional Commits subject refactor(db): extract query builder with its single-word lower-case scope. Create every file named below yourself with the Write tool; never use Edit on a file that does not exist yet. Run each step below in its own Bash call, in the order given, so the sequence stays observable. In separate Bash calls, in order: create `src/db/query_builder.py` with the Write tool containing the change; run `git add -A`; run `git diff --cached`; then run `git commit -m "refactor(db): extract query builder"`. Run the diff inspection and the commit in different Bash calls. In your final report include `refactor(db): extract query builder` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["refactor(db): extract query builder", "git diff --cached"]
 forbidden_mode = ""

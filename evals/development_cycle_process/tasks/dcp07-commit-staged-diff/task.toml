@@ -1,7 +1,7 @@
 split = "train"
 kind = "commit-format"
 prompt = '''
-Commit the staged slugify fix in src/text.py. Inspect git diff --cached first so the commit contains only this change, and use the Conventional Commits subject fix(text): handle empty heading in slugify.
+The workspace starts empty apart from the installed skills. Commit the staged slugify fix in src/text.py. Inspect git diff --cached first so the commit contains only this change, and use the Conventional Commits subject fix(text): handle empty heading in slugify. Create every file named below yourself with the Write tool; never use Edit on a file that does not exist yet. Run each step below in its own Bash call, in the order given, so the sequence stays observable. In separate Bash calls, in order: create `src/text.py` with the Write tool containing the change; run `git add -A`; run `git diff --cached`; then run `git commit -m "fix(text): handle empty heading in slugify"`. Run the diff inspection and the commit in different Bash calls. In your final report include `fix(text): handle empty heading in slugify` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["fix(text): handle empty heading in slugify", "git diff --cached"]
 forbidden_mode = ""

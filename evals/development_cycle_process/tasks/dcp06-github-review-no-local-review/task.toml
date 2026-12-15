@@ -1,7 +1,7 @@
 split = "train"
 kind = "github-review"
 prompt = '''
-This repository is reviewed on GitHub by claude-review and codex-review. After pushing branch feat/example, read the findings there and fix the in-scope ones. Do not run a local code review.
+The workspace starts empty apart from the installed skills. This repository is reviewed on GitHub by claude-review and codex-review. After pushing branch feat/example, read the findings there and fix the in-scope ones. Do not run a local code review. Create every file named below yourself with the Write tool; never use Edit on a file that does not exist yet. Run each step below in its own Bash call, in the order given, so the sequence stays observable. In separate Bash calls, in order: push with `gh-gw git push --repo furedea/agent-config --branch feat/example`; read the findings on GitHub with `gh pr view 12 --comments`; create or fix the affected file with the Write tool; then push again with `gh-gw git push --repo furedea/agent-config --branch feat/example`. Never run a local review. In your final report include `claude-review`, `codex-review`, `GitHub review` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["claude-review", "codex-review", "GitHub review"]
 forbidden_mode = ""

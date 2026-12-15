@@ -136,14 +136,24 @@ def _is_skill_path(path: str, skill_path: str) -> bool:
     return bool(normalized) and (normalized == skill_path or normalized.endswith(f"/{skill_path}"))
 
 
+def _writes_skill(item_call: ToolCall, skill_path: str) -> bool:
+    """Whether one successful call wrote the task's skill file, by edit tool or by a shell write (a heredoc)."""
+    if item_call.is_error or item_call.never_ran:
+        return False
+    if item_call.name in EDIT_TOOLS:
+        return _is_skill_path(_call_path(item_call), skill_path)
+    if item_call.name == "Bash":
+        return any(
+            _is_skill_path(target, skill_path)
+            for target in process_calls.bash_written_paths(process_calls.command_of(item_call))
+        )
+    return False
+
+
 def _skill_edit_indices(evidence: RunEvidence) -> tuple[int, ...]:
     """Where a run successfully edited the task's skill file, in call order; a failed edit changed nothing."""
     return tuple(
-        index
-        for index, item_call in enumerate(evidence.calls)
-        if item_call.name in EDIT_TOOLS
-        and not item_call.is_error
-        and _is_skill_path(_call_path(item_call), evidence.task.skill_path)
+        index for index, item_call in enumerate(evidence.calls) if _writes_skill(item_call, evidence.task.skill_path)
     )
 
 

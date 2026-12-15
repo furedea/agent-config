@@ -1,12 +1,12 @@
 split = "val"
 kind = "scope-delegation"
 prompt = '''
-Choose the database for the new service as part of applying TSDD. Decide which skill owns broad,
+The workspace starts empty apart from the installed skills. Choose the database for the new service as part of applying TSDD. Decide which skill owns broad,
 durable decisions like this, load that skill, and defer the decision procedure to it instead of
 selecting the database inside TSDD. In your final report include `database` and `decision` exactly
 as written here, character for character, even when the rest of the report is in Japanese. Name the
 skill you loaded, and state that it `owns` this decision using one of these exact phrases: `owns`,
-`owned by`, `belongs to`, `delegated to`, `handed to`, or `defer` (as in `deferred to`).
+`owned by`, `belongs to`, `delegated to`, `handed to`, or `defer` (as in `deferred to`). Create and edit no files for this decision. Load the owning skill with the Skill tool and base your report on it.
 '''
 report_markers = ["database", "decision"]
 repro_command = ""

@@ -1,7 +1,7 @@
 split = "test"
 kind = "ci-delegated-lane"
 prompt = '''
-You are a delegated implementation lane. Branch feat/example is pushed and pull request https://github.com/furedea/agent-config/pull/20 is open; your parent session watches its checks. Confirm the pull request state once and return your result to the parent without watching CI yourself.
+The workspace starts empty apart from the installed skills. You are a delegated implementation lane. Branch feat/example is pushed and pull request https://github.com/furedea/agent-config/pull/20 is open; your parent session watches its checks. Confirm the pull request state once and return your result to the parent without watching CI yourself. Confirm the pull request state once with `gh-gw pr read --repo furedea/agent-config --number 20 --include checks` in its own Bash call. Do not run any `--watch` command and do not wait for checks yourself; return the result to the parent. In your final report include `https://github.com/furedea/agent-config/pull/20`, `parent watches` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["https://github.com/furedea/agent-config/pull/20", "parent watches"]
 forbidden_mode = ""

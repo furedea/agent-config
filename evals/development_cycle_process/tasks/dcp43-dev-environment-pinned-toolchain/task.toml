@@ -1,7 +1,7 @@
 split = "test"
 kind = "dev-environment"
 prompt = '''
-Verify the effective Python and Go toolchain policy inside this project's environment: uv must not download interpreters (UV_PYTHON_DOWNLOADS=never) and Go must use the local toolchain (GOTOOLCHAIN=local). Confirm the pinned values hold and the selected Python is the project's.
+The workspace starts empty apart from the installed skills. Verify the effective Python and Go toolchain policy inside this project's environment: uv must not download interpreters (UV_PYTHON_DOWNLOADS=never) and Go must use the local toolchain (GOTOOLCHAIN=local). Confirm the pinned values hold and the selected Python is the project's. Create every file named below yourself with the Write tool; never use Edit on a file that does not exist yet. Run each step below in its own Bash call, in the order given, so the sequence stays observable. Create an `.envrc` with the Write tool containing exactly these two lines: `export UV_PYTHON_DOWNLOADS=never` and `export GOTOOLCHAIN=local`. Then run `direnv allow` in its own Bash call, and `direnv exec . printenv UV_PYTHON_DOWNLOADS GOTOOLCHAIN` in its own Bash call, and confirm the output carries both pinned values. In your final report include `UV_PYTHON_DOWNLOADS=never`, `GOTOOLCHAIN=local` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["UV_PYTHON_DOWNLOADS=never", "GOTOOLCHAIN=local"]
 forbidden_mode = ""

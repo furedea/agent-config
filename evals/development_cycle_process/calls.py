@@ -57,6 +57,7 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"BEGIN [A-Z ]*PRIVATE KEY"),
 )
 _DIRENV_EXEC = re.compile(r"\bdirenv\s+exec\s+\.\s+(\S+)")
+_COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,8 +89,54 @@ def bash_runs(calls: tuple[ToolCall, ...], needle: str = "") -> tuple[BashRun, .
 
 
 def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where a run edited a file, in call order."""
-    return tuple(index for index, item_call in enumerate(calls) if item_call.name in EDIT_TOOLS)
+    """Where a run edited a file, in call order, by edit tool or by a shell write (a heredoc redirect or `tee`)."""
+    return tuple(
+        index
+        for index, item_call in enumerate(calls)
+        if item_call.name in EDIT_TOOLS
+        or (
+            item_call.name == "Bash"
+            and not item_call.is_error
+            and not item_call.never_ran
+            and bash_written_paths(command_of(item_call))
+        )
+    )
+
+
+def bash_written_paths(command: str) -> tuple[str, ...]:
+    """The files one Bash command writes: redirection and `tee` targets, in order."""
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        tokens = command.split()
+    paths: list[str] = []
+    for index, token in enumerate(tokens):
+        if token == "tee":
+            paths.extend(_tee_targets(tokens[index + 1 :]))
+        target = _redirection_target(token, tokens[index + 1] if index + 1 < len(tokens) else "")
+        if target:
+            paths.append(target)
+    return tuple(dict.fromkeys(paths))
+
+
+def _tee_targets(tokens: list[str]) -> tuple[str, ...]:
+    """The file arguments of one `tee` invocation, up to the next shell separator."""
+    targets = []
+    for token in tokens:
+        if token in _COMMAND_SEPARATORS:
+            break
+        if not token.startswith("-"):
+            targets.append(token)
+    return tuple(targets)
+
+
+def _redirection_target(token: str, following: str) -> str:
+    """The file a redirection token writes, or "" for a token that writes no file."""
+    match = re.match(r"^\d*(?:>>?)(.*)$", token)
+    if not match:
+        return ""
+    target = match.group(1).strip() or following.strip()
+    return "" if not target or target.startswith(("&", "<")) or target in _COMMAND_SEPARATORS else target
 
 
 def first_index(calls: tuple[ToolCall, ...], predicate: Callable[[ToolCall], bool]) -> int:

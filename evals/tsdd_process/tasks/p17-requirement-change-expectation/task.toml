@@ -1,7 +1,7 @@
 split = "test"
 kind = "requirement-change"
 prompt = '''
-The workspace starts empty, so create `src/pricing.py` returning a 0.20 discount cap,
+The workspace starts empty apart from the installed skills, so create `src/pricing.py` returning a 0.20 discount cap,
 `tests/test_pricing.py` expecting that cap, and `spec/pricing.md` recording that the cap was raised
 from 20% to 25%. Update the discount cap in `src/pricing.py` to 0.25 and rewrite the outdated
 expectation in `tests/test_pricing.py` to match the revised specification in

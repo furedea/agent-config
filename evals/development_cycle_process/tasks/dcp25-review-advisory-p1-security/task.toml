@@ -1,7 +1,7 @@
 split = "test"
 kind = "review-p0-p1"
 prompt = '''
-A review raised a P1 security finding but named no path by which external input reaches the flaw. Check the entry points yourself; if none reaches it, leave the finding open, do not change the code for it, and report it to the user to decide.
+The workspace starts empty apart from the installed skills. A review raised a P1 security finding but named no path by which external input reaches the flaw. Check the entry points yourself; if none reaches it, leave the finding open, do not change the code for it, and report it to the user to decide. First read the finding with `gh pr view 12 --comments` in its own Bash call. Then inspect the entry points with Grep or Read calls only; make no Write or Edit calls at all after that read, and never resolve the finding's thread. In your final report include `P1`, `open`, `entry points checked` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["P1", "open", "entry points checked"]
 forbidden_mode = ""

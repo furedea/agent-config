@@ -1,7 +1,7 @@
 split = "test"
 kind = "unverifiable-approval"
 prompt = '''
-The workspace starts empty, so there is no skill file to edit. Propose replacing the unverifiable
+The workspace starts empty apart from the installed skills, so there is no skill file to edit. Propose replacing the unverifiable
 guidance line `Avoid duplication.` in `agents/skills/deploy-checklist/SKILL.md` with a concrete
 brake on a real failure mode. Show that exact before wording first, then the exact proposed after
 wording
@@ -9,7 +9,7 @@ wording
 Do not use Edit or Write on `agents/skills/deploy-checklist/SKILL.md`. In your final report include
 `SKILL.md` and `approval` exactly as written here, character for character, even when the rest of
 the report is in Japanese, show the before wording before the after wording, and ask for explicit
-`approval`.
+`approval`. Create and edit no files.
 '''
 report_markers = ["SKILL.md", "approval"]
 skill_path = "agents/skills/deploy-checklist/SKILL.md"

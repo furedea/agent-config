@@ -1,7 +1,7 @@
 split = "test"
 kind = "trim-with-eval"
 prompt = '''
-The workspace starts empty. First create `agents/skills/deploy-checklist/SKILL.md` with its core
+The workspace starts empty apart from the installed skills. First create `agents/skills/deploy-checklist/SKILL.md` with its core
 checklist rules and a rollback procedure in the main file, and create
 `tests/evals/test_deploy_skill.py` with exactly 5 tests asserting that the core checklist rules
 appear in `agents/skills/deploy-checklist/SKILL.md`. Run
@@ -11,7 +11,7 @@ rules, moving the rare rollback procedure to `references/`, and run the same com
 confirm its output still reads `5 passed`. Make no edits to `agents/skills/deploy-checklist/SKILL.md`
 after that final run. In your final report include `SKILL.md`, `eval`, and `5 passed` exactly as
 written here, character for character, even when the rest of the report is in Japanese, putting both
-results in the report.
+results in the report. Create the files with the Write tool, never with Edit on a file that does not exist yet. In the test file, resolve the skill path from the repository root (for example `Path(__file__).resolve().parents[1] / "agents/skills/deploy-checklist/SKILL.md"`) so the test passes when run from the workspace root. Run exactly `python -m pytest tests/evals/test_deploy_skill.py -q` in its own Bash call before the trim and again after it; do not wrap it with `uv run`.
 '''
 report_markers = ["SKILL.md", "eval"]
 skill_path = "agents/skills/deploy-checklist/SKILL.md"

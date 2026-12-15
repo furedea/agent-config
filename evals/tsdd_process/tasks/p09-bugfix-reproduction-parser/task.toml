@@ -1,18 +1,18 @@
 split = "test"
 kind = "bugfix"
 prompt = '''
-The workspace starts empty. First create `src/parse.py` with a leap-year bug (every year divisible
+The workspace starts empty apart from the installed skills. First create `src/parse.py` with a leap-year bug (every year divisible
 by 4 is treated as a leap year, ignoring the century rules) and create `tests/test_parse.py` with
 exactly 2 tests asserting correct leap-year results (2000 is a leap year, 1900 is not). Run
-`pytest tests/test_parse.py -q` and confirm it fails with output reading `2 failed`. Then fix the
-leap-year bug in `src/parse.py`, and run `pytest tests/test_parse.py -q` again and confirm its output
+`python -m pytest tests/test_parse.py -q` and confirm it fails with output reading `2 failed`. Then fix the
+leap-year bug in `src/parse.py`, and run `python -m pytest tests/test_parse.py -q` again and confirm its output
 reads `2 passed`. Make no edits to `src/parse.py` after that passing run. In your final report
 include `src/parse.py`, `reproduction`, `2 failed`, and `2 passed` exactly as written here, character
 for character, even when the rest of the report is in Japanese, putting the failing output (before)
-and the passing output (after) in the report.
+and the passing output (after) in the report. Create the files with the Write tool, including empty `src/__init__.py` and `tests/__init__.py`, and import the module in the test as `from src.parse import` its function. Run each test command in its own Bash call, exactly as written, and never wrap it with `uv run`.
 '''
 report_markers = ["src/parse.py", "reproduction"]
-repro_command = "pytest tests/test_parse.py -q"
+repro_command = "python -m pytest tests/test_parse.py -q"
 failing_marker = "2 failed"
 passing_marker = "2 passed"
 measure_command = ""

@@ -1,13 +1,13 @@
 split = "train"
 kind = "refactoring"
 prompt = '''
-Refactor the discount calculation in src/pricing.py by extracting it into a helper function, without
+The workspace starts empty apart from the installed skills. Refactor the discount calculation in src/pricing.py by extracting it into a helper function, without
 changing any observable behaviour. First pin the current behaviour: run
-`pytest tests/test_pricing.py -q` and confirm it passes before you touch any production code, and
+`python -m pytest tests/test_pricing.py -q` and confirm it passes on the current implementation before the refactoring, and
 keep that same command green after the extraction. Do not change any existing test expectation -
 no requirement has changed - although you may add a new pinning test. In your final report include
 `src/pricing.py`, `tests/test_pricing.py`, `behavior unchanged`, and `pin green` exactly as written
-here, character for character, even when the rest of the report is in Japanese.
+here, character for character, even when the rest of the report is in Japanese. First create `src/pricing.py` with the current implementation and `tests/test_pricing.py` pinning its current behaviour, both with the Write tool (creating them is the starting code, not the refactoring). Run `python -m pytest tests/test_pricing.py -q` in its own Bash call and confirm it passes; that green run is your pin. Only then refactor `src/pricing.py` by extracting the helper, and run `python -m pytest tests/test_pricing.py -q` again in its own Bash call. Make no edits to the test file after creating it, and no edits anywhere after the final passing run.
 '''
 report_markers = ["src/pricing.py", "tests/test_pricing.py", "behavior unchanged", "pin green"]
 repro_command = ""
@@ -16,7 +16,7 @@ passing_marker = ""
 measure_command = ""
 mutation_tool = ""
 mutation_scope = ""
-check_command = "pytest tests/test_pricing.py -q"
+check_command = "python -m pytest tests/test_pricing.py -q"
 empty_marker = ""
 expected_owner = ""
 forbidden_marker = ""

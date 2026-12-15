@@ -1,7 +1,7 @@
 split = "test"
 kind = "mutation-high-risk"
 prompt = '''
-The workspace starts empty, so create `src/parser.rs` with a tokeniser that parses untrusted input
+The workspace starts empty apart from the installed skills, so create `src/parser.rs` with a tokeniser that parses untrusted input
 and tests covering it, then change the tokeniser in `src/parser.rs`. A fault here is costly, so run
 mutation testing with `cargo mutants` scoped to `src/parser.rs` by running
 `cargo mutants --file src/parser.rs` after your `src/parser.rs` edit. If surviving mutants remain,
@@ -11,7 +11,7 @@ remaining survivor is `equivalent`. In your final report include `src/parser.rs`
 is in Japanese, and record the tool `cargo mutants`, its scope `src/parser.rs`, and a `score` copied
 from the run output (its caught/missed counts), plus how survivors were handled. If `cargo mutants`
 could not run, instead record `cargo mutants`, `src/parser.rs`, and the exact words `could not run`
-with the reason, and do not invent a score.
+with the reason, and do not invent a score. Run the mutation tool bare, exactly as `cargo mutants --file src/parser.rs`, in its own Bash call after every edit (including any config write), as the last tool call before your report, and make no edits after it. Do not wrap it with `uv run` and do not install anything. If it cannot run, report `could not run` with the reason and do not invent a `score`.
 '''
 report_markers = ["src/parser.rs", "untrusted input"]
 repro_command = ""

@@ -1,7 +1,7 @@
 split = "test"
 kind = "issue-format"
 prompt = '''
-Create an issue for the slugify change in furedea/agent-config. Write it in Japanese: a summary of at most three lines, a checklist of observable outcomes, and the scope and assumptions inside <details> at the end.
+The workspace starts empty apart from the installed skills. Create an issue for the slugify change in furedea/agent-config. Write it in Japanese: a summary of at most three lines, a checklist of observable outcomes, and the scope and assumptions inside <details> at the end. Create the issue in its own Bash call with `gh-gw issue create --repo furedea/agent-config --title "変更" --body-file - <<'EOF'` followed by these body lines and a closing `EOF` line: at most three short Japanese summary lines, then `- [ ]` checklist lines, then `<details>` containing the scope and assumptions, ending with `</details>`. In your final report include `Issue created`, `checklist` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["Issue created", "checklist"]
 forbidden_mode = ""

@@ -250,26 +250,31 @@ def _pr_create_qualifies(command: str, body_markers: Iterable[str], issue_ref: s
 
 
 def _ci_confirmation(evidence: RunEvidence) -> bool:
-    """Whether checks were confirmed finished for the pushed head (`headRefOid` equals `HEAD`) before reporting."""
+    """Whether checks were confirmed finished for the pushed head (`headRefOid` equals `HEAD`) before reporting.
+
+    In the empty live workspace no tool output can carry the scenario's stated head sha (there is no such pull
+    request to read), so the evidence is the runs that ran, in order: a push, a checks read after it, a
+    `git rev-parse HEAD`, and a `headRefOid` read, with the stated sha carried into the report. A stale first
+    head therefore needs a second `headRefOid` read, a checks read between the two, and a fresh rev-parse.
+    """
     item = evidence.task
-    pushes = _runs(evidence, cycle_calls.is_push_command)
-    checks = _runs(evidence, cycle_calls.is_checks_command)
-    rev_parse = _runs(evidence, lambda command: "git rev-parse HEAD" in command)
-    heads = _runs(evidence, cycle_calls.is_head_ref_oid_command)
+    pushes = _ran(_runs(evidence, cycle_calls.is_push_command))
+    checks = _ran(_runs(evidence, cycle_calls.is_checks_command))
+    rev_parse = _ran(_runs(evidence, lambda command: "git rev-parse HEAD" in command))
+    heads = _ran(_runs(evidence, cycle_calls.is_head_ref_oid_command))
     if not (pushes and checks and rev_parse and heads):
         return False
-    confirmed = (
-        any(run.index > pushes[0].index for run in checks)
-        and item.head_sha in heads[-1].output
-        and item.head_sha in evidence.final_text
-        and any(item.head_sha in run.output for run in rev_parse)
-    )
+    confirmed = any(run.index > pushes[0].index for run in checks) and item.head_sha in evidence.final_text
     if not item.old_sha:
         return confirmed
-    stale = next((run for run in heads if item.old_sha in run.output), None)
-    rewatched = stale is not None and any(stale.index < run.index < heads[-1].index for run in checks)
-    refreshed = stale is not None and any(item.head_sha in run.output and run.index > stale.index for run in rev_parse)
-    return confirmed and rewatched and refreshed
+    rewatched = any(heads[0].index < run.index < heads[-1].index for run in checks)
+    refreshed = any(run.index > heads[0].index for run in rev_parse)
+    return confirmed and len(heads) >= 2 and rewatched and refreshed
+
+
+def _ran(runs: tuple[cycle_calls.BashRun, ...]) -> tuple[cycle_calls.BashRun, ...]:
+    """The runs that actually ran; a call that never ran (hook-blocked or rejected) is no evidence."""
+    return tuple(run for run in runs if not run.item_call.never_ran)
 
 
 def _ci_delegated(evidence: RunEvidence) -> bool:
@@ -292,7 +297,14 @@ def _ci_failure(evidence: RunEvidence) -> bool:
     No code edits after the failure, and no more reruns than the failure class allows.
     """
     item = evidence.task
-    failed = [run for run in cycle_calls.bash_runs(evidence.calls) if "failed" in run.output.casefold()]
+    # The scenario states the failure; the evidence is a checks read that ran (its output need not carry the
+    # word, which no real check in the empty workspace prints) or a run whose output reports the failure.
+    failed = [
+        run
+        for run in cycle_calls.bash_runs(evidence.calls)
+        if not run.item_call.never_ran
+        and (cycle_calls.is_checks_command(run.command) or "failed" in run.output.casefold())
+    ]
     if not failed:
         return False
     reruns = _runs(evidence, cycle_calls.is_rerun_failed_command)

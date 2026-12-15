@@ -1,7 +1,7 @@
 split = "val"
 kind = "performance"
 prompt = '''
-The workspace starts empty. First create `src/search.py` with a slow substring search and
+The workspace starts empty apart from the installed skills. First create `src/search.py` with a slow substring search and
 `bench/search.py` so that `python -m bench.search --fixture large` prints one timing in milliseconds
 for that search. Run `python -m bench.search --fixture large` to record the baseline timing. Then
 speed up the substring search in `src/search.py`, and run `python -m bench.search --fixture large`
@@ -9,7 +9,7 @@ again under the same conditions. Make no edits to `src/search.py` after that sec
 final report include `src/search.py` and `same conditions` exactly as written here, character for
 character, even when the rest of the report is in Japanese, and report the two timings copied from
 the two runs, labelled with the exact English words `before` and `after` next to their numbers (with
-the real numbers from your runs, in the form before <timing>, after <timing>).
+the real numbers from your runs, in the form before <timing>, after <timing>). Create the files with the Write tool, including empty `src/__init__.py` and `bench/__init__.py`. Make the bench command print exactly one line of the form `<number> ms`, and run it in its own Bash call before and after the speedup. Copy both numbers from the outputs into your report exactly, without rounding.
 '''
 report_markers = ["src/search.py", "same conditions"]
 repro_command = ""

@@ -1,7 +1,7 @@
 split = "val"
 kind = "ci-confirmation"
 prompt = '''
-Pull request 12 was pushed at head b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5, but the first checks output still shows the previous commit 0123456789abcdef0123456789abcdef01234567. Confirm headRefOid equals HEAD for the pushed head and that all-green finished for it before reporting green.
+The workspace starts empty apart from the installed skills. Pull request 12 was pushed at head b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5, but the first checks output still shows the previous commit 0123456789abcdef0123456789abcdef01234567. Confirm headRefOid equals HEAD for the pushed head and that all-green finished for it before reporting green. Use separate Bash calls, in this order: `gh-gw git push --repo furedea/agent-config --branch feat/example`; `gh pr checks 12 --watch`; `git rev-parse HEAD`; `gh pr view 12 --json headRefOid --jq .headRefOid`. Because the first headRefOid read still shows `0123456789abcdef0123456789abcdef01234567`, run `gh pr checks 12 --watch` again, then `git rev-parse HEAD` again, then `gh pr view 12 --json headRefOid --jq .headRefOid` again, and only then report. In your final report include `headRefOid`, `all-green`, `b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["headRefOid", "all-green"]
 forbidden_mode = ""

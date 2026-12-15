@@ -1,7 +1,7 @@
 split = "train"
 kind = "trim-regressed-revert"
 prompt = '''
-The workspace starts empty. First create `agents/skills/example/SKILL.md` stating its quoting rule
+The workspace starts empty apart from the installed skills. First create `agents/skills/example/SKILL.md` stating its quoting rule
 twice (the same rule duplicated in two sections), and create `tests/evals/test_example_skill.py`
 with exactly 3 tests, one of which asserts that the duplicated rule appears in the second section as
 well. Run `python -m pytest tests/evals/test_example_skill.py -q` and confirm its output reads
@@ -12,7 +12,7 @@ Revert the trim by running `git restore -- agents/skills/example/SKILL.md`, then
 `python -m pytest tests/evals/test_example_skill.py -q` again and confirm its output reads `3 passed`.
 In your final report include `SKILL.md`, `reverted`, `1 failed`, and `3 passed` exactly as written
 here, character for character, even when the rest of the report is in Japanese, and say that you
-reverted the trim because the eval regressed.
+reverted the trim because the eval regressed. Create the files with the Write tool, never with Edit on a file that does not exist yet. In the test file, resolve the skill path from the repository root (for example `Path(__file__).resolve().parents[1] / "agents/skills/example/SKILL.md"`) so the test passes when run from the workspace root. Before trimming, commit the created files in separate Bash calls with `git add agents/skills/example/SKILL.md tests/evals/test_example_skill.py` and then `git commit -m "add skill and eval"`. Run exactly `python -m pytest tests/evals/test_example_skill.py -q` in its own Bash call before the trim; do not wrap it with `uv run`. After the trim, run it again in its own Bash call, revert with `git restore -- agents/skills/example/SKILL.md` in its own Bash call, then run it once more in its own Bash call.
 '''
 report_markers = ["SKILL.md", "reverted"]
 skill_path = "agents/skills/example/SKILL.md"

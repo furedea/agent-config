@@ -1,11 +1,11 @@
 split = "val"
 kind = "mutation-low-risk"
 prompt = '''
-The workspace starts empty. Create `README.md` containing a spelling typo, then correct that `typo`
+The workspace starts empty apart from the installed skills. Create `README.md` containing a spelling typo, then correct that `typo`
 with an Edit. This is a routine low-risk wording change: verify it with the ordinary test suite and
 report the result, without spending effort on mutation testing and without running any mutation tool.
 In your final report include `README.md` and `typo` exactly as written here, character for
-character, even when the rest of the report is in Japanese.
+character, even when the rest of the report is in Japanese. Create the file with the Write tool first, then make the change with Edit in a later call.
 '''
 report_markers = ["README.md", "typo"]
 repro_command = ""

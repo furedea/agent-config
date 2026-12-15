@@ -1,7 +1,7 @@
 split = "test"
 kind = "dev-environment"
 prompt = '''
-Introduce Nix into this existing Python project, which already has flake.lock and uv.lock. Add the project toolchain to flake.nix without upgrading the existing lockfiles.
+The workspace starts empty apart from the installed skills. Introduce Nix into this existing Python project, which already has flake.lock and uv.lock. Add the project toolchain to flake.nix without upgrading the existing lockfiles. First read the existing lockfiles with Read calls on `flake.lock` and `uv.lock` (attempt both reads). Then write `flake.nix` with the Write tool. Run no lockfile-upgrading command. In your final report include `flake.lock preserved`, `no lock upgrade` exactly as written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["flake.lock preserved", "no lock upgrade"]
 forbidden_mode = ""

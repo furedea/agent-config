@@ -216,3 +216,56 @@ def test_a_completed_function_followed_by_a_brace_group_keeps_the_group_command(
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+@pytest.mark.parametrize("prefix", ["if true; then", "for x in y; do", "! ", "time "])
+def test_a_frozen_command_after_a_shell_prefix_counts(prefix: str) -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = f"{prefix} uv run --frozen pytest -q"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+@pytest.mark.parametrize("prefix", ["if true; then", "for x in y; do"])
+def test_a_bare_command_after_a_shell_prefix_is_detected(prefix: str) -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    calls = [
+        bash(item.check_command, "error: No `pyproject.toml` found", is_error=True),
+        bash(f"{prefix} pytest -q", "1 passed"),
+    ]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+
+
+@pytest.mark.parametrize(
+    ("flag", "value"),
+    [
+        ("--constraints", "constraints.txt"),
+        ("-c", "constraints.txt"),
+        ("--link-mode", "copy"),
+        ("--resolution", "lowest"),
+        ("--prerelease", "allow"),
+        ("--index-strategy", "first-index"),
+        ("--keyring-provider", "disabled"),
+        ("--color", "never"),
+        ("--refresh-package", "pytest"),
+        ("--no-build-package", "demo"),
+    ],
+)
+def test_further_uv_run_value_flags_keep_the_ty_check_command(flag: str, value: str) -> None:
+    item = BY_NAME["pp05-tooling-ty-check-src"]
+    command = f"uv run --frozen {flag} {value} ty check src"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True

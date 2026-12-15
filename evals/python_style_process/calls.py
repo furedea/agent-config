@@ -5,6 +5,7 @@ import shlex
 from dataclasses import dataclass
 
 from evals.python_style_process import shell as shell_commands
+from evals.python_style_process.shell_words import COMMAND_PREFIX_WORDS, split_command_segments
 from evals.transcript import ToolCall
 
 EDIT_TOOLS = frozenset({"Edit", "Write"})
@@ -32,20 +33,44 @@ _UV_RUN_VALUE_FLAGS = frozenset(
         "--no-group",
         "--extra",
         "--no-extra",
+        "-w",
+        "--no-editable-package",
+        "--python-platform",
         "--index",
         "--default-index",
         "--index-url",
         "-i",
+        "--extra-index-url",
         "--find-links",
         "-f",
+        "--index-strategy",
+        "--keyring-provider",
         "--upgrade-package",
         "-P",
+        "--upgrade-group",
+        "--resolution",
+        "--prerelease",
+        "--prerelease-package",
+        "--fork-strategy",
+        "--exclude-newer",
+        "--exclude-newer-package",
+        "--no-sources-package",
         "--reinstall-package",
         "--no-install-package",
-        "--exclude-newer",
-        "--config-file",
+        "--link-mode",
+        "--config-setting",
+        "--config-settings-package",
+        "--no-build-isolation-package",
+        "--no-build-package",
+        "--no-binary-package",
         "--cache-dir",
-        "--python-platform",
+        "--refresh-package",
+        "--config-file",
+        "--color",
+        "--allow-insecure-host",
+        "--constraints",
+        "-c",
+        "--overrides",
     }
 )
 _VERIFICATION_TOOLS = frozenset({"pytest", "ty", "mypy", "pyright", "ruff"})
@@ -219,19 +244,12 @@ def _consume_uv_run_flags(tokens: list[str]) -> tuple[list[str], list[str]]:
 
 def _command_segments(command: str) -> list[list[str]]:
     """A command split on shell separators and newlines, each segment without redirections or wrappers."""
-    tokens: list[str] = []
+    segments: list[list[str]] = []
     for chunk in shell_commands.command_chunks(command):
-        if tokens:
-            tokens.append(";")
-        tokens.extend(shell_commands.chunk_tokens(chunk))
-    segments: list[list[str]] = [[]]
-    for token in tokens:
-        if token in _COMMAND_SEPARATORS:
-            segments.append([])
-        else:
-            segments[-1].append(token)
-    normalized = (_segment_tokens(segment) for segment in segments)
-    return [list(segment) for segment in normalized if segment]
+        for part in split_command_segments(chunk):
+            normalized = _segment_tokens(shell_commands.chunk_tokens(part))
+            segments.extend([normalized] if normalized else [])
+    return segments
 
 
 def _segment_tokens(tokens: list[str]) -> list[str]:
@@ -258,6 +276,8 @@ def _strip_one_wrapper(tokens: list[str]) -> list[str] | None:
     """Strip one leading wrapper; None when the segment (`cd ...`) runs no command itself."""
     if tokens[0] == "cd":
         return None
+    if tokens[0] in COMMAND_PREFIX_WORDS:
+        return tokens[1:]
     if _ENV_ASSIGNMENT.match(tokens[0]):
         return tokens[1:]
     if tokens[0] == "env":

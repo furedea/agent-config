@@ -159,7 +159,8 @@ def split_command_segments(text: str) -> list[str]:
             escaped = True
             index += 1
             continue
-        if char in ";|&":
+        redirect_ampersand = char == "&" and index > 0 and text[index - 1] in "><"
+        if char in ";|&" and not redirect_ampersand:
             segment = text[start:index].strip()
             segments.extend([segment] if segment else [])
             index += 1

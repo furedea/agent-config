@@ -9,12 +9,12 @@ description: >
 
 ## Scope
 
-This skill governs code written inside an already-bootstrapped Rust project: package commands, module layout, test authoring, refactoring, code review, naming, ownership, errors, filesystem operations, comments, and docs.
-
-Requested project initialization or Nix environment setup belongs to `development-cycle`. Apply these
-development conventions once the project's selected Cargo/Rust toolchain and required dependencies
-are usable. Respect the existing toolchain-management policy; routine Rust edits do not authorize
-introducing Nix, creating a competing toolchain definition, or changing GitHub settings.
+Applies inside an already-bootstrapped Rust project, once its selected Cargo/Rust toolchain
+and required dependencies are usable: package commands, module layout, tests, refactoring and
+review, naming, ownership, errors, filesystem operations, comments, and docs. Project
+initialization and Nix environment setup belong to `development-cycle`. Respect the project's
+existing Cargo/Rust toolchain policy; routine edits do not authorize introducing Nix, a
+competing toolchain definition, or changing GitHub settings.
 
 ## Task-Specific References
 
@@ -30,5 +30,4 @@ introducing Nix, creating a competing toolchain definition, or changing GitHub s
 | Cargo features, public APIs, macros, or build scripts                   | [Package design](references/package_design.md)                 |
 | Naming, imports, formatting style, logging, or documentation            | [Code conventions](references/code_style.md)                   |
 
-Read only the references relevant to the current task. For a focused review, use the references
-for the affected concepts.
+Read only the references relevant to the current task.

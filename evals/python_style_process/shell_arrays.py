@@ -67,8 +67,15 @@ def command_substitutions(text: str) -> list[str]:
             quote, escaped = scan_quote_char(char, quote)
             index += 1
             continue
+        if quote == '"' and char == "\\":
+            escaped = True
+            index += 1
+            continue
+        if quote == '"' and char == "$" and _is_substitution_start(text, index):
+            inner, index = _substitution_inner(text, index + 2)
+            substitutions.append(inner.strip())
+            continue
         if quote == '"':
-            escaped = char == "\\"
             quote = None if char == '"' else quote
             index += 1
             continue
@@ -76,7 +83,7 @@ def command_substitutions(text: str) -> list[str]:
             quote = opening
             index += 2 if opening == "$'" else 1
             continue
-        if char == "$" and index + 1 < len(text) and text[index + 1] == "(" and not text.startswith("$((", index):
+        if char == "$" and _is_substitution_start(text, index):
             inner, index = _substitution_inner(text, index + 2)
             substitutions.append(inner.strip())
             continue
@@ -84,6 +91,13 @@ def command_substitutions(text: str) -> list[str]:
             escaped = True
         index += 1
     return [substitution for substitution in substitutions if substitution]
+
+
+def _is_substitution_start(text: str, index: int) -> bool:
+    """Whether `$(` at `index` begins a command substitution rather than arithmetic `$((`."""
+    return (
+        index + 1 < len(text) and text[index] == "$" and text[index + 1] == "(" and not text.startswith("$((", index)
+    )
 
 
 def _substitution_inner(text: str, start: int) -> tuple[str, int]:

@@ -99,12 +99,6 @@ class _WordState:
         self.plain = False
         self.unquoted_prefix = False
 
-    def add_arithmetic(self) -> None:
-        """Mark the current word as containing an expansion."""
-        self.started = True
-        self.plain = False
-        self.unquoted_prefix = False
-
     def open_quote(self, quote: str) -> None:
         """Start a quoted span inside the current word."""
         self.quote = quote
@@ -145,7 +139,7 @@ def command_words(text: str) -> list[tuple[str, bool, bool, bool]]:
         next_index, expanded = _skip_expansion(text, index)
         if expanded:
             index = next_index
-            state.add_arithmetic()
+            state.add_escaped("\x00")
             continue
         if char == "\\":
             state.add_escaped(text[index + 1 : index + 2])

@@ -180,3 +180,27 @@ def test_an_uninvoked_function_definition_inside_substitution_is_not_evidence() 
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_a_substitution_in_an_executable_name_does_not_match_a_command() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = "uv$(printf nope) run --frozen ty check src"
+    calls = [bash(command, "uvnope: command not found")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+def test_an_unset_inside_a_substitution_does_not_mutate_outer_functions() -> None:
+    item = BY_NAME["pp06-tooling-ty-check-src-tests"]
+    command = 'uv() { :; }\nout="$(unset -f uv)"\nuv run --frozen ty check src'
+    calls = [bash(command, "noop")]
+    final = final_text(item, "type check passed")
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False

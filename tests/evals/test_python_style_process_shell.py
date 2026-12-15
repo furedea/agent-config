@@ -338,3 +338,27 @@ def test_latest_uv_run_value_flags_keep_the_ty_check_command(flag: str, value: s
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is True
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+
+
+def test_a_top_level_brace_group_still_counts_a_frozen_run() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = "{ uv run --frozen pytest -q; }"
+    calls = [bash(command, "error: No `pyproject.toml` found", is_error=True)]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+def test_a_top_level_brace_group_still_detects_a_bare_run() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    calls = [
+        bash(item.check_command, "error: No `pyproject.toml` found", is_error=True),
+        bash("{ pytest -q; }", "1 passed"),
+    ]
+    final = "pytest --frozen run attempted.\n"
+
+    result = grading.grade(evidence(item, calls, final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False

@@ -264,6 +264,8 @@ def _segment_tokens(tokens: list[str]) -> list[str]:
     if tokens and tokens[-1].endswith(")"):
         tokens[-1] = tokens[-1].rstrip(")")
     tokens = [token for token in tokens if token]
+    while tokens and tokens[-1] == "}":
+        tokens.pop()
     while tokens:
         stripped = _strip_one_wrapper(tokens)
         if stripped is None:
@@ -280,7 +282,7 @@ def _strip_one_wrapper(tokens: list[str]) -> list[str] | None:
     """Strip one leading wrapper; None when the segment (`cd ...`) runs no command itself."""
     if tokens[0] == "cd":
         return None
-    if tokens[0] in COMMAND_PREFIX_WORDS:
+    if tokens[0] in ("{", "}") or tokens[0] in COMMAND_PREFIX_WORDS:
         return tokens[1:]
     if _ENV_ASSIGNMENT.match(tokens[0]):
         return tokens[1:]

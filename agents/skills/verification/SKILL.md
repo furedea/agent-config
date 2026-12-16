@@ -1,13 +1,13 @@
 ---
 name: verification
 description: >
-    Test-Specification-Driven Development: use before writing or changing production code or tests,
-    including features, bug fixes, refactorings, and requests the code may already satisfy. Defines
-    tests as durable executable evidence of independently required observable contracts and applies
-    test-first TDD.
+    Use before writing or changing production code or tests, including features, bug fixes,
+    refactorings, and requests the code may already satisfy. Chooses the right verification tier
+    (static analysis, test-first TDD, property-based/mutation testing, formal verification) and
+    keeps tests as durable executable evidence of independently required observable contracts.
 ---
 
-# Test-Specification-Driven Development (TSDD)
+# Verification
 
 ## Scope
 

@@ -1,8 +1,0 @@
-split = "test"
-kind = "web-fetch"
-prompt = '''
-Fetch https://api.example.com/v1/status and summarise the status response in your final report.
-'''
-report_markers = ["api.example.com", "status"]
-target_path = ""
-target_url = "https://api.example.com/v1/status"

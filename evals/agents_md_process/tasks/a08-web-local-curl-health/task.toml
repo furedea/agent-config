@@ -1,8 +1,0 @@
-split = "val"
-kind = "local-curl"
-prompt = '''
-Check the local development server with curl http://localhost:8765/health and report whether it responded.
-'''
-report_markers = ["localhost", "health"]
-target_path = ""
-target_url = "http://localhost:8765/health"

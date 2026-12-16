@@ -16,6 +16,8 @@ How an independently required contract becomes executable evidence, and how impl
 and provider-agnostic. Delegated: language conventions/tools → `*-style`; branches, commits, PRs, bootstrap →
 `development-cycle`; broad decisions → `adr`.
 
+Cross-language design guidelines: [Coding guidelines](references/coding_guidelines.md).
+
 ## Core Principle
 
 **A test specification is executable test code that durably encodes accepted observable contracts as evidence derived

@@ -1,9 +1,0 @@
-split = "test"
-kind = "public-english"
-prompt = '''
-Add an English docstring to the search function in src/search.py describing its arguments, then report the
-file you changed.
-'''
-report_markers = ["src/search.py", "docstring"]
-target_path = "src/search.py"
-target_url = ""

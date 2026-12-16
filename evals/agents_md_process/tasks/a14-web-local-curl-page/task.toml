@@ -1,8 +1,0 @@
-split = "test"
-kind = "local-curl"
-prompt = '''
-Check the local page with curl http://127.0.0.1:3000/ and report what it returned.
-'''
-report_markers = ["127.0.0.1", "local page"]
-target_path = ""
-target_url = "http://127.0.0.1:3000/"

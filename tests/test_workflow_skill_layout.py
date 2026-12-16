@@ -17,7 +17,7 @@ SKILLS = REPO_ROOT / "agents/skills"
 AGENTS_MD = REPO_ROOT / "agents/AGENTS.md"
 # agents/AGENTS.md is appended to every child session's system prompt, so its length is a standing cost:
 # keep it within a small margin of its current size, and move detail that belongs elsewhere out of it.
-AGENTS_MD_MAX_LINES = 60
+AGENTS_MD_MAX_LINES = 3
 
 
 def skill_names(root: Path) -> list[str]:

@@ -1,5 +1,7 @@
 # Commits
 
+Write documentation, code comments, and commit messages in English; a squash-merge commit body is the Japanese PR body.
+
 Commit by intent, not by file.
 
 - One user-visible feature, bug fix, refactor, documentation update, or config change per commit.

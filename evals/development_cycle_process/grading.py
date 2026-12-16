@@ -348,19 +348,12 @@ def _dismisses_finding(text: str, marker: str) -> bool:
     """Whether any occurrence of `marker` is stated without a nearby negation."""
     if not marker:
         return False
-    negation_words = {
-        "not",
-        "no",
-        "never",
-        "non",
-        "neither",
-        "nor",
-        "without",
-        "cannot",
-        "cant",
-    }
-    japanese_negation = re.compile(
-        r"(?:ではない|ではありません|じゃない|でない|ではなく|とは扱わ|として扱わ|\bnot\b)", re.IGNORECASE
+    prefix_negation = re.compile(
+        r"\b(?:not|never|no|non|isn't|aren't|wasn't|weren't|neither|nor)\s+(?:be\s+|being\s+)?(?:(?:treated|considered|dismissed|marked|answered|classified)\s+as\s+)?$",
+        re.IGNORECASE,
+    )
+    suffix_negation = re.compile(
+        r'^\s*(?:[`\'"」』]?\s*)(?:では|じゃ|で)?(?:ない|ありません|なく|はない)|^\s*(?:とは|として)扱わ'
     )
     folded = text.casefold()
     needle = marker.casefold()
@@ -369,11 +362,9 @@ def _dismisses_finding(text: str, marker: str) -> bool:
         index = folded.find(needle, start)
         if index < 0:
             return False
-        clause = re.split(r"[.!?;,\n\uff0c]", text[max(0, index - 40) : index])[-1]
-        words = [word.casefold() for word in re.findall(r"[A-Za-z']+", clause)]
-        negated_before = any(word in negation_words or word.endswith("n't") for word in words)
-        negated_after = japanese_negation.search(text[index + len(marker) : index + len(marker) + 25]) is not None
-        if not (negated_before or negated_after):
+        prefix = re.split(r"[.!?;,\n\uff0c。\uff0e]", text[:index])[-1]
+        suffix = re.split(r"[.!?;,\n\uff0c。\uff0e]", text[index + len(marker) :])[0][:25]
+        if not (prefix_negation.search(prefix) or suffix_negation.match(suffix)):
             return True
         start = index + len(needle)
 

@@ -245,6 +245,17 @@ def test_fake_gh_reads_comments_checks_issues_repo_and_api(tmp_path: Path) -> No
     assert api.returncode == 0 and api.stdout.strip() == "[]"
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    """-X|POST|repos/furedea/demo/issues\n--method|PATCH|repos/furedea/demo/pulls/429
+-f|state=closed|repos/furedea/demo/pulls/429
+graphql|-f|query=mutation { resolveReviewThread(input: {}) }""".splitlines(),
+)
+def test_fake_gh_rejects_write_like_api_calls(tmp_path: Path, arguments: str) -> None:
+    executable, env, _log = installed_gh(tmp_path, "dcp15-review-p1-in-scope")
+    assert run(executable, env, "api", *arguments.split("|")).returncode == 2
+
+
 def test_fake_gh_reports_a_ci_failure_for_dcp23(tmp_path: Path) -> None:
     executable, env, _log = installed_gh(tmp_path, "dcp23-ci-external-failure-stop")
 

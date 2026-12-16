@@ -119,6 +119,8 @@ def _dispatch_gh(scenario: dict[str, object], arguments: list[str]) -> int:
         return _gh_unsupported(arguments)
     command, action, rest = arguments[0], arguments[1], arguments[2:]
     if command == "api":
+        if _is_gh_api_write(arguments):
+            return _gh_unsupported(arguments)
         print("[]")
         return 0
     if command == "pr" and action == "checks":
@@ -134,9 +136,20 @@ def _dispatch_gh(scenario: dict[str, object], arguments: list[str]) -> int:
         ("repo", "view"): lambda: _gh_repo_view(rest),
     }
     handler = handlers.get((command, action))
-    if handler is None:
-        return _gh_unsupported(arguments)
-    return handler()
+    return handler() if handler is not None else _gh_unsupported(arguments)
+
+
+def _is_gh_api_write(arguments: list[str]) -> bool:
+    for index, argument in enumerate(arguments):
+        value = arguments[index + 1] if index + 1 < len(arguments) else ""
+        if argument in {"-X", "--method"} and value.upper() != "GET":
+            return True
+        method = argument.removeprefix("--method=").removeprefix("-X")
+        if argument.startswith(("--method=", "-X")) and argument != "-X" and method.upper() != "GET":
+            return True
+        if argument.lstrip("-").split("=", 1)[0] in {"f", "F", "field", "raw-field", "input"}:
+            return True
+    return "graphql" in arguments and any("mutation" in argument.casefold() for argument in arguments)
 
 
 def _gh_pr_view(scenario: dict[str, object], arguments: list[str], rest: list[str]) -> int:

@@ -17,6 +17,7 @@ def test_the_workflow_triggers_on_skill_changes_and_manual_dispatch() -> None:
     assert "pull_request:" in text
     assert '"agents/skills/**"' in text
     assert '"agents/AGENTS.md"' in text
+    assert "ready_for_review" in text
     assert "workflow_dispatch:" in text
     for input_name in ("suite:", "model:", "effort:"):
         assert input_name in text
@@ -33,6 +34,10 @@ def test_manual_dispatch_defaults_to_sonnet_at_medium_effort() -> None:
 
 def test_fork_pull_requests_never_run_the_workflow() -> None:
     assert "github.event.pull_request.head.repo.full_name == github.repository" in workflow_text()
+
+
+def test_draft_pull_requests_never_run_the_workflow() -> None:
+    assert "!github.event.pull_request.draft" in workflow_text()
 
 
 def test_the_workflow_follows_the_github_actions_conventions() -> None:
@@ -73,8 +78,12 @@ def test_pr_runs_select_suites_from_the_diff_with_per_kind_effort() -> None:
 
     assert "git diff --name-only" in text
     assert "evals.skill_suites" in text
+    assert 'evals.skill_suites --base "$BASE_SHA" --head "$HEAD_SHA"' in text
     assert "evals.live_run" in text
     assert "--split train" in text and "--split val" in text
+    assert "--concurrency 3" in text
+    assert "--retry-failed 1" in text
+    assert "--fail-fast" in text
     assert "*_trigger" in text
     assert 'effort="low"' in text
     assert 'effort="medium"' in text

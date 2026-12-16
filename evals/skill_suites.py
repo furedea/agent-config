@@ -5,9 +5,11 @@ A skill `agents/skills/<skill>/` maps to the suites `evals/<skill with hyphens a
 `evals/agents_md_process`. Bare suites such as `evals/tsdd` and `evals/delegation` are not Trigger/Process
 suites and are never selected here. A changed skill with no suite selects nothing, so callers can skip safely.
 
-Usage: git diff --name-only BASE HEAD | python -m evals.skill_suites
+Usage: git diff --name-only BASE HEAD | python -m evals.skill_suites [--base BASE] [--head HEAD]
 """
 
+import argparse
+import subprocess
 import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -51,12 +53,61 @@ def _candidates(path: str) -> tuple[str, ...]:
     return ()
 
 
+def frontmatter_of(text: str) -> str:
+    """The leading `---` block of `text`, including its delimiters, or the empty string when absent."""
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].strip() != "---":
+        return ""
+    for index in range(1, len(lines)):
+        if lines[index].strip() == "---":
+            return "".join(lines[: index + 1])
+    return ""
+
+
 def main(arguments: Sequence[str]) -> int:
     """Print the suites the changed files named as arguments (or on stdin, one per line) select, one per line."""
-    paths = list(arguments) or [line.strip() for line in sys.stdin]
-    for suite in suites_for_paths([path for path in paths if path], EVALS_ROOT):
+    parser = argparse.ArgumentParser(prog="python -m evals.skill_suites")
+    parser.add_argument("--base", help="base revision for frontmatter comparison")
+    parser.add_argument("--head", help="head revision for frontmatter comparison")
+    parser.add_argument("paths", nargs="*", help="changed paths; read from stdin when omitted")
+    options = parser.parse_args(arguments)
+    paths = [path for path in options.paths if path] or [line.strip() for line in sys.stdin if line.strip()]
+    suites = suites_for_paths(paths, EVALS_ROOT)
+    if options.base and options.head:
+        omitted = _unchanged_triggers(paths, options.base, options.head)
+        suites = tuple(suite for suite in suites if suite not in omitted)
+    for suite in suites:
         print(suite)
     return 0
+
+
+def _unchanged_triggers(paths: Sequence[str], base: str, head: str) -> set[str]:
+    """Trigger suites whose changed skill left SKILL.md frontmatter identical between `base` and `head`."""
+    changed = {path.strip() for path in paths if path.strip()}
+    omitted: set[str] = set()
+    for skill in dict.fromkeys(skill for path in paths if (skill := _skill_of_path(path))):
+        skill_md = f"{SKILLS_ROOT}/{skill}/SKILL.md"
+        trigger = f"{skill.replace('-', '_')}_trigger"
+        if skill_md not in changed:
+            omitted.add(trigger)
+            continue
+        base_text = _git_show(base, skill_md)
+        head_text = _git_show(head, skill_md)
+        if base_text is not None and head_text is not None and frontmatter_of(base_text) == frontmatter_of(head_text):
+            omitted.add(trigger)
+    return omitted
+
+
+def _skill_of_path(path: str) -> str | None:
+    parts = Path(path.strip()).parts
+    if len(parts) >= 3 and "/".join(parts[:2]) == SKILLS_ROOT:
+        return parts[2]
+    return None
+
+
+def _git_show(ref: str, path: str) -> str | None:
+    result = subprocess.run(["git", "show", f"{ref}:{path}"], capture_output=True, text=True, check=False)
+    return result.stdout if result.returncode == 0 else None
 
 
 if __name__ == "__main__":

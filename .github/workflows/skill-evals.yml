@@ -2,6 +2,7 @@ name: Skill evals
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "agents/skills/**"
       - "agents/AGENTS.md"
@@ -42,8 +43,8 @@ defaults:
 jobs:
   skill-evals:
     name: Skill evals
-    # Fork pull requests receive no secrets, so they never run an eval.
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    # Fork pull requests receive no secrets and draft pull requests are skipped.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -79,7 +80,7 @@ jobs:
             printf 'suites=%s\n' "$REQUESTED_SUITE" >>"$GITHUB_OUTPUT"
             printf 'model=%s\n' "$REQUESTED_MODEL" >>"$GITHUB_OUTPUT"
           else
-            selected="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" | uv run --frozen python -m evals.skill_suites)"
+            selected="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" | uv run --frozen python -m evals.skill_suites --base "$BASE_SHA" --head "$HEAD_SHA")"
             printf 'suites=%s\n' "${selected//$'\n'/ }" >>"$GITHUB_OUTPUT"
             printf 'model=%s\n' "claude-sonnet-5-5" >>"$GITHUB_OUTPUT"
           fi
@@ -133,9 +134,18 @@ jobs:
             fi
             echo "Running $suite with $MODEL at effort $effort"
             output="$RUNNER_TEMP/skill-evals/$suite"
-            if ! uv run --frozen python -m evals.live_run --suite "$suite" --split train --split val \
-              --runs 1 --model "$MODEL" --effort "$effort" --max-turns 25 --timeout 300 --output "$output"; then
-              status=1
+            if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+              if ! uv run --frozen python -m evals.live_run --suite "$suite" --split train --split val \
+                --concurrency 3 --runs 1 --model "$MODEL" --effort "$effort" --max-turns 25 --timeout 300 --output "$output"; then
+                status=1
+              fi
+            else
+              if ! uv run --frozen python -m evals.live_run --suite "$suite" --split val \
+                --concurrency 3 --retry-failed 1 --fail-fast --runs 1 --model "$MODEL" --effort "$effort" \
+                --max-turns 25 --timeout 300 --output "$output"; then
+                status=1
+                break
+              fi
             fi
             if [[ -f "$output/results.jsonl" ]]; then
               uv run --frozen python -m evals.report "$output/results.jsonl" >>"$GITHUB_STEP_SUMMARY" || true

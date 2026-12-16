@@ -23,7 +23,9 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -72,6 +74,16 @@ class RunRecord:
     effort: str
     guards: list[str]
     usage: dict[str, float] | None
+
+    @property
+    def turns(self) -> int:
+        """The number of turns the run used, or 0 when it recorded no usage."""
+        return int(self.usage.get("turns", 0)) if self.usage else 0
+
+    @property
+    def results(self) -> dict[str, bool]:
+        """The criterion results under the name grading uses."""
+        return self.criteria
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,20 +243,101 @@ def main(arguments: Sequence[str]) -> int:
         timeout_seconds=options.timeout,
     )
     selected = _selected_tasks(suite, options)
-    planned = [
+    existing = [
         RunDirectory.of(output, task.name, attempt).root for attempt in range(1, options.runs + 1) for task in selected
     ]
-    if exists := next((root for root in planned if root.exists()), None):
+    if exists := next((root for root in existing if root.exists()), None):
         raise SystemExit(f"run directory already exists: {exists}; choose a fresh --output")
     print(f"{len(selected) * options.runs} runs: {len(selected)} tasks x {options.runs} ({suite.name})", flush=True)
-    failed = False
-    for attempt in range(1, options.runs + 1):
-        for task in selected:
-            record = suite.run(task, RunDirectory.of(output, task.name, attempt), settings)
-            _append(output / RESULTS_FILE, record)
+    coordinator = _RunCoordinator(
+        output=output,
+        suite=suite,
+        settings=settings,
+        options=options,
+        lock=threading.Lock(),
+        stop_event=threading.Event(),
+    )
+    planned = [(attempt, task) for attempt in range(1, options.runs + 1) for task in selected]
+    _execute_planned(planned, coordinator, options.concurrency)
+    return 1 if coordinator.failed or coordinator.aborted or coordinator.stop_event.is_set() else 0
+
+
+def _execute_planned(planned: Sequence[tuple[int, EvalTask]], coordinator: _RunCoordinator, concurrency: int) -> None:
+    if concurrency == 1:
+        for attempt, task in planned:
+            coordinator.run(attempt, task)
+        return
+    with ThreadPoolExecutor(max_workers=concurrency) as executor:
+        futures = [executor.submit(coordinator.run, attempt, task) for attempt, task in planned]
+        for future in futures:
+            future.result()
+
+
+@dataclass(slots=True)
+class _RunCoordinator:
+    """Execute planned runs with bounded concurrency, retries, and early-stop guards."""
+
+    output: Path
+    suite: Suite
+    settings: ChildSettings
+    options: argparse.Namespace
+    lock: threading.Lock
+    stop_event: threading.Event
+    consecutive_startup_failures: int = 0
+    abort_announced: bool = False
+    failed: bool = False
+    aborted: bool = False
+
+    def run(self, attempt: int, task: EvalTask) -> None:
+        """Run one planned task, retrying failed non-startup runs when enabled."""
+        if self.stop_event.is_set():
+            with self.lock:
+                self.aborted = True
+            return
+        record = self._run_once(task, RunDirectory.of(self.output, task.name, attempt))
+        retries = 0
+        while self._should_retry(record, retries):
+            retries += 1
+            directory = RunDirectory(self.output / f"{task.name}-run-{attempt}-retry-{retries}", attempt)
+            record = self._run_once(task, directory)
+        with self.lock:
+            if not record.passed:
+                self.failed = True
+            if not record.passed and self.options.fail_fast:
+                self.stop_event.set()
+
+    def _should_retry(self, record: RunRecord, retries: int) -> bool:
+        return (
+            not record.passed
+            and not _is_startup_failure(record)
+            and retries < self.options.retry_failed
+            and not self.stop_event.is_set()
+        )
+
+    def _run_once(self, task: EvalTask, directory: RunDirectory) -> RunRecord:
+        record = self.suite.run(task, directory, self.settings)
+        with self.lock:
+            _append(self.output / RESULTS_FILE, record)
             print(_summary_line(record), flush=True)
-            failed = failed or not record.passed
-    return 1 if failed else 0
+            self._observe_startup_failure(record)
+        return record
+
+    def _observe_startup_failure(self, record: RunRecord) -> None:
+        if not _is_startup_failure(record):
+            self.consecutive_startup_failures = 0
+            return
+        self.consecutive_startup_failures += 1
+        threshold = 1 if self.options.fail_fast else 2
+        if self.consecutive_startup_failures >= threshold:
+            self.stop_event.set()
+            if not self.abort_announced:
+                self.abort_announced = True
+                print("ABORT: rate-limit or startup failure detected", flush=True)
+
+
+def _is_startup_failure(record: RunRecord) -> bool:
+    """Whether the run failed before completing, as a rate limit or startup error does."""
+    return not record.passed and record.turns <= 1 and record.results.get("run_completed") is False
 
 
 def child_command(task: EvalTask, settings: ChildSettings) -> list[str]:
@@ -374,7 +467,24 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--effort", default=DEFAULT_EFFORT)
     parser.add_argument("--max-turns", type=int, default=DEFAULT_MAX_TURNS)
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS, help="seconds per run")
+    parser.add_argument("--concurrency", type=_at_least_one, default=1, help="tasks to run in parallel")
+    parser.add_argument("--retry-failed", type=_non_negative, default=0, help="retries for a failed task")
+    parser.add_argument("--fail-fast", action="store_true", help="stop after the first failed or startup-failing task")
     return parser
+
+
+def _at_least_one(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be >= 1")
+    return number
+
+
+def _non_negative(value: str) -> int:
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be >= 0")
+    return number
 
 
 if __name__ == "__main__":

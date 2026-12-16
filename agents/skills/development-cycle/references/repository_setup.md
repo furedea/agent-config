@@ -2,6 +2,8 @@
 
 Use this reference for requested GitHub repository creation or application of the user's standard repository policy. It does not require Nix environment setup; repository configuration, repository creation, and development environment setup are separate tasks chosen only as the request needs. Preserve existing source, manifests, lockfiles, CI, hooks, and project conventions; a template is not an instruction to overwrite a repo. Inspect the chosen template or existing project for actual versions and provided files, preserve checked-in locks, and report partial completion and blockers without expanding into unrelated repositories, global configuration, or publication.
 
+Do not introduce Nix or change GitHub settings merely because a code-editing task loads a language skill. Machine-wide package and system configuration is outside this skill.
+
 ## Command Ownership
 
 `repo` is a command of the user's dotfiles, not part of this source. Its behavior is defined by the dotfiles checkout's `github/repo.py`, and the policy payloads are `github/repo_settings.json` and `github/ruleset.json`; inspect these instead of reproducing their settings here. Use `repo create --help` or `repo configure --help` for current arguments.

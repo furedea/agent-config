@@ -39,9 +39,10 @@ For explicit PR requests:
 
 ## Pull Request Creation and Body
 
-Write the title in English as a Conventional Commits subject stating the primary intent, and the body in Japanese per [Issue, Plan, and PR Format](issue_plan.md#issue-plan-and-pr-format). Do not use `-f`/`--fill`; commit messages do not carry this content. The body must include:
+Write the title in English as a Conventional Commits subject stating the primary intent, and the body in Japanese per [Issue, Plan, and PR Format](issue_plan.md#issue-plan-and-pr-format). Do not use `-f`/`--fill`; commit messages do not carry this content. Keep the visible body (outside `<details>`) under 40 lines; fold long logs or tables into `<details>`. The body must include:
 
 - A summary of what actually changed.
+- Scope and blast radius: what is affected, what is dropped or could break (and key tradeoffs when a non-obvious choice was made).
 - `Closes #N` only when the PR fully resolves the Issue; otherwise `Refs #N`.
 - A link to the plan comment, when one exists.
 - Verification evidence: what ran and its result, or what could not run.

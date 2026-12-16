@@ -24,6 +24,11 @@ _UV_RUN_VALUE_FLAGS = frozenset(
         "-C",
         "--project",
         "--env-file",
+        "--group",
+        "--extra",
+        "--package",
+        "--index",
+        "--find-links",
     }
 )
 _VERIFICATION_TOOLS = frozenset({"pytest", "ty", "mypy", "pyright", "ruff"})
@@ -197,6 +202,7 @@ def _consume_uv_run_flags(tokens: list[str]) -> tuple[list[str], list[str]]:
 
 def _command_segments(command: str) -> list[list[str]]:
     """A command split on shell separators, each segment without redirections or leading wrappers."""
+    command = _logical_lines(command)
     try:
         tokens = shlex.split(command)
     except ValueError:
@@ -209,6 +215,106 @@ def _command_segments(command: str) -> list[list[str]]:
             segments[-1].append(token)
     normalized = (_segment_tokens(segment) for segment in segments)
     return [list(segment) for segment in normalized if segment]
+
+
+def _logical_lines(command: str) -> str:
+    """A command with heredoc bodies dropped and shell-level newlines turned into separators."""
+    kept = _without_heredoc_bodies(command.splitlines())
+    joined = "\n".join(kept).replace("\\\n", " ")
+    return _separate_unquoted_newlines(joined)
+
+
+def _without_heredoc_bodies(lines: list[str]) -> list[str]:
+    """The lines that are not heredoc bodies, keeping each line that opens a heredoc."""
+    kept: list[str] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        kept.append(line)
+        index += 1
+        delimiter = _heredoc_delimiter(line)
+        if delimiter is None:
+            continue
+        end = next((i for i in range(index, len(lines)) if lines[i].strip() == delimiter), None)
+        if end is not None:
+            index = end + 1
+    return kept
+
+
+def _heredoc_delimiter(line: str) -> str | None:
+    """The delimiter of the first unquoted `<<`/`<<-` heredoc operator on a line, if any."""
+    quote = ""
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if char == "\\" and quote != "'" and index + 1 < len(line):
+            index += 2
+            continue
+        if char in "'\"" and not (quote and char != quote):
+            quote = "" if quote == char else char
+            index += 1
+            continue
+        if quote != "'" and line.startswith("$((", index):
+            index = _arithmetic_expansion_end(line, index + 3)
+            continue
+        is_heredoc = (
+            not quote
+            and line.startswith("<<", index)
+            and (index == 0 or line[index - 1] != "<")
+            and not line.startswith("<<<", index)
+        )
+        if is_heredoc:
+            return _heredoc_delimiter_word(line, index + 2)
+        index += 1
+    return None
+
+
+def _arithmetic_expansion_end(line: str, index: int) -> int:
+    """The index after the `))` that closes a `$((` arithmetic expansion."""
+    depth = 2
+    while index < len(line) and depth:
+        depth += (line[index] == "(") - (line[index] == ")")
+        index += 1
+    return index
+
+
+def _heredoc_delimiter_word(line: str, index: int) -> str | None:
+    """The delimiter word after a heredoc operator, with quotes and backslashes stripped."""
+    if index < len(line) and line[index] == "-":
+        index += 1
+    while index < len(line) and line[index] in " \t":
+        index += 1
+    chars: list[str] = []
+    while index < len(line) and not line[index].isspace() and line[index] not in ";&|<>()":
+        if line[index] == "\\" and index + 1 < len(line):
+            index += 1
+            chars.append(line[index])
+        elif line[index] not in "'\"":
+            chars.append(line[index])
+        index += 1
+    return "".join(chars) or None
+
+
+def _separate_unquoted_newlines(text: str) -> str:
+    """Text with every newline outside single and double quotes replaced by a command separator."""
+    result: list[str] = []
+    quote = ""
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and quote != "'" and index + 1 < len(text):
+            result.append(text[index : index + 2])
+            index += 2
+            continue
+        if char in "'\"" and not (quote and char != quote):
+            quote = "" if quote == char else char
+        elif char == "\n" and not quote:
+            result.append(" ; ")
+            index += 1
+            continue
+        result.append(char)
+        index += 1
+    return "".join(result)
 
 
 def _segment_tokens(tokens: list[str]) -> list[str]:

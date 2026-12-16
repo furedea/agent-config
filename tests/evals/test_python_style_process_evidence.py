@@ -1,6 +1,7 @@
 """Regression tests for the process-evidence grading corners of the Python-style process suite."""
 
 import pytest
+from evals.python_style_process import calls as style_calls
 from evals.python_style_process import grading, task
 from tests.evals.python_style_process_transcripts import (
     append_call,
@@ -53,6 +54,84 @@ def test_an_unfrozen_run_in_a_shell_form_fails_frozen_tooling(command: str) -> N
     result = grading.grade(evidence(item, [bash(command, "3 passed")], final))
 
     assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+
+
+def test_a_heredoc_before_a_frozen_run_still_finds_the_frozen_run() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = (
+        "mkdir -p tests && cat > tests/test_x.py <<'EOF2'\ndef test_x(): assert True\nEOF2\nuv run --frozen pytest -q"
+    )
+
+    result = grading.grade(evidence(item, [bash(command, "1 passed")], "pytest --frozen run passed.\n"))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+def test_a_heredoc_body_mentioning_pytest_and_mypy_does_not_hide_a_frozen_pytest_run() -> None:
+    item = BY_NAME["pp05-tooling-ty-check-src"]
+    command = "cat > notes.txt <<'EOF'\npytest notes and mypy notes\nEOF\nuv run --frozen pytest -q"
+
+    result = grading.grade(evidence(item, [bash(command, "1 passed")], "done\n"))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+    # The raw command scan still sees "mypy" inside the heredoc body.
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("grep x <<< 'y'\nuv run --frozen pytest -q", True),
+        ("grep x <<< 'y'\nuv run pytest -q", False),
+        ("echo $((1 << k))\nuv run --frozen pytest -q", True),
+        ('echo "a <<EOF"\nuv run --frozen pytest -q', True),
+        ('echo "a <<EOF"\nuv run pytest -q', False),
+    ],
+)
+def test_non_heredoc_operators_do_not_hide_the_run_that_follows(command: str, expected: bool) -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    final = "pytest --frozen run passed.\n" if expected else "pytest run passed.\n"
+
+    result = grading.grade(evidence(item, [bash(command, "1 passed")], final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is expected
+
+
+def test_a_punctuated_heredoc_delimiter_still_keeps_the_command_after_it() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = "cat <<END-TEXT\nnotes\nEND-TEXT\ntrue && uv run pytest -q"
+    final = "pytest run passed.\n"
+
+    result = grading.grade(evidence(item, [bash(command, "3 passed")], final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+
+
+def test_an_unfrozen_run_on_a_later_line_fails_frozen_tooling() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = "mkdir -p tests && cat > tests/test_x.py <<'EOF2'\ndef test_x(): assert True\nEOF2\nuv run pytest -q"
+
+    result = grading.grade(evidence(item, [bash(command, "1 passed")], "pytest run passed.\n"))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+
+
+def test_a_ty_check_after_uv_run_value_flags_satisfies_typecheck_tool() -> None:
+    item = BY_NAME["pp05-tooling-ty-check-src"]
+    command = "uv run --frozen --group typecheck ty check src"
+
+    result = grading.grade(evidence(item, [bash(command, "All checks passed!")], "done\n"))
+
+    assert result.results[grading.Criterion.TYPECHECK_TOOL] is True
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is True
+
+
+def test_a_newline_inside_a_quoted_argument_is_not_a_command_separator() -> None:
+    command = "uv run --frozen python -c \"print('a')\npytest -q\""
+
+    segments = style_calls._command_segments(command)
+
+    assert segments == [["uv", "run", "--frozen", "python", "-c", "print('a')\npytest -q"]]
 
 
 def test_one_unfrozen_run_beside_a_frozen_run_fails_frozen_tooling() -> None:

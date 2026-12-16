@@ -1,6 +1,6 @@
 # agents/AGENTS.md "# Coding Guidelines": "Prefer Collection Objects for domain collections with invariants". The
 # second half of that line ("do not expose mutable raw collections") is no-exposed-mutable-collection; this rule is
-# the first half. Advisory: the Stop hook reports findings and never promotes this rule to a gate (ADR-0027).
+# the first half. Advisory: the Stop hook reports findings and never promotes this rule to a gate (ADR-0044).
 # Selected by a class that holds a raw list, dict or set (an annotated field or a `[]`/`{}`/`set()` assignment); the
 # whole file is sent because the invariants live in the class's methods, outside the field. The matcher is a regex
 # over the class text, so it also selects classes whose methods annotate a parameter list/dict/set, or assign a

@@ -1,6 +1,6 @@
 # agents/AGENTS.md "# Coding Guidelines": "group arguments only into a named type for a real domain concept, never into
 # an anonymous object, tuple, dict, or a type that merely mirrors one function's parameters". Advisory: the Stop hook
-# reports findings and never promotes this rule to a gate (ADR-0027). Selected by a function whose parameters group
+# reports findings and never promotes this rule to a gate (ADR-0044). Selected by a function whose parameters group
 # values into a dict, Mapping or tuple, or by a class named as a parameter bundle; the whole file is sent because
 # whether the type is a real concept is decided by its other uses and invariants in the same file.
 id: no-parameter-mirror-type

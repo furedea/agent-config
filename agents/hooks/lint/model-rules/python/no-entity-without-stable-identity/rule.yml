@@ -1,5 +1,5 @@
 # agents/AGENTS.md "# Coding Guidelines": "Use Entities only when stable identity matters across state changes".
-# Advisory: the Stop hook reports findings and never promotes this rule to a gate (ADR-0027). Selected by a class
+# Advisory: the Stop hook reports findings and never promotes this rule to a gate (ADR-0044). Selected by a class
 # that carries an identity field (`id`, `*_id` or `uuid`, annotated or assigned in `__init__`); the whole file is
 # sent because whether that identity is stable and used is decided by the lookups and revisions elsewhere in it.
 # The matcher is a regex over the class text, so it also selects classes with a local `*_id` assignment in a

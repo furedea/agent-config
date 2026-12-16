@@ -2,16 +2,16 @@
 
 ## Context and Problem Statement
 
-The previous decision kept the prose of every model-judged rule in `agents/AGENTS.md` and the style skills because a
+An earlier decision kept the prose of every model-judged rule in `agents/AGENTS.md` and the style skills because a
 small fixture set could not justify deleting it. Since then, six `# Coding Guidelines` items have a model rule in each
 of the four primary languages (Python, TypeScript, Go, and Rust). Replaying all 78 rule suites (720 cases) gives 338
 true positives, 1 false positive, 3 false negatives, and 378 true negatives: precision 0.9971, recall 0.9912, accuracy
 0.9944. `agents/AGENTS.md` is appended to every child session's system prompt, so each duplicated bullet is a standing
 cost. Should a guideline whose rule is verified across all four languages stay in the file?
 
-This decision replaces only the previous decision's rule that the prose of a model-judged rule stays in
-`agents/AGENTS.md`. The rest of that decision stands: model-judged rules are advisory, never promoted to a gate that
-blocks every time, and a rule that must block is restated as a static check.
+This decision replaces only that earlier rule that the prose of a model-judged rule stays in `agents/AGENTS.md`.
+The retained rule stands on its own: model-judged rules are advisory, never promoted to a gate that blocks every
+time, and a rule that must block is restated as a static check.
 
 ## Considered Options
 

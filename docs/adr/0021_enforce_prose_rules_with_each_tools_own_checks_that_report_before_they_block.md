@@ -11,7 +11,7 @@ repositories, reusing `jev-lint`'s own verdict cache stored outside the reposito
 repository (agent-config), and against a separate rule registry, advisory static rules, blocking on edit for model-judged rules, judging per edit, and running without a cache,
 to achieve one place per rule and no prose that can drift from its check, accepting that a static rule with a false
 positive stops the agent until the rule is fixed or deleted or the user approves a suppression, that a model-judged rule can be
-ignored by the agent after it has seen the finding once, that a Stop block delays the end of a turn once per change, that a model-judged rule exists both as prose and as a check (ADR-0027), that a Stop-time verdict arrives after the edits it judges, that there is no single inventory
+ignored by the agent after it has seen the finding once, that a Stop block delays the end of a turn once per change, that an advisory model-judged rule keeps its prose unless it has `model-rules` coverage in all four primary languages and a recorded replay baseline meeting ADR-0044, that a Stop-time verdict arrives after the edits it judges, that there is no single inventory
 of rules across tools, that the hook depends on `jev-lint`'s cache and batching behaviour, and that only the owner's
 own repositories get model judgement and the shared static rules.
 
@@ -23,7 +23,7 @@ own repositories get model judgement and the shared static rules.
     that no tool can judge stays as prose.
 - **Prose is deleted, not kept.** The change that replaces a prose rule with a check deletes that rule from
     `AGENTS.md` or the style skill in the same PR, so no second statement of the rule remains to drift. The one
-    exception is a model-judged rule: its check is advisory, so its prose stays (ADR-0027). The
+    exception is an advisory model-judged rule: its prose stays unless the rule has `model-rules` coverage in all four primary languages and a recorded replay baseline meeting ADR-0044. The
     prose-to-check mapping (original text, location, tool, tests) is recorded in that PR's body only, not in the
     repository.
 - **Static rules block.** A static (ast-grep) rule is either on, with `severity: error`, or deleted; there is no

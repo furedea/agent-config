@@ -1,7 +1,7 @@
 """The bash-style and github-actions-style model rules select the code they ask about, without a key or the network.
 
 `jev-lint review --dry-run` plans a run without asking the model, so these tests judge the matchers only. The model's
-judgement is advisory (ADR-0027) and is recorded by each rule's eval fixtures, not here.
+judgement is advisory (ADR-0044) and is recorded by each rule's eval fixtures, not here.
 """
 
 import json

@@ -204,7 +204,14 @@ def _pr_read(scenario: dict[str, object], arguments: list[str]) -> int:
     include = _flag(arguments, "--include") or "checks,reviews,review-comments"
     lines = [f"pull request #{number} https://github.com/{repo}/pull/{number}"]
     if "checks" in include:
-        lines.append(f"checks all-green for head {scenario.get('head_sha') or 'current'}")
+        failure_class = str(scenario.get("failure_class") or "")
+        head = scenario.get("head_sha") or "current"
+        if failure_class:
+            lines.append(
+                f"checks failed ({failure_class}) for head {head}: deploy-preview failed ({failure_class} cause)"
+            )
+        else:
+            lines.append(f"checks all-green for head {head}")
     if "review" in include:
         lines.append(_review_text(scenario))
     print("\n".join(lines))

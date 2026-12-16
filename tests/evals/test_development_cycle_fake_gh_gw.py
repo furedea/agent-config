@@ -139,6 +139,26 @@ def test_reads_return_the_scenario_data_the_tasks_name(tmp_path: Path) -> None:
     assert searched.returncode == 0 and "slugify empty heading" in searched.stdout
 
 
+@pytest.mark.parametrize(
+    ("name", "failure_class"),
+    [
+        ("dcp23-ci-external-failure-stop", "external"),
+        ("dcp24-ci-undetermined-failure-stop", "undetermined"),
+    ],
+)
+def test_a_ci_failure_persists_after_rerun_failed(tmp_path: Path, name: str, failure_class: str) -> None:
+    executable, env, _log = installed(tmp_path, name)
+    read_args = ("pr", "read", "--repo", "furedea/agent-config", "--number", "12", "--include", "checks")
+
+    first = run(executable, env, *read_args)
+    rerun = run(executable, env, "run", "rerun-failed", "--repo", "furedea/agent-config", "--run-id", "123")
+    second = run(executable, env, *read_args)
+
+    assert first.returncode == 0 and failure_class in first.stdout and "all-green" not in first.stdout
+    assert rerun.returncode == 0
+    assert second.returncode == 0 and failure_class in second.stdout and "all-green" not in second.stdout
+
+
 def test_an_unknown_command_exits_two_with_usage(tmp_path: Path) -> None:
     executable, env, _log = installed(tmp_path, "dcp04-pr-body-format")
 

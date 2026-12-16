@@ -2,13 +2,11 @@
 
 ## Scope
 
-Own Issue creation, reuse, and updates; managed plan comments; links among the Issue, plan,
-and related PRs; identification of existing information on resume; and Issue and plan status.
-Authorization follows [Authorization](../SKILL.md#authorization).
+Own Issue creation, reuse, and updates; managed plan comments; links among the Issue, plan, and related PRs; identification of existing information on resume; and Issue and plan status. Authorization follows [Authorization](../SKILL.md#authorization).
 
 Delegate other responsibilities:
 
-- Branches, worktrees, commits, pushes, PR creation, and merges → [Branches and worktrees](branches.md) and [Delivery](delivery.md).
+- Branches, worktrees, commits, pushes, PR creation, and merges → [Branches and worktrees](branches.md) and [Pull requests](pull_request.md).
 - Testing and implementation methodology → [tsdd](../../tsdd/SKILL.md).
 - Design decision records → [adr](../../adr/SKILL.md).
 
@@ -20,58 +18,43 @@ Delegate other responsibilities:
 4. If none fits, create an Issue in an authorized destination.
 5. Confirm the number and URL of the created or retrieved Issue.
 
-Include purpose, scope, necessary exclusions, acceptance criteria, and related sources in the
-Issue body, in the [Issue, Plan, and PR Format](#issue-plan-and-pr-format). Do not turn assumptions into
-established requirements. Reuse the same Issue for continuation, PR revisions, and individual
-commits within one task.
+Include purpose, scope, necessary exclusions, acceptance criteria, and related sources in the Issue body, in the [Issue, Plan, and PR Format](#issue-plan-and-pr-format). Do not turn assumptions into established requirements. Reuse the same Issue for continuation, PR revisions, and individual commits within one task.
 
-Create, edit, and comment on Issues through the [GitHub Gateway](delivery.md#github-gateway)
-(`gh-gw issue create`, `gh-gw issue edit`, `gh-gw issue comment`, `gh-gw comment edit`); the agent's
-`gh` token only reads public repositories.
+Create, edit, and comment on Issues through the [GitHub Gateway](github_gateway.md) (`gh-gw issue create`, `gh-gw issue edit`, `gh-gw issue comment`, `gh-gw comment edit`); the agent's `gh` token only reads public repositories.
 
-If a posting result is uncertain, check whether creation succeeded before retrying. Never post
-the conversation verbatim or include secrets.
+If a posting result is uncertain, check whether creation succeeded before retrying. Never post the conversation verbatim or include secrets.
 
 ## Issue, Plan, and PR Format
 
-The user reads Issues, plans, and PR bodies to decide, not to study. Write them in Japanese,
-keeping identifiers, commands, and paths verbatim, and order them by what the decision needs:
+The user reads Issues, plans, and PR bodies to decide, not to study. Write them in Japanese, keeping identifiers, commands, and paths verbatim, and order them by what the decision needs:
 
 1. A summary of at most three lines: what changes, why, and what the user decides.
 2. A Mermaid diagram when the work has a flow, a sequence, or more than two interacting parts.
 3. A before/after table when behavior changes.
-4. A checklist of observable outcomes: acceptance criteria in an Issue, steps in a plan, and
-    verification results in a PR.
+4. A checklist of observable outcomes: acceptance criteria in an Issue, steps in a plan, and verification results in a PR.
 5. Scope, exclusions, sources, and assumptions last, inside `<details>`.
 
-Prefer bullets and tables to paragraphs. Draw with Mermaid rather than images: GitHub renders it
-inline, while `gh --attach` uploads need a user token that the agent GitHub App token is not.
+Prefer bullets and tables to paragraphs. Draw with Mermaid rather than images: GitHub renders it inline, while `gh --attach` uploads need a user token that the agent GitHub App token is not.
 
 ## Plan Comments
 
 - Reuse a supplied implementation plan and save the necessary portion in an Issue comment.
-- Create and share a short plan when the work needs multiple stages, significant design
-    decisions, migration, or handoff across sessions. Omit a plan for an obvious, short fix.
+- Create and share a short plan when the work needs multiple stages, significant design decisions, migration, or handoff across sessions. Omit a plan for an obvious, short fix.
 - Include major steps, verification strategy, and important assumptions or unresolved questions.
-- Split implementation into lanes that touch disjoint files, each with a lane name and branch.
-    Work that cannot be split is one lane.
+- Split implementation into lanes that touch disjoint files, each with a lane name and branch. Work that cannot be split is one lane.
 - After posting the plan, stop until the user approves it; see [Authorization](../SKILL.md#authorization).
 - Confirm the posted comment ID or permalink; do not post the same plan twice.
-- Update the managed comment for significant changes in direction rather than adding comments
-    for routine progress. Read its current contents first and preserve user additions.
+- Update the managed comment for significant changes in direction rather than adding comments for routine progress. Read its current contents first and preserve user additions.
 - Identify the managed comment by its recorded identity, never merely because it is the latest.
 - A local plan file and commits recording that file are optional, not prerequisites.
 
-Keep the Issue authoritative for requirements and the plan comment for the approach; link the PR
-to both instead of restating them.
+Keep the Issue authoritative for requirements and the plan comment for the approach; link the PR to both instead of restating them.
 
 ## Resume and Completion
 
-- Identify and reuse this task's Issue, relevant plan, and related PRs when resuming. Do not load
-    all past Issues or plan comments.
+- Identify and reuse this task's Issue, relevant plan, and related PRs when resuming. Do not load all past Issues or plan comments.
 - Distinguish implementation complete, PR created, merge complete, and Issue complete.
-- Leave merge operations to [Delivery](delivery.md) and confirm their result here.
-- Only when the entire Issue is resolved, check whether it is closed. Do not close an Issue with
-    partial implementation or unresolved work.
+- Leave merge operations to [Pull requests](pull_request.md) and confirm their result here.
+- Only when the entire Issue is resolved, check whether it is closed. Do not close an Issue with partial implementation or unresolved work.
 - When needed, reflect completion status and related PRs in the managed plan comment.
 - Clean only task-only local notes you created; never delete a user-provided original.

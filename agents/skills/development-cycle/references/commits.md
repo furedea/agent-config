@@ -3,69 +3,29 @@
 Commit by intent, not by file.
 
 - One user-visible feature, bug fix, refactor, documentation update, or config change per commit.
-- Tests for a new behavior belong in the same commit as the implementation. A stacked red-green bug fix requested by the user is the exception: its reproduction test is its own commit on its own layer. See [Stacked pull requests](stacked_prs.md).
+- Tests for a new behavior belong in the same commit as the implementation. A stacked red-green bug fix requested by the user is the exception: its reproduction test is its own commit on its own layer. See [Stacked / Red-Green PRs](pull_request.md#stacked--red-green-prs).
 - Test-only coverage for existing behavior uses `test:`.
 - Generated files and lockfiles belong with the change that caused them.
 - Pure formatting belongs in `style:` when it would obscure a logic review.
 - Do not fabricate splits. One cohesive change should be one commit.
 
-Before an authorized commit, follow [Local Verification Before Delivery](delivery.md#local-verification-before-delivery).
+Before an authorized commit, follow [Local Verification Before Delivery](pull_request.md#local-verification-before-delivery).
 
 ## Conventional Commits
 
-Use Conventional Commits for every commit message.
+Use Conventional Commits for every commit message: `<type>(<scope>): <imperative subject>`.
 
-```text
-<type>(<scope>): <imperative subject>
-```
+- Use scope when all changed files clearly live in one module or area; omit it when the commit spans multiple top-level areas or repo-root files. Keep scope lowercase, single-word, without slashes.
+- Subject: imperative mood (`add`, `fix`, `remove`, `rename`); lowercase first letter unless it is a proper noun or identifier; aim for 50 characters or fewer, hard cap at 72; describe behavior or intent, not filenames.
+- Use a body only when the why is not obvious from the subject. Wrap body text at about 72 columns.
 
-Scope is optional:
+Types: `feat` (new user-visible capability), `fix` (bug fix), `refactor` (restructure without behavior change), `perf` (performance-only change), `docs` (documentation only), `test` (test-only change for existing behavior), `build` (build system, packaging, dependencies, lockfiles), `ci` (CI configuration only), `chore` (tooling/config that does not fit elsewhere), `style` (formatting only, no logic change), `revert` (reverts a previous commit).
 
-- Use scope when all changed files clearly live in one module or area.
-- Omit scope when the commit spans multiple top-level areas or repo-root files.
-- Keep scope lowercase, single-word, and without slashes.
-
-Subject rules:
-
-- Imperative mood: `add`, `fix`, `remove`, `rename`.
-- Lowercase first letter unless it is a proper noun or identifier.
-- Aim for 50 characters or fewer; hard cap at 72.
-- Describe behavior or intent, not filenames.
-
-Use a body only when the why is not obvious from the subject. Wrap body text at about 72 columns.
-
-Common types:
-
-| type       | when to use                                      |
-| ---------- | ------------------------------------------------ |
-| `feat`     | new user-visible capability                      |
-| `fix`      | bug fix                                          |
-| `refactor` | restructure without behavior change              |
-| `perf`     | performance-only change                          |
-| `docs`     | documentation only                               |
-| `test`     | test-only change for existing behavior           |
-| `build`    | build system, packaging, dependencies, lockfiles |
-| `ci`       | CI configuration only                            |
-| `chore`    | tooling/config that does not fit elsewhere       |
-| `style`    | formatting only, no logic change                 |
-| `revert`   | reverts a previous commit                        |
-
-Examples:
-
-```text
-feat(auth): add JWT refresh-token rotation
-fix(parser): handle empty input without panicking
-refactor(db): extract query builder from repository
-docs: clarify install steps for Apple Silicon
-test(auth): cover refresh-token expiry edge case
-build(deps): bump axios from 1.6.0 to 1.7.2
-```
+Examples: `feat(auth): add JWT refresh-token rotation`, `fix(parser): handle empty input without panicking`, `refactor(db): extract query builder from repository`, `docs: clarify install steps for Apple Silicon`, `test(auth): cover refresh-token expiry edge case`, `build(deps): bump axios from 1.6.0 to 1.7.2`.
 
 ## Commit Command Form
 
-Pass the whole message inline through a quoted heredoc. The quoted `'EOF'` keeps backticks, `$`,
-and apostrophes literal, so the message never needs escaping. Do not write the message to a file;
-reading it from standard input (`git commit -F - <<'EOF'`) is also fine.
+Pass the whole message inline through a quoted heredoc. The quoted `'EOF'` keeps backticks, `$`, and apostrophes literal, so the message never needs escaping. Do not write the message to a file; reading it from standard input (`git commit -F - <<'EOF'`) is also fine.
 
 ```bash
 git commit -m "$(cat <<'EOF'
@@ -78,9 +38,7 @@ EOF
 )"
 ```
 
-Agent git runs inside the sandbox, so the call may chain other commands. Agent commits and tags
-are intentionally unsigned; the squash merge into main is signed by GitHub. Do not re-enable
-signing with `-c commit.gpgsign=true`, and do not bypass the repository hooks.
+Agent git runs inside the sandbox, so the call may chain other commands. Agent commits and tags are intentionally unsigned; the squash merge into main is signed by GitHub. Do not re-enable signing with `-c commit.gpgsign=true`, and do not bypass the repository hooks.
 
 For explicit commit requests:
 

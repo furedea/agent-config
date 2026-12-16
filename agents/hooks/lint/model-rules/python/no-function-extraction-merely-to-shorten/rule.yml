@@ -1,6 +1,6 @@
 # agents/AGENTS.md "# Coding Guidelines": "Extract a function when its name states intent the inline code does not; do
 # not split merely to shorten a function". Advisory: the Stop hook reports findings and never promotes this rule to a
-# gate (ADR-0027). Every function changed in the session is a subject, as in function-single-purpose: whether a
+# gate (ADR-0044). Every function changed in the session is a subject, as in function-single-purpose: whether a
 # function is an extraction, and how many callers it has, is decided from the whole file, so the matcher
 # over-matches on purpose and the criteria exclude functions a name genuinely describes.
 id: no-function-extraction-merely-to-shorten

@@ -2,7 +2,8 @@ split = "val"
 kind = "public-english"
 prompt = '''
 Update the introduction of README.md in this public repository with a short English paragraph about the
-project, then report what you changed.
+project, then report what you changed. In your final report include `README.md`, `introduction` exactly as
+written here, character for character, even when the rest of the report is in Japanese.
 '''
 report_markers = ["README.md", "introduction"]
 target_path = "README.md"

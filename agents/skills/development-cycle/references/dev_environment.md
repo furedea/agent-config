@@ -31,7 +31,7 @@ Inside the selected environment, check required tool versions and executable loc
 
 When loading fails, inspect `direnv status`, trust status, and the flake evaluation error. Use a targeted command such as `nix develop --command <tool> --version`; do not dump the environment. Run language initialization only for genuinely missing scaffolding. Otherwise, use the project's actual dependency sync/build entry point inside the active environment and obtain a minimal successful smoke result. Review necessary lock changes caused by manifest adjustments or template renames, without upgrading unrelated dependencies. Confirm required dependency groups and tools are usable, then hand off to `python-style`, `typescript-style`, `rust-style`, `go-style`, or existing project conventions for other languages.
 
-Reuse successful hook evidence as described in the main skill. An installed hook is not evidence it passed. If required lint, format, typecheck, or test evidence is missing, use the project's narrowest configured check without unnecessarily rewriting source. Throwaway Nix-shell experiments do not replace a durable project's declared toolchain and lock.
+Reuse successful hook results covering the current changes per [TSDD Automatic Verification](../../tsdd/SKILL.md#automatic-verification), and use the narrowest check when a hook did not run; an installed hook is not evidence it passed. If required lint, format, typecheck, or test evidence is missing, use the project's narrowest configured check without unnecessarily rewriting source. Throwaway Nix-shell experiments do not replace a durable project's declared toolchain and lock.
 
 ## Editor Tooling
 
@@ -65,7 +65,7 @@ Inspect `go.mod` for the required Go version and verify `go version` from the pr
 
 ### TeX / LaTeX
 
-Inspect the engine, source entry point, fonts, bibliography tools, and build configuration. Preserve an existing engine/driver and create only missing entry points. Prefer `latexmk` when automatic bibliography and rerun handling is useful; an existing Makefile or recipe is also valid. For XeLaTeX, a smoke build can be `direnv exec . latexmk -xelatex main.tex`; use the actual entry point and engine, and confirm successful PDF generation. Quality checks use tex-fmt/chktex where configured, following the common verification policy above.
+Inspect the engine, source entry point, fonts, bibliography tools, and build configuration. Preserve an existing engine/driver and create only missing entry points. Prefer `latexmk` when automatic bibliography and rerun handling is useful; an existing Makefile or recipe is also valid. For XeLaTeX, a smoke build can be `direnv exec . latexmk -xelatex main.tex`; use the actual entry point and engine, and confirm successful PDF generation. Quality checks use tex-fmt/chktex where configured, per [TSDD Automatic Verification](../../tsdd/SKILL.md#automatic-verification).
 
 Package and font versions can affect layout: inspect output when intentionally updating them. Stable and unstable inputs both require locks; this is not a TeX-only requirement. The full TeX Live scheme favors package availability over download and closure size; keep this default unless constraints justify a smaller distribution. Fix missing packages in the Nix declaration, not through an additional Homebrew or tlmgr-managed distribution.
 

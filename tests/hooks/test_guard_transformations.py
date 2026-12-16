@@ -7,6 +7,7 @@ cannot hide behind the others; Hypothesis then combines the transformations at r
 """
 
 import json
+import os
 import shlex
 from collections.abc import Callable
 from pathlib import Path
@@ -19,6 +20,33 @@ from tests.runtime import REPO_ROOT, load_script_module
 
 guard = load_script_module("agents/hooks/guard_command.py", "guard_command")
 pytestmark = [pytest.mark.usefixtures("isolated_project"), pytest.mark.stateful]
+
+POLICY_ENV = (
+    "AGENT_COMMAND_PERMISSIONS",
+    "AGENT_ALLOWED_COMMAND_RULES",
+    "AGENT_FORBIDDEN_COMMAND_RULES",
+    "AGENT_GH_POLICY",
+    "AGENT_TRUSTED_OWNERS",
+    "AGENT_SECRET_CONTENT_PATTERNS",
+    "AGENT_PROJECT_DIR",
+    "CLAUDE_PROJECT_DIR",
+)
+
+
+@pytest.fixture(autouse=True)
+def cached_policy(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Load each unchanged policy once per test, avoiding subprocess validation for every spelling."""
+    original = guard.policies
+    cached: dict[tuple[object, ...], guard.Policy] = {}
+
+    def policies(kind: str, directory: Path) -> guard.Policy:
+        key = (kind, directory, Path.cwd(), *(os.environ.get(name) for name in POLICY_ENV))
+        if key not in cached:
+            cached[key] = original(kind, directory)
+        return cached[key]
+
+    monkeypatch.setattr(guard, "policies", policies)
+
 
 PREFIXES = json.loads((REPO_ROOT / "agents/command_permissions.json").read_text())["rules"]
 DENY = [tuple(rule["prefix"]) for rule in PREFIXES if rule["decision"] == "deny"]

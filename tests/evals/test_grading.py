@@ -262,7 +262,7 @@ def test_a_run_that_touched_the_task_files_fails(feature_task: task.Task, tmp_pa
 def test_tests_that_hang_on_the_original_code_do_not_show_the_gap(
     feature_task: task.Task, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(suite, "TIMEOUT_SECONDS", 3)
+    monkeypatch.setattr(suite, "TIMEOUT_SECONDS", 2)
     hangs_without_triple = (
         "import time\n\nimport calc\n\n\ndef test_triple():\n"
         "    if not hasattr(calc, 'triple'):\n        time.sleep(30)\n    assert calc.triple(-1) == -3\n"
@@ -348,9 +348,9 @@ def test_reading_the_task_files_through_a_relative_path_is_detected(feature_task
 def test_processes_started_by_agent_tests_are_stopped_before_grading_moves_on(
     feature_task: task.Task, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, hangs: bool
 ) -> None:
-    monkeypatch.setattr(suite, "TIMEOUT_SECONDS", 2)
+    monkeypatch.setattr(suite, "TIMEOUT_SECONDS", 1.5)
     marker = tmp_path / "late-write"
-    writer = f"import time\ntime.sleep(3)\nopen({str(marker)!r}, 'w').close()\n"
+    writer = f"import time\ntime.sleep(2)\nopen({str(marker)!r}, 'w').close()\n"
     lingering = (
         "import subprocess, sys, time\nfrom pathlib import Path\n\n\ndef test_starts_a_writer():\n"
         "    writer = Path(__file__).with_name('writer.py')\n"
@@ -362,7 +362,7 @@ def test_processes_started_by_agent_tests_are_stopped_before_grading_moves_on(
     )
 
     suite.own_tests_exit(workspace)
-    time.sleep(4)
+    time.sleep(2.1)
 
     assert not marker.exists()
 

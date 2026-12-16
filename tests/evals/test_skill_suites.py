@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from evals.skill_suites import discover_suites, frontmatter_of, main, suites_for_paths
+from evals.skill_suites import body_of, discover_suites, frontmatter_of, main, suites_for_paths
 
 
 def make_evals(root: Path, suites: list[str]) -> Path:
@@ -86,7 +86,7 @@ def test_a_skill_change_with_unchanged_frontmatter_skips_the_trigger_suite(
 
 
 @pytest.mark.stateful
-def test_a_skill_change_with_changed_frontmatter_keeps_the_trigger_suite(
+def test_a_frontmatter_only_change_skips_the_process_suite(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     base, head = _skill_md_commits(
@@ -97,6 +97,37 @@ def test_a_skill_change_with_changed_frontmatter_keeps_the_trigger_suite(
     monkeypatch.chdir(tmp_path)
 
     assert main(["--base", base, "--head", head, "agents/skills/verification/SKILL.md"]) == 0
+    assert capsys.readouterr().out.splitlines() == ["verification_trigger"]
+
+
+@pytest.mark.stateful
+def test_changed_frontmatter_and_body_keep_both_suites(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base, head = _skill_md_commits(
+        tmp_path,
+        "---\nname: verification\ndescription: Verification\n---\n\n# Verification\n\nold body\n",
+        "---\nname: verification\ndescription: Updated Verification\n---\n\n# Verification\n\nnew body\n",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["--base", base, "--head", head, "agents/skills/verification/SKILL.md"]) == 0
+    assert capsys.readouterr().out.splitlines() == ["verification_trigger", "verification_process"]
+
+
+@pytest.mark.stateful
+def test_changed_reference_and_frontmatter_keep_both_suites(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base, head = _skill_md_commits(
+        tmp_path,
+        "---\nname: verification\ndescription: Verification\n---\n\n# Verification\n",
+        "---\nname: verification\ndescription: Updated Verification\n---\n\n# Verification\n",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    changed = ["agents/skills/verification/SKILL.md", "agents/skills/verification/references/tiers.md"]
+    assert main(["--base", base, "--head", head, *changed]) == 0
     assert capsys.readouterr().out.splitlines() == ["verification_trigger", "verification_process"]
 
 
@@ -116,9 +147,12 @@ def test_a_non_skill_md_change_skips_the_trigger_suite(
 
 
 def test_frontmatter_of_extracts_the_leading_block_or_empty_string() -> None:
-    assert frontmatter_of("---\nname: verification\n---\nbody\n") == "---\nname: verification\n---\n"
+    text = "---\nname: verification\n---\nbody\n"
+    assert frontmatter_of(text) == "---\nname: verification\n---\n"
+    assert body_of(text) == "body\n"
     assert frontmatter_of("# no frontmatter\n") == ""
     assert frontmatter_of("---\nname: verification\n") == ""
+    assert body_of("# no frontmatter\n") == "# no frontmatter\n"
 
 
 def _skill_md_commits(repo: Path, base_text: str, head_text: str) -> tuple[str, str]:

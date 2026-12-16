@@ -246,6 +246,13 @@ jobs:
     secrets:
       codex_review_token: ${{ secrets.CODEX_REVIEW_TOKEN }}
 
+  skill-evals:
+    uses: ./.github/workflows/skill-evals.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+    secrets:
+      claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
   all-green:
     if: always()
     needs:
@@ -263,6 +270,7 @@ jobs:
       - ast-grep
       - claude-review
       - codex-review
+      - skill-evals
     runs-on: ubuntu-latest
     timeout-minutes: 1
     permissions: {}

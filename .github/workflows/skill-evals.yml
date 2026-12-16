@@ -1,11 +1,10 @@
 name: Skill evals
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - "agents/skills/**"
-      - "agents/AGENTS.md"
+  workflow_call:
+    secrets:
+      claude_code_oauth_token:
+        required: false
   workflow_dispatch:
     inputs:
       suite:
@@ -33,7 +32,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-skill-evals-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -43,8 +42,6 @@ defaults:
 jobs:
   skill-evals:
     name: Skill evals
-    # Fork pull requests receive no secrets and draft pull requests are skipped.
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -53,18 +50,47 @@ jobs:
       EVENT_NAME: ${{ github.event_name }}
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+      PR_IS_DRAFT: ${{ github.event.pull_request.draft == true }}
       REQUESTED_SUITE: ${{ inputs.suite }}
       REQUESTED_MODEL: ${{ inputs.model }}
       REQUESTED_EFFORT: ${{ inputs.effort }}
       TOKEN_PRESENT: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
     steps:
       - name: Checkout repository
+        if: ${{ env.EVENT_NAME != 'push' }}
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
           fetch-depth: 0
 
+      # The job always runs so all-green never sees a skipped required check. Push runs,
+      # fork or draft pull requests, missing tokens, and diffs without skill changes exit
+      # here before Nix setup or the Claude Code CLI install.
+      - name: Decide whether to run skill evals
+        id: gate
+        shell: bash
+        run: |
+          run=false
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            run=true
+          elif [[ "$EVENT_NAME" != "pull_request" ]]; then
+            echo "::notice title=Skill evals skipped::Skill evals do not run on $EVENT_NAME events."
+          elif [[ "$PR_IS_FORK" == "true" ]]; then
+            echo "::notice title=Skill evals skipped::Fork pull requests do not receive secrets; Skipping skill evals."
+          elif [[ "$PR_IS_DRAFT" == "true" ]]; then
+            echo "::notice title=Skill evals skipped::Draft pull requests are skipped; Skipping skill evals."
+          elif [[ "$TOKEN_PRESENT" != "true" ]]; then
+            echo "::notice title=Skill evals skipped::CLAUDE_CODE_OAUTH_TOKEN is not set; Skipping skill evals."
+          elif git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(agents/skills/|agents/AGENTS\.md$)'; then
+            run=true
+          else
+            echo "::notice title=Skill evals skipped::No skill or agents/AGENTS.md files changed in this pull request; Skipping skill evals."
+          fi
+          printf 'should_run=%s\n' "$run" >>"$GITHUB_OUTPUT"
+
       - name: Set up Nix
+        if: ${{ steps.gate.outputs.should_run == 'true' }}
         uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
         with:
           save: false
@@ -74,6 +100,7 @@ jobs:
       # splits run here; the test split stays a holdout, as in evals/README.md.
       - name: Select suites
         id: suites
+        if: ${{ steps.gate.outputs.should_run == 'true' }}
         shell: nix develop --command bash -eo pipefail {0}
         run: |
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -86,7 +113,7 @@ jobs:
           fi
 
       - name: Report a missing OAuth token
-        if: env.TOKEN_PRESENT != 'true'
+        if: ${{ steps.gate.outputs.should_run == 'true' && env.TOKEN_PRESENT != 'true' }}
         run: |
           echo "::notice title=Skill evals skipped::CLAUDE_CODE_OAUTH_TOKEN is not set; Skipping skill evals."
           {
@@ -95,7 +122,7 @@ jobs:
           } >>"$GITHUB_STEP_SUMMARY"
 
       - name: Report that no suite was selected
-        if: env.TOKEN_PRESENT == 'true' && steps.suites.outputs.suites == ''
+        if: ${{ steps.gate.outputs.should_run == 'true' && env.TOKEN_PRESENT == 'true' && steps.suites.outputs.suites == '' }}
         run: |
           echo "::notice title=Skill evals skipped::No Trigger or Process eval suite matches the changed skills."
           {
@@ -105,7 +132,7 @@ jobs:
 
       # The CLI is pinned to the version the recorded eval baselines were measured with.
       - name: Install the Claude Code CLI
-        if: env.TOKEN_PRESENT == 'true' && steps.suites.outputs.suites != ''
+        if: ${{ steps.gate.outputs.should_run == 'true' && env.TOKEN_PRESENT == 'true' && steps.suites.outputs.suites != '' }}
         shell: nix develop --command bash -eo pipefail {0}
         run: |
           npm install --prefix "$RUNNER_TEMP/claude-code" @anthropic-ai/claude-code@2.1.337
@@ -115,7 +142,7 @@ jobs:
       # Pull requests pin Sonnet with low effort for Trigger suites and medium for Process
       # suites; a manual run applies its chosen effort to the chosen suite.
       - name: Run selected skill evals
-        if: env.TOKEN_PRESENT == 'true' && steps.suites.outputs.suites != ''
+        if: ${{ steps.gate.outputs.should_run == 'true' && env.TOKEN_PRESENT == 'true' && steps.suites.outputs.suites != '' }}
         shell: nix develop --command bash -eo pipefail {0}
         env:
           SUITES: ${{ steps.suites.outputs.suites }}

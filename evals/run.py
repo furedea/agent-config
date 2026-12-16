@@ -30,7 +30,7 @@ from evals.transcript import Transcript
 EVALS_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = EVALS_ROOT.parent
 DEFAULT_TASKS = EVALS_ROOT / "tsdd/tasks"
-DEFAULT_SKILL = REPO_ROOT / "agents/skills/tsdd"
+DEFAULT_SKILL = REPO_ROOT / "agents/skills/verification"
 GLOBAL_INSTRUCTIONS = REPO_ROOT / "agents/AGENTS.md"
 SNAPSHOT_HOOK = EVALS_ROOT / "snapshot_hook.py"
 TEST_FIRST_GUARD = REPO_ROOT / "agents/hooks/guard_test_first.py"

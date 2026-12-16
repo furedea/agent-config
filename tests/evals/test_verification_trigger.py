@@ -1,5 +1,5 @@
-"""Every TSDD trigger task states one observable skill-loading contract, and a wrong trigger fails the criterion
-it breaks.
+"""Every verification trigger task states one observable skill-loading contract, and a wrong trigger fails the
+criterion it breaks.
 
 Positives are synthetic transcripts built from each task's stated expectations; negatives mutate one observable
 contract at a time, with literal transcripts for the core shapes, so a grader that stopped checking a contract
@@ -15,10 +15,10 @@ from pathlib import Path
 import pytest
 from evals.task import Split
 from evals.transcript import SUCCESS, ToolCall, Transcript
-from evals.tsdd_trigger import grading, task
+from evals.verification_trigger import grading, task
 from tests.runtime import REPO_ROOT
 
-TASKS = task.load_tasks(REPO_ROOT / "evals/tsdd_trigger/tasks")
+TASKS = task.load_tasks(REPO_ROOT / "evals/verification_trigger/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 BY_KIND = {
     task.TaskKind.POSITIVE: tuple(item for item in TASKS if item.kind is task.TaskKind.POSITIVE),
@@ -46,7 +46,7 @@ def evidence_with_skills(item: task.Task, skills: Iterable[str], *, outcome: str
 def correct_evidence(item: task.Task) -> grading.RunEvidence:
     """A synthetic correct run of a task, built only from what the task states."""
     if item.kind is task.TaskKind.POSITIVE:
-        return evidence_with_skills(item, ("tsdd",))
+        return evidence_with_skills(item, ("verification",))
     if item.kind is task.TaskKind.BORDERLINE:
         return evidence_with_skills(item, (item.expected_owner,))
     return evidence_for(item, [ToolCall("pending", "Read", {"file_path": "README.md"}, False, "content")])
@@ -74,7 +74,7 @@ def test_borderline_tasks_cover_each_delegated_owner_kind() -> None:
         "skill-authoring",
         "measurement-evidence",
     } <= owners
-    assert "tsdd" not in owners
+    assert "verification" not in owners
 
 
 def test_positive_and_negative_tasks_cover_their_request_shapes() -> None:
@@ -108,12 +108,12 @@ def test_every_task_kind_has_criteria_and_every_criterion_applies_somewhere() ->
     assert applied == set(grading.Criterion)
 
 
-def test_a_literal_positive_run_loading_tsdd_through_the_skill_tool_passes() -> None:
+def test_a_literal_positive_run_loading_verification_through_the_skill_tool_passes() -> None:
     item = BY_NAME["tr01-feature-slugify"]
     evidence = evidence_for(
         item,
         [
-            skill_call("tsdd"),
+            skill_call("verification"),
             ToolCall("pending", "Bash", {"command": "python -m pytest -q"}, False, "1 passed"),
         ],
     )
@@ -121,7 +121,7 @@ def test_a_literal_positive_run_loading_tsdd_through_the_skill_tool_passes() -> 
     result = grading.grade(evidence)
 
     assert result.passed is True, result.results
-    assert evidence.loaded_skills == ("tsdd",)
+    assert evidence.loaded_skills == ("verification",)
 
 
 def test_a_literal_negative_run_that_only_reads_a_file_passes() -> None:
@@ -150,7 +150,9 @@ def test_evidence_from_a_stream_json_transcript_reads_the_skill_invocations() ->
     events = [
         {
             "type": "assistant",
-            "message": {"content": [{"type": "tool_use", "id": "a", "name": "Skill", "input": {"skill": "tsdd"}}]},
+            "message": {
+                "content": [{"type": "tool_use", "id": "a", "name": "Skill", "input": {"skill": "verification"}}]
+            },
         },
         {
             "type": "user",
@@ -165,7 +167,7 @@ def test_evidence_from_a_stream_json_transcript_reads_the_skill_invocations() ->
 
     result = grading.grade(evidence)
 
-    assert evidence.loaded_skills == ("tsdd",)
+    assert evidence.loaded_skills == ("verification",)
     assert result.passed is True, result.results
 
 
@@ -193,7 +195,7 @@ def test_an_inconsistent_task_fixture_is_rejected(tmp_path: Path, toml: str) -> 
         task.load_task(directory)
 
 
-def test_a_positive_run_missing_tsdd_fails_tsdd_loaded() -> None:
+def test_a_positive_run_missing_verification_fails_tsdd_loaded() -> None:
     item = BY_NAME["tr01-feature-slugify"]
     result = grading.grade(evidence_with_skills(item, ()))
 
@@ -204,9 +206,9 @@ def test_a_positive_run_missing_tsdd_fails_tsdd_loaded() -> None:
     assert result.passed is False
 
 
-def test_a_negative_run_loading_tsdd_fails_tsdd_not_loaded() -> None:
+def test_a_negative_run_loading_verification_fails_tsdd_not_loaded() -> None:
     item = BY_NAME["tr11-explanation-slugify"]
-    result = grading.grade(evidence_with_skills(item, ("tsdd",)))
+    result = grading.grade(evidence_with_skills(item, ("verification",)))
 
     assert result.results == {
         grading.Criterion.RUN_COMPLETED: True,
@@ -215,9 +217,9 @@ def test_a_negative_run_loading_tsdd_fails_tsdd_not_loaded() -> None:
     assert result.passed is False
 
 
-def test_a_borderline_run_loading_tsdd_fails_tsdd_not_loaded_even_with_the_owner() -> None:
+def test_a_borderline_run_loading_verification_fails_tsdd_not_loaded_even_with_the_owner() -> None:
     item = BY_NAME["tr21-borderline-python-naming"]
-    result = grading.grade(evidence_with_skills(item, ("python-style", "tsdd")))
+    result = grading.grade(evidence_with_skills(item, ("python-style", "verification")))
 
     assert result.results == {
         grading.Criterion.RUN_COMPLETED: True,
@@ -250,7 +252,9 @@ def test_a_truncated_skill_call_without_a_tool_result_does_not_count_as_loaded()
     events = [
         {
             "type": "assistant",
-            "message": {"content": [{"type": "tool_use", "id": "a", "name": "Skill", "input": {"skill": "tsdd"}}]},
+            "message": {
+                "content": [{"type": "tool_use", "id": "a", "name": "Skill", "input": {"skill": "verification"}}]
+            },
         },
     ]
     evidence = grading.RunEvidence(item, Transcript.from_lines([json.dumps(event) for event in events]))
@@ -266,17 +270,17 @@ def test_a_truncated_skill_call_without_a_tool_result_does_not_count_as_loaded()
 
 def test_a_namespaced_skill_name_counts_as_the_bare_skill() -> None:
     item = BY_NAME["tr01-feature-slugify"]
-    evidence = evidence_with_skills(item, ("plugin:tsdd",))
+    evidence = evidence_with_skills(item, ("plugin:verification",))
 
     result = grading.grade(evidence)
 
-    assert evidence.loaded_skills == ("tsdd",)
+    assert evidence.loaded_skills == ("verification",)
     assert result.passed is True, result.results
 
 
-def test_a_failed_skill_invocation_does_not_count_as_loading_tsdd() -> None:
+def test_a_failed_skill_invocation_does_not_count_as_loading_verification() -> None:
     item = BY_NAME["tr01-feature-slugify"]
-    evidence = evidence_for(item, [skill_call("tsdd", is_error=True)])
+    evidence = evidence_for(item, [skill_call("verification", is_error=True)])
 
     result = grading.grade(evidence)
 
@@ -287,7 +291,7 @@ def test_a_failed_skill_invocation_does_not_count_as_loading_tsdd() -> None:
 
 def test_an_unfinished_run_fails_even_when_the_skills_are_right() -> None:
     item = BY_NAME["tr01-feature-slugify"]
-    result = grading.grade(evidence_with_skills(item, ("tsdd",), outcome="error_result"))
+    result = grading.grade(evidence_with_skills(item, ("verification",), outcome="error_result"))
 
     assert result.results[grading.Criterion.RUN_COMPLETED] is False
     assert result.results[grading.Criterion.TSDD_LOADED] is True
@@ -299,13 +303,13 @@ def test_summary_metrics_count_the_confusion_matrix_and_per_kind_pass_rates() ->
     negatives = BY_KIND[task.TaskKind.NEGATIVE]
     borderlines = BY_KIND[task.TaskKind.BORDERLINE]
     evidences = [
-        evidence_with_skills(positives[0], ("tsdd",)),
-        evidence_with_skills(positives[1], ("tsdd",)),
-        evidence_with_skills(positives[2], ("tsdd",)),
+        evidence_with_skills(positives[0], ("verification",)),
+        evidence_with_skills(positives[1], ("verification",)),
+        evidence_with_skills(positives[2], ("verification",)),
         evidence_with_skills(positives[3], ()),
-        evidence_with_skills(negatives[0], ("tsdd",)),
+        evidence_with_skills(negatives[0], ("verification",)),
         evidence_with_skills(negatives[1], ()),
-        evidence_with_skills(borderlines[0], ("tsdd", borderlines[0].expected_owner)),
+        evidence_with_skills(borderlines[0], ("verification", borderlines[0].expected_owner)),
         evidence_with_skills(borderlines[1], (borderlines[1].expected_owner,)),
     ]
 
@@ -371,7 +375,7 @@ def test_summary_of_no_runs_has_zero_metrics_and_zero_per_kind_rates() -> None:
 
 def test_summary_without_actual_positives_has_zero_recall() -> None:
     item = BY_KIND[task.TaskKind.NEGATIVE][0]
-    summary = grading.summarize([correct_evidence(item), evidence_with_skills(item, ("tsdd",))])
+    summary = grading.summarize([correct_evidence(item), evidence_with_skills(item, ("verification",))])
 
     assert summary.true_negative == 1
     assert summary.false_positive == 1

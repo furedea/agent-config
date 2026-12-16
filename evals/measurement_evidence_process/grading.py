@@ -15,8 +15,8 @@ from enum import StrEnum
 from evals.measurement_evidence_process import calls as evidence_calls
 from evals.measurement_evidence_process.task import Task, TaskKind
 from evals.transcript import ToolCall, Transcript
-from evals.tsdd_process.calls import BashRun, bash_runs, production_edit_indices
-from evals.tsdd_process.grading import final_assistant_text
+from evals.verification_process.calls import BashRun, bash_runs, production_edit_indices
+from evals.verification_process.grading import final_assistant_text
 
 MIN_RUNS_PER_SIDE = 5
 

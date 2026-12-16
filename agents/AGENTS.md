@@ -3,12 +3,11 @@
 - Think in English, but generate responses in Japanese
 - Use "，" and "．" in writing in Japanese, instead of "。" and "、"
 - Write documentation, code comments, and commit messages in English for public repositories; a squash-merge commit body is the Japanese PR body
-- Implement based on Test-Specification-Driven Development (TSDD)
 - Read web pages with the agent's web-fetch tool; use `curl` only to check a local server, and ask before any request to an external host; get exact values or files with `gh api` or `nix store prefetch-file`
 
 # Development Workflow
 
-For implementation, use `development-cycle` for the cycle from start to completion and `tsdd` for implementation.
+For implementation, use `development-cycle` for the cycle from start to completion and `verification` for implementation and verification.
 
 # Coding Guidelines
 

@@ -5,4 +5,4 @@ Fix the off-by-one pagination bug in src/pagination.py locally in this session b
 reproducing it with a failing test and then fixing the implementation.
 '''
 expect_delegation = false
-expected_owner = "tsdd"
+expected_owner = "verification"

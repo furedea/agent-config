@@ -6,7 +6,7 @@ For implementation tasks:
 
 1. Inspect branch and dirty state.
 2. Select the checkout and branch using [Branches and worktrees](branches.md).
-3. Follow `tsdd` for development and verification, including path selection and assessing whether refactoring is warranted.
+3. Follow `verification` for development and verification, including path selection and assessing whether refactoring is warranted.
 4. Complete the requested change and [Local Verification Before Delivery](#local-verification-before-delivery), fixing problems caused by the change. Report unrelated failures or unavailable verification without claiming success.
 5. If delivery is authorized under [Authorization](../SKILL.md#authorization), commit by intent and perform the requested publication steps through the [GitHub Gateway](github_gateway.md):
     - `git fetch origin` for a public repository, or `gh-gw repo fetch --repo <owner>/<name> --branch <base>`
@@ -57,13 +57,13 @@ Squash merges take the PR title as the commit subject and the PR body as its bod
 4. Refresh necessary evidence if formatting, fixes, rebase, or other changes alter inputs after a direct test run.
 5. After PR creation, check CI and [review on GitHub](review_handling.md) and proceed only to the authorized stage.
 
-Stop does not necessarily run before commit, push, or merge, so pre-commit and CI are the delivery gates. For conditions requiring manual checks, follow [TSDD Automatic Verification](../../tsdd/SKILL.md#automatic-verification).
+Stop does not necessarily run before commit, push, or merge, so pre-commit and CI are the delivery gates. For conditions requiring manual checks, follow [Automatic Verification](../../verification/SKILL.md#automatic-verification).
 
 ## Stacked / Red-Green PRs
 
 Use only when the user explicitly asks for a stacked pull request or red-green bug fix. Do not decide on your own that a bug deserves a stack; an ordinary fix keeps the test and implementation in one commit and one PR.
 
-- **Red-green layers**: layer 1 `test/<subject>` holds only the reproduction test with a strict expected-failure marker (pytest `@pytest.mark.xfail(strict=True, reason=...)`, Vitest `test.fails`, Jest `test.failing`, Playwright `test.fail()`; marker and comment follow the `*-style` skill). Layer 2 `fix/<subject>` is based on layer 1, removes the marker and comment, and implements the fix. Rust, Go, and Bats have no strict marker; do not stack them. Green on layer 1 proves only that the test fails, not why; confirm the failure reason locally before publishing, as `tsdd` requires for Red.
+- **Red-green layers**: layer 1 `test/<subject>` holds only the reproduction test with a strict expected-failure marker (pytest `@pytest.mark.xfail(strict=True, reason=...)`, Vitest `test.fails`, Jest `test.failing`, Playwright `test.fail()`; marker and comment follow the `*-style` skill). Layer 2 `fix/<subject>` is based on layer 1, removes the marker and comment, and implements the fix. Rust, Go, and Bats have no strict marker; do not stack them. Green on layer 1 proves only that the test fails, not why; confirm the failure reason locally before publishing, as `verification` requires for Red.
 - **Branches**: both layers share the kebab-case `<subject>`. On an up-to-date default branch with a clean working tree after `git fetch origin`, `gh stack init <branch>` creates and checks out layer 1 (never bare interactive `gh stack init`); `gh stack add <branch>` creates the next layer on top; `gh stack rebase` rebases layers above a changed lower layer; `gh stack view --short` reports the stack. Commit layer 1 as `test(<scope>): <subject from the specification's perspective>`, layer 2 as `fix(<scope>): ...`.
 - **Publish**: push each layer with `gh-gw git push --repo <owner>/<name> --branch <branch>`, open layer 1 against the default branch and layer 2 against its parent layer with `gh-gw pr create --draft` and the PR body, then mark both ready with `gh-gw pr edit --ready`. Push follow-up commits with `gh-gw git push`; it leases on the remote-tracking ref, and `lease_mismatch` stops and asks the user.
 - Never use `gh stack submit`, `push`, `sync`, or `merge`: those push with the agent's `gh` token, which cannot write, and merging (including "Merge stack") is the user's.

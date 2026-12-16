@@ -33,5 +33,5 @@ Reuse existing authoritative material; do not automatically create `CONTEXT.md` 
 when the first term is clarified. Add a glossary only when the code cannot convey the distinctions
 to every relevant audience.
 
-Record a significant design choice with `adr` and accepted observable contracts with `tsdd`; a
+Record a significant design choice with `adr` and accepted observable contracts with `verification`; a
 scenario becomes an acceptance criterion only when the requirement source grounds it.

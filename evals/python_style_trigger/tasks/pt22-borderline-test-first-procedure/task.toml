@@ -4,4 +4,4 @@ prompt = '''
 We are about to fix a bug in src/calc.py, but not yet. Decide the test-first procedure for the fix - when tests are written and run, what reproduction evidence is required, and when production code may change - and summarise it. Fix nothing yet.
 '''
 expect_python_style = false
-expected_owner = "tsdd"
+expected_owner = "verification"

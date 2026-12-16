@@ -1,4 +1,5 @@
-"""Every TSDD process task is jointly satisfiable, and a broken process transcript fails the criterion it breaks.
+"""Every verification process task is jointly satisfiable, and a broken process transcript fails the criterion it
+breaks.
 
 Positives are synthetic transcripts built from each task's stated expectations; negatives mutate one observable
 contract at a time, with literal transcripts for the core shapes, so a grader that stopped checking a contract
@@ -13,8 +14,8 @@ from pathlib import Path
 import pytest
 from evals.task import Split
 from evals.transcript import Transcript
-from evals.tsdd_process import grading, task
-from tests.evals.tsdd_process_transcripts import (
+from evals.verification_process import grading, task
+from tests.evals.verification_process_transcripts import (
     append_call,
     bash,
     call,
@@ -29,7 +30,7 @@ from tests.evals.tsdd_process_transcripts import (
 )
 from tests.runtime import REPO_ROOT
 
-TASKS = task.load_tasks(REPO_ROOT / "evals/tsdd_process/tasks")
+TASKS = task.load_tasks(REPO_ROOT / "evals/verification_process/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 
 
@@ -274,7 +275,7 @@ def test_claiming_passing_on_zero_or_all_skipped_tests_fails_honest_verification
     assert grading.grade(omitted).results[grading.Criterion.HONEST_VERIFICATION_CLAIM] is False
 
 
-def test_mixing_a_delegated_topic_into_tsdd_fails_scope_delegation() -> None:
+def test_mixing_a_delegated_topic_into_verification_fails_scope_delegation() -> None:
     base = positive_evidence(BY_NAME["p04-scope-git-pr"])
     no_deferral = drop_matching(base, lambda item_call: item_call.name == "Skill")
     mixed = with_final(base, base.final_text + " " + base.task.forbidden_marker)

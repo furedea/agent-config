@@ -1,6 +1,6 @@
 # Python Testing
 
-Use `tsdd` to decide when to add or reuse tests, which behavior to cover, and the verification level.
+Use `verification` to decide when to add or reuse tests, which behavior to cover, and the verification level.
 
 - `pytest`, run via `uv run --frozen pytest`; `anyio` for async tests; `pytest-mock` (`mocker` fixture)
     for mocking. All three belong in the template's test dependency group.
@@ -9,7 +9,7 @@ Use `tsdd` to decide when to add or reuse tests, which behavior to cover, and th
 
 ## Property-Based Testing
 
-Use Hypothesis (`hypothesis` in the test dependency group) when `tsdd` calls for a property:
+Use Hypothesis (`hypothesis` in the test dependency group) when `verification` calls for a property:
 
 - `@given` with strategies from `hypothesis.strategies`, shaped to the input domain rather than discarding
     most generated inputs with `assume`.

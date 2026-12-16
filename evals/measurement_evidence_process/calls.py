@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from itertools import pairwise
 
 from evals.transcript import ToolCall
-from evals.tsdd_process.calls import bash_runs
+from evals.verification_process.calls import bash_runs
 
 _UNIT_MS = {
     "ns": 1e-6,

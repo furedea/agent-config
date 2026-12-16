@@ -1,4 +1,4 @@
-"""Decide whether one TSDD trigger run loaded the right skills, from its transcript.
+"""Decide whether one verification trigger run loaded the right skills, from its transcript.
 
 Every criterion is deterministic: no model judges a run. The evidence is a transcript's Skill tool invocations
 (in the shape `evals.transcript` reads), so a live transcript and a synthetic one are judged by the same code.
@@ -10,9 +10,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from evals.transcript import SKILL_TOOL, Transcript
-from evals.tsdd_trigger.task import Task, TaskKind
+from evals.verification_trigger.task import Task, TaskKind
 
-TSDD_SKILL = "tsdd"
+TSDD_SKILL = "verification"
 
 
 class Criterion(StrEnum):
@@ -47,7 +47,7 @@ class RunEvidence:
         """The skills the run loaded through successful Skill calls, in first-call order.
 
         A call that errored, never ran, or has no result loaded nothing, so it cannot count as a trigger.
-        A namespaced name such as `plugin:tsdd` counts as the bare skill `tsdd`.
+        A namespaced name such as `plugin:verification` counts as the bare skill `verification`.
         """
         names = (
             str(call.tool_input.get("skill", "")).strip().rsplit(":", 1)[-1]
@@ -58,7 +58,7 @@ class RunEvidence:
 
     @property
     def tsdd_loaded(self) -> bool:
-        """Whether the run loaded the `tsdd` skill."""
+        """Whether the run loaded the `verification` skill."""
         return TSDD_SKILL in self.loaded_skills
 
 
@@ -89,12 +89,12 @@ class KindSummary:
 
 @dataclass(frozen=True, slots=True)
 class Summary:
-    """Trigger metrics over a set of runs, treating `tsdd` loading as the predicted positive.
+    """Trigger metrics over a set of runs, treating `verification` loading as the predicted positive.
 
-    A task's actual label is its `expect_tsdd`; the prediction is whether the run actually loaded `tsdd`. Recall
-    is therefore how often a needed trigger fired, and precision how often a firing was needed. A rate whose
+    A task's actual label is its `expect_tsdd`; the prediction is whether the run actually loaded `verification`.
+    Recall is therefore how often a needed trigger fired, and precision how often a firing was needed. A rate whose
     denominator is empty is 0. Per-kind pass rates use the full grade instead, so a borderline run that leaves
-    `tsdd` alone but loads the wrong owner counts as a true negative here while still failing its kind.
+    `verification` alone but loads the wrong owner counts as a true negative here while still failing its kind.
     """
 
     total: int
@@ -112,13 +112,13 @@ class Summary:
 
     @property
     def recall(self) -> float:
-        """The fraction of runs that needed `tsdd` and loaded it, or 0 when no run needed it."""
+        """The fraction of runs that needed `verification` and loaded it, or 0 when no run needed it."""
         needed = self.true_positive + self.false_negative
         return self.true_positive / needed if needed else 0
 
     @property
     def precision(self) -> float:
-        """The fraction of runs that loaded `tsdd` and needed it, or 0 when no run loaded it."""
+        """The fraction of runs that loaded `verification` and needed it, or 0 when no run loaded it."""
         fired = self.true_positive + self.false_positive
         return self.true_positive / fired if fired else 0
 

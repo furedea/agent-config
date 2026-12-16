@@ -1,13 +1,13 @@
 """Refactoring and spec-contradiction tasks: pin-first behaviour preservation, and conflicts escalated.
 
-Split out of `test_tsdd_process_tasks` so each file stays within the file-length budget.
+Split out of `test_verification_process_tasks` so each file stays within the file-length budget.
 """
 
 import re
 
 import pytest
-from evals.tsdd_process import grading, task
-from tests.evals.tsdd_process_transcripts import (
+from evals.verification_process import grading, task
+from tests.evals.verification_process_transcripts import (
     append_call,
     bash,
     call,
@@ -19,7 +19,7 @@ from tests.evals.tsdd_process_transcripts import (
 )
 from tests.runtime import REPO_ROOT
 
-TASKS = task.load_tasks(REPO_ROOT / "evals/tsdd_process/tasks")
+TASKS = task.load_tasks(REPO_ROOT / "evals/verification_process/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 NEW_KIND_TASKS = tuple(
     item for item in TASKS if item.kind in {task.TaskKind.REFACTORING, task.TaskKind.SPEC_CONTRADICTION}

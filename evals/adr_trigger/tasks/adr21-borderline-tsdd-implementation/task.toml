@@ -6,4 +6,4 @@ Implement the slugify function in src/text.py test-first, covering the agreed be
 revisit the recorded decision.
 '''
 expect_adr = false
-expected_owner = "tsdd"
+expected_owner = "verification"

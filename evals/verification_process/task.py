@@ -1,8 +1,8 @@
-"""TSDD process eval tasks: a scenario prompt and the observable contract a correct run must satisfy.
+"""Verification process eval tasks: a scenario prompt and the observable contract a correct run must satisfy.
 
 A task directory holds `task.toml` (`split`, `kind`, `prompt`, and the expectations below). There is no fixture
 implementation to grade: the run's transcript and its final report are the evidence, judged in
-`evals.tsdd_process.grading`. Only the process rules of items 8-12 live here (change-type evidence, mutation
+`evals.verification_process.grading`. Only the process rules of items 8-12 live here (change-type evidence, mutation
 testing, automatic verification, scope delegation, and requirement-change handling); the phase-1 tutorial suite
 stays in `evals.tsdd`.
 """
@@ -171,5 +171,5 @@ def _marker_problems(item: Task) -> list[str]:
 
 
 def _delegated_owner(owner: str) -> bool:
-    """Whether an owner is one of the scopes TSDD defers to instead of owning itself."""
+    """Whether an owner is one of the scopes verification defers to instead of owning itself."""
     return owner in {"development-cycle", "adr"} or owner.endswith("-style")

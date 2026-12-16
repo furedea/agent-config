@@ -1,11 +1,11 @@
-"""Read TSDD process actions out of a run's tool calls: edits, commands, and skill invocations."""
+"""Read verification process actions out of a run's tool calls: edits, commands, and skill invocations."""
 
 import re
 import shlex
 from dataclasses import dataclass
 
 from evals.transcript import ToolCall
-from evals.tsdd_process import expectations
+from evals.verification_process import expectations
 
 EDIT_TOOLS = frozenset({"Edit", "Write"})
 EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")

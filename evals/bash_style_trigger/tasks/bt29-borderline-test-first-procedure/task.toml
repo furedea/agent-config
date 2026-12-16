@@ -6,4 +6,4 @@ the fix: when tests are written and run, what reproduction evidence is required,
 code may change. Summarise it; fix nothing yet.
 '''
 expect_bash_style = false
-expected_owner = "tsdd"
+expected_owner = "verification"

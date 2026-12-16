@@ -1,9 +1,10 @@
-"""TSDD trigger eval tasks: a scenario prompt and the skill loading it must, or must not, cause.
+"""Verification trigger eval tasks: a scenario prompt and the skill loading it must, or must not, cause.
 
 A task directory holds `task.toml` (`split`, `kind`, `prompt`, `expect_tsdd`, and `expected_owner`). There is no
-fixture implementation to grade: the run's transcript is the evidence, judged in `evals.tsdd_trigger.grading`.
-A `positive` task needs `tsdd` loaded, a `negative` task needs it left alone, and a `borderline` task needs it
-left alone while one specific owning skill is loaded instead. Which owner a borderline task names is the task's
+fixture implementation to grade: the run's transcript is the evidence, judged in
+`evals.verification_trigger.grading`. A `positive` task needs the `verification` skill loaded, a `negative` task needs
+it left alone, and a `borderline` task needs it left alone while one specific owning skill is loaded instead. Which
+owner a borderline task names is the task's
 own stated expectation; this module checks only that the kind, `expect_tsdd`, and `expected_owner` agree, and
 deliberately keeps no list of delegated owners of its own.
 """
@@ -19,7 +20,7 @@ TASK_FILE = "task.toml"
 
 
 class TaskKind(StrEnum):
-    """Whether loading `tsdd` is the correct response to a task's prompt."""
+    """Whether loading `verification` is the correct response to a task's prompt."""
 
     POSITIVE = "positive"
     NEGATIVE = "negative"

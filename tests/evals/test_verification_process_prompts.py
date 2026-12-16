@@ -1,4 +1,4 @@
-"""Every TSDD process prompt hands over the strings its grader matches literally, verbatim.
+"""Every verification process prompt hands over the strings its grader matches literally, verbatim.
 
 `agents/AGENTS.md` makes a live run answer in Japanese, so a prompt that does not give the graded strings as
 backticked spans to copy exactly fails a correctly behaving run on translated markers alone.
@@ -7,11 +7,11 @@ backticked spans to copy exactly fails a correctly behaving run on translated ma
 import re
 
 import pytest
-from evals.tsdd_process import grading, task
-from tests.evals.tsdd_process_transcripts import call, edit, evidence, positive_evidence, with_final
+from evals.verification_process import grading, task
+from tests.evals.verification_process_transcripts import call, edit, evidence, positive_evidence, with_final
 from tests.runtime import REPO_ROOT
 
-TASKS = task.load_tasks(REPO_ROOT / "evals/tsdd_process/tasks")
+TASKS = task.load_tasks(REPO_ROOT / "evals/verification_process/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 
 

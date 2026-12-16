@@ -1,6 +1,6 @@
 # TypeScript Testing
 
-Use `tsdd` to decide when to add or reuse tests, which behavior to cover, and the verification
+Use `verification` to decide when to add or reuse tests, which behavior to cover, and the verification
 level; below are the TypeScript tooling and structure conventions.
 
 - Use only `vitest` as the test framework, with globals enabled; do not add Jest.
@@ -16,7 +16,7 @@ level; below are the TypeScript tooling and structure conventions.
 
 ## Property-Based Testing
 
-Use fast-check through `@fast-check/vitest` when `tsdd` calls for a property; it belongs in the
+Use fast-check through `@fast-check/vitest` when `verification` calls for a property; it belongs in the
 template's dev dependencies.
 
 - Write a property with `test.prop([...arbitraries])(name, predicate)`, using arbitraries that

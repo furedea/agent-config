@@ -67,7 +67,7 @@ def test_every_split_covers_all_trigger_kinds_and_the_kinds_are_balanced() -> No
 def test_borderline_tasks_cover_each_delegated_owner_kind() -> None:
     owners = {item.expected_owner for item in BY_KIND[task.TaskKind.BORDERLINE]}
     assert {
-        "tsdd",
+        "verification",
         "adr",
         "skill-authoring",
         "measurement-evidence",
@@ -139,7 +139,7 @@ def test_a_literal_negative_run_that_only_reads_a_file_passes() -> None:
 
 def test_a_literal_borderline_run_loading_only_the_owner_passes() -> None:
     item = BY_NAME["dct21-borderline-tsdd-implementation"]
-    evidence = evidence_with_skills(item, ("tsdd",))
+    evidence = evidence_with_skills(item, ("verification",))
 
     result = grading.grade(evidence)
 
@@ -178,12 +178,18 @@ def test_evidence_from_a_stream_json_transcript_reads_the_skill_invocations() ->
         'split = "holdout"\nkind = "positive"\nprompt = "x"\nexpect_development_cycle = true\n',
         'split = "test"\nkind = "unknown"\nprompt = "x"\nexpect_development_cycle = false\n',
         'split = "test"\nkind = "positive"\nprompt = "x"\nexpect_development_cycle = false\n',
-        'split = "test"\nkind = "positive"\nprompt = "x"\nexpect_development_cycle = true\nexpected_owner = "tsdd"\n',
+        (
+            'split = "test"\nkind = "positive"\nprompt = "x"\nexpect_development_cycle = true\n'
+            'expected_owner = "verification"\n'
+        ),
         'split = "test"\nkind = "negative"\nprompt = "x"\nexpect_development_cycle = true\n',
-        'split = "test"\nkind = "negative"\nprompt = "x"\nexpect_development_cycle = false\nexpected_owner = "tsdd"\n',
+        (
+            'split = "test"\nkind = "negative"\nprompt = "x"\nexpect_development_cycle = false\n'
+            'expected_owner = "verification"\n'
+        ),
         (
             'split = "test"\nkind = "borderline"\nprompt = "x"\nexpect_development_cycle = true\n'
-            'expected_owner = "tsdd"\n'
+            'expected_owner = "verification"\n'
         ),
         'split = "test"\nkind = "borderline"\nprompt = "x"\nexpect_development_cycle = false\n',
         'split = "test"\nkind = "borderline"\nprompt = "x"\nexpect_development_cycle = false\nexpected_owner = ""\n',
@@ -223,7 +229,7 @@ def test_a_negative_run_loading_the_skill_fails_development_cycle_not_loaded() -
 
 def test_a_borderline_run_loading_the_skill_fails_not_loaded_even_with_the_owner() -> None:
     item = BY_NAME["dct21-borderline-tsdd-implementation"]
-    result = grading.grade(evidence_with_skills(item, ("tsdd", "development-cycle")))
+    result = grading.grade(evidence_with_skills(item, ("verification", "development-cycle")))
 
     assert result.results == {
         grading.Criterion.RUN_COMPLETED: True,

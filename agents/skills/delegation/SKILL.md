@@ -19,7 +19,7 @@ are the carrying tool's mechanics, under its own instructions.
     run in parallel in their own worktrees, same-line lanes in sequence; one writer per checkout.
 - A review is findings only, never edits: keep review and implementation distinct. Delegation
     alone authorizes no commit, push, or pull request; branches and Git delivery follow
-    `development-cycle`, implementation `tsdd`. An approved plan authorizes its lanes, never merging.
+    `development-cycle`, implementation `verification`. An approved plan authorizes its lanes, never merging.
 
 ## Brief
 

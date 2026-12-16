@@ -67,7 +67,7 @@ def test_borderline_tasks_cover_each_delegated_owner_kind() -> None:
     owners = {item.expected_owner for item in BY_KIND[task.TaskKind.BORDERLINE]}
     assert {
         "development-cycle",
-        "tsdd",
+        "verification",
         "adr",
         "skill-authoring",
         "python-style",

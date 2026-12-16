@@ -3,7 +3,7 @@
 A live run answers in Japanese (`agents/AGENTS.md`) in a workspace that starts with no project files, so a
 prompt that only alludes to an existing file or to a graded string in prose sends the run to translate the
 string or to stop at the missing file (the failure PR #407 and PR #416 fixed for the domain-modeling,
-skill-authoring, and TSDD suites). These tests pin the same contract for the six style-process suites: every
+skill-authoring, and verification suites). These tests pin the same contract for the six style-process suites: every
 graded string appears in the prompt as one backticked span the run can copy character for character, and the
 prompt states that the workspace starts empty.
 """

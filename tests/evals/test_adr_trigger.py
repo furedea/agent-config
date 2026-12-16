@@ -66,7 +66,7 @@ def test_every_split_covers_all_trigger_kinds_and_the_kinds_are_balanced() -> No
 
 def test_borderline_tasks_cover_the_owning_skill_kinds() -> None:
     owners = {item.expected_owner for item in BY_KIND[task.TaskKind.BORDERLINE]}
-    assert {"tsdd", "python-style", "development-cycle", "domain-modeling", "measurement-evidence"} <= owners
+    assert {"verification", "python-style", "development-cycle", "domain-modeling", "measurement-evidence"} <= owners
     assert "adr" not in owners
 
 
@@ -150,7 +150,7 @@ def test_a_literal_negative_run_that_only_reads_a_file_passes() -> None:
 
 def test_a_literal_borderline_run_loading_only_the_owner_passes() -> None:
     item = BY_NAME["adr21-borderline-tsdd-implementation"]
-    evidence = evidence_with_skills(item, ("tsdd",))
+    evidence = evidence_with_skills(item, ("verification",))
 
     result = grading.grade(evidence)
 
@@ -229,7 +229,7 @@ def test_a_negative_run_loading_adr_fails_adr_not_loaded() -> None:
 
 def test_a_borderline_run_loading_adr_fails_even_with_the_owner() -> None:
     item = BY_NAME["adr21-borderline-tsdd-implementation"]
-    result = grading.grade(evidence_with_skills(item, ("tsdd", "adr")))
+    result = grading.grade(evidence_with_skills(item, ("verification", "adr")))
 
     assert result.results == {
         grading.Criterion.RUN_COMPLETED: True,

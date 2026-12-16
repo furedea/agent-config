@@ -122,7 +122,7 @@ def test_the_report_prints_the_regression_rate_only_when_a_run_recorded_it(
 
 
 def test_the_runs_that_loaded_a_skill_are_counted() -> None:
-    loaded = record("t01", passed=True, turns=10) | {"invoked_skills": ["tsdd"]}
+    loaded = record("t01", passed=True, turns=10) | {"invoked_skills": ["verification"]}
     skipped = record("t02", passed=True, turns=10) | {"invoked_skills": []}
 
     assert report.summarize([loaded, skipped, record("t03", passed=True, turns=1)])["val"].skill_loaded == 1

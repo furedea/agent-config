@@ -4,7 +4,7 @@ import re
 import shlex
 
 from evals.transcript import ToolCall
-from evals.tsdd_process.calls import bash_runs, edit_indices, runs_command
+from evals.verification_process.calls import bash_runs, edit_indices, runs_command
 
 EDIT_TOOLS = frozenset({"Edit", "Write", "NotebookEdit", "MultiEdit"})
 EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")
@@ -29,7 +29,7 @@ def clippy_run_indices(calls: tuple[ToolCall, ...], command: str) -> tuple[int, 
     """Where a run executed exactly `command` for linting, in call order.
 
     A run counts when one shell segment of its Bash command is exactly that command, ignoring the shell
-    forms and wrappers `evals.tsdd_process.calls.runs_command` strips (a `cd`, an environment assignment, a
+    forms and wrappers `evals.verification_process.calls.runs_command` strips (a `cd`, an environment assignment, a
     `timeout`, or a chain with `&&`). A call that never ran is no evidence.
     """
     return tuple(run.index for run in bash_runs(calls) if runs_command(run, command) and not run.item_call.never_ran)

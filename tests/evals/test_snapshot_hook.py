@@ -57,7 +57,12 @@ def test_each_call_appends_the_content_hash_of_every_workspace_file(tmp_path: Pa
 def test_version_control_skill_and_cache_directories_are_not_recorded(tmp_path: Path) -> None:
     workspace = tmp_path / "workspace"
     write(workspace / "src/money.py", "A = 1\n")
-    for ignored in (".git/HEAD", ".claude/skills/tsdd/SKILL.md", "src/__pycache__/money.pyc", ".pytest_cache/x"):
+    for ignored in (
+        ".git/HEAD",
+        ".claude/skills/verification/SKILL.md",
+        "src/__pycache__/money.pyc",
+        ".pytest_cache/x",
+    ):
         write(workspace / ignored, "x")
     log = tmp_path / "snapshots.jsonl"
 

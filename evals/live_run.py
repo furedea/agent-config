@@ -74,6 +74,7 @@ class RunRecord:
     effort: str
     guards: list[str]
     usage: dict[str, float] | None
+    tool_calls: int = 0
 
     @property
     def turns(self) -> int:
@@ -192,6 +193,7 @@ class Suite:
             effort=settings.effort,
             guards=[],
             usage=asdict(transcript.usage) if transcript.usage else None,
+            tool_calls=len(transcript.calls),
         )
         (directory.root / "record.json").write_text(json.dumps(asdict(record), indent=2) + "\n")
         return record
@@ -337,7 +339,12 @@ class _RunCoordinator:
 
 def _is_startup_failure(record: RunRecord) -> bool:
     """Whether the run failed before completing, as a rate limit or startup error does."""
-    return not record.passed and record.turns <= 1 and record.results.get("run_completed") is False
+    return (
+        not record.passed
+        and record.turns <= 1
+        and record.results.get("run_completed") is False
+        and record.tool_calls == 0
+    )
 
 
 def child_command(task: EvalTask, settings: ChildSettings) -> list[str]:

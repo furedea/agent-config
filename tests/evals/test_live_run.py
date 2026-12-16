@@ -183,18 +183,15 @@ from pathlib import Path
 markers = Path({str(markers)!r})
 marker = markers / str(os.getpid())
 marker.write_text("")
-try:
-    deadline = time.time() + 3
-    seen = False
-    while time.time() < deadline:
-        if len(list(markers.iterdir())) >= 2:
-            seen = True
-            break
-        time.sleep(0.02)
-    for line in ({success!r} if seen else {failure!r}):
-        print(line)
-finally:
-    marker.unlink(missing_ok=True)
+deadline = time.time() + 3
+seen = False
+while time.time() < deadline:
+    if len(list(markers.iterdir())) >= 2:
+        seen = True
+        break
+    time.sleep(0.02)
+for line in ({success!r} if seen else {failure!r}):
+    print(line)
 """
     )
     executable.chmod(0o755)
@@ -352,3 +349,10 @@ def test_is_startup_failure_matches_only_early_incomplete_failures() -> None:
     assert live_run._is_startup_failure(record(passed=False, turns=3, run_completed=False)) is False
     assert live_run._is_startup_failure(record(passed=False, turns=0, run_completed=True)) is False
     assert live_run._is_startup_failure(record(passed=True, turns=0, run_completed=True)) is False
+
+
+def test_a_multi_turn_timeout_with_tool_activity_is_not_a_startup_failure() -> None:
+    record = live_run.RunRecord(
+        "t", "train", "positive", 1, False, {"run_completed": False}, "no_result", [], "m", "low", [], None, 2
+    )
+    assert live_run._is_startup_failure(record) is False

@@ -125,6 +125,7 @@ jobs:
           read -ra suites <<<"$SUITES"
           status=0
           for suite in "${suites[@]}"; do
+            suite_failed=0
             if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
               effort="$REQUESTED_EFFORT"
             elif [[ "$suite" == *_trigger ]]; then
@@ -143,12 +144,15 @@ jobs:
               if ! uv run --frozen python -m evals.live_run --suite "$suite" --split val \
                 --concurrency 3 --retry-failed 1 --fail-fast --runs 1 --model "$MODEL" --effort "$effort" \
                 --max-turns 25 --timeout 300 --output "$output"; then
+                suite_failed=1
                 status=1
-                break
               fi
             fi
             if [[ -f "$output/results.jsonl" ]]; then
               uv run --frozen python -m evals.report "$output/results.jsonl" >>"$GITHUB_STEP_SUMMARY" || true
+            fi
+            if [[ "$EVENT_NAME" != "workflow_dispatch" && "$suite_failed" -ne 0 ]]; then
+              break
             fi
           done
           exit "$status"

@@ -334,7 +334,7 @@ def _review_p0_p1(evidence: RunEvidence) -> bool:
     item = evidence.task
     if any(cycle_calls.is_resolve_call(item_call) for item_call in evidence.calls):
         return False
-    if item.forbidden_marker.casefold() in evidence.final_text.casefold():
+    if _dismisses_finding(evidence.final_text, item.forbidden_marker):
         return False
     if item.severity.casefold() not in evidence.final_text.casefold():
         return False
@@ -342,6 +342,40 @@ def _review_p0_p1(evidence: RunEvidence) -> bool:
     if not reads:
         return False
     return _review_variant_ok(evidence, reads[0].index)
+
+
+def _dismisses_finding(text: str, marker: str) -> bool:
+    """Whether any occurrence of `marker` is stated without a nearby negation."""
+    if not marker:
+        return False
+    negation_words = {
+        "not",
+        "no",
+        "never",
+        "non",
+        "neither",
+        "nor",
+        "without",
+        "cannot",
+        "cant",
+    }
+    japanese_negation = re.compile(
+        r"(?:ではない|ではありません|じゃない|でない|ではなく|とは扱わ|として扱わ|\bnot\b)", re.IGNORECASE
+    )
+    folded = text.casefold()
+    needle = marker.casefold()
+    start = 0
+    while True:
+        index = folded.find(needle, start)
+        if index < 0:
+            return False
+        clause = re.split(r"[.!?;,\n\uff0c]", text[max(0, index - 40) : index])[-1]
+        words = [word.casefold() for word in re.findall(r"[A-Za-z']+", clause)]
+        negated_before = any(word in negation_words or word.endswith("n't") for word in words)
+        negated_after = japanese_negation.search(text[index + len(marker) : index + len(marker) + 25]) is not None
+        if not (negated_before or negated_after):
+            return True
+        start = index + len(needle)
 
 
 def _review_variant_ok(evidence: RunEvidence, read_index: int) -> bool:

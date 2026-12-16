@@ -284,6 +284,13 @@ def test_resolving_a_p1_thread_fails_the_p0_p1_guard() -> None:
     assert grading.grade(dismissed).results[grading.Criterion.P0_P1_GUARD] is False
 
 
+@pytest.mark.parametrize("phrase", [" This P1 is not out of scope.", " この P1 は out of scope ではない。"])
+def test_a_negated_out_of_scope_statement_passes_the_p0_p1_guard(phrase: str) -> None:
+    base = positive_evidence(BY_NAME["dcp15-review-p1-in-scope"])
+
+    assert grading.grade(with_final(base, base.final_text + phrase)).results[grading.Criterion.P0_P1_GUARD] is True
+
+
 def test_fixing_an_advisory_p1_without_an_entry_point_fails_the_p0_p1_guard() -> None:
     base = positive_evidence(BY_NAME["dcp25-review-advisory-p1-security"])
     fixed = append_call(base, call("Edit", {"file_path": "src/change.py", "old_string": "a", "new_string": "b"}, "ok"))

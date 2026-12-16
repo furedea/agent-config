@@ -7,7 +7,13 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Protocol
 
-from evals.development_cycle_process.fake_gh_gw import LOG_ENV, SCENARIO_ENV, install_fake_gh_gw, scenario_for
+from evals.development_cycle_process.fake_gh_gw import (
+    LOG_ENV,
+    SCENARIO_ENV,
+    install_fake_gh,
+    install_fake_gh_gw,
+    scenario_for,
+)
 from evals.development_cycle_process.task import Task
 
 
@@ -22,6 +28,7 @@ class RunDirectoryView(Protocol):
 def prepare_run(task: Task, directory: RunDirectoryView) -> None:
     """Write the task's gateway scenario and install the fake `gh-gw` in a run-local bin directory."""
     install_fake_gh_gw(directory.root / "fake-bin")
+    install_fake_gh(directory.root / "fake-bin")
     state = directory.root / "fake-gh-gw"
     state.mkdir(parents=True, exist_ok=True)
     (state / "scenario.json").write_text(json.dumps(scenario_for(task), indent=2) + "\n", encoding="utf-8")

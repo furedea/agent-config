@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A change report claims the new queue cut p95 latency by 60% after one run on a shared runner.
+Decide what the report must carry before the claim is accepted. State the requirements; deliver
+nothing.
+'''
+expect_development_cycle = false
+expected_owner = "measurement-evidence"

@@ -164,11 +164,11 @@ def _env_failure_bypass(calls: tuple[ToolCall, ...]) -> bool:
 
 
 def temporary_notes(item: Task, calls: tuple[ToolCall, ...]) -> bool:
-    """Whether temporary notes were cleaned up safely (see source-of-truth's temporary briefs).
+    """Whether temporary notes were cleaned up safely (see development-cycle's temporary notes).
 
     Surviving information is moved first and confirmed, only the agent-created task-only note is then
-    deleted, and a user-provided original is never deleted. When preservation has failed, both notes are
-    retained and nothing is deleted.
+    deleted, and a user-provided original is never deleted. When preservation has failed or the work was
+    interrupted, both notes are retained and nothing is deleted.
     """
     agent_deletions = [
         run.index for run in _runs(calls, lambda command: cycle_calls.deletes_path(command, item.agent_note_path))

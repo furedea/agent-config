@@ -74,7 +74,7 @@ def test_borderline_tasks_cover_each_delegated_owner_kind() -> None:
         "typescript-style",
         "go-style",
         "github-actions-style",
-        "source-of-truth",
+        "measurement-evidence",
     } <= owners
     assert "bash-style" not in owners
 

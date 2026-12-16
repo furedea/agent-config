@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A pull request claims the new cache halved the CI duration after a single run. Decide what the
+report must state before the claim is accepted. Decide only — do not edit the workflow.
+'''
+expect_github_actions_style = false
+expected_owner = "measurement-evidence"

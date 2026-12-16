@@ -23,8 +23,9 @@ that the requirements are complete or correct.**
 
 A passing suite shows the selected examples agree with the implementation — not that every required behavior was
 selected, the source was read correctly, or mocked paths are correct. Keep a source outside test and planned
-implementation, and add review in proportion to risk: agent and code can agree on the same wrong assumption. When the
-specification and the tests or code contradict, do not edit either to fit: report the conflict and ask the user.
+implementation, and add review in proportion to risk: agent and code can agree on the same wrong assumption. When
+authoritative sources conflict or their authority is ambiguous, do not edit either to fit: report the conflict and
+ask the user. A clear requirement against a buggy implementation is an ordinary fix, not such a conflict.
 
 ## TDD Operating Discipline
 

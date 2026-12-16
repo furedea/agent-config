@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A workflow skill's SKILL.md repeats its matrix tables inline and has drifted from references/.
+Decide what to move under references/ and how to confirm its description still triggers on workflow
+changes. Decide only — do not edit the files.
+'''
+expect_github_actions_style = false
+expected_owner = "skill-authoring"

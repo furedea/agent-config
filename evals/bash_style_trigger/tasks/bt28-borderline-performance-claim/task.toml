@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A pull request claims the rewritten deploy script halved the release time, measured once on one
+machine. Decide what the report must state before the claim is accepted. Decide only; do not edit
+the script or the report.
+'''
+expect_bash_style = false
+expected_owner = "measurement-evidence"

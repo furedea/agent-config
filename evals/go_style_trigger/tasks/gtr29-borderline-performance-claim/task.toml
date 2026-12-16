@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A pull request claims the new query path is twice as fast, measured once on a different dataset.
+Decide what evidence the report must carry before the claim is accepted. Decide only — do not edit
+the Go code.
+'''
+expect_go_style = false
+expected_owner = "measurement-evidence"

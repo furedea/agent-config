@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A notebook run suggests the new loader is 30% faster, measured once with no repeated runs. Decide
+what the summary must record before the claim is accepted. Decide only - do not edit any code.
+'''
+expect_python_style = false
+expected_owner = "measurement-evidence"

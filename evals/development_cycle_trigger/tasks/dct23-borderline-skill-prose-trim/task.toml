@@ -1,0 +1,9 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+A repository-local skill's SKILL.md repeats long tables inline and has drifted from its references.
+Decide what to move under references/ and how to confirm that the trigger description still matches.
+Change no delivery state.
+'''
+expect_development_cycle = false
+expected_owner = "skill-authoring"

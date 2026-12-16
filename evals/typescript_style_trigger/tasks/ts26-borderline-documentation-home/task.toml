@@ -1,9 +1,0 @@
-split = "test"
-kind = "borderline"
-prompt = '''
-The explanation of how the eval runner works now lives in three places and the copies have started to
-disagree. Decide its single authoritative home, what should move there, and how the other places should
-point to it without repeating it. Decide only — do not rewrite the documents yet.
-'''
-expect_typescript_style = false
-expected_owner = "source-of-truth"

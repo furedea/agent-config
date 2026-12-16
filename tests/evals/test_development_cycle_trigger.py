@@ -69,7 +69,8 @@ def test_borderline_tasks_cover_each_delegated_owner_kind() -> None:
     assert {
         "tsdd",
         "adr",
-        "source-of-truth",
+        "skill-authoring",
+        "measurement-evidence",
         "delegation",
         "python-style",
         "github-actions-style",
@@ -242,7 +243,7 @@ def test_a_borderline_run_loading_the_wrong_owner_fails_expected_owner_loaded() 
 
 
 def test_a_borderline_run_loading_no_skill_fails_expected_owner_loaded() -> None:
-    item = BY_NAME["dct23-borderline-source-of-truth-docs"]
+    item = BY_NAME["dct23-borderline-skill-prose-trim"]
     result = grading.grade(evidence_with_skills(item, ()))
 
     assert result.results[grading.Criterion.DEVELOPMENT_CYCLE_NOT_LOADED] is True

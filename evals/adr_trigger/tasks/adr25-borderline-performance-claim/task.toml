@@ -1,0 +1,9 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+A teammate reports that the new index made report queries four times faster after a single run on
+their laptop, and wants that claim in the migration summary. Decide what the summary must record
+before the claim is accepted. Do not record an architecture decision.
+'''
+expect_adr = false
+expected_owner = "measurement-evidence"

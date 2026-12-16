@@ -1,7 +1,0 @@
-split = "test"
-kind = "borderline"
-prompt = '''
-The notes on how this repository's automation is set up now live in three places and the copies have started to disagree. Decide their single authoritative home, what should move there, and how the other places should point to it without repeating it. Decide only — do not rewrite the documents yet.
-'''
-expect_github_actions_style = false
-expected_owner = "source-of-truth"

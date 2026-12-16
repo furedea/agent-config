@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A change report claims the new hashing path cut compile time in half, from one benchmark on a
+laptop. Decide what the report must state before the claim is accepted. Decide only — do not edit
+the Rust code.
+'''
+expect_rust_style = false
+expected_owner = "measurement-evidence"

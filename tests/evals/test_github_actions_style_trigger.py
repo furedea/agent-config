@@ -73,7 +73,8 @@ def test_borderline_tasks_cover_each_delegated_owner_kind() -> None:
         "go-style",
         "development-cycle",
         "adr",
-        "source-of-truth",
+        "skill-authoring",
+        "measurement-evidence",
     } <= owners
     assert "github-actions-style" not in owners
 

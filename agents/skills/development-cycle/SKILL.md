@@ -26,7 +26,8 @@ remain suitable for the task.
 
 Apply only the stages the request needs, and pass the Issue number and plan URL forward so the
 branch or PR can be associated with them. When organizing or merging temporary notes, move what
-must survive first, delete only notes you created, and never delete a user-provided original.
+must survive first, delete only notes you created, never delete a user-provided original, and keep the
+notes when that move fails or the work is interrupted.
 
 ## Task-Specific References
 

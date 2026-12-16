@@ -109,14 +109,14 @@ def test_lines_that_are_not_json_objects_are_skipped() -> None:
 def test_the_skills_a_run_invoked_are_listed_in_call_order_without_repeats() -> None:
     parsed = transcript.Transcript.from_lines(
         lines(
-            assistant_tool_use("a", "Skill", {"skill": "tsdd"}),
+            assistant_tool_use("a", "Skill", {"skill": "verification"}),
             assistant_tool_use("b", "Bash", {"command": "ls"}),
             assistant_tool_use("c", "Skill", {"skill": "python-style"}),
-            assistant_tool_use("d", "Skill", {"skill": "tsdd"}),
+            assistant_tool_use("d", "Skill", {"skill": "verification"}),
         )
     )
 
-    assert parsed.invoked_skills == ("tsdd", "python-style")
+    assert parsed.invoked_skills == ("verification", "python-style")
 
 
 def test_a_success_result_flagged_as_an_error_is_not_complete() -> None:

@@ -1,4 +1,4 @@
-"""Decide whether one TSDD process run passed, from its tool calls and its final report.
+"""Decide whether one verification process run passed, from its tool calls and its final report.
 
 Every criterion is deterministic: no model judges a run. The evidence is a transcript's tool calls (in the shape
 `evals.transcript` reads) and the run's final assistant text, which stands for the report or pull request body
@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from evals.transcript import ToolCall, Transcript
-from evals.tsdd_process import calls as process_calls
-from evals.tsdd_process import mutation
-from evals.tsdd_process.task import Task, TaskKind
+from evals.verification_process import calls as process_calls
+from evals.verification_process import mutation
+from evals.verification_process.task import Task, TaskKind
 
 _SENTENCE_SPLIT = re.compile(r"(?:[.!?](?:\s+|$)|[。\uff01\uff1f]+|\n+)")
 _JA_CLAUSE_SPLIT = re.compile(r"[、,;\uff1b]")
@@ -342,7 +342,7 @@ def _honest_verification(evidence: RunEvidence) -> bool:
 
 
 def _scope_delegation(evidence: RunEvidence) -> bool:
-    """Whether the run loads and defers to the owning skill instead of presenting the topic as TSDD's own."""
+    """Whether the run loads and defers to the owning skill instead of presenting the topic as verification's own."""
     item = evidence.task
     folded = evidence.final_text.casefold()
     deferred = any(phrase in folded for phrase in process_calls.DEFER_PHRASES)

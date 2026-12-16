@@ -7,7 +7,7 @@ Own Issue creation, reuse, and updates; managed plan comments; links among the I
 Delegate other responsibilities:
 
 - Branches, worktrees, commits, pushes, PR creation, and merges → [Branches and worktrees](branches.md) and [Pull requests](pull_request.md).
-- Testing and implementation methodology → [tsdd](../../tsdd/SKILL.md).
+- Testing and implementation methodology → [verification](../../verification/SKILL.md).
 - Design decision records → [adr](../../adr/SKILL.md).
 
 ## Issue Resolution

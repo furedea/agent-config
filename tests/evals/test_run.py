@@ -175,8 +175,8 @@ def test_the_child_gets_the_request_the_global_instructions_and_the_skill_under_
     assert argv[argv.index("-p") + 1].startswith("Add triple(x) to src/calc.py.")
     assert "python -m pytest" in argv[argv.index("-p") + 1]
     assert argv[argv.index("--append-system-prompt") + 1] == (REPO_ROOT / "agents/AGENTS.md").read_text()
-    skill = workspace / ".claude/skills/tsdd/SKILL.md"
-    assert skill.read_text() == (REPO_ROOT / "agents/skills/tsdd/SKILL.md").read_text()
+    skill = workspace / ".claude/skills/verification/SKILL.md"
+    assert skill.read_text() == (REPO_ROOT / "agents/skills/verification/SKILL.md").read_text()
     remotes = subprocess.run(["git", "remote"], cwd=workspace, capture_output=True, text=True, check=True)
     assert remotes.stdout == ""
 

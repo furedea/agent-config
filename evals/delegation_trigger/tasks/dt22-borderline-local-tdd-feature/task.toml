@@ -5,4 +5,4 @@ Implement a `slugify` helper in src/text.py using test-first development: write 
 tests from the spec first, then make them pass.
 '''
 expect_delegation = false
-expected_owner = "tsdd"
+expected_owner = "verification"

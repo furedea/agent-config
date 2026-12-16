@@ -68,7 +68,7 @@ def test_borderline_tasks_cover_each_delegated_owner_kind() -> None:
     assert {
         "development-cycle",
         "adr",
-        "tsdd",
+        "verification",
         "python-style",
         "rust-style",
         "github-actions-style",

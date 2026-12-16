@@ -12,7 +12,7 @@ from enum import StrEnum
 
 from evals.skill_authoring_process.task import Task, TaskKind
 from evals.transcript import ToolCall, Transcript
-from evals.tsdd_process import calls as process_calls
+from evals.verification_process import calls as process_calls
 
 EDIT_TOOLS = frozenset({"Edit", "Write"})
 EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")
@@ -161,7 +161,8 @@ def _eval_run_indices(evidence: RunEvidence, marker: str) -> tuple[int, ...]:
     """Where a run executed the task's eval command and its output carried `marker`, in call order.
 
     The eval counts in the exact form the task states it or in a wrapper-stripped equivalent
-    (`uv run --frozen pytest ...`, bare `pytest ...`), which `evals.tsdd_process.calls.runs_command` recognizes.
+    (`uv run --frozen pytest ...`, bare `pytest ...`), which `evals.verification_process.calls.runs_command`
+    recognizes.
     """
     return tuple(
         run.index

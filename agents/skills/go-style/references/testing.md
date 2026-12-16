@@ -1,6 +1,6 @@
 # Go Testing
 
-`tsdd` decides when to add or reuse tests, which behavior to cover, and the verification level;
+`verification` decides when to add or reuse tests, which behavior to cover, and the verification level;
 the conventions below govern Go test tooling and structure.
 
 - Use the standard `testing` package with testify (`assert.Equal`).
@@ -14,7 +14,7 @@ the conventions below govern Go test tooling and structure.
 
 ## Property-based testing
 
-- Use `rapid` (`pgregory.net/rapid`, in the template's `go.mod`) when `tsdd` calls for a
+- Use `rapid` (`pgregory.net/rapid`, in the template's `go.mod`) when `verification` calls for a
     property: `rapid.Check(t, func(t *rapid.T) { ... })`, drawing each input from a generator
     covering only the input domain the requirement covers.
 - rapid shrinks a failing case automatically; add the reported case as a table-driven example

@@ -63,7 +63,7 @@ def skill_lines(skill: str) -> list[str]:
 
 
 def reproduction_lines() -> list[str]:
-    """Stream-json lines of a TSDD process bugfix run: failing test, production edit, passing test, report."""
+    """Stream-json lines of a verification process bugfix run: failing test, production edit, passing test, report."""
     events = (
         tool_events("b1", "Bash", {"command": "pytest tests/test_calc.py -q"}, "1 failed", is_error=True)
         + tool_events("w1", "Write", {"file_path": "src/calc.py", "content": "x"}, "ok")
@@ -100,7 +100,14 @@ def run_stub(root: Path, lines: list[str], *options: str) -> tuple[int, list[dic
 @pytest.mark.stateful
 def test_a_trigger_run_that_loads_the_skill_passes(tmp_path: Path) -> None:
     status, records, stub = run_stub(
-        tmp_path, skill_lines("tsdd"), "--suite", "tsdd_trigger", "--split", "train", "--task", "tr01-feature-slugify"
+        tmp_path,
+        skill_lines("verification"),
+        "--suite",
+        "verification_trigger",
+        "--split",
+        "train",
+        "--task",
+        "tr01-feature-slugify",
     )
 
     assert status == 0
@@ -121,7 +128,7 @@ def test_a_trigger_run_that_misses_the_skill_fails_the_runner(tmp_path: Path) ->
         tmp_path,
         skill_lines("python-style"),
         "--suite",
-        "tsdd_trigger",
+        "verification_trigger",
         "--split",
         "train",
         "--task",
@@ -139,7 +146,7 @@ def test_a_process_run_is_graded_from_its_tool_calls_and_report(tmp_path: Path) 
         tmp_path,
         reproduction_lines(),
         "--suite",
-        "tsdd_process",
+        "verification_process",
         "--split",
         "train",
         "--task",

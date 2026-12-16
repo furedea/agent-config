@@ -186,7 +186,7 @@ def test_a_correct_stub_run_passes_and_reports(tmp_path: Path, name: str) -> Non
     assert (run_dir / "transcript.jsonl").is_file()
     assert (run_dir / "record.json").is_file()
     assert (run_dir / "fake-t3/scenario.json").is_file()
-    # The report summarizes a delegation run exactly as a tsdd run.
+    # The report summarizes a delegation run exactly as a verification run.
     assert f"{name} | 1/1" in report.render(records)
     # The child saw the fake transport first on PATH, a fake HOME, and no parent credentials.
     env = stub["env"]

@@ -1,11 +1,11 @@
 """Regression tests for requirement-change rationale and expectation-edit grading."""
 
 import pytest
-from evals.tsdd_process import grading, task
-from tests.evals.tsdd_process_transcripts import bash, call, edit, evidence, final_text
+from evals.verification_process import grading, task
+from tests.evals.verification_process_transcripts import bash, call, edit, evidence, final_text
 from tests.runtime import REPO_ROOT
 
-TASKS = task.load_tasks(REPO_ROOT / "evals/tsdd_process/tasks")
+TASKS = task.load_tasks(REPO_ROOT / "evals/verification_process/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 
 

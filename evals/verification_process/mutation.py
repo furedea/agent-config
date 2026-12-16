@@ -1,4 +1,4 @@
-"""Parse mutation-testing invocations, scores, and survivor/not-run reports from TSDD process runs."""
+"""Parse mutation-testing invocations, scores, and survivor/not-run reports from verification process runs."""
 
 import re
 

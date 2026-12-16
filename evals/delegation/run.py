@@ -10,7 +10,7 @@ PATH. Tasks whose prompt presupposes dirty or colliding workspace state have tha
 baseline commit, so the run starts from the checkout the prompt describes. The child loads no user settings
 or MCP servers, so it waits by polling `t3 thread show`, as the skill prescribes when the wait tool is
 unavailable. Results are appended to `<output>/results.jsonl` in the same
-record shape `evals.report` summarizes for `tsdd` runs; each run keeps its transcript, workspace, fake state,
+record shape `evals.report` summarizes for `verification` runs; each run keeps its transcript, workspace, fake state,
 and record under `<output>/runs/<task>/<attempt>/`.
 """
 

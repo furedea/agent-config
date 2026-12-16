@@ -14,7 +14,7 @@ prose-versus-mechanism placement, length, and the `AGENTS.md` entry map that poi
 
 ## Design and Optimization Rules
 
-1. **Earliest sufficient tier (ADR-0023; [Verification tiers](../tsdd/references/verification_tiers.md)).**
+1. **Earliest sufficient tier (ADR-0023; [Verification tiers](../verification/references/verification_tiers.md)).**
     Prefer static analysis, types, tests, formal verification, proof, or fixed-question judgement to
     prose guidance (Tier 6); hooks and CI run those tiers. Once an earlier tier covers a rule, delete the prose.
 2. **Verification-driven optimization.** Make verifiable parts verifiable before trimming: a

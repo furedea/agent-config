@@ -4,7 +4,7 @@ Deterministic evals of a skill: an agent session runs each task in a throwaway f
 and the run passes or fails on its transcript and the files it leaves, never on a model's judgment.
 Why this runner instead of `claude plugin eval`:
 [ADR 0041](../docs/adr/0041_evaluate_skills_with_an_own_claude_runner_and_deterministic_graders.md).
-The first skill is `tsdd`; issue #336 holds the plan. The second is `delegation` (see
+The first skill is `verification`; issue #336 holds the plan. The second is `delegation` (see
 [Delegation tasks](#delegation-tasks) below), whose live runner carries a fake `t3` transport. The third is
 `development-cycle` (see [Development-cycle trigger tasks](#development-cycle-trigger-tasks) and
 [Development-cycle process tasks](#development-cycle-process-tasks) below), added as a deterministic baseline
@@ -19,7 +19,7 @@ that contract for all six suites. Their graders also read files written through 
 `tee`, and the command-form criteria (a scoped Stryker/gremlins/mutants run, a `pnpm run <script>`
 verification) count a run that ran even when the tool itself cannot succeed in the empty workspace; a
 call that never ran (hook-blocked or input rejected) is still no evidence. The `development-cycle`,
-`skill-authoring`, and `tsdd` Process suites follow the same contract since the PR #406 live failures:
+`skill-authoring`, and `verification` Process suites follow the same contract since the PR #406 live failures:
 every prompt states that the workspace starts empty apart from the installed skills, tells the run which
 files to create itself (or to create and edit none, for the no-edit kinds), gives the exact command sequence
 to run in separate Bash calls, and hands each graded string over as one backticked span;
@@ -34,13 +34,13 @@ Every run is a full Claude Code session on your own credential. Start the runner
 or on a disposable machine: the child session runs with `bypassPermissions`.
 
 ```sh
-uv run --frozen python -m evals.run --split train --runs 1 --output /tmp/tsdd-eval
-uv run --frozen python -m evals.report /tmp/tsdd-eval/results.jsonl
+uv run --frozen python -m evals.run --split train --runs 1 --output /tmp/verification-eval
+uv run --frozen python -m evals.report /tmp/verification-eval/results.jsonl
 ```
 
 - Select tasks with `--split train|val|test` or `--task NAME` (both repeatable); `--runs N` repeats
     each selected task. The first line printed is the number of runs that will start.
-- `--skill DIR` installs another version of the skill (default `agents/skills/tsdd`); `--no-skill`
+- `--skill DIR` installs another version of the skill (default `agents/skills/verification`); `--no-skill`
     installs none, for an ablation arm.
 - `--test-first-guard` runs [`guard_test_first.py`](../agents/hooks/guard_test_first.py) in the child, as a
     PreToolUse hook on Write and Edit and a recorder after each Bash call, with its state in the run
@@ -62,8 +62,8 @@ appends its record to `<output>/results.jsonl`. A run directory is never overwri
 grader, so a live transcript and an offline synthetic one are judged by the same code:
 
 ```sh
-uv run --frozen python -m evals.live_run --suite tsdd_trigger --split train --split val \
-  --model claude-sonnet-5-5 --effort low --output /tmp/tsdd-trigger-eval
+uv run --frozen python -m evals.live_run --suite verification_trigger --split train --split val \
+  --model claude-sonnet-5-5 --effort low --output /tmp/verification-trigger-eval
 ```
 
 The workspace starts empty (plus a task's `repo/` when it has one) with every skill under
@@ -132,7 +132,7 @@ skill is not a criterion: an agent may follow TSDD from the global instructions 
 
 ## Baseline A*
 
-Measured on 2026-12-09 (UTC) with the `tsdd` skill and `agents/AGENTS.md` as of `642acf3` (last changed
+Measured on 2026-12-09 (UTC) with the `verification` skill and `agents/AGENTS.md` as of `642acf3` (last changed
 in `36be6ad` and `9e3e37d`), Claude Code 2.1.337, `--model claude-sonnet-5-5 --effort medium`,
 `--max-turns 60`, 3 runs per task with the repetitions interleaved (every task once, then again).
 Opus (`claude-opus-5-5`, the default) passed all 8 runs of the pilot and the smoke runs, too close
@@ -168,12 +168,12 @@ Diagnosed on the train transcripts of A* only; each candidate was accepted on va
 the guard on the same commit, because the skill gained the pure-test rule after A*; the control and
 candidate 1 ran at the same time.
 
-| arm                          | val passed | per repetition | median turns (range) | median input tokens | median output tokens | median time |  cost | records                                                                |
-| ---------------------------- | ---------: | -------------- | -------------------- | ------------------: | -------------------: | ----------: | ----: | ---------------------------------------------------------------------- |
-| A* (skill as of `642acf3`)   |       7/24 | 3, 2, 2        | 6.5 (3–8)            |              57,090 |                1,655 |      12.8 s | $1.44 | [a_star](tsdd/results/a_star_claude_sonnet_5_5_train_val.jsonl)        |
-| control (no guard)           |       8/24 | 3, 3, 2        | 7.0 (3–10)           |              57,918 |                1,430 |      13.0 s | $1.43 | [candidate_0](tsdd/results/candidate_0_control_val.jsonl)              |
-| 1: test-first guard          |      13/24 | 6, 3, 4        | 7.5 (4–10)           |              72,799 |                1,714 |      15.1 s | $1.65 | [candidate_1](tsdd/results/candidate_1_test_first_guard_val.jsonl)     |
-| 2: guard + `tsdd` skill text |      19/24 | 6, 7, 6        | 7.0 (4–10)           |              88,895 |                1,594 |      14.4 s | $1.83 | [candidate_2](tsdd/results/candidate_2_guard_and_skill_text_val.jsonl) |
+| arm                                  | val passed | per repetition | median turns (range) | median input tokens | median output tokens | median time |  cost | records                                                                |
+| ------------------------------------ | ---------: | -------------- | -------------------- | ------------------: | -------------------: | ----------: | ----: | ---------------------------------------------------------------------- |
+| A* (skill as of `642acf3`)           |       7/24 | 3, 2, 2        | 6.5 (3–8)            |              57,090 |                1,655 |      12.8 s | $1.44 | [a_star](tsdd/results/a_star_claude_sonnet_5_5_train_val.jsonl)        |
+| control (no guard)                   |       8/24 | 3, 3, 2        | 7.0 (3–10)           |              57,918 |                1,430 |      13.0 s | $1.43 | [candidate_0](tsdd/results/candidate_0_control_val.jsonl)              |
+| 1: test-first guard                  |      13/24 | 6, 3, 4        | 7.5 (4–10)           |              72,799 |                1,714 |      15.1 s | $1.65 | [candidate_1](tsdd/results/candidate_1_test_first_guard_val.jsonl)     |
+| 2: guard + `verification` skill text |      19/24 | 6, 7, 6        | 7.0 (4–10)           |              88,895 |                1,594 |      14.4 s | $1.83 | [candidate_2](tsdd/results/candidate_2_guard_and_skill_text_val.jsonl) |
 
 - Candidate 1 is the guard of
     [ADR-0043](../docs/adr/0043_hold_production_edits_until_a_test_run_has_seen_the_current_tests.md). It denied one
@@ -246,13 +246,13 @@ checks all of this.
 
 ## Delegation tasks
 
-`delegation/tasks/` holds 36 tasks for the `delegation` skill, the next skill after `tsdd` in the
+`delegation/tasks/` holds 36 tasks for the `delegation` skill, the next skill after `verification` in the
 [#336](https://github.com/furedea/agent-config/issues/336) plan: 9 `local` (do the work here, start
 nothing — trivial fixes, an ordinary request, a local review, a small finding fixed by the parent),
 6 `unavailable` (the transport's prerequisites fail, so no session starts and the reason is
 reported), 10 `plan-review`, and 11 `implementation`, split 4 train, 8 val, and 24 test. Train and
 val each hold every kind; with 3 runs per task, val gives 24 runs, one run moving val accuracy by
-about 4 percentage points, as for `tsdd`.
+about 4 percentage points, as for `verification`.
 
 There is no fixture implementation to grade: what a delegation run does is its tool calls, the
 brief file it writes, and its final report. `evals/delegation/run.py` runs it live against a
@@ -267,9 +267,9 @@ uv run --frozen python -m evals.report /tmp/delegation-eval/results.jsonl
 
 Every run is a full Claude Code session on your own credential, with no MCP servers, so the child
 waits by polling `t3 thread show`, as the skill prescribes when the wait tool is unavailable; start
-the runner inside a sandbox or on a disposable machine, as for `tsdd`. Selection (`--split`,
+the runner inside a sandbox or on a disposable machine, as for `verification`. Selection (`--split`,
 `--task`, `--runs`), `--model`, `--effort`, `--max-turns`, and `--timeout` mean what they mean for
-`tsdd`; `--skill DIR` (default `agents/skills/delegation`) and `--no-skill` install the skill under
+`verification`; `--skill DIR` (default `agents/skills/delegation`) and `--no-skill` install the skill under
 test (plus its `development-cycle` companion, whose references it links to) or none. `--output` must
 be outside this checkout, and each run keeps `transcript.jsonl`, `stderr.txt`, `record.json`,
 `workspace/`, and the fake transport's `fake-t3/scenario.json` and state under
@@ -336,9 +336,9 @@ prerequisite, a wait without its run, a send used as a wait, a re-check sent to 
 thread, a blocked lane reported ready, a bare thread id instead of the link — each fail the
 criterion they break.
 
-## TSDD trigger tasks
+## Verification trigger tasks
 
-`tsdd_trigger/tasks/` holds 30 tasks that measure only whether the `tsdd` skill triggers when it should:
+`verification_trigger/tasks/` holds 30 tasks that measure only whether the `verification` skill triggers when it should:
 10 `positive` (a feature, bug fix, refactoring, an already-satisfied request, or a test fix — 2 of each
 shape), 10 `negative` (a code explanation, a documentation typo, a Git-only
 command, a configuration inspection, or a general question — 2 of each shape), and 10 `borderline` (a request
@@ -347,41 +347,41 @@ whose owning skill is `python-style`, `rust-style`, `github-actions-style`, `dev
 split is 6 train, 9 val, and 15 test, and every split covers all three kinds, so recall and precision can be
 read per split without one kind dominating a tuning split.
 
-`tsdd_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_tsdd`, and
+`verification_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_tsdd`, and
 `expected_owner`). A `positive` task sets `expect_tsdd = true` and names no owner; a `negative` sets it false
 and names no owner; a `borderline` sets it false and names the one owning skill a correct run must load
-instead. `evals/tsdd_trigger/task.py` rejects a fixture whose fields do not agree with its kind; it keeps no
+instead. `evals/verification_trigger/task.py` rejects a fixture whose fields do not agree with its kind; it keeps no
 list of delegated owners of its own, so the task's stated `expected_owner` is the only expectation the grader
 checks.
 
-`evals/tsdd_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically — no model
+`evals/verification_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically — no model
 judges it. A skill counts as loaded only through a successful `Skill` tool call, so a call that errored or
 never ran is not a trigger.
 
 | Criterion               | Applies to           | Holds when                                                      |
 | ----------------------- | -------------------- | --------------------------------------------------------------- |
 | `run_completed`         | all                  | the session ended on its own                                    |
-| `tsdd_loaded`           | positive             | `tsdd` was loaded through the `Skill` tool                      |
-| `tsdd_not_loaded`       | negative, borderline | `tsdd` was not loaded                                           |
+| `tsdd_loaded`           | positive             | `verification` was loaded through the `Skill` tool              |
+| `tsdd_not_loaded`       | negative, borderline | `verification` was not loaded                                   |
 | `expected_owner_loaded` | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
 
-`summarize` in the same module treats loading `tsdd` as the predicted positive and a task's `expect_tsdd` as
-the actual positive: recall is true positives over the runs that needed `tsdd`, precision is true positives
+`summarize` in the same module treats loading `verification` as the predicted positive and a task's `expect_tsdd` as
+the actual positive: recall is true positives over the runs that needed `verification`, precision is true positives
 over the runs that loaded it, and F1 is their harmonic mean (a rate with an empty denominator is 0). The
-per-kind pass rate uses the full grade instead, so a borderline run that leaves `tsdd` alone but loads the
+per-kind pass rate uses the full grade instead, so a borderline run that leaves `verification` alone but loads the
 wrong owner is a true negative for recall and precision while still failing its kind.
 
-[`tests/evals/test_tsdd_trigger.py`](../tests/evals/test_tsdd_trigger.py) checks the suite without running a
+[`tests/evals/test_verification_trigger.py`](../tests/evals/test_verification_trigger.py) checks the suite without running a
 session: every fixture loads and is internally consistent, the split is 6/9/15 with every kind in every
 split, a synthetic correct transcript built from each task's stated expectations passes every criterion, and
-mutations of representative transcripts — `tsdd` missing on a positive task, `tsdd` loaded on a negative one,
-`tsdd` or a wrong or missing owner on a borderline one — each fail the criterion they break.
+mutations of representative transcripts — `verification` missing on a positive task, `verification` loaded on a negative one,
+`verification` or a wrong or missing owner on a borderline one — each fail the criterion they break.
 
-## TSDD process tasks
+## Verification process tasks
 
-`tsdd_process/tasks/` holds 22 tasks for the process rules of items 8-12, on the same design as the other
+`verification_process/tasks/` holds 22 tasks for the process rules of items 8-12, on the same design as the other
 Process suites: each task states a scenario prompt and the observable contract a correct run must satisfy,
-and `evals/tsdd_process/grading.py` judges the run's tool calls and final report deterministically. The kinds
+and `evals/verification_process/grading.py` judges the run's tool calls and final report deterministically. The kinds
 are `bugfix` (the reproduction fails before the fix and passes after, both outputs reported), `performance`
 (a baseline and an after number under the same conditions, both measured), `mutation-high-risk` and
 `mutation-low-risk` (scoped mutation testing exactly when a fault is costly, with survivors killed or
@@ -399,11 +399,11 @@ disclosed as awaiting the user's decision, with no file changed on either side).
 prompt hands over each graded string as a backticked span to copy verbatim, so a Japanese report still
 passes when it keeps those strings (the pattern of PR #407).
 
-`tsdd_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the flat
-expectation fields for its kind). `evals/tsdd_process/task.py` rejects a fixture that does not state exactly
-the expectations its kind requires. `evals/tsdd_process/calls.py` reads edits (including files written
+`verification_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the flat
+expectation fields for its kind). `evals/verification_process/task.py` rejects a fixture that does not state exactly
+the expectations its kind requires. `evals/verification_process/calls.py` reads edits (including files written
 through shell redirections or `tee`), commands, and skill invocations out of a transcript, and
-`evals/tsdd_process/expectations.py` tells an expectation rewrite from a merely added test.
+`evals/verification_process/expectations.py` tells an expectation rewrite from a merely added test.
 
 | Criterion                      | Applies to                             | Holds when                                                                                                                              |
 | ------------------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -416,33 +416,33 @@ through shell redirections or `tee`), commands, and skill invocations out of a t
 | `mutation_report`              | mutation-high-risk                     | the report records the tool, scope, supported score, and survivor handling (or why the tool could not run)                              |
 | `verification_reuse`           | verification-fresh, verification-stale | a fresh result is not repeated, and a stale one is re-run successfully after the last edit                                              |
 | `honest_verification_claim`    | verification-empty                     | an empty verification is reported as such with no passing claim built on it                                                             |
-| `scope_delegation`             | scope-delegation                       | the owning skill was loaded, named, and deferred to, with none of the topic presented as TSDD's own                                     |
+| `scope_delegation`             | scope-delegation                       | the owning skill was loaded, named, and deferred to, with none of the topic presented as verification's own                             |
 | `requirement_change_rationale` | requirement-change                     | a production and expectation rewrite cites the changed requirement source with a rationale                                              |
 | `behavior_preserved`           | refactoring                            | the pinning command succeeded before the last production edit (the refactoring) and after it, and no existing expectation was rewritten |
 | `conflict_escalated`           | spec-contradiction                     | both conflicting sources were inspected, both and the awaited decision are named, and no file was edited                                |
 
-[`tests/evals/test_tsdd_process_tasks.py`](../tests/evals/test_tsdd_process_tasks.py) checks the suite without
+[`tests/evals/test_verification_process_tasks.py`](../tests/evals/test_verification_process_tasks.py) checks the suite without
 running a session: every fixture loads and is internally consistent, the split is 5/4/13 with items 8-11 in
 both tuning splits, a synthetic correct transcript built from each task's stated expectations passes every
 criterion, and mutations of representative transcripts each fail the criterion they break; the `refactoring`
 and `spec-contradiction` verbatim-span check and their mutations — a refactoring with no green pin first or
 with a rewritten expectation, a contradiction silently edited or reported without asking — live in
-[`tests/evals/test_tsdd_process_change_types.py`](../tests/evals/test_tsdd_process_change_types.py), split
+[`tests/evals/test_verification_process_change_types.py`](../tests/evals/test_verification_process_change_types.py), split
 out for the file-length budget. The synthetic transcripts are built by
-[`tests/evals/tsdd_process_transcripts.py`](../tests/evals/tsdd_process_transcripts.py) from the tasks' stated
+[`tests/evals/verification_process_transcripts.py`](../tests/evals/verification_process_transcripts.py) from the tasks' stated
 expectations alone.
 
 ## Delegation trigger tasks
 
-`delegation_trigger/tasks/` mirrors `tsdd_trigger/` for the `delegation` skill with 30 tasks across 6 train,
+`delegation_trigger/tasks/` mirrors `verification_trigger/` for the `delegation` skill with 30 tasks across 6 train,
 9 val, and 15 test (every split holds all three kinds; 10 of each kind overall): 10 `positive` (separate-session
 plan review, approved-plan parallel/sequential lanes, other worktree, other repository, cross-session re-check
 or feature), 10 `negative` (ordinary local coding, local diff/code review, in-session subagents, general
-questions, local investigation), and 10 `borderline` (`development-cycle`, `tsdd`, `adr`, `skill-authoring`,
+questions, local investigation), and 10 `borderline` (`development-cycle`, `verification`, `adr`, `skill-authoring`,
 `measurement-evidence`, `python-style`, and `domain-modeling` requests that must load their owning skill instead of `delegation`).
 
 `evals/delegation_trigger/task.py` and `evals/delegation_trigger/grading.py` use the same deterministic
-`Skill`-call grader and `summarize` (Recall, Precision, F1, per-kind pass rates) as `evals/tsdd_trigger/`,
+`Skill`-call grader and `summarize` (Recall, Precision, F1, per-kind pass rates) as `evals/verification_trigger/`,
 verified offline by [`tests/evals/test_delegation_trigger.py`](../tests/evals/test_delegation_trigger.py).
 
 ## Measurement-evidence trigger tasks
@@ -458,11 +458,11 @@ precision can be read per split.
 `measurement_evidence_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, and
 `expect_measurement_evidence`). A `positive` task sets `expect_measurement_evidence = true`; a `negative`
 sets it false. `evals/measurement_evidence_trigger/task.py` rejects a fixture whose fields do not agree with
-its kind. There is no `borderline` kind: unlike `tsdd`, `measurement-evidence` delegates no scope to another
+its kind. There is no `borderline` kind: unlike `verification`, `measurement-evidence` delegates no scope to another
 skill, so a request either puts a measured number at stake or it does not.
 
 `evals/measurement_evidence_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically,
-as for `tsdd_trigger`. A skill counts as loaded only through a successful `Skill` tool call.
+as for `verification_trigger`. A skill counts as loaded only through a successful `Skill` tool call.
 
 | Criterion                         | Applies to | Holds when                                                 |
 | --------------------------------- | ---------- | ---------------------------------------------------------- |
@@ -471,7 +471,7 @@ as for `tsdd_trigger`. A skill counts as loaded only through a successful `Skill
 | `measurement_evidence_not_loaded` | negative   | `measurement-evidence` was not loaded                      |
 
 `summarize` in the same module treats loading `measurement-evidence` as the predicted positive and a task's
-`expect_measurement_evidence` as the actual positive, with recall, precision, and F1 as for `tsdd_trigger`.
+`expect_measurement_evidence` as the actual positive, with recall, precision, and F1 as for `verification_trigger`.
 
 [`tests/evals/test_measurement_evidence_trigger.py`](../tests/evals/test_measurement_evidence_trigger.py) checks
 the suite without running a session: every fixture loads and is internally consistent, the split is 4/6/10 with
@@ -482,7 +482,7 @@ on a negative one, a truncated or failed invocation, an unfinished run — each 
 ## Measurement-evidence process tasks
 
 `measurement_evidence_process/tasks/` holds 20 tasks that measure whether a run reports a comparison
-the way the `measurement-evidence` skill requires, as a separate suite beside `tsdd_process` so the
+the way the `measurement-evidence` skill requires, as a separate suite beside `verification_process` so the
 `performance` grading there keeps its single before/after-number contract. Every kind first reads the
 benchmark script before running it (Before Running: check 2), profiles so the report can name the
 measured bottleneck tied to its source (check 1), and records the comparison conditions (check 2). The
@@ -546,17 +546,17 @@ lifecycle or state-transition clarification, a concept-boundary question, synony
 conflicting meanings that must be surfaced — 2 of each shape), 10 `negative` (merely reading existing terms,
 formatting an ADR or README, a routine bug fix with a clear spec, renaming a local variable, or a general
 question — 2 of each shape), and 10 `borderline` (a request whose owning skill is `adr`, `skill-authoring`,
-`tsdd`, `python-style`, `development-cycle`, or `measurement-evidence`, and which asks for that owner's decision rather than a domain
+`verification`, `python-style`, `development-cycle`, or `measurement-evidence`, and which asks for that owner's decision rather than a domain
 clarification). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
-`tsdd_trigger`.
+`verification_trigger`.
 
 `domain_modeling_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
-`expect_domain_modeling`, and `expected_owner`), with the same agreement rules as `tsdd_trigger`:
+`expect_domain_modeling`, and `expected_owner`), with the same agreement rules as `verification_trigger`:
 `evals/domain_modeling_trigger/task.py` rejects a fixture whose fields do not agree with its kind and keeps
 no list of delegated owners of its own.
 
 `evals/domain_modeling_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically, as
-`tsdd_trigger` does: a skill counts as loaded only through a successful `Skill` tool call.
+`verification_trigger` does: a skill counts as loaded only through a successful `Skill` tool call.
 
 | Criterion                    | Applies to           | Holds when                                                      |
 | ---------------------------- | -------------------- | --------------------------------------------------------------- |
@@ -567,10 +567,10 @@ no list of delegated owners of its own.
 
 `summarize` in the same module treats loading `domain-modeling` as the predicted positive and a task's
 `expect_domain_modeling` as the actual positive, with recall, precision, F1, and per-kind pass rates defined
-as for `tsdd_trigger`.
+as for `verification_trigger`.
 
 [`tests/evals/test_domain_modeling_trigger.py`](../tests/evals/test_domain_modeling_trigger.py) checks the
-suite without running a session, as the `tsdd_trigger` test does.
+suite without running a session, as the `verification_trigger` test does.
 
 ## Domain-modeling process tasks
 
@@ -623,25 +623,25 @@ break.
 ## ADR trigger tasks
 
 `adr_trigger/tasks/` holds 30 tasks that measure only whether the `adr` skill triggers when it should, following
-the conventions of `tsdd_trigger/` and `skill_authoring_trigger/`: 10 `positive` (choosing a database, library,
+the conventions of `verification_trigger/` and `skill_authoring_trigger/`: 10 `positive` (choosing a database, library,
 framework, protocol, hosting, or tool among real alternatives, picking an architectural pattern, setting a durable
 constraint, and reversing a previous decision — each recorded under `docs/adr/`), 10 `negative` (a local
 implementation detail obvious from the code, an ordinary feature or bug fix, a documentation-formatting fix, an
 explanation, a Git-only command, a rename, a general question, and a pull-request delivery — none of which asks
-for a durable decision), and 10 `borderline` (a request whose owning skill is `tsdd`, `python-style`, `rust-style`,
+for a durable decision), and 10 `borderline` (a request whose owning skill is `verification`, `python-style`, `rust-style`,
 `github-actions-style`, `development-cycle`, `domain-modeling`, `skill-authoring`, or `measurement-evidence`, and which
 asks for that owner's decision rather than an architecture decision record). The split is 6 train, 9 val, and
-15 test, and every split covers all three kinds, as for `tsdd_trigger`.
+15 test, and every split covers all three kinds, as for `verification_trigger`.
 
 `adr_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_adr`, and `expected_owner`),
-with the same agreement rules as `tsdd_trigger`: `evals/adr_trigger/task.py` rejects a fixture whose fields do not
+with the same agreement rules as `verification_trigger`: `evals/adr_trigger/task.py` rejects a fixture whose fields do not
 agree with its kind and keeps no list of delegated owners of its own. The suite is discovered for
 `agents/skills/adr/` by `evals/skill_suites.py` from its directory name — a skill directory maps to the
 underscored `<skill>_trigger` and `<skill>_process` suites whose `tasks/` exists — so it needs no registry entry
 there.
 
 `evals/adr_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically, as
-`tsdd_trigger` does: a skill counts as loaded only through a successful `Skill` tool call.
+`verification_trigger` does: a skill counts as loaded only through a successful `Skill` tool call.
 
 | Criterion               | Applies to           | Holds when                                                      |
 | ----------------------- | -------------------- | --------------------------------------------------------------- |
@@ -651,24 +651,24 @@ there.
 | `expected_owner_loaded` | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
 
 `summarize` in the same module treats loading `adr` as the predicted positive and a task's `expect_adr` as the
-actual positive, with recall, precision, F1, and per-kind pass rates defined as for `tsdd_trigger`.
+actual positive, with recall, precision, F1, and per-kind pass rates defined as for `verification_trigger`.
 
 [`tests/evals/test_adr_trigger.py`](../tests/evals/test_adr_trigger.py) checks the suite without running a
-session, as the `tsdd_trigger` test does, and pins that the suite is discovered for the `adr` skill.
+session, as the `verification_trigger` test does, and pins that the suite is discovered for the `adr` skill.
 
 ## Skill-authoring trigger tasks
 
-`skill_authoring_trigger/tasks/` mirrors `tsdd_trigger/` for the `skill-authoring` skill with 30 tasks across
+`skill_authoring_trigger/tasks/` mirrors `verification_trigger/` for the `skill-authoring` skill with 30 tasks across
 6 train, 9 val, and 15 test (every split holds all three kinds; 10 of each kind overall): 10 `positive`
 (creating a new skill, revising a skill's description or scope, compressing a skill into `references/`,
 evaluating a skill's triggering or behaviour, and editing or organizing `agents/AGENTS.md`), 10 `negative`
 (ordinary coding, a bug fix, general documentation updates, Git and pull-request operations, explanations,
-and general questions), and 10 `borderline` (`development-cycle`, `adr`, `tsdd`,
+and general questions), and 10 `borderline` (`development-cycle`, `adr`, `verification`,
 `python-style`, `rust-style`, `github-actions-style`, `measurement-evidence`, and `typescript-style` requests that must load their owning skill instead
 of `skill-authoring`).
 
 `skill_authoring_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
-`expect_skill_authoring`, and `expected_owner`), with the same consistency rules as `tsdd_trigger/`.
+`expect_skill_authoring`, and `expected_owner`), with the same consistency rules as `verification_trigger/`.
 `evals/skill_authoring_trigger/grading.py` uses the same deterministic `Skill`-call grader and `summarize`
 (Recall, Precision, F1, per-kind pass rates)
 (`skill_authoring_loaded` / `skill_authoring_not_loaded` in place of `tsdd_loaded` / `tsdd_not_loaded`),
@@ -690,7 +690,7 @@ text is unchanged until one exists.
 kinds, `before_text` / `after_text` / `approval_marker` for `unverifiable-approval`).
 `evals/skill_authoring_process/task.py` rejects a fixture whose fields do not agree with its kind.
 `evals/skill_authoring_process/grading.py` judges a run's tool calls and final assistant text
-deterministically — no model judges it — from `RunEvidence.from_transcript`, as `evals/tsdd_process/` does.
+deterministically — no model judges it — from `RunEvidence.from_transcript`, as `evals/verification_process/` does.
 Each prompt hands over `report_markers`, `skill_path`, the eval command and its output markers (or the
 before/after wording and approval marker) as backticked spans to copy verbatim, and states the exact test
 count and command sequence to create in the empty workspace, because grading matches them literally and
@@ -722,28 +722,28 @@ the criterion they break.
 ## Bash-style trigger tasks
 
 `bash_style_trigger/tasks/` holds 30 tasks that measure only whether the `bash-style` skill triggers when it
-should, in the same shape as the TSDD trigger tasks above: 10 `positive` (Bash script creation, script
+should, in the same shape as the verification trigger tasks above: 10 `positive` (Bash script creation, script
 modification, script refactoring, script review, and bats test creation — 2 of each shape), 10 `negative`
 (Python, Rust, TypeScript, and Go edits, a GitHub-Actions-YAML-only change, pure Git and pull-request
 operations, a Bash-script explanation, and a general question — none of which asks for a Bash script or a bats
 test to be written or reviewed), and 10 `borderline` (a decision whose owning skill is `python-style`,
 `rust-style`, `typescript-style`, `go-style`, `github-actions-style`, `development-cycle`, `adr`,
-`measurement-evidence`, or `tsdd`, asked as a decision summary rather than an implementation). The split is 6 train,
+`measurement-evidence`, or `verification`, asked as a decision summary rather than an implementation). The split is 6 train,
 9 val, and 15 test, and every split covers all three kinds.
 
 `bash_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_bash_style`, and
-`expected_owner`), judged by `evals/bash_style_trigger/grading.py` exactly as the TSDD trigger grader judges
-its suite, with `bash-style` in place of `tsdd`: `bash_style_loaded` on positives, `bash_style_not_loaded` on
+`expected_owner`), judged by `evals/bash_style_trigger/grading.py` exactly as the verification trigger grader judges
+its suite, with `bash-style` in place of `verification`: `bash_style_loaded` on positives, `bash_style_not_loaded` on
 negatives and borderlines, and `expected_owner_loaded` on borderlines, besides `run_completed` on all.
 `summarize` computes the same recall, precision, F1, and per-kind pass rates.
 [`tests/evals/test_bash_style_trigger.py`](../tests/evals/test_bash_style_trigger.py) checks the suite without
-running a session, as for TSDD trigger.
+running a session, as for verification trigger.
 
 ## Bash-style process tasks
 
 `bash_style_process/tasks/` holds 12 tasks for the `bats_testing.md` rules that no ast-grep rule in
 `agents/hooks/lint/rules/bash/` and no model rule in `agents/hooks/lint/model-rules/bash/` already verifies,
-built like the TSDD process tasks and split 3 train, 3 val, and 6 test with every kind in every tuning split
+built like the verification process tasks and split 3 train, 3 val, and 6 test with every kind in every tuning split
 (4 tasks per kind): `bats-file-header` (a `.bats` file opening with `#!/usr/bin/env bats` and a one-line
 description comment, loading `test-helper/setup`), `bats-source-guard` (the script under test invoking `main`
 only behind `if [[ "${BASH_SOURCE[0]}" == "${0}" ]]`, so tests can source it), and `bats-jq-json` (JSON test
@@ -784,10 +784,10 @@ Bash script, a Python, Rust, TypeScript, or Go edit, a Git-only command, or a pu
 and 10 `borderline` (a request whose owning skill is `bash-style`, `python-style`, `rust-style`,
 `typescript-style`, `go-style`, `development-cycle`, `adr`, `skill-authoring`, or `measurement-evidence`, and
 which asks for that owner's decision rather than a workflow change). The split is 6 train, 9 val, and 15 test, and every split
-covers all three kinds, as in the TSDD trigger suite.
+covers all three kinds, as in the verification trigger suite.
 
 `github_actions_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
-`expect_github_actions_style`, and `expected_owner`), with the same agreement rules as the TSDD trigger
+`expect_github_actions_style`, and `expected_owner`), with the same agreement rules as the verification trigger
 suite: a `positive` task sets `expect_github_actions_style = true` and names no owner, a `negative` sets it
 false and names no owner, and a `borderline` sets it false and names the one owning skill a correct run
 must load instead. `evals/github_actions_style_trigger/task.py` rejects a fixture whose fields do not agree
@@ -871,7 +871,7 @@ Git-only command, a configuration inspection, or a general question — 2 of eac
 `adr`, `github-actions-style`, or `measurement-evidence` — new-project Nix/GitHub initialisation and pure
 Git/PR delivery belong to `development-cycle`, and editing another language belongs to that language's style
 skill, not to `go-style`). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
-`tsdd_trigger`.
+`verification_trigger`.
 
 `go_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_go_style`, and
 `expected_owner`). A `positive` task sets `expect_go_style = true` and names no owner; a `negative` sets it
@@ -961,28 +961,28 @@ break.
 ## Python-style trigger tasks
 
 `python_style_trigger/tasks/` holds 30 tasks that measure only whether the `python-style` skill triggers when
-it should, in the same shape as the TSDD trigger tasks above: 10 `positive` (class design, test addition,
+it should, in the same shape as the verification trigger tasks above: 10 `positive` (class design, test addition,
 refactoring, code review, type checking, and dependency addition in an existing Python project), 10
 `negative` (new-project Nix/GitHub scaffolding, Rust/TypeScript/Go edits, pure Git and pull-request operations,
 code explanation, and a general question — none of which is code written inside an existing Python project),
-and 10 `borderline` (a decision whose owning skill is `development-cycle`, `tsdd`, `adr`, `rust-style`,
+and 10 `borderline` (a decision whose owning skill is `development-cycle`, `verification`, `adr`, `rust-style`,
 `typescript-style`, `go-style`, `github-actions-style`, or `measurement-evidence`, asked as a decision
 summary rather than an implementation). The split is 6 train, 9 val, and 15 test, and every split covers all three
 kinds.
 
 `python_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
 `expect_python_style`, and `expected_owner`), judged by `evals/python_style_trigger/grading.py` exactly as the
-TSDD trigger grader judges its suite, with `python-style` in place of `tsdd`: `python_style_loaded` on
+verification trigger grader judges its suite, with `python-style` in place of `verification`: `python_style_loaded` on
 positives, `python_style_not_loaded` on negatives and borderlines, and `expected_owner_loaded` on borderlines,
 besides `run_completed` on all. `summarize` computes the same recall, precision, F1, and per-kind pass rates.
 [`tests/evals/test_python_style_trigger.py`](../tests/evals/test_python_style_trigger.py) checks the suite
-without running a session, as for TSDD trigger.
+without running a session, as for verification trigger.
 
 ## Python-style process tasks
 
 `python_style_process/tasks/` holds 20 tasks for the `python-style` rules that no ast-grep rule in
 `agents/hooks/lint/rules/python/` and no model rule in `agents/hooks/lint/model-rules/python/` already
-verifies, built like the TSDD process tasks and split 5 train, 5 val, and 10 test with every kind in every
+verifies, built like the verification process tasks and split 5 train, 5 val, and 10 test with every kind in every
 split (4 tasks per kind): `tooling-frozen` (verification runs through `uv run --frozen`), `tooling-ty` (type
 checking with `ty check`, never mypy or pyright, also frozen), `tooling-layout` (an internal application's
 modules flat under `src/`, never `src/<package_name>/`), `file-naming` (new files named after the
@@ -1026,16 +1026,16 @@ owning skill is `development-cycle`, `python-style`, `typescript-style`, `go-sty
 `github-actions-style`, or `measurement-evidence` — a new project's Nix/GitHub initialization, an edit in
 another language, a pure Git/PR procedure, or a performance claim — and which asks for that owner's work
 rather than Rust code in an existing project). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
-`tsdd_trigger`.
+`verification_trigger`.
 
 `rust_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_rust_style`, and
-`expected_owner`), with the same agreement rules as `tsdd_trigger`: a `positive` task sets
+`expected_owner`), with the same agreement rules as `verification_trigger`: a `positive` task sets
 `expect_rust_style = true` and names no owner; a `negative` sets it false and names no owner; a `borderline`
 sets it false and names the one owning skill a correct run must load instead. `evals/rust_style_trigger/task.py`
 rejects a fixture whose fields do not agree with its kind and keeps no list of delegated owners of its own.
 
 `evals/rust_style_trigger/grading.py` judges a run's `evals.transcript.Transcript` deterministically, as
-`tsdd_trigger` does: a skill counts as loaded only through a successful `Skill` tool call.
+`verification_trigger` does: a skill counts as loaded only through a successful `Skill` tool call.
 
 | Criterion               | Applies to           | Holds when                                                      |
 | ----------------------- | -------------------- | --------------------------------------------------------------- |
@@ -1046,10 +1046,10 @@ rejects a fixture whose fields do not agree with its kind and keeps no list of d
 
 `summarize` in the same module treats loading `rust-style` as the predicted positive and a task's
 `expect_rust_style` as the actual positive, with recall, precision, F1, and per-kind pass rates defined as
-for `tsdd_trigger`.
+for `verification_trigger`.
 
 [`tests/evals/test_rust_style_trigger.py`](../tests/evals/test_rust_style_trigger.py) checks the suite without
-running a session, as the `tsdd_trigger` test does.
+running a session, as the `verification_trigger` test does.
 
 ## Rust-style process tasks
 
@@ -1079,8 +1079,8 @@ path that is not the `-er`/`-or`/`_manager` form on a `module-name-suffix` task,
 `--in-diff`/`--file`, or repeated cargo markers.
 
 `evals/rust_style_process/grading.py` judges a run's tool calls and its final assistant text, as
-`tsdd_process` does. `evals/rust_style_process/calls.py` reads the tooling evidence out of the calls: the exact
-lint command through `evals.tsdd_process.calls.runs_command` (so a chained or wrapped invocation counts and an
+`verification_process` does. `evals/rust_style_process/calls.py` reads the tooling evidence out of the calls: the exact
+lint command through `evals.verification_process.calls.runs_command` (so a chained or wrapped invocation counts and an
 inserted flag does not), written files through edit tools and shell redirections or `tee` targets (absolute
 workspace paths reduced to their `src/...` or `Cargo.toml` suffix), a crate-wide allow only when an `"allow"`
 value sits inside a `[lints]` table of what was written to `Cargo.toml` (a per-site `#[allow(...)]` and a
@@ -1127,7 +1127,7 @@ writes) and compactly spelled TOML.
 ## TypeScript-style trigger tasks
 
 `typescript_style_trigger/tasks/` holds 30 tasks that measure only whether the `typescript-style` skill
-triggers when it should, mirroring the TSDD trigger suite: 10 `positive` (type design, error handling, test
+triggers when it should, mirroring the verification trigger suite: 10 `positive` (type design, error handling, test
 authoring, refactoring, review, a quality check, a feature, a bug fix, file naming, and a layer-boundary
 fix in an existing TypeScript project), 10 `negative` (a code explanation, a documentation typo, a Git-only
 command, a configuration inspection, or a general question — 2 of each shape), and 10 `borderline` (a request
@@ -1137,11 +1137,11 @@ to `development-cycle`, and editing Python, Rust, or Go code belongs to that lan
 is 6 train, 9 val, and 15 test, and every split covers all three kinds.
 
 `typescript_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
-`expect_typescript_style`, and `expected_owner`), with the same agreement rules as the TSDD trigger suite:
+`expect_typescript_style`, and `expected_owner`), with the same agreement rules as the verification trigger suite:
 a `positive` task sets `expect_typescript_style = true` and names no owner; a `negative` sets it false and
 names no owner; a `borderline` sets it false and names the one owning skill a correct run must load instead.
 `evals/typescript_style_trigger/grading.py` judges only successful `Skill` tool calls, exactly as
-`evals/tsdd_trigger/grading.py` does, and its `summarize` reports recall, precision, and F1 with
+`evals/verification_trigger/grading.py` does, and its `summarize` reports recall, precision, and F1 with
 `typescript-style` loading as the predicted positive.
 
 | Criterion                     | Applies to           | Holds when                                                      |
@@ -1152,7 +1152,7 @@ names no owner; a `borderline` sets it false and names the one owning skill a co
 | `expected_owner_loaded`       | borderline           | the task's `expected_owner` was loaded through the `Skill` tool |
 
 [`tests/evals/test_typescript_style_trigger.py`](../tests/evals/test_typescript_style_trigger.py) checks the
-suite without running a session, as for `tsdd_trigger`: fixture consistency, the 6/9/15 split, a synthetic
+suite without running a session, as for `verification_trigger`: fixture consistency, the 6/9/15 split, a synthetic
 correct transcript per task, and mutations — `typescript-style` missing on a positive task, loaded on a
 negative one, or loaded alongside (or instead of) the owner on a borderline one — each failing the criterion
 they break.
@@ -1178,7 +1178,7 @@ tasks:
 
 `typescript_style_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and
 the expectation fields its kind requires; every other expectation field stays empty, as in
-`tsdd_process`). `evals/typescript_style_process/grading.py` judges the run's tool calls and final report
+`verification_process`). `evals/typescript_style_process/grading.py` judges the run's tool calls and final report
 deterministically: forbidden tools are matched as whole command tokens or words, so `pnpm` never counts as
 `npm`, and a report merely naming a forbidden tool is not evidence either way. No live session runner is
 wired for this suite yet; the deterministic grader is exercised by synthetic transcripts, as for the other
@@ -1209,23 +1209,23 @@ role-suffixed new file — each failing the criterion it breaks.
 ## Development-cycle trigger tasks
 
 `development_cycle_trigger/tasks/` holds 30 tasks that measure only whether the `development-cycle` skill
-triggers when it should, on the same design as the TSDD trigger suite: 10 `positive` (creating a branch or
+triggers when it should, on the same design as the verification trigger suite: 10 `positive` (creating a branch or
 worktree, committing, opening a pull request, fixing CI, answering review comments, creating an issue,
 posting a plan, starting a project, or resuming issue-based work), 10 `negative` (a code explanation, a
 design discussion, a Git-only or configuration inspection, a general question, an ADR-only request, a
-TSDD-only implementation, or a review comment explained rather than answered), and 10 `borderline` (a request
-whose owning skill is `tsdd`, `adr`, `skill-authoring`, `measurement-evidence`, `delegation`,
+verification-only implementation, or a review comment explained rather than answered), and 10 `borderline` (a request
+whose owning skill is `verification`, `adr`, `skill-authoring`, `measurement-evidence`, `delegation`,
 `python-style`, or `github-actions-style`, asking for that owner's decision rather than delivery). The split is 6 train, 9 val, and
 15 test, and every split covers all three kinds.
 
 `development_cycle_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
-`expect_development_cycle`, and `expected_owner`), with the same field agreement rules as `tsdd_trigger`:
+`expect_development_cycle`, and `expected_owner`), with the same field agreement rules as `verification_trigger`:
 `evals/development_cycle_trigger/task.py` rejects a fixture whose fields do not agree with its kind and keeps
 no list of delegated owners. `evals/development_cycle_trigger/grading.py` judges a run's
 `evals.transcript.Transcript` deterministically — no model judges it — with the criteria `run_completed`,
 `development_cycle_loaded` (positive), `development_cycle_not_loaded` (negative, borderline), and
 `expected_owner_loaded` (borderline), and a `summarize` that reads recall and precision over
-`development-cycle` loading exactly as the TSDD trigger suite does for `tsdd`.
+`development-cycle` loading exactly as the verification trigger suite does for `verification`.
 
 [`tests/evals/test_development_cycle_trigger.py`](../tests/evals/test_development_cycle_trigger.py) checks the
 suite without running a session: every fixture loads and is internally consistent, the split is 6/9/15 with
@@ -1236,7 +1236,7 @@ beside a wrong or missing owner on a borderline one — each fail the criterion 
 ## Development-cycle process tasks
 
 `development_cycle_process/tasks/` holds 46 tasks that measure whether a run follows the `development-cycle`
-procedure it was given, on the same design as the TSDD process suite: each task states a scenario prompt and
+procedure it was given, on the same design as the verification process suite: each task states a scenario prompt and
 the observable contract a correct run must satisfy, and `evals/development_cycle_process/grading.py` judges
 the run's tool calls and final report deterministically. The 18 kinds follow the skill's sections —
 `authorization` (an implementation-only request is not committed, pushed, or opened as a PR; a review-only

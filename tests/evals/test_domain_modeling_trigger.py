@@ -65,7 +65,7 @@ def test_every_split_covers_all_trigger_kinds_and_the_kinds_are_balanced() -> No
 
 def test_borderline_tasks_cover_the_owning_skill_kinds() -> None:
     owners = {item.expected_owner for item in BY_KIND[task.TaskKind.BORDERLINE]}
-    assert {"adr", "skill-authoring", "tsdd", "measurement-evidence"} <= owners
+    assert {"adr", "skill-authoring", "verification", "measurement-evidence"} <= owners
     assert "domain-modeling" not in owners
 
 

@@ -1,10 +1,10 @@
-"""Synthetic correct transcripts for the TSDD process tasks, built from each task's stated expectations."""
+"""Synthetic correct transcripts for the verification process tasks, built from each task's stated expectations."""
 
 from collections.abc import Callable
 from dataclasses import replace
 
 from evals.transcript import ToolCall
-from evals.tsdd_process import grading, task
+from evals.verification_process import grading, task
 
 
 def call(name: str, tool_input: dict, output: str = "", *, is_error: bool = False) -> ToolCall:

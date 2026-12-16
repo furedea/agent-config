@@ -82,11 +82,11 @@ def test_agents_md_stays_within_the_line_limit() -> None:
 
 
 def test_skill_names_skip_hidden_directories(tmp_path: Path) -> None:
-    (tmp_path / "tsdd").mkdir()
+    (tmp_path / "verification").mkdir()
     (tmp_path / ".claude").mkdir()
     (tmp_path / "README.md").write_text("not a skill")
 
-    assert skill_names(tmp_path) == ["tsdd"]
+    assert skill_names(tmp_path) == ["verification"]
 
 
 def test_every_skill_frontmatter_names_its_directory_and_describes_it() -> None:

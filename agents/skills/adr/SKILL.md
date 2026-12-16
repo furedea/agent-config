@@ -10,7 +10,7 @@ description: >
 # Architecture Decision Records
 
 Record a broad decision in `docs/adr/` in the same task that makes it; create the directory if it does not exist.
-`tsdd` owns the tests, this skill owns the rationale. New ADRs use [MADR](https://github.com/adr/madr), unless the
+`verification` owns the tests, this skill owns the rationale. New ADRs use [MADR](https://github.com/adr/madr), unless the
 repository already has ADRs in another format: then follow that repository's format, template, and file naming,
 adopt MADR only when asked, and replace ADRs the way it does. For a repository with MADR ADRs or none yet, the
 steps under Write below apply and every ADR present is a decision in force: there is no status, and a decision

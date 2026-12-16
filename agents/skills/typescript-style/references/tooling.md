@@ -27,7 +27,7 @@
 
 ## Quality Gates
 
-Follow `tsdd`'s Automatic Verification policy (execution needs, reuse of successful hook
+Follow `verification`'s Automatic Verification policy (execution needs, reuse of successful hook
 evidence) and confirm the relevant results before finishing. Run verification through the
 `package.json` scripts, not the underlying binaries:
 

@@ -69,7 +69,7 @@
         "cargo",
         "mutants"
       ],
-      "justification": "Allow mutation testing that tsdd asks for; it runs on a copy of the tree, and --in-place stays denied."
+      "justification": "Allow mutation testing that verification asks for; it runs on a copy of the tree, and --in-place stays denied."
     },
     {
       "decision": "allow",
@@ -1322,7 +1322,7 @@
         "mutmut",
         "run"
       ],
-      "justification": "Allow mutation testing that tsdd asks for; --frozen leaves the lock file alone and apply, which writes a mutant, stays denied."
+      "justification": "Allow mutation testing that verification asks for; --frozen leaves the lock file alone and apply, which writes a mutant, stays denied."
     },
     {
       "decision": "allow",

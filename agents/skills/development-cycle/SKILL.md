@@ -19,7 +19,7 @@ current stage; keep using the selected checkout and branch while they remain sui
 
 1. **Start**: only for a new project or a missing repository or development environment.
 2. **Issue and plan**: secure the Issue the work needs and share a plan when the work warrants one.
-3. **Implementation**: follow [tsdd](../tsdd/SKILL.md) on the selected branch or worktree.
+3. **Implementation**: follow [verification](../verification/SKILL.md) on the selected branch or worktree.
 4. **Delivery**: commit by intent, push, open the pull request, handle CI and review.
 5. **Completion**: reconcile the Issue, plan, and PR status after delivery or merge.
 
@@ -46,7 +46,7 @@ the notes when that move fails or the work is interrupted.
 
 Delegate other responsibilities:
 
-- Testing and implementation methodology → [tsdd](../tsdd/SKILL.md).
+- Testing and implementation methodology → [verification](../verification/SKILL.md).
 - Design decision records → [adr](../adr/SKILL.md).
 - Work delegated to another session → [delegation](../delegation/SKILL.md), with T3 Code as the
     only transport.

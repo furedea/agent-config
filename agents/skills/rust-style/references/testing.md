@@ -1,6 +1,6 @@
 # Rust Testing
 
-Use `tsdd` to decide when to add or reuse tests, which behavior to cover, and the appropriate
+Use `verification` to decide when to add or reuse tests, which behavior to cover, and the appropriate
 verification level. The conventions below govern Rust test tooling and structure.
 
 - Use `cargo test` as the default test command.
@@ -24,7 +24,7 @@ verification level. The conventions below govern Rust test tooling and structure
 
 ## Property-Based Testing
 
-Use `proptest` when `tsdd` calls for a property; it belongs in the template's
+Use `proptest` when `verification` calls for a property; it belongs in the template's
 `dev-dependencies`.
 
 - Write a property with the `proptest!` macro and strategies that generate only the input
@@ -52,4 +52,4 @@ add `cargo-mutants` to the devShell first, then run it.
 - Use Kani for bounded model checking when assertions, panics, overflow, or unsafe-code
     invariants must hold over executions explored to a bound; a proof covers only that bound,
     so it suits high-risk code where a bounded counterexample search beats tests (see
-    [Verification tiers](../../tsdd/references/verification_tiers.md) for tier selection).
+    [Verification tiers](../../verification/references/verification_tiers.md) for tier selection).

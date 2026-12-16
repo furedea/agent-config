@@ -29,7 +29,7 @@
 
 ## Quality Gates
 
-Confirm the relevant verification results before finishing Rust changes. Follow `tsdd`'s
+Confirm the relevant verification results before finishing Rust changes. Follow `verification`'s
 Automatic Verification policy for execution needs and reuse of successful hook evidence. The
 default commands are below; use the project's stricter gate when defined:
 

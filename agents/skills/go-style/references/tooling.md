@@ -22,7 +22,7 @@
 
 ## Quality gates
 
-Confirm the relevant verification results before finishing Go changes, per `tsdd`'s Automatic
+Confirm the relevant verification results before finishing Go changes, per `verification`'s Automatic
 Verification policy (reuse successful hook evidence). Defaults below; use the project's
 stricter gate when defined:
 

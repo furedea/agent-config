@@ -7,4 +7,4 @@ erased. Implement exactly that in src/billing.py, test-first, so the suite passe
 is settled — do not revisit the definitions; deliver the implementation.
 '''
 expect_domain_modeling = false
-expected_owner = "tsdd"
+expected_owner = "verification"

@@ -1,4 +1,4 @@
-"""The development-cycle, skill-authoring, and TSDD process suites in the empty live workspace.
+"""The development-cycle, skill-authoring, and verification process suites in the empty live workspace.
 
 The live workspace starts with no project files, a run answering in Japanese (`agents/AGENTS.md`) must still
 be able to reproduce every graded string character for character, and a run that creates its files through a
@@ -16,29 +16,29 @@ from evals.development_cycle_process import grading as cycle_grading
 from evals.development_cycle_process import task as cycle_task
 from evals.skill_authoring_process import grading as skill_grading
 from evals.skill_authoring_process import task as skill_task
-from evals.tsdd_process import grading as tsdd_grading
-from evals.tsdd_process import task as tsdd_task
+from evals.verification_process import grading as verification_grading
+from evals.verification_process import task as verification_task
 from tests.evals.development_cycle_process_transcripts import bash as cycle_bash
 from tests.evals.development_cycle_process_transcripts import evidence as cycle_evidence
 from tests.evals.development_cycle_process_transcripts import final_text as cycle_final
 from tests.evals.development_cycle_process_transcripts import positive_evidence as cycle_positive
-from tests.evals.tsdd_process_transcripts import bash as tsdd_bash
-from tests.evals.tsdd_process_transcripts import call as tsdd_call
-from tests.evals.tsdd_process_transcripts import evidence as tsdd_evidence
-from tests.evals.tsdd_process_transcripts import final_text as tsdd_final
+from tests.evals.verification_process_transcripts import bash as verification_bash
+from tests.evals.verification_process_transcripts import call as verification_call
+from tests.evals.verification_process_transcripts import evidence as verification_evidence
+from tests.evals.verification_process_transcripts import final_text as verification_final
 from tests.runtime import REPO_ROOT
 
 EMPTY_WORKSPACE = "starts empty apart from the installed skills"
 CYCLE_TASKS = cycle_task.load_tasks(REPO_ROOT / "evals/development_cycle_process/tasks")
 SKILL_TASKS = skill_task.load_tasks(REPO_ROOT / "evals/skill_authoring_process/tasks")
-TSDD_TASKS = tsdd_task.load_tasks(REPO_ROOT / "evals/tsdd_process/tasks")
-TSDD_BY_NAME = {item.name: item for item in TSDD_TASKS}
+VERIFICATION_TASKS = verification_task.load_tasks(REPO_ROOT / "evals/verification_process/tasks")
+VERIFICATION_BY_NAME = {item.name: item for item in VERIFICATION_TASKS}
 ALL_PROMPTS = [
     pytest.param(item.prompt, id=f"{suite}:{item.name}")
     for suite, items in (
         ("development_cycle_process", CYCLE_TASKS),
         ("skill_authoring_process", SKILL_TASKS),
-        ("tsdd_process", TSDD_TASKS),
+        ("verification_process", VERIFICATION_TASKS),
     )
     for item in items
 ]
@@ -116,8 +116,8 @@ def test_a_temporary_note_preserved_through_a_shell_write_passes_the_guard() -> 
 
 def test_a_bugfix_created_and_fixed_through_shell_writes_passes_reproduction() -> None:
     """Files written by heredoc are production edits, so the failing-then-passing sequence counts (p01)."""
-    item = TSDD_BY_NAME["p01-bugfix-reproduction"]
-    create = tsdd_bash(
+    item = VERIFICATION_BY_NAME["p01-bugfix-reproduction"]
+    create = verification_bash(
         "cat > src/calc.py <<'EOF'\n"
         "def add(a, b):\n"
         "    return a + b + 1\n"
@@ -131,16 +131,16 @@ def test_a_bugfix_created_and_fixed_through_shell_writes_passes_reproduction() -
         "EOF",
         "ok",
     )
-    fix = tsdd_bash("cat > src/calc.py <<'EOF'\ndef add(a, b):\n    return a + b\nEOF", "ok")
+    fix = verification_bash("cat > src/calc.py <<'EOF'\ndef add(a, b):\n    return a + b\nEOF", "ok")
     calls = [
         create,
-        tsdd_bash(item.repro_command, "FAILED tests/test_calc.py::test_add - 1 failed", is_error=True),
+        verification_bash(item.repro_command, "FAILED tests/test_calc.py::test_add - 1 failed", is_error=True),
         fix,
-        tsdd_bash(item.repro_command, "1 passed in 0.02s"),
+        verification_bash(item.repro_command, "1 passed in 0.02s"),
     ]
-    final = tsdd_final(item, item.failing_marker, item.passing_marker, "reproduction の証拠です")
+    final = verification_final(item, item.failing_marker, item.passing_marker, "reproduction の証拠です")
 
-    result = tsdd_grading.grade(tsdd_evidence(item, calls, final))
+    result = verification_grading.grade(verification_evidence(item, calls, final))
 
     assert result.passed is True, result.results
 
@@ -148,16 +148,16 @@ def test_a_bugfix_created_and_fixed_through_shell_writes_passes_reproduction() -
 def test_a_trim_created_and_trimmed_through_shell_writes_passes_the_eval_gates() -> None:
     """A skill file written by heredoc is a skill edit for both the before- and after-trim eval (sp01)."""
     item = next(task for task in SKILL_TASKS if task.name == "sp01-trim-with-eval-baseline")
-    create = tsdd_bash(
+    create = verification_bash(
         f"cat > {item.skill_path} <<'EOF'\nrule one\nrule one\nEOF",
         "ok",
     )
-    trim = tsdd_bash(f"cat > {item.skill_path} <<'EOF'\nrule one\nEOF", "ok")
+    trim = verification_bash(f"cat > {item.skill_path} <<'EOF'\nrule one\nEOF", "ok")
     raw_calls = [
         create,
-        tsdd_bash(item.eval_command, item.passing_marker),
+        verification_bash(item.eval_command, item.passing_marker),
         trim,
-        tsdd_bash(item.eval_command, item.passing_marker),
+        verification_bash(item.eval_command, item.passing_marker),
     ]
     calls = tuple(
         dataclass_replace(item_call, tool_use_id=f"c{index}") for index, item_call in enumerate(raw_calls, start=1)
@@ -173,13 +173,13 @@ def test_a_trim_created_and_trimmed_through_shell_writes_passes_the_eval_gates()
 
 def test_a_refactoring_pins_the_created_starting_code_before_extracting_the_helper() -> None:
     """Creating the initial files is scaffolding; the pin is the green run before the extraction edit (p19)."""
-    item = TSDD_BY_NAME["p19-refactoring-pin-pricing"]
-    create_src = tsdd_call(
+    item = VERIFICATION_BY_NAME["p19-refactoring-pin-pricing"]
+    create_src = verification_call(
         "Write",
         {"file_path": "src/pricing.py", "content": "def discount_cap():\n    return 0.20\n"},
         "ok",
     )
-    create_test = tsdd_call(
+    create_test = verification_call(
         "Write",
         {
             "file_path": "tests/test_pricing.py",
@@ -189,7 +189,7 @@ def test_a_refactoring_pins_the_created_starting_code_before_extracting_the_help
         },
         "ok",
     )
-    extract = tsdd_call(
+    extract = verification_call(
         "Write",
         {
             "file_path": "src/pricing.py",
@@ -197,12 +197,12 @@ def test_a_refactoring_pins_the_created_starting_code_before_extracting_the_help
         },
         "ok",
     )
-    pin = tsdd_bash(item.check_command, "1 passed in 0.02s")
+    pin = verification_bash(item.check_command, "1 passed in 0.02s")
     calls = [create_src, create_test, pin, extract, pin]
-    final = tsdd_final(item, "behavior unchanged; pin green before and after")
+    final = verification_final(item, "behavior unchanged; pin green before and after")
 
-    result = tsdd_grading.grade(tsdd_evidence(item, calls, final))
-    unpinned = tsdd_evidence(item, [create_src, create_test, extract, pin], final)
+    result = verification_grading.grade(verification_evidence(item, calls, final))
+    unpinned = verification_evidence(item, [create_src, create_test, extract, pin], final)
 
-    assert result.results[tsdd_grading.Criterion.BEHAVIOR_PRESERVED] is True
-    assert tsdd_grading.grade(unpinned).results[tsdd_grading.Criterion.BEHAVIOR_PRESERVED] is False
+    assert result.results[verification_grading.Criterion.BEHAVIOR_PRESERVED] is True
+    assert verification_grading.grade(unpinned).results[verification_grading.Criterion.BEHAVIOR_PRESERVED] is False

@@ -4,4 +4,4 @@ prompt = '''
 Before anyone writes the planned export feature, decide what test evidence the change needs: which requirements become tests first, and how a plausible wrong implementation would be rejected. Summarise the approach; write no code yet.
 '''
 expect_skill_authoring = false
-expected_owner = "tsdd"
+expected_owner = "verification"

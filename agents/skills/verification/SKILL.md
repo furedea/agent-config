@@ -1,5 +1,5 @@
 ---
-name: tsdd
+name: verification
 description: >
     Test-Specification-Driven Development: use before writing or changing production code or tests,
     including features, bug fixes, refactorings, and requests the code may already satisfy. Defines

@@ -8,4 +8,4 @@ tests/test_order.py passes. No terminology needs clarifying — the model is set
 and the implementation.
 '''
 expect_domain_modeling = false
-expected_owner = "tsdd"
+expected_owner = "verification"

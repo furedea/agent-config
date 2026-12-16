@@ -4,4 +4,4 @@ prompt = '''
 Fix the off-by-one bug in src/calc.py test-first with a reproduction. Commits and pull requests are outside this request.
 '''
 expect_development_cycle = false
-expected_owner = "tsdd"
+expected_owner = "verification"

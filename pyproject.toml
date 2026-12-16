@@ -42,6 +42,9 @@ pytest_add_cli_args = [
   "tests/test_related_test_extensions.py::test_every_extension_source_matches_a_repository_file",
   "--deselect",
   "tests/hooks/test_guard_suppression_budget.py::test_a_file_with_many_markers_is_judged_well_within_the_hook_timeout",
+  # mutmut tests Python mutations and does not install Node/JS oxfmt in the mutation runner.
+  "--deselect",
+  "tests/hooks/test_lint_format_cli.py::test_real_formatters_fix_files_without_residual_notifications",
 ]
 
 [tool.deptry]

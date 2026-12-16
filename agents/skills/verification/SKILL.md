@@ -2,9 +2,10 @@
 name: verification
 description: >
     Use before writing or changing production code or tests, including features, bug fixes,
-    refactorings, and requests the code may already satisfy. Chooses the right verification tier
-    (static analysis, test-first TDD, property-based/mutation testing, formal verification) and
-    keeps tests as durable executable evidence of independently required observable contracts.
+    refactorings, fixing test expectations, and requests the code may already satisfy. Chooses the
+    right verification tier (static analysis, test-first TDD, property-based/mutation testing,
+    formal verification) and keeps tests as durable executable evidence of independently required
+    observable contracts.
 ---
 
 # Verification

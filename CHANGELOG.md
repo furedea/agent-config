@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.13.0](https://github.com/furedea/agent-config/compare/v0.12.0...v0.13.0) (2026-12-16)
+
+
+### Features
+
+* **evals:** add alternatives, purity, and property checks to tsdd evals ([#371](https://github.com/furedea/agent-config/issues/371)) ([c37f4e2](https://github.com/furedea/agent-config/commit/c37f4e2f225860d298722933045d434a70ead58b))
+* **evals:** add delegation eval live runner with fake t3 transport ([#368](https://github.com/furedea/agent-config/issues/368)) ([5958ca9](https://github.com/furedea/agent-config/commit/5958ca94f9e6458abe7bf0f7c741c21a8a0db55d))
+* **hooks:** add Tier 1 git and gh command guards ([#386](https://github.com/furedea/agent-config/issues/386)) ([0f40cfb](https://github.com/furedea/agent-config/commit/0f40cfbf28120df4efc40851ad5c63e52ec888e7))
+* **hooks:** require pi/default for T3 delegation tools ([#378](https://github.com/furedea/agent-config/issues/378)) ([a551b6b](https://github.com/furedea/agent-config/commit/a551b6bc2ff96cb4ad7d6c932cf70dbf3595209a))
+* **lint:** migrate four Coding Guidelines items to model rules ([#418](https://github.com/furedea/agent-config/issues/418)) ([7c5cd48](https://github.com/furedea/agent-config/commit/7c5cd48b8d310bcb521cded079dca72dd6f68909))
+* **pi:** add default provider and model settings ([#379](https://github.com/furedea/agent-config/issues/379)) ([336119d](https://github.com/furedea/agent-config/commit/336119d2251896d7923695c6946b474d3e4cc583))
+* **skill-authoring:** add skill-authoring skill ([#375](https://github.com/furedea/agent-config/issues/375)) ([e7fb337](https://github.com/furedea/agent-config/commit/e7fb337e852400f115db5414084ebce9754a8945))
+
+
+### Bug Fixes
+
+* **evals:** add fake gh CLI and refine development-cycle grading ([#429](https://github.com/furedea/agent-config/issues/429)) ([9d2b0bd](https://github.com/furedea/agent-config/commit/9d2b0bd00a1336b695dc5c9aeb06da233fc34a64))
+* **evals:** make the development-cycle, skill-authoring, and TSDD process suites attainable in the empty live workspace ([#423](https://github.com/furedea/agent-config/issues/423)) ([f9613df](https://github.com/furedea/agent-config/commit/f9613df3a907c3c0b5c534d62fe6946a041c817b))
+* **evals:** make the six style-process suites attainable in the empty live workspace ([#421](https://github.com/furedea/agent-config/issues/421)) ([de32de1](https://github.com/furedea/agent-config/commit/de32de1a3922ec54d94579c31d0f302474afd3ad))
+* **evals:** parse multi-line Bash commands around heredocs and quotes ([#426](https://github.com/furedea/agent-config/issues/426)) ([7d8c866](https://github.com/furedea/agent-config/commit/7d8c8661235de7ad8e5a448850f1ec7577e52cec))
+* **evals:** require verbatim markers in domain-modeling process tasks ([#407](https://github.com/furedea/agent-config/issues/407)) ([5ab157b](https://github.com/furedea/agent-config/commit/5ab157bfd61c337dc3c0bd7277850e81a4d89dca)), closes [#380](https://github.com/furedea/agent-config/issues/380)
+* **evals:** require verbatim markers in skill-authoring and TSDD process tasks ([#416](https://github.com/furedea/agent-config/issues/416)) ([7d45886](https://github.com/furedea/agent-config/commit/7d458860bbb2553d12a34b9f4b9761ffb14144d1))
+* **evals:** supply a fake gh-gw for development-cycle process runs ([#427](https://github.com/furedea/agent-config/issues/427)) ([144ca6f](https://github.com/furedea/agent-config/commit/144ca6f70c81a27722b24383a2d2d7834039f502))
+* **hooks:** allow read-only gh behind benign env prefixes ([#419](https://github.com/furedea/agent-config/issues/419)) ([70c5ed0](https://github.com/furedea/agent-config/commit/70c5ed0f1eaea2c411e961ea3cf54e95ab214437))
+
+
+### Performance Improvements
+
+* **evals:** speed up skill evals with val-only runs, concurrency, and fail-fast ([#432](https://github.com/furedea/agent-config/issues/432)) ([fded392](https://github.com/furedea/agent-config/commit/fded39218f1548713b20c29f618c03106492392f))
+* **hooks:** judge secret paths with compiled globs ([#404](https://github.com/furedea/agent-config/issues/404)) ([7abf1de](https://github.com/furedea/agent-config/commit/7abf1de1e000f389df804b547cfcd58bec401cee))
+* **tests:** enumerate home spellings instead of generating them ([#402](https://github.com/furedea/agent-config/issues/402)) ([02c0f98](https://github.com/furedea/agent-config/commit/02c0f9823e70b9b7691f75871a20f8521ace3f1e))
+* **tests:** register the Hypothesis PRNG outside pure test budgets ([#403](https://github.com/furedea/agent-config/issues/403)) ([0845148](https://github.com/furedea/agent-config/commit/0845148f47abc56b0579e55eab96a2ec588aed7c))
+
 ## [0.12.0](https://github.com/furedea/agent-config/compare/v0.11.1...v0.12.0) (2026-12-12)
 
 

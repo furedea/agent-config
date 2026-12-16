@@ -40,6 +40,12 @@ the guidelines, and on-demand references keep the design advice available withou
 - A bullet is removed on model-rule coverage only when `agents/hooks/lint/model-rules/` has a rule for it in Python,
     TypeScript, Go, and Rust, and the rule's eval fixtures are replayed without a key by `jev-lint eval --replay`.
     Coverage in fewer languages or without a recorded baseline leaves the prose in its owning skill.
+- Ten rules have full four-language coverage: six from PR #443 (`construction-separate-from-execution`,
+    `function-single-purpose`, `command-query-naming`, `no-comment-restating-code`,
+    `no-reaching-through-collaborators`, `no-exposed-mutable-collection`) and four from PR #447
+    (`no-function-extraction-merely-to-shorten`, `no-parameter-mirror-type`, `no-raw-collection-with-invariants`,
+    `no-entity-without-stable-identity`). `parse-raw-input-once-at-boundary` exists only for Go and Rust, so the
+    boundary-parse guideline stays in `coding_guidelines.md`.
 - Model-judged rules remain advisory and are never promoted to a gate that blocks every time.
 
 ### Consequences

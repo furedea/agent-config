@@ -12,4 +12,5 @@ Existing project style takes precedence over these rules.
 - Prefer DRY and YAGNI. Do not add features, abstractions, configuration, or dependencies the current request does not require.
 - Separate policy from details; delay database, framework, and external-service decisions behind abstractions when doing so reduces coupling.
 - Prefer Value Objects over raw primitives for values with validation, invariants, or domain behavior; use classification objects/enums when categories or state transitions have domain rules.
+- Parse raw input into constrained types once at the boundary; do not re-validate the same value downstream.
 - Make invalid states unrepresentable where the language allows: return expected failures as values (Result or an equivalent) and handle sum types exhaustively. Types do not replace tests for business rules, ordering, side effects, or integration.

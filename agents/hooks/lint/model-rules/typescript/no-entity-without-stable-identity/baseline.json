@@ -1,0 +1,190 @@
+{
+  "schema": "jev-lint-eval-1",
+  "recorded": "2026-12-16T17:31:27.625Z",
+  "model": "jev-1.14.0",
+  "suite": "typescript/no-entity-without-stable-identity",
+  "rules": [
+    {
+      "id": "no-entity-without-stable-identity",
+      "draft": "8a6d8d11650f",
+      "at": 0.48
+    }
+  ],
+  "cutoffs": {},
+  "passes": [
+    [
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/conforming.ts",
+        "line": 3,
+        "endLine": 12,
+        "kind": "noul",
+        "value": 0.03,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/conforming.ts",
+        "line": 22,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.03,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/conforming.ts",
+        "line": 41,
+        "endLine": 46,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/violating.ts",
+        "line": 5,
+        "endLine": 13,
+        "kind": "noul",
+        "value": 0.94,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/violating.ts",
+        "line": 19,
+        "endLine": 27,
+        "kind": "noul",
+        "value": 0.94,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/violating.ts",
+        "line": 29,
+        "endLine": 36,
+        "kind": "noul",
+        "value": 0.9,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/conforming.ts",
+        "line": 3,
+        "endLine": 12,
+        "kind": "noul",
+        "value": 0.03,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/conforming.ts",
+        "line": 22,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.03,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/conforming.ts",
+        "line": 41,
+        "endLine": 46,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/violating.ts",
+        "line": 5,
+        "endLine": 13,
+        "kind": "noul",
+        "value": 0.93,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/violating.ts",
+        "line": 19,
+        "endLine": 27,
+        "kind": "noul",
+        "value": 0.93,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/violating.ts",
+        "line": 29,
+        "endLine": 36,
+        "kind": "noul",
+        "value": 0.91,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/conforming.ts",
+        "line": 3,
+        "endLine": 12,
+        "kind": "noul",
+        "value": 0.03,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/conforming.ts",
+        "line": 22,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.03,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/conforming.ts",
+        "line": 41,
+        "endLine": 46,
+        "kind": "noul",
+        "value": 0.06,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/violating.ts",
+        "line": 5,
+        "endLine": 13,
+        "kind": "noul",
+        "value": 0.93,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/violating.ts",
+        "line": 19,
+        "endLine": 27,
+        "kind": "noul",
+        "value": 0.94,
+        "confidence": null
+      },
+      {
+        "rule": "no-entity-without-stable-identity",
+        "file": "agents/hooks/lint/model-rules/typescript/no-entity-without-stable-identity/fixtures/violating.ts",
+        "line": 29,
+        "endLine": 36,
+        "kind": "noul",
+        "value": 0.89,
+        "confidence": null
+      }
+    ]
+  ],
+  "spent": {
+    "calls": 6,
+    "inputTokens": 11427,
+    "usd": 0.000479934,
+    "ms": 205
+  }
+}

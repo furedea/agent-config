@@ -8,9 +8,10 @@ fn parse_order(raw: &str) -> Result<Order, String> {
     Ok(order)
 }
 
-fn parse_email(raw: &str) -> Result<Email, String> {
-    let text: String = serde_json::from_str(raw).map_err(|error| format!("parse email: {error}"))?;
-    Email::try_from(text)
+fn parse_amount(raw: &str) -> Result<Amount, String> {
+    let amount: Amount = serde_json::from_str(raw).map_err(|error| format!("parse amount: {error}"))?;
+    amount.validate()?;
+    Ok(amount)
 }
 
 fn load_settings(raw: &str) -> Result<Settings, String> {

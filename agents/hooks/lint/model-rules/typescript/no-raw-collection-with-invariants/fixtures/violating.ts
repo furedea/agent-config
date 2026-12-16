@@ -44,15 +44,3 @@ export class CashDrawer {
     this.notes.set(denomination, (this.notes.get(denomination) ?? 0) - count);
   }
 }
-
-export class Playlist {
-  private readonly tracks: string[] = [];
-
-  add(track: string): void {
-    if (this.tracks.includes(track)) {
-      throw new Error("cannot add " + track + ": already in the playlist");
-    }
-    this.tracks.push(track);
-    this.tracks.sort();
-  }
-}

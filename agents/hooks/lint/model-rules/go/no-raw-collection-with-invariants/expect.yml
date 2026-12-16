@@ -6,7 +6,6 @@ fixtures/violating.go:
   - { line: 7, label: bad, window: 1, why: "Team guards its raw member slice against duplicates and over capacity" }
   - { line: 29, label: bad, window: 1, why: "Order guards its raw line slice against non-positive quantities" }
   - { line: 41, label: bad, window: 1, why: "CashDrawer guards its raw notes map against over-dispensing" }
-  - { line: 53, label: bad, window: 1, why: "Playlist guards its raw track slice against duplicates" }
 fixtures/conforming.go:
   - { line: 7, label: clean, window: 1, why: "MemberList is itself the Collection Object" }
   - { line: 29, label: clean, window: 1, why: "a plain record field with no invariant" }

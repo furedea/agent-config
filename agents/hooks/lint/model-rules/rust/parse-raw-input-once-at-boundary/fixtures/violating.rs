@@ -2,39 +2,6 @@
 
 use serde_json::{Map, Value};
 
-fn decode_order(raw: &str) -> Result<Order, String> {
-    let value: Value = serde_json::from_str(raw).map_err(|error| format!("decode order: {error}"))?;
-    let id = value
-        .get("id")
-        .and_then(Value::as_str)
-        .filter(|id| !id.is_empty())
-        .ok_or_else(|| "decode order: missing id".to_string())?;
-    let quantity = value
-        .get("quantity")
-        .and_then(Value::as_u64)
-        .filter(|quantity| *quantity > 0)
-        .ok_or_else(|| "decode order: bad quantity".to_string())?;
-    Ok(Order {
-        id: id.to_string(),
-        quantity,
-    })
-}
-
-fn order_from_fields(fields: &Map<String, Value>) -> Result<Order, String> {
-    let id = fields
-        .get("id")
-        .and_then(Value::as_str)
-        .ok_or_else(|| "order from fields: missing id".to_string())?;
-    let quantity = fields
-        .get("quantity")
-        .and_then(Value::as_u64)
-        .ok_or_else(|| "order from fields: missing quantity".to_string())?;
-    Ok(Order {
-        id: id.to_string(),
-        quantity,
-    })
-}
-
 fn apply_discount(payload: &Value) -> Result<u32, String> {
     let raw = payload
         .get("discount")
@@ -50,19 +17,46 @@ fn apply_discount(payload: &Value) -> Result<u32, String> {
     Ok(percent)
 }
 
-fn decode_user(raw: &str) -> Result<User, String> {
-    let value: Value = serde_json::from_str(raw).map_err(|error| format!("decode user: {error}"))?;
-    let name = value
-        .get("name")
+fn quantity_from_value(value: &Value) -> Result<u32, String> {
+    let raw = value
+        .get("quantity")
         .and_then(Value::as_str)
-        .filter(|name| !name.is_empty())
-        .ok_or_else(|| "decode user: missing name".to_string())?;
-    let age = value
-        .get("age")
-        .and_then(Value::as_i64)
-        .ok_or_else(|| "decode user: bad age".to_string())?;
-    Ok(User {
-        name: name.to_string(),
-        age,
-    })
+        .ok_or_else(|| "quantity from value: missing quantity".to_string())?;
+    let quantity: u32 = raw
+        .trim()
+        .parse()
+        .map_err(|_| "quantity from value: bad quantity".to_string())?;
+    if quantity == 0 {
+        return Err("quantity from value: quantity must be positive".to_string());
+    }
+    Ok(quantity)
+}
+
+fn price_from_value(value: &Value) -> Result<u64, String> {
+    let raw = value
+        .get("price_cents")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "price from value: missing price_cents".to_string())?;
+    let price_cents: u64 = raw
+        .trim()
+        .parse()
+        .map_err(|_| "price from value: bad price_cents".to_string())?;
+    if price_cents == 0 {
+        return Err("price from value: price must be positive".to_string());
+    }
+    Ok(price_cents)
+}
+
+fn retry_limit_from_fields(fields: &Map<String, Value>) -> Result<u32, String> {
+    let raw = fields
+        .get("retries")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "retry limit: missing retries".to_string())?;
+    let retries: u32 = raw
+        .parse()
+        .map_err(|_| "retry limit: bad retries".to_string())?;
+    if retries > 10 {
+        return Err("retry limit: retries must be at most 10".to_string());
+    }
+    Ok(retries)
 }

@@ -25,8 +25,8 @@ function render(template: string, context: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_match, key: string) => context[key] ?? "");
 }
 
-function midpoint(pair: [number, number]): number {
-  return (pair[0] + pair[1]) / 2;
+function midpoint(from: [number, number], to: [number, number]): number {
+  return (from[0] + to[0]) / 2;
 }
 
 function distance(from: [number, number], to: [number, number]): number {

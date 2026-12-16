@@ -9,6 +9,6 @@ fixtures/violating.rs:
   - { line: 61, label: bad, window: 1, why: "Playlist guards its raw track Vec against duplicates" }
 fixtures/conforming.rs:
   - { line: 8, label: clean, window: 1, why: "MemberList is itself the Collection Object" }
-  - { line: 26, label: clean, window: 1, why: "a plain record field with no invariant" }
-  - { line: 30, label: clean, window: 1, why: "an append-only buffer no method validates" }
-  - { line: 40, label: clean, window: 1, why: "a record field that is only counted" }
+  - { line: 40, label: clean, window: 1, why: "a plain record field with no invariant" }
+  - { line: 44, label: clean, window: 1, why: "an append-only buffer no method validates" }
+  - { line: 54, label: clean, window: 1, why: "a record field that is only counted" }

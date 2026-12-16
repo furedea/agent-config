@@ -1,0 +1,298 @@
+{
+  "schema": "jev-lint-eval-1",
+  "recorded": "2026-12-16T17:31:25.845Z",
+  "model": "jev-1.14.0",
+  "suite": "go/no-function-extraction-merely-to-shorten",
+  "rules": [
+    {
+      "id": "no-function-extraction-merely-to-shorten",
+      "draft": "63c9e5a57475",
+      "at": 0.54
+    }
+  ],
+  "cutoffs": {},
+  "passes": [
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 9,
+        "endLine": 20,
+        "kind": "noul",
+        "value": 0.12,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 26,
+        "endLine": 33,
+        "kind": "noul",
+        "value": 0.11,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 35,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.2,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 39,
+        "endLine": 62,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 10,
+        "endLine": 12,
+        "kind": "noul",
+        "value": 0.82,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 14,
+        "endLine": 20,
+        "kind": "noul",
+        "value": 0.37,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 22,
+        "endLine": 24,
+        "kind": "noul",
+        "value": 0.81,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 26,
+        "endLine": 28,
+        "kind": "noul",
+        "value": 0.36,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 30,
+        "endLine": 32,
+        "kind": "noul",
+        "value": 0.73,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 34,
+        "endLine": 39,
+        "kind": "noul",
+        "value": 0.18,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 10,
+        "endLine": 12,
+        "kind": "noul",
+        "value": 0.82,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 14,
+        "endLine": 20,
+        "kind": "noul",
+        "value": 0.32,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 22,
+        "endLine": 24,
+        "kind": "noul",
+        "value": 0.79,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 26,
+        "endLine": 28,
+        "kind": "noul",
+        "value": 0.3,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 30,
+        "endLine": 32,
+        "kind": "noul",
+        "value": 0.69,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 34,
+        "endLine": 39,
+        "kind": "noul",
+        "value": 0.2,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 9,
+        "endLine": 20,
+        "kind": "noul",
+        "value": 0.11,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 26,
+        "endLine": 33,
+        "kind": "noul",
+        "value": 0.12,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 35,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.23,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 39,
+        "endLine": 62,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 10,
+        "endLine": 12,
+        "kind": "noul",
+        "value": 0.82,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 14,
+        "endLine": 20,
+        "kind": "noul",
+        "value": 0.36,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 22,
+        "endLine": 24,
+        "kind": "noul",
+        "value": 0.8,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 26,
+        "endLine": 28,
+        "kind": "noul",
+        "value": 0.33,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 30,
+        "endLine": 32,
+        "kind": "noul",
+        "value": 0.69,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/violating.go",
+        "line": 34,
+        "endLine": 39,
+        "kind": "noul",
+        "value": 0.2,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 9,
+        "endLine": 20,
+        "kind": "noul",
+        "value": 0.1,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 26,
+        "endLine": 33,
+        "kind": "noul",
+        "value": 0.1,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 35,
+        "endLine": 37,
+        "kind": "noul",
+        "value": 0.21,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/go/no-function-extraction-merely-to-shorten/fixtures/conforming.go",
+        "line": 39,
+        "endLine": 62,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      }
+    ]
+  ],
+  "spent": {
+    "calls": 6,
+    "inputTokens": 16044,
+    "usd": 0.000673848,
+    "ms": 239
+  }
+}

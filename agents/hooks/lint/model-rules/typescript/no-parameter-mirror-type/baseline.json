@@ -1,0 +1,244 @@
+{
+  "schema": "jev-lint-eval-1",
+  "recorded": "2026-12-16T17:31:26.340Z",
+  "model": "jev-1.14.0",
+  "suite": "typescript/no-parameter-mirror-type",
+  "rules": [
+    {
+      "id": "no-parameter-mirror-type",
+      "draft": "94b7c8f1af08",
+      "at": 0.34
+    }
+  ],
+  "cutoffs": {},
+  "passes": [
+    [
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 3,
+        "endLine": 7,
+        "kind": "noul",
+        "value": 0.62,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 9,
+        "endLine": 13,
+        "kind": "noul",
+        "value": 0.46,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 23,
+        "endLine": 25,
+        "kind": "noul",
+        "value": 0.81,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 27,
+        "endLine": 30,
+        "kind": "noul",
+        "value": 0.85,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 3,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.11,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 24,
+        "endLine": 26,
+        "kind": "noul",
+        "value": 0.11,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 28,
+        "endLine": 30,
+        "kind": "noul",
+        "value": 0.23,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 32,
+        "endLine": 34,
+        "kind": "noul",
+        "value": 0.2,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 3,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.11,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 24,
+        "endLine": 26,
+        "kind": "noul",
+        "value": 0.13,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 28,
+        "endLine": 30,
+        "kind": "noul",
+        "value": 0.2,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 32,
+        "endLine": 34,
+        "kind": "noul",
+        "value": 0.21,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 3,
+        "endLine": 7,
+        "kind": "noul",
+        "value": 0.62,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 9,
+        "endLine": 13,
+        "kind": "noul",
+        "value": 0.5,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 23,
+        "endLine": 25,
+        "kind": "noul",
+        "value": 0.82,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 27,
+        "endLine": 30,
+        "kind": "noul",
+        "value": 0.85,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 3,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.11,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 24,
+        "endLine": 26,
+        "kind": "noul",
+        "value": 0.12,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 28,
+        "endLine": 30,
+        "kind": "noul",
+        "value": 0.25,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/conforming.ts",
+        "line": 32,
+        "endLine": 34,
+        "kind": "noul",
+        "value": 0.19,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 3,
+        "endLine": 7,
+        "kind": "noul",
+        "value": 0.53,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 9,
+        "endLine": 13,
+        "kind": "noul",
+        "value": 0.47,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 23,
+        "endLine": 25,
+        "kind": "noul",
+        "value": 0.81,
+        "confidence": null
+      },
+      {
+        "rule": "no-parameter-mirror-type",
+        "file": "agents/hooks/lint/model-rules/typescript/no-parameter-mirror-type/fixtures/violating.ts",
+        "line": 27,
+        "endLine": 30,
+        "kind": "noul",
+        "value": 0.84,
+        "confidence": null
+      }
+    ]
+  ],
+  "spent": {
+    "calls": 6,
+    "inputTokens": 13752,
+    "usd": 0.000577584,
+    "ms": 238
+  }
+}

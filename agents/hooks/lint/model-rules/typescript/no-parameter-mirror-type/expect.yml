@@ -11,5 +11,5 @@ fixtures/violating.ts:
 fixtures/conforming.ts:
   - { line: 3, label: clean, window: 1, why: "validates its limit and is used by two functions" }
   - { line: 24, label: clean, window: 1, why: "a template context, a genuinely dynamic mapping" }
-  - { line: 28, label: clean, window: 1, why: "an inherent pair of coordinates" }
+  - { line: 28, label: clean, window: 1, why: "inherent coordinate pairs the domain already names" }
   - { line: 32, label: clean, window: 1, why: "two inherent coordinate pairs the domain already names" }

@@ -43,6 +43,9 @@ type CashDrawer struct {
 }
 
 func (d *CashDrawer) Dispense(denomination, count int) error {
+	if count <= 0 {
+		return errors.New("dispense: count must be positive")
+	}
 	if d.notes[denomination] < count {
 		return errors.New("dispense: not enough notes in the drawer")
 	}
@@ -50,17 +53,13 @@ func (d *CashDrawer) Dispense(denomination, count int) error {
 	return nil
 }
 
-type Playlist struct {
-	tracks []string
-}
-
-func (p *Playlist) Add(track string) error {
-	for _, existing := range p.tracks {
-		if existing == track {
-			return errors.New("add track: already in the playlist")
-		}
+func (d *CashDrawer) Restock(denomination, count int) error {
+	if count <= 0 {
+		return errors.New("restock: count must be positive")
 	}
-	p.tracks = append(p.tracks, track)
-	slices.Sort(p.tracks)
+	if denomination <= 0 {
+		return errors.New("restock: denomination must be positive")
+	}
+	d.notes[denomination] += count
 	return nil
 }

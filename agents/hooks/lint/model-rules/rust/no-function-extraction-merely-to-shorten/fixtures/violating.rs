@@ -14,11 +14,7 @@ fn receipt_total(items: &[Item]) -> i64 {
 }
 
 fn join_url(base: &str, path: &str) -> String {
-    format!(
-        "{}/{}",
-        base.trim_end_matches('/'),
-        path.trim_start_matches('/')
-    )
+    format!("{base}/{path}")
 }
 
 fn download_url(base: &str, path: &str) -> String {

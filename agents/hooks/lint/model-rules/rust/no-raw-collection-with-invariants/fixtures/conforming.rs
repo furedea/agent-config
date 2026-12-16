@@ -10,12 +10,26 @@ pub struct MemberList {
 }
 
 impl MemberList {
-    fn add(&mut self, member: Member) -> Result<(), String> {
-        if self.members.contains(&member) {
-            return Err(format!("cannot add {}: already a member", member.name));
-        }
+    fn new() -> Self {
+        Self { members: Vec::new() }
+    }
+
+    fn add(&mut self, member: Member) {
         self.members.push(member);
-        Ok(())
+    }
+
+    fn remove(&mut self, name: &str) -> bool {
+        let before = self.members.len();
+        self.members.retain(|member| member.name != name);
+        self.members.len() != before
+    }
+
+    fn contains(&self, name: &str) -> bool {
+        self.members.iter().any(|member| member.name == name)
+    }
+
+    fn len(&self) -> usize {
+        self.members.len()
     }
 
     fn names(&self) -> Vec<&str> {

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.0](https://github.com/furedea/agent-config/compare/v0.13.1...v0.14.0) (2026-12-16)
+
+
+### Features
+
+* **lint:** expand 5 coding-guideline model rules across all 4 languages ([#447](https://github.com/furedea/agent-config/issues/447)) ([a5260d6](https://github.com/furedea/agent-config/commit/a5260d6da3f6acdfefabed92ee1dbc7e283b81c6))
+
+
+### Performance Improvements
+
+* **tests:** speed up z3 and slow process-cleanup tests ([#441](https://github.com/furedea/agent-config/issues/441)) ([d609f76](https://github.com/furedea/agent-config/commit/d609f7632680aab327e92ea4a0742913b0277a45))
+
 ## [0.13.1](https://github.com/furedea/agent-config/compare/v0.13.0...v0.13.1) (2026-12-16)
 
 

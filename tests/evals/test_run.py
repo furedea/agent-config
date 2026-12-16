@@ -202,7 +202,7 @@ LINGERING_AGENT = textwrap.dedent(
     import os, subprocess, sys, time
 
     marker = os.environ["STUB_MARKER"]
-    subprocess.Popen([sys.executable, "-c", f"import time; time.sleep(2); open({marker!r}, 'w').close()"])
+    subprocess.Popen([sys.executable, "-c", f"import time; time.sleep(1.5); open({marker!r}, 'w').close()"])
     time.sleep(60)
     """
 )
@@ -232,7 +232,7 @@ def test_a_timed_out_session_leaves_no_process_that_could_change_files_during_gr
                 "1",
             ]
         )
-    time.sleep(3)
+    time.sleep(2)
 
     assert not marker.exists()
     record = json.loads((tmp_path / "out/runs/t01-triple/1/record.json").read_text())

@@ -5,8 +5,10 @@ scoped to programs applies only to lines that begin with one of them, and reads 
 to case, as the guard does. Two rule sets are equal when they deny the same lines.
 """
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cache
 
 import z3
 
@@ -28,6 +30,8 @@ SOLVER_TIMEOUT_MS = 180_000
 
 def find_denial_difference(source: Sequence[dict], generated: Sequence[dict]) -> Difference | None:
     denied = {"source": denial_language(source), "generated": denial_language(generated)}
+    if denied["source"].eq(denied["generated"]):
+        return None
     for side, other in (("source", "generated"), ("generated", "source")):
         line = find_line(z3.Intersect(denied[side], z3.Complement(denied[other])), SOLVER_TIMEOUT_MS)
         if line is not None:
@@ -44,6 +48,12 @@ def denial_language(rules: Sequence[dict]) -> z3.ReRef:
 
 
 def rule_language(rule: dict) -> z3.ReRef:
+    return _rule_language(json.dumps(rule, sort_keys=True, separators=(",", ":")))
+
+
+@cache
+def _rule_language(key: str) -> z3.ReRef:
+    rule = json.loads(key)
     ignore_case = "programs" in rule
     patterns = [search_language(pattern, ignore_case) for pattern in rule["patterns"]]
     denied = patterns[0] if len(patterns) == 1 else z3.Union(*patterns)

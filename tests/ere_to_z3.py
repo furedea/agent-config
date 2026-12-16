@@ -12,6 +12,7 @@ which this audit does not see.
 
 import re
 from dataclasses import dataclass, field
+from functools import cache
 
 import z3
 
@@ -41,23 +42,27 @@ class UnsupportedPatternError(ValueError):
     """The pattern uses syntax outside the dialect the command rules are written in."""
 
 
+@cache
 def matches(pattern: str, text: str, ignore_case: bool = False) -> bool:
     """Whether the pattern occurs in the text, decided by Z3 on the converted pattern."""
     wrapped = z3.StringVal(START + text + END)
     return z3.is_true(z3.simplify(z3.InRe(wrapped, search_language(pattern, ignore_case))))
 
 
+@cache
 def search_language(pattern: str, ignore_case: bool = False) -> z3.ReRef:
     """The regular expression over `START + line + END` that holds when the pattern occurs in the line."""
     anywhere = z3.Star(any_character())
     return z3.Concat(anywhere, pattern_language(pattern, ignore_case), anywhere)
 
 
+@cache
 def pattern_language(pattern: str, ignore_case: bool = False) -> z3.ReRef:
     """The regular expression for the pattern alone, over text that may carry the sentinels."""
     return Parser(pattern, ignore_case).parse()
 
 
+@cache
 def any_character() -> z3.ReRef:
     """Any character at all, the sentinels included."""
     return characters(((1, MAX_CODE_POINT),))
@@ -68,6 +73,7 @@ def witness(pattern: str, ignore_case: bool = False) -> str | None:
     return find_line(search_language(pattern, ignore_case))
 
 
+@cache
 def find_line(language: z3.ReRef, timeout_ms: int = 30_000) -> str | None:
     """A line whose `START + line + END` is in the language, or None when there is none."""
     line = z3.String("line")
@@ -89,6 +95,7 @@ def decode(escaped: str) -> str:
     return re.sub(r"\\u\{([0-9a-fA-F]+)\}", lambda found: chr(int(found.group(1), 16)), escaped)
 
 
+@cache
 def characters(intervals: Intervals) -> z3.ReRef:
     ranges = [z3.Range(chr(low), chr(high)) for low, high in intervals]
     if not ranges:

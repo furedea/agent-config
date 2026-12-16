@@ -82,10 +82,13 @@ jobs:
             echo "::notice title=Skill evals skipped::Draft pull requests are skipped; Skipping skill evals."
           elif [[ "$TOKEN_PRESENT" != "true" ]]; then
             echo "::notice title=Skill evals skipped::CLAUDE_CODE_OAUTH_TOKEN is not set; Skipping skill evals."
-          elif git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(agents/skills/|agents/AGENTS\.md$)'; then
-            run=true
           else
-            echo "::notice title=Skill evals skipped::No skill or agents/AGENTS.md files changed in this pull request; Skipping skill evals."
+            changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
+            if grep -qE '^(agents/skills/|agents/AGENTS\.md$)' <<<"$changed"; then
+              run=true
+            else
+              echo "::notice title=Skill evals skipped::No skill or agents/AGENTS.md files changed in this pull request; Skipping skill evals."
+            fi
           fi
           printf 'should_run=%s\n' "$run" >>"$GITHUB_OUTPUT"
 

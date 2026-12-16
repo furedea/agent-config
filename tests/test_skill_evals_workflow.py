@@ -40,6 +40,7 @@ def test_manual_dispatch_defaults_to_sonnet_at_medium_effort() -> None:
 def test_ci_calls_the_workflow_and_requires_it_in_all_green() -> None:
     text = ci_workflow_text()
 
+    assert "    types: [opened, synchronize, reopened, ready_for_review]" in text
     assert "  skill-evals:\n    uses: ./.github/workflows/skill-evals.yml" in text
     assert "claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}" in text
     skill_evals_job = text.split("  skill-evals:", 1)[1].split("\n  all-green:", 1)[0]
@@ -83,7 +84,8 @@ def test_push_events_skip_without_checkout_or_nix() -> None:
 def test_non_skill_changes_skip_after_a_fast_diff() -> None:
     text = workflow_text()
 
-    assert 'git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE \'^(agents/skills/|agents/AGENTS\\.md$)\'' in text
+    assert 'changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")' in text
+    assert "if grep -qE '^(agents/skills/|agents/AGENTS\\.md$)' <<<\"$changed\"; then" in text
     assert "No skill or agents/AGENTS.md files changed in this pull request" in text
 
 

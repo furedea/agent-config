@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/furedea/agent-config/compare/v0.13.0...v0.13.1) (2026-12-16)
+
+
+### Performance Improvements
+
+* **evals:** skip process suite when only skill frontmatter changes ([#435](https://github.com/furedea/agent-config/issues/435)) ([0ea16c5](https://github.com/furedea/agent-config/commit/0ea16c5a99f96b2fbd2b8e90b1648ef6e5a4b617))
+
 ## [0.13.0](https://github.com/furedea/agent-config/compare/v0.12.0...v0.13.0) (2026-12-16)
 
 

@@ -29,6 +29,11 @@ and how far the proof reaches:
 | **Design / specification model** | `z3-solver` (rule/regex contradiction and overlap); Quint (concurrent / state-machine design) | `Lean 4` (specification proofs + proved test oracle cross-checked against production code via differential PBT, AWS Cedar style) |
 | **Production code directly**     | `Kani` (Rust bounded model checking; other languages rely on PBT + `z3-solver`)               | Out of scope for normal repositories; deductive verifiers only for OS-kernel or cryptographic-primitive class code               |
 
+For Tier 4 proofs (such as Lean 4):
+
+- Guard against vacuous specifications by checking with a negative lemma that a trivial or degenerate witness (e.g. `fun _ => x`) cannot satisfy the specification.
+- In the PR body, state each theorem in plain language with explicit quantifier order (`∀`/`∃`) so humans review the theorem statement rather than the proof script.
+
 ## Tier 5: Deterministic-path non-deterministic judgment
 
 What no earlier tier can decide: requirement interpretation, architecture, novel risk. Prefer a fixed-question

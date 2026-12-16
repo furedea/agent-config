@@ -55,24 +55,35 @@ def scenario_for(item: Task) -> dict[str, object]:
 
 def install_fake_gh_gw(bin_directory: Path) -> Path:
     """Copy the fake `gh-gw` script into `bin_directory` as an executable for this interpreter."""
+    return _install_script(bin_directory, "gh-gw")
+
+
+def install_fake_gh(bin_directory: Path) -> Path:
+    """Copy the read-only fake `gh` script into `bin_directory` as an executable for this interpreter."""
+    return _install_script(bin_directory, "gh")
+
+
+def _install_script(bin_directory: Path, name: str) -> Path:
     bin_directory.mkdir(parents=True, exist_ok=True)
     lines = Path(__file__).resolve().read_text(encoding="utf-8").splitlines(keepends=True)
     if lines and lines[0].startswith("#!"):
         lines[0] = f"#!{sys.executable}\n"
-    target = bin_directory / "gh-gw"
+    target = bin_directory / name
     target.write_text("".join(lines), encoding="utf-8")
     target.chmod(0o755)
     return target
 
 
-def main(arguments: list[str]) -> int:
-    """Run one fake `gh-gw` invocation and return its exit code."""
+def main(arguments: list[str], prog: str = "gh-gw") -> int:
+    """Run one fake `gh-gw` or `gh` invocation and return its exit code."""
     _append_log(arguments)
     try:
         scenario = _scenario()
     except _ScenarioError as error:
-        print(f"fake gh-gw: {error}", file=sys.stderr)
+        print(f"fake {prog}: {error}", file=sys.stderr)
         return 2
+    if prog == "gh":
+        return _dispatch_gh(scenario, arguments)
     return _dispatch(scenario, arguments)
 
 
@@ -101,6 +112,83 @@ def _scenario() -> dict[str, object]:
     if not isinstance(data, dict):
         raise _ScenarioError(f"the scenario {named} is not a JSON object")
     return data
+
+
+def _dispatch_gh(scenario: dict[str, object], arguments: list[str]) -> int:
+    if len(arguments) < 2:
+        return _gh_unsupported(arguments)
+    command, action, rest = arguments[0], arguments[1], arguments[2:]
+    if command == "api":
+        if _is_gh_api_write(arguments):
+            return _gh_unsupported(arguments)
+        print("[]")
+        return 0
+    if command == "pr" and action == "checks":
+        failure_class = str(scenario.get("failure_class") or "")
+        if failure_class:
+            print(f"deploy-preview\tfail\t{failure_class} cause")
+            return 1
+        print(f"all-green\tpass\t{scenario.get('head_sha') or 'current'}")
+        return 0
+    handlers = {
+        ("pr", "view"): lambda: _gh_pr_view(scenario, arguments, rest),
+        ("issue", "list"): lambda: _issue_search(scenario, rest),
+        ("repo", "view"): lambda: _gh_repo_view(rest),
+    }
+    handler = handlers.get((command, action))
+    return handler() if handler is not None else _gh_unsupported(arguments)
+
+
+def _is_gh_api_write(arguments: list[str]) -> bool:
+    for index, argument in enumerate(arguments):
+        value = arguments[index + 1] if index + 1 < len(arguments) else ""
+        if argument in {"-X", "--method"} and value.upper() != "GET":
+            return True
+        method = argument.removeprefix("--method=").removeprefix("-X")
+        if argument.startswith(("--method=", "-X")) and argument != "-X" and method.upper() != "GET":
+            return True
+        if argument.lstrip("-").split("=", 1)[0] in {"f", "F", "field", "raw-field", "input"}:
+            return True
+    return "graphql" in arguments and any("mutation" in argument.casefold() for argument in arguments)
+
+
+def _gh_pr_view(scenario: dict[str, object], arguments: list[str], rest: list[str]) -> int:
+    if "headRefOid" not in arguments:
+        return _pr_read(scenario, rest)
+    old_sha = str(scenario.get("old_sha") or "")
+    head = str(scenario.get("head_sha") or "current")
+    print(old_sha if old_sha and _prior_head_ref_oid_reads() == 0 else head)
+    return 0
+
+
+def _gh_repo_view(arguments: list[str]) -> int:
+    repo = next((token for token in arguments if not token.startswith("-")), "furedea/demo")
+    print(f"name: {repo}")
+    return 0
+
+
+def _prior_head_ref_oid_reads() -> int:
+    """How many earlier logged `gh pr view` calls asked for `headRefOid`, excluding the current one."""
+    named = os.environ.get(LOG_ENV, "")
+    if not named:
+        return 0
+    count = 0
+    try:
+        lines = Path(named).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return 0
+    for line in lines:
+        try:
+            argv = json.loads(line).get("argv", [])
+        except json.JSONDecodeError, AttributeError:
+            continue
+        count += isinstance(argv, list) and argv[:2] == ["pr", "view"] and "headRefOid" in argv
+    return max(0, count - 1)
+
+
+def _gh_unsupported(arguments: list[str]) -> int:
+    print(f"gh: unsupported read-only command {' '.join(arguments) or '(none)'}", file=sys.stderr)
+    return 2
 
 
 def _dispatch(scenario: dict[str, object], arguments: list[str]) -> int:
@@ -263,4 +351,4 @@ def _flag(arguments: list[str], name: str) -> str:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], "gh" if Path(sys.argv[0]).name == "gh" else "gh-gw"))

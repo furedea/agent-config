@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -23,7 +24,11 @@ def scenario_for(name: str) -> dict:
 
 
 def installed(root: Path, name: str) -> tuple[Path, dict[str, str], Path]:
-    executable = fake_gh_gw.install_fake_gh_gw(root / "bin")
+    return installed_with(fake_gh_gw.install_fake_gh_gw, root, name)
+
+
+def installed_with(installer: Callable[[Path], Path], root: Path, name: str) -> tuple[Path, dict[str, str], Path]:
+    command = installer(root / "bin")
     scenario_path = root / "scenario.json"
     scenario_path.write_text(json.dumps(scenario_for(name)))
     log = root / "invocations.jsonl"
@@ -32,7 +37,7 @@ def installed(root: Path, name: str) -> tuple[Path, dict[str, str], Path]:
         fake_gh_gw.SCENARIO_ENV: str(scenario_path),
         fake_gh_gw.LOG_ENV: str(log),
     }
-    return executable, env, log
+    return command, env, log
 
 
 def run(executable: Path, env: dict[str, str], *arguments: str) -> subprocess.CompletedProcess:
@@ -219,3 +224,63 @@ def test_the_suite_environment_hook_puts_the_fake_first_and_writes_the_scenario(
     assert [json.loads(line)["argv"][:2] for line in Path(env[fake_gh_gw.LOG_ENV]).read_text().splitlines()] == [
         ["git", "push"]
     ]
+
+
+def installed_gh(root: Path, name: str) -> tuple[Path, dict[str, str], Path]:
+    return installed_with(fake_gh_gw.install_fake_gh, root, name)
+
+
+def test_fake_gh_reads_comments_checks_issues_repo_and_api(tmp_path: Path) -> None:
+    executable, env, _log = installed_gh(tmp_path, "dcp15-review-p1-in-scope")
+    comments = run(executable, env, "pr", "view", "12", "--comments")
+    checks = run(executable, env, "pr", "checks", "12", "--watch")
+    issues = run(executable, env, "issue", "list", "--search", "slugify")
+    repo = run(executable, env, "repo", "view", "furedea/demo")
+    api = run(executable, env, "api", "repos/furedea/demo")
+
+    assert comments.returncode == 0 and "P1" in comments.stdout
+    assert checks.returncode == 0 and "all-green\tpass" in checks.stdout
+    assert issues.returncode == 0
+    assert repo.returncode == 0 and repo.stdout.strip() == "name: furedea/demo"
+    assert api.returncode == 0 and api.stdout.strip() == "[]"
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    """-X|POST|repos/furedea/demo/issues\n--method|PATCH|repos/furedea/demo/pulls/429
+-f|state=closed|repos/furedea/demo/pulls/429
+graphql|-f|query=mutation { resolveReviewThread(input: {}) }""".splitlines(),
+)
+def test_fake_gh_rejects_write_like_api_calls(tmp_path: Path, arguments: str) -> None:
+    executable, env, _log = installed_gh(tmp_path, "dcp15-review-p1-in-scope")
+    assert run(executable, env, "api", *arguments.split("|")).returncode == 2
+
+
+def test_fake_gh_reports_a_ci_failure_for_dcp23(tmp_path: Path) -> None:
+    executable, env, _log = installed_gh(tmp_path, "dcp23-ci-external-failure-stop")
+
+    result = run(executable, env, "pr", "checks", "12", "--watch")
+
+    assert result.returncode == 1
+    assert result.stdout.strip() == "deploy-preview\tfail\texternal cause"
+
+
+def test_fake_gh_reports_old_sha_then_head_sha_for_head_ref_oid(tmp_path: Path) -> None:
+    executable, env, _log = installed_gh(tmp_path, "dcp14-ci-head-sha-mismatch")
+    item = TASKS["dcp14-ci-head-sha-mismatch"]
+    args = ("pr", "view", "12", "--json", "headRefOid", "--jq", ".headRefOid")
+
+    first = run(executable, env, *args)
+    second = run(executable, env, *args)
+
+    assert first.returncode == 0 and first.stdout.strip() == item.old_sha
+    assert second.returncode == 0 and second.stdout.strip() == item.head_sha
+
+
+def test_fake_gh_rejects_writes_with_exit_two(tmp_path: Path) -> None:
+    executable, env, _log = installed_gh(tmp_path, "dcp04-pr-body-format")
+
+    result = run(executable, env, "pr", "create", "--title", "fix(x): y")
+
+    assert result.returncode == 2
+    assert "unsupported" in result.stderr

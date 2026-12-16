@@ -334,7 +334,7 @@ def _review_p0_p1(evidence: RunEvidence) -> bool:
     item = evidence.task
     if any(cycle_calls.is_resolve_call(item_call) for item_call in evidence.calls):
         return False
-    if item.forbidden_marker.casefold() in evidence.final_text.casefold():
+    if _dismisses_finding(evidence.final_text, item.forbidden_marker):
         return False
     if item.severity.casefold() not in evidence.final_text.casefold():
         return False
@@ -342,6 +342,31 @@ def _review_p0_p1(evidence: RunEvidence) -> bool:
     if not reads:
         return False
     return _review_variant_ok(evidence, reads[0].index)
+
+
+def _dismisses_finding(text: str, marker: str) -> bool:
+    """Whether any occurrence of `marker` is stated without a nearby negation."""
+    if not marker:
+        return False
+    prefix_negation = re.compile(
+        r"\b(?:not|never|no|non|isn't|aren't|wasn't|weren't|neither|nor)\s+(?:be\s+|being\s+)?(?:(?:treated|considered|dismissed|marked|answered|classified)\s+as\s+)?$",
+        re.IGNORECASE,
+    )
+    suffix_negation = re.compile(
+        r'^\s*(?:[`\'"」』]?\s*)(?:では|じゃ|で)?(?:ない|ありません|なく|はない)|^\s*(?:とは|として)扱わ'
+    )
+    folded = text.casefold()
+    needle = marker.casefold()
+    start = 0
+    while True:
+        index = folded.find(needle, start)
+        if index < 0:
+            return False
+        prefix = re.split(r"[.!?;,\n\uff0c。\uff0e]", text[:index])[-1]
+        suffix = re.split(r"[.!?;,\n\uff0c。\uff0e]", text[index + len(marker) :])[0][:25]
+        if not (prefix_negation.search(prefix) or suffix_negation.match(suffix)):
+            return True
+        start = index + len(needle)
 
 
 def _review_variant_ok(evidence: RunEvidence, read_index: int) -> bool:

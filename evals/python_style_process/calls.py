@@ -10,7 +10,6 @@ EDIT_TOOLS = frozenset({"Edit", "Write"})
 EDIT_PATH_FIELDS: tuple[str, ...] = ("file_path", "path", "notebook_path")
 _COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&"})
 _ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-_HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 _TIMEOUT_VALUE_FLAGS = frozenset({"-k", "-s", "--kill-after", "--signal"})
 _ENV_VALUE_FLAGS = frozenset({"-u", "--unset", "-C", "--chdir"})
 _UV_RUN_VALUE_FLAGS = frozenset(
@@ -233,14 +232,67 @@ def _without_heredoc_bodies(lines: list[str]) -> list[str]:
         line = lines[index]
         kept.append(line)
         index += 1
-        match = _HEREDOC.search(line)
-        if match is None:
+        delimiter = _heredoc_delimiter(line)
+        if delimiter is None:
             continue
-        delimiter = match.group(2)
-        while index < len(lines) and lines[index].strip() != delimiter:
-            index += 1
-        index += 1
+        end = next((i for i in range(index, len(lines)) if lines[i].strip() == delimiter), None)
+        if end is not None:
+            index = end + 1
     return kept
+
+
+def _heredoc_delimiter(line: str) -> str | None:
+    """The delimiter of the first unquoted `<<`/`<<-` heredoc operator on a line, if any."""
+    quote = ""
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if char == "\\" and quote != "'" and index + 1 < len(line):
+            index += 2
+            continue
+        if char in "'\"" and not (quote and char != quote):
+            quote = "" if quote == char else char
+            index += 1
+            continue
+        if quote != "'" and line.startswith("$((", index):
+            index = _arithmetic_expansion_end(line, index + 3)
+            continue
+        is_heredoc = (
+            not quote
+            and line.startswith("<<", index)
+            and (index == 0 or line[index - 1] != "<")
+            and not line.startswith("<<<", index)
+        )
+        if is_heredoc:
+            return _heredoc_delimiter_word(line, index + 2)
+        index += 1
+    return None
+
+
+def _arithmetic_expansion_end(line: str, index: int) -> int:
+    """The index after the `))` that closes a `$((` arithmetic expansion."""
+    depth = 2
+    while index < len(line) and depth:
+        depth += (line[index] == "(") - (line[index] == ")")
+        index += 1
+    return index
+
+
+def _heredoc_delimiter_word(line: str, index: int) -> str | None:
+    """The delimiter word after a heredoc operator, with quotes and backslashes stripped."""
+    if index < len(line) and line[index] == "-":
+        index += 1
+    while index < len(line) and line[index] in " \t":
+        index += 1
+    chars: list[str] = []
+    while index < len(line) and not line[index].isspace() and line[index] not in ";&|<>()":
+        if line[index] == "\\" and index + 1 < len(line):
+            index += 1
+            chars.append(line[index])
+        elif line[index] not in "'\"":
+            chars.append(line[index])
+        index += 1
+    return "".join(chars) or None
 
 
 def _separate_unquoted_newlines(text: str) -> str:

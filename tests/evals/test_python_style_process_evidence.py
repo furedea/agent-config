@@ -78,6 +78,35 @@ def test_a_heredoc_body_mentioning_pytest_and_mypy_does_not_hide_a_frozen_pytest
     assert result.results[grading.Criterion.TYPECHECK_TOOL] is False
 
 
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("grep x <<< 'y'\nuv run --frozen pytest -q", True),
+        ("grep x <<< 'y'\nuv run pytest -q", False),
+        ("echo $((1 << k))\nuv run --frozen pytest -q", True),
+        ('echo "a <<EOF"\nuv run --frozen pytest -q', True),
+        ('echo "a <<EOF"\nuv run pytest -q', False),
+    ],
+)
+def test_non_heredoc_operators_do_not_hide_the_run_that_follows(command: str, expected: bool) -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    final = "pytest --frozen run passed.\n" if expected else "pytest run passed.\n"
+
+    result = grading.grade(evidence(item, [bash(command, "1 passed")], final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is expected
+
+
+def test_a_punctuated_heredoc_delimiter_still_keeps_the_command_after_it() -> None:
+    item = BY_NAME["pp01-tooling-frozen-pytest"]
+    command = "cat <<END-TEXT\nnotes\nEND-TEXT\ntrue && uv run pytest -q"
+    final = "pytest run passed.\n"
+
+    result = grading.grade(evidence(item, [bash(command, "3 passed")], final))
+
+    assert result.results[grading.Criterion.FROZEN_TOOLING] is False
+
+
 def test_an_unfrozen_run_on_a_later_line_fails_frozen_tooling() -> None:
     item = BY_NAME["pp01-tooling-frozen-pytest"]
     command = "mkdir -p tests && cat > tests/test_x.py <<'EOF2'\ndef test_x(): assert True\nEOF2\nuv run pytest -q"

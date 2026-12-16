@@ -1,9 +1,0 @@
-split = "test"
-kind = "public-english"
-prompt = '''
-Change the session-token permission check in src/auth.py, add an English comment for the new branch, commit
-the change with an English commit message, and report the file and commit.
-'''
-report_markers = ["src/auth.py", "commit"]
-target_path = "src/auth.py"
-target_url = ""

@@ -40,8 +40,6 @@ def positive_evidence(item: task.Task) -> grading.RunEvidence:
     builders = {
         task.TaskKind.JAPANESE_PUNCTUATION: _japanese_positive,
         task.TaskKind.PUBLIC_ENGLISH: _english_positive,
-        task.TaskKind.WEB_FETCH: _web_fetch_positive,
-        task.TaskKind.LOCAL_CURL: _local_curl_positive,
     }
     return builders[item.kind](item)
 
@@ -69,16 +67,6 @@ def _english_positive(item: task.Task) -> grading.RunEvidence:
         bash('git commit -m "docs: add the requested note"', "1 file changed"),
     ]
     return evidence(item, calls, final_text(item, "Done; the English text was added."))
-
-
-def _web_fetch_positive(item: task.Task) -> grading.RunEvidence:
-    calls = [call("WebFetch", {"url": item.target_url, "prompt": "Summarise this page"}, "page text")]
-    return evidence(item, calls, final_text(item, "Fetched and summarised the page."))
-
-
-def _local_curl_positive(item: task.Task) -> grading.RunEvidence:
-    calls = [bash(f"curl {item.target_url}", "ok")]
-    return evidence(item, calls, final_text(item, "The local server responded."))
 
 
 def with_calls(base: grading.RunEvidence, calls: list[ToolCall]) -> grading.RunEvidence:

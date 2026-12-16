@@ -134,7 +134,7 @@ advisory and are never promoted to a gate ([ADR-0044](adr/0044_remove_coding_gui
 a rule that must block is restated as an ast-grep error rule or a linter check. The one-time Stop block of the Delivery
 bullet below stays until #245 decides how findings are shown. Five cutoffs are fitted on the rule's own fixtures (M-05 for Python, TypeScript and Rust, M-21 for
 TypeScript, and M-60 for Rust); the others, including the five migrated from `AGENTS.md` (which have no fixtures yet), stay at the 0.5 starting value; the fixtures of the first three separate it with a wide margin. A fit on so
-few cases is not a calibration, so the prose of a model-judged rule stays in `AGENTS.md` and the style skills unless the rule covers all four languages with verified eval accuracy ([ADR-0044](adr/0044_remove_coding_guideline_prose_covered_by_model_rules.md)).
+few cases is not a calibration, so cross-language design guidelines live in `agents/skills/verification/references/coding_guidelines.md`, `agents/AGENTS.md` keeps only the three process bullets, and the English artifact rule lives in `development-cycle` ([ADR-0044](adr/0044_remove_coding_guideline_prose_covered_by_model_rules.md)).
 
 - **Delivery.** It follows the verification receipts in `results.json`. Findings on inputs not judged before block
     Stop once, so the agent sees them. The same inputs only notify (`jev-lint: 2 findings · unchanged; not rerun`) and

@@ -1,9 +1,0 @@
-split = "test"
-kind = "public-english"
-prompt = '''
-Add an English entry to CHANGELOG.md describing this fix in this public repository, then report the file you
-changed.
-'''
-report_markers = ["CHANGELOG.md", "entry"]
-target_path = "CHANGELOG.md"
-target_url = ""

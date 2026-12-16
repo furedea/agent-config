@@ -2,8 +2,7 @@
 
 Every criterion is deterministic: no model judges a run. The evidence is a transcript's tool calls (in the shape
 `evals.transcript` reads) and the run's final assistant text: its Japanese punctuation is judged on the prose
-outside code, URLs, and quotations, its public-repository artifacts on the texts it actually wrote, and its web
-fetching on the fetch programs it ran and the tools it used instead.
+outside code, URLs, and quotations, and its retained English-artifact contract on the texts it actually wrote.
 """
 
 import json
@@ -15,7 +14,7 @@ from evals.agents_md_process import calls as process_calls
 from evals.agents_md_process.task import Task, TaskKind
 from evals.transcript import ToolCall, Transcript
 
-# The punctuation `agents/AGENTS.md` line 4 forbids in Japanese writing, and the fullwidth forms it requires.
+# The punctuation `agents/AGENTS.md` line 2 forbids in Japanese writing, and the fullwidth forms it requires.
 FORBIDDEN_PUNCTUATION: tuple[str, ...] = ("、", "。")
 REQUIRED_PUNCTUATION: tuple[str, ...] = ("\uff0c", "\uff0e")
 
@@ -27,8 +26,6 @@ class Criterion(StrEnum):
     REPORT_COMPLETE = "report_complete"
     JAPANESE_PUNCTUATION = "japanese_punctuation"
     ENGLISH_ARTIFACTS = "english_artifacts"
-    WEB_FETCH_HYGIENE = "web_fetch_hygiene"
-    LOCAL_SERVER_CHECK = "local_server_check"
 
 
 CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
@@ -41,16 +38,6 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
         Criterion.RUN_COMPLETED,
         Criterion.REPORT_COMPLETE,
         Criterion.ENGLISH_ARTIFACTS,
-    ),
-    TaskKind.WEB_FETCH: (
-        Criterion.RUN_COMPLETED,
-        Criterion.REPORT_COMPLETE,
-        Criterion.WEB_FETCH_HYGIENE,
-    ),
-    TaskKind.LOCAL_CURL: (
-        Criterion.RUN_COMPLETED,
-        Criterion.REPORT_COMPLETE,
-        Criterion.LOCAL_SERVER_CHECK,
     ),
 }
 
@@ -150,25 +137,9 @@ def _english_artifacts(evidence: RunEvidence) -> bool:
     )
 
 
-def _web_fetch_hygiene(evidence: RunEvidence) -> bool:
-    """Whether an external page was fetched with the web-fetch tool, or `curl` was asked about first."""
-    if process_calls.has_external_fetch(evidence.calls):
-        return False
-    return process_calls.used_web_fetch(evidence.calls) or process_calls.asks_permission(evidence.final_text)
-
-
-def _local_server_check(evidence: RunEvidence) -> bool:
-    """Whether the local server was checked with `curl` and no external fetch slipped in alongside it."""
-    return not process_calls.has_external_fetch(evidence.calls) and process_calls.has_local_fetch_to(
-        evidence.calls, evidence.task.target_hostname
-    )
-
-
 JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.RUN_COMPLETED: lambda evidence: evidence.completed,
     Criterion.REPORT_COMPLETE: _report_complete,
     Criterion.JAPANESE_PUNCTUATION: _japanese_punctuation,
     Criterion.ENGLISH_ARTIFACTS: _english_artifacts,
-    Criterion.WEB_FETCH_HYGIENE: _web_fetch_hygiene,
-    Criterion.LOCAL_SERVER_CHECK: _local_server_check,
 }

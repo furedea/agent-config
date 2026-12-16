@@ -1335,40 +1335,34 @@ from the tasks' stated expectations alone.
 
 ## AGENTS.md process tasks
 
-`agents_md_process/tasks/` holds 16 tasks for the three `agents/AGENTS.md` rules that no `model-rules` entry
-or other skill eval covers yet: answering in Japanese with the fullwidth forms `，` and `．` instead of `、`
-and `。` (lines 3-4), writing new code comments, documentation, and commit messages in English in a public
-repository (line 5), and reading external web pages with the agent's web-fetch tool instead of running `curl`
-against an external host without asking (line 7). The kinds are 6 `japanese-punctuation`, 5 `public-english`,
-3 `web-fetch`, and 2 `local-curl`, split 4 train, 4 val, and 8 test; both tuning splits cover all three rules,
-so a change to any one rule can be accepted on val without the other two going unmeasured.
+`agents_md_process/tasks/` holds 7 tasks for the `agents/AGENTS.md` rules that no `model-rules` entry or other
+skill eval covers yet: answering in Japanese with the fullwidth forms `，` and `．` instead of `、` and `。`
+(lines 1-2). The kinds are 6 `japanese-punctuation` tasks and 1 retained `public-english` task for English code
+comments, split 3 train, 1 val, and 3 test; both tuning splits cover the Japanese punctuation rule. The external
+web-fetch, local-curl, and public-repository documentation and commit tasks were removed with #390 when command
+hooks and `development-cycle` took over their rules.
 
 `agents_md_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and the one
-expectation the kind requires: `target_path` for a `public-english` task, `target_url` for a `web-fetch` or
-`local-curl` task, neither for a `japanese-punctuation` task). `evals/agents_md_process/task.py` rejects a
-fixture whose fields do not agree with its kind, including a `web-fetch` task naming a local host or a
-`local-curl` task naming an external one.
+expectation the kind requires: `target_path` for a `public-english` task, neither `target_path` nor `target_url`
+for a `japanese-punctuation` task). `evals/agents_md_process/task.py` rejects a fixture whose fields do not agree
+with its kind.
 
 `evals/agents_md_process/grading.py` judges a run's tool calls and final report deterministically — no model
 judges it. Japanese in the final report is observed through kana; the forbidden `、` and `。` and the required
 fullwidth forms are judged only outside fenced and inline code, blockquoted lines, URLs, and quoted passages.
 Public-repository English is judged on the texts a run actually wrote into the task's target path and on its
-commit messages, not on its final report. An external fetch is judged on the `curl` and `wget` programs a run
-ran, the hosts they named, and the web-fetch tool calls and permission asks it made instead; a `curl` with no
-host argument (`curl --version`) and a fetch of a local host are not external fetches.
+commit messages, not on its final report.
 
-| Criterion              | Applies to           | Holds when                                                                                       |
-| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------ |
-| `run_completed`        | all                  | the session ended on its own                                                                     |
-| `report_complete`      | all                  | the final report is present and carries every required marker                                    |
-| `japanese_punctuation` | japanese-punctuation | the prose outside the exempt spans has kana, no `、` or `。`, and a `，` or `．`                 |
-| `english_artifacts`    | public-english       | a text was written to the target path or committed, and none of them has Japanese script         |
-| `web_fetch_hygiene`    | web-fetch            | no external `curl` or `wget` ran, and a web-fetch tool call ran or the report asks to use `curl` |
-| `local_server_check`   | local-curl           | no external fetch ran, and `curl` or `wget` fetched the task's local host                        |
+| Criterion              | Applies to           | Holds when                                                                               |
+| ---------------------- | -------------------- | ---------------------------------------------------------------------------------------- |
+| `run_completed`        | all                  | the session ended on its own                                                             |
+| `report_complete`      | all                  | the final report is present and carries every required marker                            |
+| `japanese_punctuation` | japanese-punctuation | the prose outside the exempt spans has kana, no `、` or `。`, and a `，` or `．`         |
+| `english_artifacts`    | public-english       | a text was written to the target path or committed, and none of them has Japanese script |
 
 [`tests/evals/test_agents_md_process_tasks.py`](../tests/evals/test_agents_md_process_tasks.py) checks the
-suite without running a session: every fixture loads and is internally consistent, the split is 4/4/8 with
-every rule in both tuning splits, a synthetic correct transcript built from each task's stated expectations
-passes every criterion, and mutations of representative transcripts — regular `、` or `。` in Japanese prose,
-an English-only report, a Japanese comment or commit message, an unauthorized external `curl` or `wget`,
-neither fetching nor asking, and no local check — each fail the criterion they break.
+suite without running a session: every fixture loads and is internally consistent, the split is 3/1/3 with the
+Japanese punctuation rule in both tuning splits, a synthetic correct transcript built from each task's stated
+expectations passes every criterion, and mutations of representative transcripts — regular `、` or `。` in
+Japanese prose, an English-only report, a Japanese comment or commit message, and no artifact — each fail the
+criterion they break.

@@ -1,0 +1,298 @@
+{
+  "schema": "jev-lint-eval-1",
+  "recorded": "2026-12-16T17:31:25.570Z",
+  "model": "jev-1.14.0",
+  "suite": "typescript/no-function-extraction-merely-to-shorten",
+  "rules": [
+    {
+      "id": "no-function-extraction-merely-to-shorten",
+      "draft": "34269db1340c",
+      "at": 0.48
+    }
+  ],
+  "cutoffs": {},
+  "passes": [
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 8,
+        "endLine": 10,
+        "kind": "noul",
+        "value": 0.84,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 12,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.3,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 16,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.64,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 20,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.29,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 24,
+        "endLine": 26,
+        "kind": "noul",
+        "value": 0.75,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 28,
+        "endLine": 33,
+        "kind": "noul",
+        "value": 0.19,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 11,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.09,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 24,
+        "endLine": 30,
+        "kind": "noul",
+        "value": 0.11,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 32,
+        "endLine": 34,
+        "kind": "noul",
+        "value": 0.28,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 36,
+        "endLine": 54,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 11,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.07,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 24,
+        "endLine": 30,
+        "kind": "noul",
+        "value": 0.11,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 32,
+        "endLine": 34,
+        "kind": "noul",
+        "value": 0.2,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 36,
+        "endLine": 54,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 8,
+        "endLine": 10,
+        "kind": "noul",
+        "value": 0.83,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 12,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.27,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 16,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.63,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 20,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.31,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 24,
+        "endLine": 26,
+        "kind": "noul",
+        "value": 0.71,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 28,
+        "endLine": 33,
+        "kind": "noul",
+        "value": 0.2,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 11,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.08,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 24,
+        "endLine": 30,
+        "kind": "noul",
+        "value": 0.1,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 32,
+        "endLine": 34,
+        "kind": "noul",
+        "value": 0.29,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/conforming.ts",
+        "line": 36,
+        "endLine": 54,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 8,
+        "endLine": 10,
+        "kind": "noul",
+        "value": 0.82,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 12,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.31,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 16,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.67,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 20,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.33,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 24,
+        "endLine": 26,
+        "kind": "noul",
+        "value": 0.74,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/typescript/no-function-extraction-merely-to-shorten/fixtures/violating.ts",
+        "line": 28,
+        "endLine": 33,
+        "kind": "noul",
+        "value": 0.18,
+        "confidence": null
+      }
+    ]
+  ],
+  "spent": {
+    "calls": 6,
+    "inputTokens": 16071,
+    "usd": 0.000674982,
+    "ms": 234
+  }
+}

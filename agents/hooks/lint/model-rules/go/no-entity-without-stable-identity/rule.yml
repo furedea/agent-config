@@ -1,0 +1,40 @@
+# agents/AGENTS.md "# Coding Guidelines": "Use Entities only when stable identity matters across state changes".
+# Advisory: the Stop hook reports findings and never promotes this rule to a gate (ADR-0044). Selected by a struct
+# type that carries an identity field (ID, UUID or *ID); the whole file is sent because whether that identity is
+# stable and used is decided by lookups and revisions elsewhere in it.
+# Cutoff 0.35: fitted midpoint on this folder's fixtures (3 violations, 3 conforming cases, 3 passes; baseline.json,
+# 2026-12-16).
+id: no-entity-without-stable-identity
+language: Go
+divergent: >-
+  Go mints identities with uuid.NewString() in constructors and names identity fields ID or *ID where Python uses
+  dataclass defaults and uuid4() in __init__.
+kind: noul
+subject: node
+state: located
+threshold: 0.35
+inconclusive: >-
+  Blind: the fixtures are clearly clean or clearly defective (the gap runs from 0.05 to 0.64), and no boundary fixture
+  exists yet.
+axis: file
+severity: warning
+rule:
+  all:
+    - kind: type_spec
+    - has: { field: type, kind: struct_type }
+    - has:
+        kind: field_declaration
+        stopBy: end
+        regex: '(?m)^\s*(ID|UUID|[A-Z]\w*ID)\s+'
+ask: >-
+  This struct is modeled as an entity, but nothing gives it a stable identity that is used across its state changes.
+criteria:
+  "true": >-
+    The identity is made up per instance or per revision (a fresh uuid.NewString() or uuid.New().String() in a
+    constructor or on every edit) and the file never looks instances up, keys a map, deduplicates or compares them by
+    it, comparing their other fields instead; or the object's whole lifecycle is one operation after which it is
+    thrown away, so the identity distinguishes nothing that outlives the operation.
+  "false": >-
+    The identity is supplied from outside (a constructor argument, a struct field set from an external system's key)
+    and kept while the object changes over time; or the file looks instances up, keys a map by the identity, or
+    deduplicates by it, so the same entity is tracked across state changes.

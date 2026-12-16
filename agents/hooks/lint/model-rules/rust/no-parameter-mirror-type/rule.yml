@@ -1,0 +1,42 @@
+# agents/AGENTS.md "# Coding Guidelines": "group arguments only into a named type for a real domain concept, never into
+# an anonymous object, tuple, dict, or a type that merely mirrors one function's parameters". Advisory: the Stop hook
+# reports findings and never promotes this rule to a gate (ADR-0044). Selected by a function whose parameters group
+# values into a map, tuple or slice, or by a struct named as a parameter bundle; the whole file is sent because
+# whether the type is a real concept is decided by its other uses and invariants in it.
+# Cutoff 0.35: fitted midpoint on this folder's fixtures after replacing the tuple clean fixture with a named Point
+# type and a dynamic lookup mapping (4 violations, 3 conforming cases, 3 passes; baseline.json, 2026-12-16).
+id: no-parameter-mirror-type
+language: Rust
+divergent: >-
+  Rust groups arguments in HashMap/BTreeMap parameters, tuple parameters or structs named like a parameter bundle
+  where Python uses dicts, tuples and bundled classes.
+kind: noul
+subject: node
+state: located
+threshold: 0.35
+axis: file
+severity: warning
+rule:
+  any:
+    - all:
+        - kind: function_item
+        - has:
+            field: parameters
+            regex: '(:\s*(&\s*(''[A-Za-z_]\w*\s+)?)?(HashMap|BTreeMap|IndexMap|Map)<|:\s*\([^)]*,[^)]*\)|:\s*&\s*\[)'
+    - all:
+        - kind: struct_item
+        - has: { field: name, regex: '(Params|Parameters|Options|Args)$' }
+ask: >-
+  These arguments are grouped into a map, tuple, slice or parameter bundle that merely mirrors one function's
+  parameters instead of being passed as themselves or as a type for a real domain concept.
+criteria:
+  "true": >-
+    A function takes one HashMap, BTreeMap or map parameter and unpacks named keys into the values it uses; or takes
+    a tuple or slice parameter only to unpack its positions; or a struct named *Params, *Options or *Args has
+    exactly one function's parameters as its fields, is used only as that function's parameter, and carries no
+    invariant, behaviour or use independent of that function.
+  "false": >-
+    The map is genuinely a mapping (dynamic keys, external data, a template context); the tuple is an inherent pair
+    or triple the domain already names (coordinates, a span); or the named type is a real concept: it is used by
+    more than one function, validates an invariant (for example in new or TryFrom), or is produced and consumed away
+    from the one function it feeds.

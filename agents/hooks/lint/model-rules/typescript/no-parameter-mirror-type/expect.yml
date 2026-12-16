@@ -1,0 +1,15 @@
+default: clean
+note: >-
+  Defects are parameter bundles used by one function only, an inline object parameter unpacked by property, and a
+  tuple parameter unpacked by position. Clean cases are a validated type two functions use, a template context, and
+  inherent coordinate pairs.
+fixtures/violating.ts:
+  - { line: 3, label: bad, window: 1, why: "an interface mirroring placeOrder's parameters, used only there" }
+  - { line: 9, label: bad, window: 1, why: "a class named Options used only as sendParcel's parameter" }
+  - { line: 23, label: bad, window: 1, why: "an inline object parameter whose properties are checkout's own arguments" }
+  - { line: 27, label: bad, window: 1, why: "a tuple parameter unpacked into configureRetry's arguments" }
+fixtures/conforming.ts:
+  - { line: 3, label: clean, window: 1, why: "validates its limit and is used by two functions" }
+  - { line: 24, label: clean, window: 1, why: "a template context, a genuinely dynamic mapping" }
+  - { line: 28, label: clean, window: 1, why: "inherent coordinate pairs the domain already names" }
+  - { line: 32, label: clean, window: 1, why: "two inherent coordinate pairs the domain already names" }

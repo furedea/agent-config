@@ -1,0 +1,217 @@
+{
+  "schema": "jev-lint-eval-1",
+  "recorded": "2026-12-16T17:31:27.129Z",
+  "model": "jev-1.14.0",
+  "suite": "go/no-raw-collection-with-invariants",
+  "rules": [
+    {
+      "id": "no-raw-collection-with-invariants",
+      "draft": "7366ae4e3efb",
+      "at": 0.48
+    }
+  ],
+  "cutoffs": {},
+  "passes": [
+    [
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 7,
+        "endLine": 9,
+        "kind": "noul",
+        "value": 0.33,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 29,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 33,
+        "endLine": 35,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 41,
+        "endLine": 43,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/violating.go",
+        "line": 7,
+        "endLine": 9,
+        "kind": "noul",
+        "value": 0.85,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/violating.go",
+        "line": 29,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.82,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/violating.go",
+        "line": 41,
+        "endLine": 43,
+        "kind": "noul",
+        "value": 0.71,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 7,
+        "endLine": 9,
+        "kind": "noul",
+        "value": 0.35,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 29,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.03,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 33,
+        "endLine": 35,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 41,
+        "endLine": 43,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/violating.go",
+        "line": 7,
+        "endLine": 9,
+        "kind": "noul",
+        "value": 0.88,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/violating.go",
+        "line": 29,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.79,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/violating.go",
+        "line": 41,
+        "endLine": 43,
+        "kind": "noul",
+        "value": 0.57,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 7,
+        "endLine": 9,
+        "kind": "noul",
+        "value": 0.37,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 29,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.03,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 33,
+        "endLine": 35,
+        "kind": "noul",
+        "value": 0.05,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/conforming.go",
+        "line": 41,
+        "endLine": 43,
+        "kind": "noul",
+        "value": 0.04,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/violating.go",
+        "line": 7,
+        "endLine": 9,
+        "kind": "noul",
+        "value": 0.88,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/violating.go",
+        "line": 29,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.78,
+        "confidence": null
+      },
+      {
+        "rule": "no-raw-collection-with-invariants",
+        "file": "agents/hooks/lint/model-rules/go/no-raw-collection-with-invariants/fixtures/violating.go",
+        "line": 41,
+        "endLine": 43,
+        "kind": "noul",
+        "value": 0.6,
+        "confidence": null
+      }
+    ]
+  ],
+  "spent": {
+    "calls": 6,
+    "inputTokens": 11763,
+    "usd": 0.000494046,
+    "ms": 163
+  }
+}

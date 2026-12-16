@@ -1,0 +1,36 @@
+# agents/AGENTS.md "# Coding Guidelines": "Use Entities only when stable identity matters across state changes".
+# Advisory: the Stop hook reports findings and never promotes this rule to a gate (ADR-0044). Selected by a class
+# that carries an identity field (id, *Id, *_id or uuid); the whole file is sent because whether that identity is
+# stable and used is decided by lookups and revisions elsewhere in it.
+# Cutoff 0.48: fitted midpoint on this folder's fixtures (3 violations, 3 conforming cases, 3 passes; baseline.json,
+# 2026-12-16).
+id: no-entity-without-stable-identity
+languages: [ TypeScript, Tsx ]
+divergent: >-
+  TypeScript mints identities with randomUUID() on class fields and constructor property parameters where Python uses
+  dataclass defaults and uuid4() in __init__.
+kind: noul
+subject: node
+state: located
+threshold: 0.48
+inconclusive: >-
+  Blind: the fixtures are clearly clean or clearly defective (the gap runs from 0.05 to 0.91), and no boundary fixture
+  exists yet.
+axis: file
+severity: warning
+rule:
+  all:
+    - kind: class_declaration
+    - regex: '(?m)(^\s*|[(,]\s*)(?:(?:public|private|protected|readonly|static)\s+)*(id|uuid|[a-z][A-Za-z0-9_]*_id|[a-z][A-Za-z0-9_]*Id)\s*\??\s*[:=]'
+ask: >-
+  This class is modeled as an entity, but nothing gives it a stable identity that is used across its state changes.
+criteria:
+  "true": >-
+    The identity is made up per instance or per revision (a fresh randomUUID() at construction or on every edit) and
+    the file never looks instances up, keys a Map or Set, deduplicates or compares them by it, comparing their other
+    fields instead; or the object's whole lifecycle is one operation after which it is thrown away, so the identity
+    distinguishes nothing that outlives the operation.
+  "false": >-
+    The identity is supplied from outside (a constructor argument, an external system's key) and kept while the
+    object changes over time; or the file looks instances up, keys a Map or Set by the identity, or deduplicates by
+    it, so the same entity is tracked across state changes.

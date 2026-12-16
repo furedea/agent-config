@@ -1,0 +1,39 @@
+# agents/AGENTS.md "# Coding Guidelines": "Prefer Collection Objects for domain collections with invariants". The
+# second half of that line ("do not expose mutable raw collections") is no-exposed-mutable-collection; this rule is
+# the first half. Advisory: the Stop hook reports findings and never promotes this rule to a gate (ADR-0044).
+# Selected by a class that holds a raw array, Set, Map or Record field; the whole file is sent because the invariants
+# live in the class's methods, outside the field. The matcher also selects classes whose field merely holds such a
+# collection without an invariant; the criteria decide.
+# Cutoff 0.47: fitted midpoint on this folder's fixtures after dropping the Playlist fixture that looked like a
+# Collection Object itself (3 violations, 4 conforming cases, 3 passes; baseline.json, 2026-12-16).
+id: no-raw-collection-with-invariants
+languages: [ TypeScript, Tsx ]
+divergent: >-
+  TypeScript spells collections as arrays, Set, Map and Record fields on a class where Python uses lists, dicts and
+  sets.
+kind: noul
+subject: node
+state: located
+threshold: 0.47
+axis: file
+severity: warning
+rule:
+  all:
+    - kind: class_declaration
+    - has:
+        kind: public_field_definition
+        stopBy: end
+        regex: '(:\s*(readonly\s+)?(Array<|Map<|Set<|Record<|[A-Za-z_$][\w$]*\s*\[\])|=\s*(\[\s*\]|new\s+(Set|Map)\b|\{\s*\}?))'
+ask: >-
+  This class guards the invariants of its own raw collection in its methods instead of making the collection a
+  Collection Object that guards them itself.
+criteria:
+  "true": >-
+    The class's main job is something else (a team, an order, a drawer), it holds that domain collection as a raw
+    array, Set, Map or Record field, and its methods enforce the collection's invariants on that field (no duplicates,
+    a capacity, positive quantities, normalized keys), so each method must remember the rules the collection itself
+    does not.
+  "false": >-
+    The class is itself the Collection Object (collecting is its job, and its methods are the collection's
+    operations); the collection is a plain record field with no invariant (a parsed row, a DTO); or the field is an
+    incidental buffer, cache or log that no method validates before mutating.

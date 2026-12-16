@@ -1,0 +1,40 @@
+# agents/AGENTS.md "# Coding Guidelines": "Prefer Collection Objects for domain collections with invariants". The
+# second half of that line ("do not expose mutable raw collections") is no-exposed-mutable-collection; this rule is
+# the first half. Advisory: the Stop hook reports findings and never promotes this rule to a gate (ADR-0044).
+# Selected by a struct that holds a raw Vec, map, set or deque field; the whole file is sent because the invariants
+# live in the struct's impl blocks, outside the field. The matcher also selects structs whose field merely holds such
+# a collection without an invariant; the criteria decide.
+# Cutoff 0.31: fitted midpoint on this folder's fixtures after simplifying the clean MemberList Collection Object
+# (4 violations, 4 conforming cases, 3 passes; baseline.json, 2026-12-16).
+id: no-raw-collection-with-invariants
+language: Rust
+divergent: >-
+  Rust spells collections as Vec, HashMap/BTreeMap, HashSet/BTreeSet and VecDeque fields on a struct where Python
+  uses lists, dicts and sets.
+kind: noul
+subject: node
+state: located
+threshold: 0.31
+inconclusive: >-
+  Blind: the fixtures are clearly clean or clearly defective (the gap runs from 0.06 to 0.58), and no boundary fixture
+  exists yet.
+axis: file
+severity: warning
+rule:
+  all:
+    - kind: struct_item
+    - regex: '(Vec|HashMap|HashSet|BTreeMap|BTreeSet|VecDeque|BinaryHeap)<'
+ask: >-
+  This struct guards the invariants of its own raw collection in its methods instead of making the collection a
+  Collection Object that guards them itself.
+criteria:
+  "true": >-
+    The struct's main job is something else (a team, an order, a drawer), it holds that domain collection as a raw
+    Vec, map, set or deque field, and its methods enforce the collection's invariants on that field (no duplicates, a
+    capacity, positive quantities, normalized keys), so each method must remember the rules the collection itself
+    does not.
+  "false": >-
+    The struct is itself the Collection Object: collecting is its job, its public API is the collection's operations
+    (add, remove, contains, len, iter), and its methods are the collection's operations; the collection is a plain
+    record field with no invariant (a parsed row, a DTO); or the field is an incidental buffer, cache or log that no
+    method validates before mutating.

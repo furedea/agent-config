@@ -1,0 +1,13 @@
+default: clean
+note: >-
+  Defects are structs named as parameter bundles used by one function only and a map parameter unpacked by key.
+  Clean cases are a validated type two functions use, a template context mapping, and an inherent coordinate pair.
+fixtures/violating.go:
+  - { line: 3, label: bad, window: 1, why: "a struct mirroring PlaceOrder's parameters, used only there" }
+  - { line: 9, label: bad, window: 1, why: "a struct mirroring ChargeCard's parameters, used only there" }
+  - { line: 14, label: bad, window: 1, why: "a struct named Options used only as SendParcel's parameter" }
+  - { line: 32, label: bad, window: 1, why: "a map parameter whose keys are Checkout's own arguments" }
+fixtures/conforming.go:
+  - { line: 3, label: clean, window: 1, why: "validates its limit in a constructor and is used by two functions" }
+  - { line: 23, label: clean, window: 1, why: "a template context, a genuinely dynamic mapping" }
+  - { line: 31, label: clean, window: 1, why: "an inherent pair of coordinates" }

@@ -1,0 +1,298 @@
+{
+  "schema": "jev-lint-eval-1",
+  "recorded": "2026-12-16T17:31:26.055Z",
+  "model": "jev-1.14.0",
+  "suite": "rust/no-function-extraction-merely-to-shorten",
+  "rules": [
+    {
+      "id": "no-function-extraction-merely-to-shorten",
+      "draft": "1c9a5bf0c6ce",
+      "at": 0.48
+    }
+  ],
+  "cutoffs": {},
+  "passes": [
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 8,
+        "endLine": 10,
+        "kind": "noul",
+        "value": 0.79,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 12,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.26,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 16,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.7,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 20,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.41,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 24,
+        "endLine": 26,
+        "kind": "noul",
+        "value": 0.66,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 28,
+        "endLine": 34,
+        "kind": "noul",
+        "value": 0.2,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 7,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.09,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 20,
+        "endLine": 27,
+        "kind": "noul",
+        "value": 0.1,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 29,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.24,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 33,
+        "endLine": 60,
+        "kind": "noul",
+        "value": 0.07,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 7,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.09,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 20,
+        "endLine": 27,
+        "kind": "noul",
+        "value": 0.11,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 29,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.22,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 33,
+        "endLine": 60,
+        "kind": "noul",
+        "value": 0.1,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 8,
+        "endLine": 10,
+        "kind": "noul",
+        "value": 0.81,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 12,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.25,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 16,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.73,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 20,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.44,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 24,
+        "endLine": 26,
+        "kind": "noul",
+        "value": 0.73,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 28,
+        "endLine": 34,
+        "kind": "noul",
+        "value": 0.22,
+        "confidence": null
+      }
+    ],
+    [
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 8,
+        "endLine": 10,
+        "kind": "noul",
+        "value": 0.81,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 12,
+        "endLine": 14,
+        "kind": "noul",
+        "value": 0.26,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 16,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.62,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 20,
+        "endLine": 22,
+        "kind": "noul",
+        "value": 0.34,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 24,
+        "endLine": 26,
+        "kind": "noul",
+        "value": 0.64,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/violating.rs",
+        "line": 28,
+        "endLine": 34,
+        "kind": "noul",
+        "value": 0.2,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 7,
+        "endLine": 18,
+        "kind": "noul",
+        "value": 0.09,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 20,
+        "endLine": 27,
+        "kind": "noul",
+        "value": 0.11,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 29,
+        "endLine": 31,
+        "kind": "noul",
+        "value": 0.28,
+        "confidence": null
+      },
+      {
+        "rule": "no-function-extraction-merely-to-shorten",
+        "file": "agents/hooks/lint/model-rules/rust/no-function-extraction-merely-to-shorten/fixtures/conforming.rs",
+        "line": 33,
+        "endLine": 60,
+        "kind": "noul",
+        "value": 0.07,
+        "confidence": null
+      }
+    ]
+  ],
+  "spent": {
+    "calls": 6,
+    "inputTokens": 15636,
+    "usd": 0.000656712,
+    "ms": 164
+  }
+}

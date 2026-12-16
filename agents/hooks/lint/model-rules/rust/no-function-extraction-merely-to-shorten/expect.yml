@@ -1,0 +1,14 @@
+default: clean
+note: >-
+  Defects are single-caller helpers whose name restates their few literal operations. Clean cases are a helper whose
+  name states a discount policy, a recursive walk, a small policy helper and a long single-purpose parser. The
+  callers of the bad helpers in violating.rs are clean subjects by default.
+fixtures/violating.rs:
+  - { line: 8, label: bad, window: 1, why: "multiplies unit_price by quantity under the name line_total" }
+  - { line: 16, label: bad, window: 1, why: "joins two URL parts under the name join_url" }
+  - { line: 24, label: bad, window: 1, why: "checks a path prefix under the name is_local_path" }
+fixtures/conforming.rs:
+  - { line: 7, label: clean, window: 1, why: "the name states a discount policy, not its tier checks" }
+  - { line: 20, label: clean, window: 1, why: "a recursive walk the name abstracts" }
+  - { line: 29, label: clean, window: 1, why: "a one-line helper with a domain operation name and no caller" }
+  - { line: 33, label: clean, window: 1, why: "a long single-purpose entry point nothing calls" }

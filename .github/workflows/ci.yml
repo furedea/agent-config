@@ -46,6 +46,9 @@ jobs:
       - name: Run deptry
         run: uv run --group depcheck deptry .
 
+      - name: Run uv audit
+        run: uv audit --frozen --preview-features audit-command
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20

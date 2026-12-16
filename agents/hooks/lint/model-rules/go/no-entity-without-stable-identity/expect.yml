@@ -1,0 +1,12 @@
+default: clean
+note: >-
+  Defects carry an identity minted per instance or per revision that the file never looks up by, or live for one
+  operation. Clean cases are constructor-supplied identities kept across state changes and used as lookup keys.
+fixtures/violating.go:
+  - { line: 5, label: bad, window: 1, why: "a fresh CheckoutID per session, compared by fields in SameCheckout" }
+  - { line: 23, label: bad, window: 1, why: "Edited mints a new DraftID on every revision" }
+  - { line: 36, label: bad, window: 1, why: "an UploadID for an object discarded once its chunks are joined" }
+fixtures/conforming.go:
+  - { line: 3, label: clean, window: 1, why: "a constructor-supplied AccountID kept across deposits, used as a key" }
+  - { line: 20, label: clean, window: 1, why: "a supplied OrderID tracked across status changes" }
+  - { line: 37, label: clean, window: 1, why: "an external CustomerID used to deduplicate" }

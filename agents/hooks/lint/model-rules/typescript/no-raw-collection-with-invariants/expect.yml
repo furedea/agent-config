@@ -1,0 +1,14 @@
+default: clean
+note: >-
+  Defects are owners whose methods guard a raw array, Map or Set field they hold. Clean cases are the Collection
+  Object itself, a plain record field, an append-only log buffer, and a record field that is only counted.
+fixtures/violating.ts:
+  - { line: 12, label: bad, window: 1, why: "Team guards its raw member array against duplicates and over capacity" }
+  - { line: 26, label: bad, window: 1, why: "Order guards its raw line array against non-positive quantities" }
+  - { line: 37, label: bad, window: 1, why: "CashDrawer guards its raw notes Map against over-dispensing" }
+  - { line: 48, label: bad, window: 1, why: "Playlist guards its raw track array against duplicates" }
+fixtures/conforming.ts:
+  - { line: 7, label: clean, window: 1, why: "MemberList is itself the Collection Object" }
+  - { line: 22, label: clean, window: 1, why: "a plain record field with no invariant" }
+  - { line: 30, label: clean, window: 1, why: "an append-only buffer no method validates" }
+  - { line: 38, label: clean, window: 1, why: "a record field that is only counted" }

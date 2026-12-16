@@ -1,0 +1,14 @@
+default: clean
+note: >-
+  Defects are structs named as parameter bundles used by one function only, a map parameter unpacked by key, and a
+  tuple parameter unpacked by position. Clean cases are a validated type two functions use, a template context, and
+  an inherent coordinate pair.
+fixtures/violating.rs:
+  - { line: 5, label: bad, window: 1, why: "a struct mirroring place_order's parameters, used only there" }
+  - { line: 11, label: bad, window: 1, why: "a struct named Options used only as send_parcel's parameter" }
+  - { line: 25, label: bad, window: 1, why: "a map parameter whose keys are checkout's own arguments" }
+  - { line: 31, label: bad, window: 1, why: "a tuple parameter unpacked into configure_retry's arguments" }
+fixtures/conforming.rs:
+  - { line: 5, label: clean, window: 1, why: "validates its limit in new and is used by two functions" }
+  - { line: 27, label: clean, window: 1, why: "a template context, a genuinely dynamic mapping" }
+  - { line: 35, label: clean, window: 1, why: "an inherent pair of coordinates" }

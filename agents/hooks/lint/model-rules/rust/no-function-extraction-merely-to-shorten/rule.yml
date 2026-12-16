@@ -1,0 +1,33 @@
+# agents/AGENTS.md "# Coding Guidelines": "Extract a function when its name states intent the inline code does not; do
+# not split merely to shorten a function". Advisory: the Stop hook reports findings and never promotes this rule to a
+# gate (ADR-0044). Every function changed in the session is a subject, as in function-single-purpose: whether a
+# function is an extraction, and how many callers it has, is decided from the whole file, so the matcher
+# over-matches on purpose and the criteria exclude functions a name genuinely describes.
+# No eval baseline yet: the cutoff stays at jev-lint's default 0.5 until jev-lint eval fits this folder's fixtures.
+id: no-function-extraction-merely-to-shorten
+language: Rust
+kind: noul
+subject: node
+state: located
+threshold: 0.5
+axis: file
+severity: warning
+rule:
+  any:
+    - kind: function_item
+    - all:
+        - kind: closure_expression
+        - inside: { kind: let_declaration }
+        - has: { field: body, kind: block }
+ask: >-
+  This function was extracted only to shorten its caller: its name restates the operations in its body instead of
+  stating an intent the inline code does not.
+criteria:
+  "true": >-
+    The function is a helper the file calls in one place (or from one caller), its body is a few literal operations
+    that a reader reads the same way inline, and its name only restates those operations (format the row, join the
+    path, check the flag), so inlining it loses nothing but lines.
+  "false": >-
+    The name states a domain intent, policy or abstraction the inline operations do not say (a discount policy, a
+    recursive walk); a second caller in the file reuses the extraction; the body holds an algorithm, an invariant
+    or a boundary (I/O, errors) of its own; or the function is an entry point nothing in the file calls.

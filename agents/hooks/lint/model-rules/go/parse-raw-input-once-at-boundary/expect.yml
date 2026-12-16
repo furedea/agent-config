@@ -1,0 +1,14 @@
+default: clean
+note: >-
+  Defects parse raw input into a generic map or raw field strings and re-check or re-convert the fields downstream.
+  Clean cases parse once into a constrained domain type and validate at the boundary, or read a genuinely dynamic map.
+fixtures/violating.go:
+  - { line: 13, label: bad, window: 1, why: "decodes JSON into a generic map before the fields are checked downstream" }
+  - { line: 21, label: bad, window: 1, why: "re-validates and re-converts a generic map's fields" }
+  - { line: 33, label: bad, window: 1, why: "reads and re-parses a raw percentage from a generic map" }
+  - { line: 45, label: bad, window: 1, why: "decodes JSON into raw strings and parses the age downstream" }
+fixtures/conforming.go:
+  - { line: 8, label: clean, window: 1, why: "parses once into Order and validates at the boundary" }
+  - { line: 19, label: clean, window: 1, why: "turns raw text into a constrained Port once at the boundary" }
+  - { line: 27, label: clean, window: 1, why: "parses once into Settings and validates at the boundary" }
+  - { line: 38, label: clean, window: 1, why: "reads a genuinely dynamic map with open keys" }

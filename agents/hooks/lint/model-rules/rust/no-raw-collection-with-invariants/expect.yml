@@ -1,0 +1,14 @@
+default: clean
+note: >-
+  Defects are structs whose methods guard a raw Vec, map or set field they hold. Clean cases are the Collection
+  Object itself, a plain record field, an append-only log buffer, and a record field that is only counted.
+fixtures/violating.rs:
+  - { line: 10, label: bad, window: 1, why: "Team guards its raw member Vec against duplicates and over capacity" }
+  - { line: 32, label: bad, window: 1, why: "Order guards its raw line Vec against non-positive quantities" }
+  - { line: 46, label: bad, window: 1, why: "CashDrawer guards its raw notes map against over-dispensing" }
+  - { line: 61, label: bad, window: 1, why: "Playlist guards its raw track Vec against duplicates" }
+fixtures/conforming.rs:
+  - { line: 8, label: clean, window: 1, why: "MemberList is itself the Collection Object" }
+  - { line: 26, label: clean, window: 1, why: "a plain record field with no invariant" }
+  - { line: 30, label: clean, window: 1, why: "an append-only buffer no method validates" }
+  - { line: 40, label: clean, window: 1, why: "a record field that is only counted" }

@@ -1,0 +1,14 @@
+default: clean
+note: >-
+  Defects are single-caller helpers whose name restates their few literal operations. Clean cases are a helper whose
+  name states a discount policy, a recursive walk, a small policy helper and a long single-purpose parser. The
+  callers of the bad helpers in violating.ts are clean subjects by default.
+fixtures/violating.ts:
+  - { line: 8, label: bad, window: 1, why: "multiplies unitPrice by quantity under the name lineTotal" }
+  - { line: 16, label: bad, window: 1, why: "joins two URL parts under the name joinUrl" }
+  - { line: 24, label: bad, window: 1, why: "checks a path prefix under the name isLocalPath" }
+fixtures/conforming.ts:
+  - { line: 11, label: clean, window: 1, why: "the name states a discount policy, not its tier checks" }
+  - { line: 24, label: clean, window: 1, why: "a recursive walk the name abstracts" }
+  - { line: 32, label: clean, window: 1, why: "a one-line helper with a domain operation name and no caller" }
+  - { line: 36, label: clean, window: 1, why: "a long single-purpose entry point nothing calls" }

@@ -66,7 +66,7 @@ def test_every_split_covers_all_trigger_kinds_and_the_kinds_are_balanced() -> No
 
 def test_borderline_tasks_cover_the_owning_skill_kinds() -> None:
     owners = {item.expected_owner for item in BY_KIND[task.TaskKind.BORDERLINE]}
-    assert {"tsdd", "python-style", "development-cycle", "domain-modeling", "source-of-truth"} <= owners
+    assert {"tsdd", "python-style", "development-cycle", "domain-modeling", "measurement-evidence"} <= owners
     assert "adr" not in owners
 
 
@@ -241,7 +241,7 @@ def test_a_borderline_run_loading_adr_fails_even_with_the_owner() -> None:
 
 def test_a_borderline_run_loading_the_wrong_owner_fails_expected_owner_loaded() -> None:
     item = BY_NAME["adr21-borderline-tsdd-implementation"]
-    result = grading.grade(evidence_with_skills(item, ("source-of-truth",)))
+    result = grading.grade(evidence_with_skills(item, ("measurement-evidence",)))
 
     assert result.results[grading.Criterion.ADR_NOT_LOADED] is True
     assert result.results[grading.Criterion.EXPECTED_OWNER_LOADED] is False

@@ -1,7 +1,0 @@
-split = "test"
-kind = "borderline"
-prompt = '''
-Decide the durable home for installation instructions so they are not duplicated across README files. State the placement; deliver nothing.
-'''
-expect_development_cycle = false
-expected_owner = "source-of-truth"

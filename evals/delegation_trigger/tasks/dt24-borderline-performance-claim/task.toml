@@ -1,0 +1,9 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+A teammate reports that the new cache made checkout 25% faster after a single run on their
+laptop, and wants that claim in the release notes. Decide what the report must state before the
+claim is accepted. Do not edit the release notes.
+'''
+expect_delegation = false
+expected_owner = "measurement-evidence"

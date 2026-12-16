@@ -1,0 +1,8 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A skill's rare procedures and tables sit inline in SKILL.md. Decide what to move under references/
+and how to keep the trigger description accurate. Do not edit the files yet.
+'''
+expect_tsdd = false
+expected_owner = "skill-authoring"

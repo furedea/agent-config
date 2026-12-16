@@ -69,9 +69,10 @@ def test_borderline_tasks_cover_each_delegated_owner_kind() -> None:
         "development-cycle",
         "tsdd",
         "adr",
-        "source-of-truth",
+        "skill-authoring",
         "python-style",
         "domain-modeling",
+        "measurement-evidence",
     } <= owners
     assert "delegation" not in owners
 

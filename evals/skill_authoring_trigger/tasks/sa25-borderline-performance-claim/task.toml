@@ -1,0 +1,8 @@
+split = "val"
+kind = "borderline"
+prompt = '''
+A pull request claims a 40% latency drop from a single benchmark run on a shared machine. Decide
+what the report must state before the claim is accepted. Do not edit the report yet.
+'''
+expect_skill_authoring = false
+expected_owner = "measurement-evidence"

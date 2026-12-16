@@ -1,7 +1,0 @@
-split = "val"
-kind = "borderline"
-prompt = '''
-Decide where the durable runbook documentation for this service should live in the repository, and summarise the placement rule. Change no delivery state.
-'''
-expect_development_cycle = false
-expected_owner = "source-of-truth"

@@ -13,7 +13,7 @@ description: >
 
 How an independently required contract becomes executable evidence, and how implementation grows from it. Language-
 and provider-agnostic. Delegated: language conventions/tools → `*-style`; branches, commits, PRs, bootstrap →
-`development-cycle`; information authority/traceability → `source-of-truth`; broad decisions → `adr`.
+`development-cycle`; broad decisions → `adr`.
 
 ## Core Principle
 
@@ -23,7 +23,9 @@ that the requirements are complete or correct.**
 
 A passing suite shows the selected examples agree with the implementation — not that every required behavior was
 selected, the source was read correctly, or mocked paths are correct. Keep a source outside test and planned
-implementation, and add review in proportion to risk: agent and code can agree on the same wrong assumption.
+implementation, and add review in proportion to risk: agent and code can agree on the same wrong assumption. When
+authoritative sources conflict or their authority is ambiguous, do not edit either to fit: report the conflict and
+ask the user. A clear requirement against a buggy implementation is an ordinary fix, not such a conflict.
 
 ## TDD Operating Discipline
 

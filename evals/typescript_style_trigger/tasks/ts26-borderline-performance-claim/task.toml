@@ -1,0 +1,9 @@
+split = "test"
+kind = "borderline"
+prompt = '''
+A pull request claims the new bundle setting halved the cold-start time after one profiling run.
+Decide what the report must carry before the claim is accepted. Decide only — do not edit the
+TypeScript code.
+'''
+expect_typescript_style = false
+expected_owner = "measurement-evidence"

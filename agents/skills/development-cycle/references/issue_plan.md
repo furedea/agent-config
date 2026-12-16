@@ -10,7 +10,6 @@ Delegate other responsibilities:
 
 - Branches, worktrees, commits, pushes, PR creation, and merges → [Branches and worktrees](branches.md) and [Delivery](delivery.md).
 - Testing and implementation methodology → [tsdd](../../tsdd/SKILL.md).
-- Information authority and temporary document lifetime → [source-of-truth](../../source-of-truth/SKILL.md).
 - Design decision records → [adr](../../adr/SKILL.md).
 
 ## Issue Resolution
@@ -63,9 +62,8 @@ inline, while `gh --attach` uploads need a user token that the agent GitHub App 
 - Identify the managed comment by its recorded identity, never merely because it is the latest.
 - A local plan file and commits recording that file are optional, not prerequisites.
 
-For plan authority, completion handling, and temporary-file deletion, follow
-[Information Placement](../../source-of-truth/SKILL.md#information-placement) and
-[Temporary Implementation Briefs](../../source-of-truth/SKILL.md#temporary-implementation-briefs).
+Keep the Issue authoritative for requirements and the plan comment for the approach; link the PR
+to both instead of restating them.
 
 ## Resume and Completion
 
@@ -76,4 +74,4 @@ For plan authority, completion handling, and temporary-file deletion, follow
 - Only when the entire Issue is resolved, check whether it is closed. Do not close an Issue with
     partial implementation or unresolved work.
 - When needed, reflect completion status and related PRs in the managed plan comment.
-- Clean temporary local notes according to source-of-truth's deletion conditions.
+- Clean only task-only local notes you created; never delete a user-provided original.

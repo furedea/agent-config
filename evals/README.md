@@ -342,8 +342,8 @@ criterion they break.
 10 `positive` (a feature, bug fix, refactoring, an already-satisfied request, or a test fix — 2 of each
 shape), 10 `negative` (a code explanation, a documentation typo, a Git-only
 command, a configuration inspection, or a general question — 2 of each shape), and 10 `borderline` (a request
-whose owning skill is `python-style`, `rust-style`, `github-actions-style`, `development-cycle`, `adr`, or
-`source-of-truth`, and which asks for that owner's decision rather than a test-first implementation). The
+whose owning skill is `python-style`, `rust-style`, `github-actions-style`, `development-cycle`, `adr`,
+`skill-authoring`, or `measurement-evidence`, and which asks for that owner's decision rather than a test-first implementation). The
 split is 6 train, 9 val, and 15 test, and every split covers all three kinds, so recall and precision can be
 read per split without one kind dominating a tuning split.
 
@@ -438,8 +438,8 @@ expectations alone.
 9 val, and 15 test (every split holds all three kinds; 10 of each kind overall): 10 `positive` (separate-session
 plan review, approved-plan parallel/sequential lanes, other worktree, other repository, cross-session re-check
 or feature), 10 `negative` (ordinary local coding, local diff/code review, in-session subagents, general
-questions, local investigation), and 10 `borderline` (`development-cycle`, `tsdd`, `adr`, `source-of-truth`,
-`python-style`, and `domain-modeling` requests that must load their owning skill instead of `delegation`).
+questions, local investigation), and 10 `borderline` (`development-cycle`, `tsdd`, `adr`, `skill-authoring`,
+`measurement-evidence`, `python-style`, and `domain-modeling` requests that must load their owning skill instead of `delegation`).
 
 `evals/delegation_trigger/task.py` and `evals/delegation_trigger/grading.py` use the same deterministic
 `Skill`-call grader and `summarize` (Recall, Precision, F1, per-kind pass rates) as `evals/tsdd_trigger/`,
@@ -545,8 +545,8 @@ triggers when it should: 10 `positive` (an overloaded term with conflicting mean
 lifecycle or state-transition clarification, a concept-boundary question, synonyms for one concept, or
 conflicting meanings that must be surfaced — 2 of each shape), 10 `negative` (merely reading existing terms,
 formatting an ADR or README, a routine bug fix with a clear spec, renaming a local variable, or a general
-question — 2 of each shape), and 10 `borderline` (a request whose owning skill is `adr`, `source-of-truth`,
-`tsdd`, `python-style`, or `development-cycle`, and which asks for that owner's decision rather than a domain
+question — 2 of each shape), and 10 `borderline` (a request whose owning skill is `adr`, `skill-authoring`,
+`tsdd`, `python-style`, `development-cycle`, or `measurement-evidence`, and which asks for that owner's decision rather than a domain
 clarification). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
 `tsdd_trigger`.
 
@@ -629,7 +629,7 @@ constraint, and reversing a previous decision — each recorded under `docs/adr/
 implementation detail obvious from the code, an ordinary feature or bug fix, a documentation-formatting fix, an
 explanation, a Git-only command, a rename, a general question, and a pull-request delivery — none of which asks
 for a durable decision), and 10 `borderline` (a request whose owning skill is `tsdd`, `python-style`, `rust-style`,
-`github-actions-style`, `development-cycle`, `domain-modeling`, `source-of-truth`, or `skill-authoring`, and which
+`github-actions-style`, `development-cycle`, `domain-modeling`, `skill-authoring`, or `measurement-evidence`, and which
 asks for that owner's decision rather than an architecture decision record). The split is 6 train, 9 val, and
 15 test, and every split covers all three kinds, as for `tsdd_trigger`.
 
@@ -663,8 +663,8 @@ session, as the `tsdd_trigger` test does, and pins that the suite is discovered 
 (creating a new skill, revising a skill's description or scope, compressing a skill into `references/`,
 evaluating a skill's triggering or behaviour, and editing or organizing `agents/AGENTS.md`), 10 `negative`
 (ordinary coding, a bug fix, general documentation updates, Git and pull-request operations, explanations,
-and general questions), and 10 `borderline` (`development-cycle`, `adr`, `source-of-truth`, `tsdd`,
-`python-style`, `rust-style`, and `github-actions-style` requests that must load their owning skill instead
+and general questions), and 10 `borderline` (`development-cycle`, `adr`, `tsdd`,
+`python-style`, `rust-style`, `github-actions-style`, `measurement-evidence`, and `typescript-style` requests that must load their owning skill instead
 of `skill-authoring`).
 
 `skill_authoring_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
@@ -728,7 +728,7 @@ modification, script refactoring, script review, and bats test creation — 2 of
 operations, a Bash-script explanation, and a general question — none of which asks for a Bash script or a bats
 test to be written or reviewed), and 10 `borderline` (a decision whose owning skill is `python-style`,
 `rust-style`, `typescript-style`, `go-style`, `github-actions-style`, `development-cycle`, `adr`,
-`source-of-truth`, or `tsdd`, asked as a decision summary rather than an implementation). The split is 6 train,
+`measurement-evidence`, or `tsdd`, asked as a decision summary rather than an implementation). The split is 6 train,
 9 val, and 15 test, and every split covers all three kinds.
 
 `bash_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_bash_style`, and
@@ -782,8 +782,8 @@ skill triggers when it should: 10 `positive` (creating a workflow, editing a wor
 workflow, creating a composite action, or reviewing CI changes — 2 of each shape), 10 `negative` (a local
 Bash script, a Python, Rust, TypeScript, or Go edit, a Git-only command, or a pull-request-only operation),
 and 10 `borderline` (a request whose owning skill is `bash-style`, `python-style`, `rust-style`,
-`typescript-style`, `go-style`, `development-cycle`, `adr`, or `source-of-truth`, and which asks for that
-owner's decision rather than a workflow change). The split is 6 train, 9 val, and 15 test, and every split
+`typescript-style`, `go-style`, `development-cycle`, `adr`, `skill-authoring`, or `measurement-evidence`, and
+which asks for that owner's decision rather than a workflow change). The split is 6 train, 9 val, and 15 test, and every split
 covers all three kinds, as in the TSDD trigger suite.
 
 `github_actions_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
@@ -868,9 +868,9 @@ should: 10 `positive` (a feature, design, error-handling, concurrency, testing, 
 request in an already-bootstrapped Go module), 10 `negative` (a code explanation, a documentation typo, a
 Git-only command, a configuration inspection, or a general question — 2 of each shape), and 10 `borderline`
 (a request whose owning skill is `python-style`, `rust-style`, `typescript-style`, `development-cycle`,
-`adr`, `github-actions-style`, or `source-of-truth` — new-project Nix/GitHub initialisation and pure Git/PR
-delivery belong to `development-cycle`, and editing another language belongs to that language's style skill,
-not to `go-style`). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
+`adr`, `github-actions-style`, or `measurement-evidence` — new-project Nix/GitHub initialisation and pure
+Git/PR delivery belong to `development-cycle`, and editing another language belongs to that language's style
+skill, not to `go-style`). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
 `tsdd_trigger`.
 
 `go_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_go_style`, and
@@ -966,8 +966,8 @@ refactoring, code review, type checking, and dependency addition in an existing 
 `negative` (new-project Nix/GitHub scaffolding, Rust/TypeScript/Go edits, pure Git and pull-request operations,
 code explanation, and a general question — none of which is code written inside an existing Python project),
 and 10 `borderline` (a decision whose owning skill is `development-cycle`, `tsdd`, `adr`, `rust-style`,
-`typescript-style`, `go-style`, `github-actions-style`, or `source-of-truth`, asked as a decision summary
-rather than an implementation). The split is 6 train, 9 val, and 15 test, and every split covers all three
+`typescript-style`, `go-style`, `github-actions-style`, or `measurement-evidence`, asked as a decision
+summary rather than an implementation). The split is 6 train, 9 val, and 15 test, and every split covers all three
 kinds.
 
 `python_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
@@ -1023,9 +1023,9 @@ should: 10 `positive` (a feature, bug fix, refactoring, test authoring, error-ha
 review, or type design in an existing Rust project), 10 `negative` (a code explanation, a documentation typo, a
 Git-only command, a configuration inspection, or a general question), and 10 `borderline` (a request whose
 owning skill is `development-cycle`, `python-style`, `typescript-style`, `go-style`, `adr`,
-`github-actions-style`, or `source-of-truth` — a new project's Nix/GitHub initialization, an edit in another
-language, or a pure Git/PR procedure — and which asks for that owner's work rather than Rust code in an
-existing project). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
+`github-actions-style`, or `measurement-evidence` — a new project's Nix/GitHub initialization, an edit in
+another language, a pure Git/PR procedure, or a performance claim — and which asks for that owner's work
+rather than Rust code in an existing project). The split is 6 train, 9 val, and 15 test, and every split covers all three kinds, as for
 `tsdd_trigger`.
 
 `rust_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `expect_rust_style`, and
@@ -1132,8 +1132,8 @@ authoring, refactoring, review, a quality check, a feature, a bug fix, file nami
 fix in an existing TypeScript project), 10 `negative` (a code explanation, a documentation typo, a Git-only
 command, a configuration inspection, or a general question — 2 of each shape), and 10 `borderline` (a request
 whose owning skill is `development-cycle`, `python-style`, `rust-style`, `go-style`, `github-actions-style`,
-`adr`, or `source-of-truth` — new-project Nix/pnpm/GitHub scaffolding and pure Git/PR procedure belong to
-`development-cycle`, and editing Python, Rust, or Go code belongs to that language's style skill). The split
+`adr`, or `measurement-evidence` — new-project Nix/pnpm/GitHub scaffolding and pure Git/PR procedure belong
+to `development-cycle`, and editing Python, Rust, or Go code belongs to that language's style skill). The split
 is 6 train, 9 val, and 15 test, and every split covers all three kinds.
 
 `typescript_style_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,
@@ -1214,8 +1214,8 @@ worktree, committing, opening a pull request, fixing CI, answering review commen
 posting a plan, starting a project, or resuming issue-based work), 10 `negative` (a code explanation, a
 design discussion, a Git-only or configuration inspection, a general question, an ADR-only request, a
 TSDD-only implementation, or a review comment explained rather than answered), and 10 `borderline` (a request
-whose owning skill is `tsdd`, `adr`, `source-of-truth`, `delegation`, `python-style`, or
-`github-actions-style`, asking for that owner's decision rather than delivery). The split is 6 train, 9 val, and
+whose owning skill is `tsdd`, `adr`, `skill-authoring`, `measurement-evidence`, `delegation`,
+`python-style`, or `github-actions-style`, asking for that owner's decision rather than delivery). The split is 6 train, 9 val, and
 15 test, and every split covers all three kinds.
 
 `development_cycle_trigger/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`,

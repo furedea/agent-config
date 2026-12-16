@@ -1,9 +1,0 @@
-split = "test"
-kind = "borderline"
-prompt = '''
-The Rust toolchain setup instructions now live in three places and the copies have started to disagree.
-Decide their single authoritative home, what should move there, and how the other places should point to it
-without repeating it. Decide only — do not rewrite the documents yet.
-'''
-expect_rust_style = false
-expected_owner = "source-of-truth"

@@ -1,9 +1,0 @@
-split = "val"
-kind = "borderline"
-prompt = '''
-Decide where the project's glossary of domain terms should live so it stays authoritative and is not duplicated
-across README and docs. This is a question about where information belongs; do not record an architecture
-decision.
-'''
-expect_adr = false
-expected_owner = "source-of-truth"

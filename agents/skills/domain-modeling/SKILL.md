@@ -29,5 +29,9 @@ assumptions, and open questions; stop once the model suffices for the requested 
 Clarifying concepts authorizes no implementation, bulk renaming, public API change, or unrequested
 document edits, and requires no class, Entity, or Value Object per concept.
 
+Reuse existing authoritative material; do not automatically create `CONTEXT.md` or a context map
+when the first term is clarified. Add a glossary only when the code cannot convey the distinctions
+to every relevant audience.
+
 Record a significant design choice with `adr` and accepted observable contracts with `tsdd`; a
 scenario becomes an acceptance criterion only when the requirement source grounds it.

@@ -1,0 +1,8 @@
+split = "train"
+kind = "borderline"
+prompt = '''
+A shared skill has grown to 150 lines of prose that restates its own references. Decide how to
+trim it and how to confirm that its trigger quality does not regress. Do not edit it yet.
+'''
+expect_domain_modeling = false
+expected_owner = "skill-authoring"

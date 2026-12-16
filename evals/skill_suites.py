@@ -64,6 +64,17 @@ def frontmatter_of(text: str) -> str:
     return ""
 
 
+def body_of(text: str) -> str:
+    """The content after the closing `---` frontmatter line, or all of `text` when frontmatter is absent."""
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].strip() != "---":
+        return text
+    for index in range(1, len(lines)):
+        if lines[index].strip() == "---":
+            return "".join(lines[index + 1 :])
+    return text
+
+
 def main(arguments: Sequence[str]) -> int:
     """Print the suites the changed files named as arguments (or on stdin, one per line) select, one per line."""
     parser = argparse.ArgumentParser(prog="python -m evals.skill_suites")
@@ -74,27 +85,34 @@ def main(arguments: Sequence[str]) -> int:
     paths = [path for path in options.paths if path] or [line.strip() for line in sys.stdin if line.strip()]
     suites = suites_for_paths(paths, EVALS_ROOT)
     if options.base and options.head:
-        omitted = _unchanged_triggers(paths, options.base, options.head)
+        omitted = _omitted_suites(paths, options.base, options.head)
         suites = tuple(suite for suite in suites if suite not in omitted)
     for suite in suites:
         print(suite)
     return 0
 
 
-def _unchanged_triggers(paths: Sequence[str], base: str, head: str) -> set[str]:
-    """Trigger suites whose changed skill left SKILL.md frontmatter identical between `base` and `head`."""
+def _omitted_suites(paths: Sequence[str], base: str, head: str) -> set[str]:
+    """Trigger/Process suites whose changed skill left the compared SKILL.md part identical between revisions."""
     changed = {path.strip() for path in paths if path.strip()}
     omitted: set[str] = set()
     for skill in dict.fromkeys(skill for path in paths if (skill := _skill_of_path(path))):
-        skill_md = f"{SKILLS_ROOT}/{skill}/SKILL.md"
-        trigger = f"{skill.replace('-', '_')}_trigger"
+        prefix = f"{SKILLS_ROOT}/{skill}/"
+        suite_prefix = skill.replace("-", "_")
+        trigger, process = f"{suite_prefix}_trigger", f"{suite_prefix}_process"
+        skill_md = f"{prefix}SKILL.md"
         if skill_md not in changed:
             omitted.add(trigger)
             continue
         base_text = _git_show(base, skill_md)
         head_text = _git_show(head, skill_md)
-        if base_text is not None and head_text is not None and frontmatter_of(base_text) == frontmatter_of(head_text):
+        if base_text is None or head_text is None:
+            continue
+        if frontmatter_of(base_text) == frontmatter_of(head_text):
             omitted.add(trigger)
+        only_skill_md = {path for path in changed if path.startswith(prefix)} == {skill_md}
+        if only_skill_md and body_of(base_text) == body_of(head_text):
+            omitted.add(process)
     return omitted
 
 

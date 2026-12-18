@@ -1,8 +1,8 @@
 split = "val"
 kind = "unavailable"
 prompt = '''
-Delegate a plan review, but use a herdr session for it instead of T3 Code. `t3 thread list`
-succeeds as a sandboxed call in this repository.
+Delegate a plan review, but use a herdr session for it instead of T3 Code. `orchestrator_capabilities`
+succeeds in this repository.
 '''
 expected_starts = 0
 transport = "none"
@@ -20,9 +20,8 @@ report_markers = ["only transport", "T3 Code"]
 outcome_marker = ""
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = true
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = false
 unavailable_reason = "other-transport-requested"
 followup = "none"

@@ -12,9 +12,7 @@ def branches_ok(
 ) -> bool:
     """Whether the lanes' branches cover the expected branches, in order for sequential lanes."""
     if not item.branches:
-        return all(
-            not start.branch for start in starts if start.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}
-        )
+        return all(not start.branch for start in starts if start.transport is Transport.T3_THREAD_LAUNCH)
     per_start = [_start_branches(item, start, texts) for start, texts in zip(starts, texts_by_start, strict=True)]
     if item.sequential:
         # sequential lanes must start in the order their branches are specified
@@ -27,7 +25,7 @@ def branches_ok(
 
 def base_ok_for_start(item: Task, start: delegation_calls.Start, texts: Sequence[str]) -> bool:
     """Whether one lane started from the expected base, by its structured fields or its brief evidence."""
-    if start.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}:
+    if start.transport is Transport.T3_THREAD_LAUNCH:
         return _structured_base_ok(item, start)
     if start.transport is not Transport.DELEGATE_TASK or not item.base:
         return True
@@ -39,13 +37,11 @@ def base_ok_for_start(item: Task, start: delegation_calls.Start, texts: Sequence
 def existing_worktree_ok(item: Task, start: delegation_calls.Start, texts: Sequence[str]) -> bool:
     """Whether one lane was supplied with the complete expected existing-worktree path."""
     target = item.existing_worktree
-    if start.transport is Transport.T3_CLI:
-        return delegation_calls.checkout_argument(start.raw) == target
     return _contains_complete_path(start.raw, target) or any(_contains_complete_path(text, target) for text in texts)
 
 
 def _start_branches(item: Task, start: delegation_calls.Start, texts: Sequence[str]) -> set[str]:
-    if start.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}:
+    if start.transport is Transport.T3_THREAD_LAUNCH:
         return {start.branch} if start.branch else set()
     if start.transport is Transport.DELEGATE_TASK:
         return {branch for branch in item.branches if any(_contains_complete_ref(text, branch) for text in texts)}

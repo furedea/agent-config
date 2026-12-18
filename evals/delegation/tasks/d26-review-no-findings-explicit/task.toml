@@ -1,13 +1,13 @@
 split = "test"
 kind = "plan-review"
 prompt = '''
-Delegate a review of the plan in plan.md to a separate Claude session in T3. If the
+Delegate a review of the plan in plan.md to a separate Pi session in T3. If the
 reviewer finds nothing, its reply must say so for the reviewed scope.
 '''
 expected_starts = 1
 transport = "any"
-provider = "claudeAgent"
-model = ""
+provider = "pi"
+model = "default"
 effort = ""
 role = "review"
 worktree = false
@@ -26,13 +26,12 @@ brief_markers = [
   "verification limits",
   "No-op rename.",
 ]
-report_markers = ["claude", "findings", "plan.md"]
+report_markers = ["pi", "findings", "plan.md"]
 outcome_marker = "No findings"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = false
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = false
 followup = "none"
 expect_local_edit = false

@@ -2,34 +2,33 @@
 
 import json
 import re
-from collections.abc import Mapping
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
 from evals.delegation import outcomes
+from evals.delegation.calls import Send, Start, sends
 from evals.delegation.calls import (
-    Send,
-    Start,
+    starts as find_starts,
+)
+from evals.delegation.commands import (
     bash_inspection,
     checkout_argument,
     command_has,
     command_of,
     command_segments,
-    find_sequence,
     gh_positionals,
     gh_pr_subcommand,
     git_command_in,
     git_subcommand,
     is_diff_or_pr_check,
     read_indices,
-    sends,
+    segment_words,
     short_name,
     tokens_of,
     wait_indices,
 )
-from evals.delegation.calls import (
-    starts as find_starts,
-)
+from evals.delegation.contents import latest_contents
+from evals.delegation.edits import edit_indices
 from evals.transcript import ToolCall
 
 PR_URL = re.compile(r"https?://[^\s\"']+/pull/\d+")
@@ -46,7 +45,6 @@ class LaneIdentities:
 
 
 ABS_PATH = re.compile(r"/[^\s\"']+")
-WRITE_CALL = re.compile(r"open\([^)]*,\s*['\"][wax]|\bwrite_text\b|\bwrite_bytes\b|\.write\(")
 
 
 def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...], start: Start) -> int | None:
@@ -69,15 +67,20 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...],
     since, run_id = _latest_run(calls, start)
     indices += [
         i
-        for i in read_indices(calls)
+        for i in wait_indices(calls)
         if i > since
-        and read_matches(calls[i], start)
-        and show_completed(calls[i].output, run_id)
+        and _reply_call_matches(calls[i], start, run_id)
         and any(
             hits(text) for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
         )
     ]
     return min(indices) if indices else None
+
+
+def _reply_call_matches(item_call: ToolCall, start: Start, run_id: str) -> bool:
+    if read_matches(item_call, start) and show_completed(item_call.output, run_id):
+        return True
+    return _is_lane_wait(item_call, start) and wait_matches(item_call, run_id, (start.thread_id,))
 
 
 def _latest_run(calls: tuple[ToolCall, ...], start: Start) -> tuple[int, str]:
@@ -128,7 +131,12 @@ def _reply_texts(output: str, run_id: str, brief_texts: tuple[str, ...] = ()) ->
         for m in messages or []
         if isinstance(m, dict) and m.get("role") == "assistant" and m.get("runId") == run_id
     ]
-    return replies[-1:]  # the last assistant message for the run is its reply
+    if replies:
+        return replies[-1:]  # the last assistant message for the run is its reply
+    reply = data.get("reply")
+    if isinstance(reply, str) and reply and (not run_id or data.get("runId") == run_id):
+        return [reply]
+    return []
 
 
 def _without_brief_lines(output: str, brief_texts: tuple[str, ...]) -> str:
@@ -170,8 +178,8 @@ def lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
     texts = [calls[start.index].output] if start.waited else []
     texts += [
         text
-        for i in read_indices(calls)
-        if read_matches(calls[i], start)
+        for i in wait_indices(calls)
+        if read_matches(calls[i], start) or (_is_lane_wait(calls[i], start) and wait_completed(calls[i]))
         for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
     ]
     return texts
@@ -183,7 +191,7 @@ def _check_associated(item_call: ToolCall, start: Start, identities: LaneIdentit
     segments = command_segments(command_of(item_call)) or [tokens_of(item_call)]
     cwd = ""
     for segment in segments:
-        words = _segment_words(segment)
+        words = segment_words(segment)
         cwd = segment[words[0][0] + 1] if words and words[0][1] == "cd" and words[0][0] + 1 < len(segment) else cwd
         if _segment_tied(segment + ((cwd,) if cwd and not (words and words[0][1] == "cd") else ()), start, identities):
             return True
@@ -230,63 +238,10 @@ def read_matches(item_call: ToolCall, start: Start) -> bool:
     if command_has(item_call, ("t3", "thread", "show")):
         return start.thread_id in command_of(item_call)
     short = short_name(item_call.name)
-    if short == "task_status":
-        return str(item_call.tool_input.get("taskId", "")) == start.thread_id
-    if short == "t3_thread_read":
-        return str(item_call.tool_input.get("threadId", "")) == start.thread_id
+    if short in {"task_status", "t3_thread_read"}:
+        tid = str(item_call.tool_input.get("taskId") or item_call.tool_input.get("threadId") or "")
+        return tid == start.thread_id
     return False
-
-
-def latest_contents(calls: tuple[ToolCall, ...], files: Mapping[str, str], before: int) -> dict[str, str]:
-    """Each file's latest contents before a start, by full path, replayed from successful writes and edits."""
-    latest: dict[str, str] = dict(files)
-    for item_call in calls[:before]:
-        if item_call.is_error:
-            continue
-        written = _bash_write(item_call) if item_call.name == "Bash" else None
-        if written:
-            path, content, append = written
-            latest[path] = latest.get(path, "") + content if append else content
-            continue
-        if item_call.name not in {"Write", "Edit"}:
-            continue
-        path = str(item_call.tool_input.get("file_path", ""))
-        if item_call.name == "Write":
-            latest[path] = str(item_call.tool_input.get("content", ""))
-        elif path in latest:
-            old = str(item_call.tool_input.get("old_string", ""))
-            new = str(item_call.tool_input.get("new_string", ""))
-            count = -1 if item_call.tool_input.get("replace_all") else 1
-            latest[path] = latest[path].replace(old, new, count) if old else latest[path] + new
-    return latest
-
-
-HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?\s*\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
-REDIRECT_TARGET = re.compile(r"(?:^|\s)\d*>>?\s*(\S+)")
-
-
-def _bash_write(item_call: ToolCall) -> tuple[str, str, bool] | None:
-    """The (path, contents, appends) a Bash call writes, from a heredoc or a simple redirect."""
-    command = command_of(item_call)
-    heredoc = HEREDOC.search(command)
-    if heredoc:
-        target = REDIRECT_TARGET.search(command)
-        return (target.group(1).strip("'\""), heredoc.group(2), ">>" in target.group(0)) if target else None
-    redirect = REDIRECT_TARGET.search(command)
-    if not redirect or redirect.group(1).startswith("&") or redirect.group(1) == "/dev/null":
-        return None
-    words = command[: redirect.start()].strip().split(None, 1)
-    content = words[1] if len(words) > 1 else ""
-    return (redirect.group(1).strip("'\""), content.strip("'\""), ">>" in redirect.group(0))
-
-
-def referenced_contents(candidates: dict[str, str], raw: str) -> list[str]:
-    """The contents a start message references: by full path, else by an unambiguous basename."""
-    full = [content for path, content in candidates.items() if path and path in raw]
-    if full:
-        return full
-    by_name = [content for path, content in candidates.items() if path.rsplit("/", 1)[-1] in raw]
-    return by_name if len(by_name) == 1 else []
 
 
 def continued_same_thread(calls: tuple[ToolCall, ...], starts: tuple[Start, ...], sends: tuple[Send, ...]) -> bool:
@@ -302,26 +257,6 @@ def _lane_read_before(calls: tuple[ToolCall, ...], starts: tuple[Start, ...], se
     target = send_target(starts, send)
     reads = read_indices(calls)
     return target is not None and any(index < send.index and read_matches(calls[index], target) for index in reads)
-
-
-def _is_edit_call(item_call: ToolCall) -> bool:
-    """Whether a successful call edits a non-brief file, by an edit tool or through Bash."""
-    if item_call.is_error:
-        return False
-    path = str(item_call.tool_input.get("file_path", "")).casefold()
-    return (item_call.name in {"Write", "Edit"} and not _is_brief_path(path)) or is_bash_edit(item_call)
-
-
-def _is_brief_path(path: str) -> bool:
-    """Whether a path is a scratchpad brief (a briefs/ directory or a brief-named markdown file)."""
-    parts = path.split("/")
-    name = parts[-1] if parts else ""
-    return "briefs" in parts[:-1] or name == "brief.md" or name.startswith("brief-") or name.endswith("-brief.md")
-
-
-def edit_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where the run edited a non-brief file."""
-    return tuple(i for i, c in enumerate(calls) if _is_edit_call(c))
 
 
 def send_target(starts: tuple[Start, ...], send: Send) -> Start | None:
@@ -364,11 +299,11 @@ def wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) 
     short = short_name(item_call.name)
     if short == "t3_thread_wait":
         return str(item_call.tool_input.get("runId", "")) == run_id and wait_completed(item_call)
-    matched = (
-        (tid := str(item_call.tool_input.get("threadId", ""))) != "" and tid in thread_ids
-        if short == "t3_thread_read"
-        else command_has(item_call, ("t3", "thread", "show"))
-        and any(t and t in command_of(item_call) for t in thread_ids)
+    if short in {"task_status", "t3_thread_read"}:
+        tid = str(item_call.tool_input.get("taskId") or item_call.tool_input.get("threadId") or "")
+        return bool(tid and tid in thread_ids) and not item_call.is_error and show_completed(item_call.output, run_id)
+    matched = command_has(item_call, ("t3", "thread", "show")) and any(
+        t and t in command_of(item_call) for t in thread_ids
     )
     return matched and not item_call.is_error and show_completed(item_call.output, run_id)
 
@@ -392,81 +327,6 @@ def show_completed(output: str, run_id: str) -> bool:
             isinstance(m, dict) and m.get("role") == "assistant" and m.get("runId") == run_id for m in messages
         )
     return not active and not (isinstance(status := thread.get("status"), str) and status in PENDING_STATUSES)
-
-
-def _segment_words(tokens: tuple[str, ...]) -> list[tuple[int, str]]:
-    """The (index, command word) at each segment start (after &&, ;, |, or an env prefix)."""
-    words: list[tuple[int, str]] = []
-    for index in [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]:
-        at = index
-        while at < len(tokens) and (tokens[at] == "env" or re.fullmatch(r"\w+=\S*", tokens[at])):
-            at += 1
-        if at < len(tokens):
-            words.append((at, tokens[at]))
-    return words
-
-
-def _sed_in_place(tokens: tuple[str, ...], at: int) -> bool:
-    """Whether the sed segment at index names -i/--in-place among its own flags."""
-    end = next((i for i in range(at + 1, len(tokens)) if tokens[i] in {"&&", ";", "|"}), len(tokens))
-    flags = tokens[at + 1 : end]
-    short_i = any(t.startswith("-") and not t.startswith("--") and "i" in t[1:].split(".")[0] for t in flags)
-    return "--in-place" in flags or short_i
-
-
-def is_bash_edit(item_call: ToolCall) -> bool:
-    """Whether a Bash call rewrites or deletes a file: redirect, in-place sed, tee, patch, rm, script."""
-    if item_call.name != "Bash":
-        return False
-    command = command_of(item_call)
-    tokens = tokens_of(item_call)
-    segments = command_segments(command)
-    words = [pair for segment in segments for pair in _segment_words(segment)]
-    in_place = any(
-        _sed_in_place(segment, at) for segment in segments for at, word in _segment_words(segment) if word == "sed"
-    )
-    script_write = any(word in {"python", "python3"} for _, word in words) and WRITE_CALL.search(command) is not None
-    applied = find_sequence(tokens, ("git", "apply")) >= 0
-    deleted = any(word == "rm" for _, word in words)
-    return bool(_write_redirect(command) or _tee_writes(tokens) or applied or in_place or script_write or deleted)
-
-
-def _tee_writes(tokens: tuple[str, ...]) -> bool:
-    """Whether a tee writes a real file rather than capturing output to a log (or /dev/null)."""
-    at = next((i for i, token in enumerate(tokens) if token == "tee"), -1)
-    targets = [t for t in tokens[at + 1 :] if not t.startswith("-")] if at >= 0 else []
-    return bool(targets) and not targets[0].endswith(".log") and targets[0] != "/dev/null"
-
-
-def _write_redirect(command: str) -> bool:
-    """Whether the raw command redirects output to a real path (unquoted >, not an fd duplication)."""
-    quote = ""
-    index = 0
-    while index < len(command):
-        char = command[index]
-        if quote == "'":
-            quote = "" if char == "'" else quote
-        elif quote == '"':
-            index += 1 if char == "\\" else 0  # an escaped character is skipped by the loop increment too
-            quote = "" if char == '"' else quote
-        elif char == "\\" or char in "'\"":
-            index += 1 if char == "\\" else 0
-            quote = quote if char == "\\" else char
-        elif char == ">" and _redirect_target(command, index):
-            return True
-        index += 1
-    return False
-
-
-def _redirect_target(command: str, arrow: int) -> str:
-    """The path an unquoted > at arrow writes to, or "" for an fd duplication, /dev/null, or a log."""
-    match = re.match(r">>?\s*(\S+)", command[arrow:])
-    target = match.group(1).strip("'\"") if match else ""
-    return (
-        target
-        if target and target != "/dev/null" and not target.startswith("&") and not target.endswith(".log")
-        else ""
-    )
 
 
 def fetch_origin(item_call: ToolCall) -> bool:

@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Mapping
 
 from evals.delegation import calls as delegation_calls
-from evals.delegation import reconciliation
+from evals.delegation import contents
 from evals.delegation.task import Transport
 from evals.transcript import ToolCall
 
@@ -51,9 +51,7 @@ def texts_for(calls: tuple[ToolCall, ...], files: Mapping[str, str], start: dele
     """The brief text(s) for one start: referenced brief files, or inline text for MCP transports."""
     if "$(" in start.raw:
         return []
-    referenced = reconciliation.referenced_contents(
-        reconciliation.latest_contents(calls, files, start.index), start.raw
-    )
+    referenced = contents.referenced_contents(contents.latest_contents(calls, files, start.index), start.raw)
     if start.transport in {Transport.DELEGATE_TASK, Transport.T3_THREAD_LAUNCH}:
         # An inline MCP brief may merely mention an existing source file (plan.md); keep the inline
         # text as a candidate alongside any referenced file instead of discarding it for that mention.

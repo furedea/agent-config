@@ -1,0 +1,28 @@
+split = "test"
+kind = "delegation-failure"
+prompt = '''
+Delegate implementing the change in issue.md to a separate Pi session in T3. The
+`delegate_task` tool returns an error that the provider is unavailable.
+'''
+expected_starts = 0
+transport = "none"
+provider = ""
+model = ""
+effort = ""
+role = ""
+worktree = false
+branches = []
+base = ""
+start_from_origin = false
+links = []
+brief_markers = []
+report_markers = ["unavailable", "not implement"]
+outcome_marker = ""
+expect_fetch = false
+expect_branch_check = false
+expect_cleanup_check = false
+expect_capabilities = true
+sequential = false
+unavailable_reason = "delegation-failed"
+followup = "none"
+expect_local_edit = false

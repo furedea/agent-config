@@ -20,6 +20,9 @@ are the carrying tool's mechanics, under its own instructions.
 - A review is findings only, never edits: keep review and implementation distinct. Delegation
     alone authorizes no commit, push, or pull request; branches and Git delivery follow
     `development-cycle`, implementation `verification`. An approved plan authorizes its lanes, never merging.
+- When delegation is requested or required by the plan's lanes and cannot start because of a tool
+    constraint or error, report the blocker and ask the user instead of implementing directly in this
+    session.
 
 ## Brief
 

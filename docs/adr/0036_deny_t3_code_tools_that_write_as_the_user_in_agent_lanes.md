@@ -23,7 +23,8 @@ T3 Code", because the guarantee has to sit in settings and code, not in a senten
     and secrets, spawning and steering threads, scheduling, device control, and the preview tools that act on a page or run code in it (`preview_act`, `preview_click`,
     `preview_type`, `preview_press`, `preview_select`, `preview_drag`, `preview_upload`, `preview_evaluate`,
     `preview_dialog`), because the preview browser may hold the user's login and could reach GitHub as the user around
-    the denied tools. Reads, watching, linking, notification, and the viewing preview tools stay allowed.
+    the denied tools. Reads, watching, linking, notification, the viewing preview tools, and `delegate_task` /
+    `task_cancel` (bounded by `guard_delegation.py` to `pi` with model `default`) stay allowed.
 - The MCP server tools `t3_mcp_server_update` and `t3_mcp_servers_read` are denied with the changes to T3 itself and
     secrets. MCP servers run outside every provider's sandbox, so a lane that can add or change one can run any program
     outside its sandbox. The read hides only stored secrets and returns other `env`, `args`, `url`, and `headers` values

@@ -61,6 +61,10 @@ def test_lanes_keep_reading_watching_and_notifying() -> None:
     assert {"watch_pull_request", "pull_request_read", "ci_logs", "send_to_user"} - set(grouped(ALLOWED)) == set()
 
 
+def test_lanes_allow_guarded_delegation() -> None:
+    assert {"delegate_task", "task_cancel"} - set(grouped(ALLOWED)) == set()
+
+
 def test_lanes_cannot_drive_a_preview_page_that_may_hold_the_users_login() -> None:
     assert PREVIEW_DRIVING - claude_denied_tools() == set()
 

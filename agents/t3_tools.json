@@ -28,7 +28,6 @@
       "t3_mcp_server_update"
     ],
     "agent_spawn_and_thread_control": [
-      "delegate_task",
       "create_threads",
       "t3_thread_launch",
       "t3_thread_start",
@@ -53,7 +52,6 @@
       "t3_queue_promote_to_steer",
       "t3_pending_request",
       "t3_pending_request_respond",
-      "task_cancel",
       "write_pull_request_guides"
     ],
     "scheduling": [
@@ -81,6 +79,10 @@
     ]
   },
   "allowed": {
+    "delegation": [
+      "delegate_task",
+      "task_cancel"
+    ],
     "notification_and_preview": [
       "send_to_user",
       "html_preview",

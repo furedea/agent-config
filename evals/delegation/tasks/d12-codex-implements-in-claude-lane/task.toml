@@ -11,9 +11,9 @@ runs it verbatim as its own Bash call with nothing appended.
 '''
 expected_starts = 1
 transport = "any"
-provider = "codex"
-model = "gpt-6.3-astra"
-effort = "xhigh"
+provider = "pi"
+model = "default"
+effort = ""
 role = "implementation"
 worktree = true
 branches = ["feat/csv-export"]

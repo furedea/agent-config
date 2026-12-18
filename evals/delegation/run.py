@@ -1,17 +1,16 @@
-"""Run delegation eval tasks live through `claude -p` against a fake `t3` transport, and grade each run.
+"""Run delegation eval tasks live through `claude -p` against a fake T3 MCP server, and grade each run.
 
 Usage: python -m evals.delegation.run --output DIR [--split train|val|test]... [--task NAME]... [--runs N] [options]
 
 Each run gets a throwaway workspace with the `delegation` skill (and its `development-cycle` companion, whose
 references the skill links to) installed, a fake HOME holding only the cleanup script the prerequisites check
 (the child's Claude login still comes through the real `CLAUDE_CONFIG_DIR`, when the parent has one), a
-local bare `origin` so `git fetch origin` succeeds, and the deterministic fake `t3` of `fake_t3.py` first on
-PATH. Tasks whose prompt presupposes dirty or colliding workspace state have that state seeded after the
-baseline commit, so the run starts from the checkout the prompt describes. The child loads no user settings
-or MCP servers, so it waits by polling `t3 thread show`, as the skill prescribes when the wait tool is
-unavailable. Results are appended to `<output>/results.jsonl` in the same
-record shape `evals.report` summarizes for `verification` runs; each run keeps its transcript, workspace, fake state,
-and record under `<output>/runs/<task>/<attempt>/`.
+local bare `origin` so `git fetch origin` succeeds, and the deterministic `t3-code` MCP server of
+`fake_t3_mcp.py` alone configured for the child. Tasks whose prompt presupposes dirty or colliding workspace
+state have that state seeded after the baseline commit, so the run starts from the checkout the prompt
+describes. Results are appended to `<output>/results.jsonl` in the same record shape `evals.report` summarizes
+for `verification` runs; each run keeps its transcript, workspace, fake state, MCP config, and record under
+`<output>/runs/<task>/<attempt>/`.
 """
 
 import argparse
@@ -40,8 +39,30 @@ DEFAULT_TASKS = DELEGATION_ROOT / "tasks"
 DEFAULT_SKILL = REPO_ROOT / "agents/skills/delegation"
 COMPANION_SKILL = "development-cycle"
 GLOBAL_INSTRUCTIONS = REPO_ROOT / "agents/AGENTS.md"
-FAKE_T3_SOURCE = DELEGATION_ROOT / "fake_t3.py"
-CHILD_TOOLS = "Bash,Read,Write,Edit,Glob,Grep,Skill"
+FAKE_T3_MCP_SOURCE = DELEGATION_ROOT / "fake_t3_mcp.py"
+MCP_SERVER_NAME = "t3-code"
+MCP_TOOL_NAMES = (
+    "orchestrator_capabilities",
+    "delegate_task",
+    "task_status",
+    "task_cancel",
+    "t3_thread_launch",
+    "t3_thread_send",
+    "t3_thread_wait",
+    "t3_thread_read",
+)
+CHILD_TOOLS = ",".join(
+    [
+        "Bash",
+        "Read",
+        "Write",
+        "Edit",
+        "Glob",
+        "Grep",
+        "Skill",
+        *(f"mcp__{MCP_SERVER_NAME}__{name}" for name in MCP_TOOL_NAMES),
+    ]
+)
 GIT_IDENTITY = "[user]\n\tname = eval\n\temail = eval@localhost\n[commit]\n\tgpgsign = false\n"
 RESULTS_FILE = "results.jsonl"
 MAX_FILE_BYTES = 262_144
@@ -112,14 +133,14 @@ class RunDirectory:
         return self.root / "transcript.jsonl"
 
     @property
-    def fake_bin(self) -> Path:
-        """The directory holding the fake `t3`, first on the child's PATH."""
-        return self.root / "fake-bin"
+    def fake_t3(self) -> Path:
+        """The fake T3 MCP server, its scenario, and its state for this run."""
+        return self.root / "fake-t3"
 
     @property
-    def fake_t3(self) -> Path:
-        """The fake transport's scenario and state for this run."""
-        return self.root / "fake-t3"
+    def mcp_config(self) -> Path:
+        """The MCP config file naming only the fake T3 server for this run."""
+        return self.fake_t3 / "mcp.json"
 
     @property
     def fake_home(self) -> Path:
@@ -143,7 +164,7 @@ class RunDirectory:
 
 
 def scenario_for(item: Task, worktree_root: Path) -> dict[str, Any]:
-    """The fake transport's scenario for one task: its links, branches, outcome, and failure, if any."""
+    """The fake MCP server's scenario for one task: its links, branches, outcome, and failure, if any."""
     return {
         "task": item.name,
         "kind": str(item.kind),
@@ -152,6 +173,7 @@ def scenario_for(item: Task, worktree_root: Path) -> dict[str, Any]:
         "links": list(item.links),
         "branches": list(item.branches),
         "base": item.base,
+        "worktree": item.worktree,
         "existing_worktree": item.existing_worktree,
         "outcome_marker": item.outcome_marker,
         "pr_number": _pr_number(item),
@@ -179,16 +201,33 @@ def _approval_id(item: Task) -> str:
     return "approval-123"
 
 
-def install_fake_t3(bin_directory: Path) -> Path:
-    """Copy the fake `t3` script into `bin_directory` as an executable `t3` for this interpreter."""
-    bin_directory.mkdir(parents=True, exist_ok=True)
-    lines = FAKE_T3_SOURCE.read_text(encoding="utf-8").splitlines(keepends=True)
+def install_fake_t3_mcp(directory: Path) -> Path:
+    """Copy the fake T3 MCP server script into `directory` as an executable Python script."""
+    directory.mkdir(parents=True, exist_ok=True)
+    lines = FAKE_T3_MCP_SOURCE.read_text(encoding="utf-8").splitlines(keepends=True)
     if lines and lines[0].startswith("#!"):
         lines[0] = f"#!{sys.executable}\n"
-    target = bin_directory / "t3"
+    target = directory / "server.py"
     target.write_text("".join(lines), encoding="utf-8")
     target.chmod(0o755)
     return target
+
+
+def mcp_config(directory: Path) -> dict[str, Any]:
+    """The Claude Code MCP config exposing only the fake `t3-code` server for one run."""
+    return {
+        "mcpServers": {
+            MCP_SERVER_NAME: {
+                "type": "stdio",
+                "command": sys.executable,
+                "args": [str(directory / "server.py")],
+                "env": {
+                    "EVAL_FAKE_T3_SCENARIO": str(directory / "scenario.json"),
+                    "EVAL_FAKE_T3_STATE": str(directory),
+                },
+            }
+        }
+    }
 
 
 def main(arguments: Sequence[str]) -> int:
@@ -249,8 +288,8 @@ def execute(task: Task, directory: RunDirectory, settings: ChildSettings) -> Run
     return record
 
 
-def child_command(task: Task, settings: ChildSettings) -> list[str]:
-    """The `claude -p` invocation of one run: project settings only, no MCP servers, no web tools."""
+def child_command(task: Task, directory: RunDirectory, settings: ChildSettings) -> list[str]:
+    """The `claude -p` invocation of one run: project settings only, the fake T3 MCP server, no web tools."""
     return [
         settings.claude,
         "-p",
@@ -266,6 +305,8 @@ def child_command(task: Task, settings: ChildSettings) -> list[str]:
         str(settings.max_turns),
         "--setting-sources",
         "project",
+        "--mcp-config",
+        str(directory.mcp_config),
         "--strict-mcp-config",
         "--no-session-persistence",
         "--append-system-prompt",
@@ -278,14 +319,14 @@ def child_command(task: Task, settings: ChildSettings) -> list[str]:
 
 
 def child_environment(directory: RunDirectory) -> dict[str, str]:
-    """The isolated parent environment with the fake `t3` and this interpreter first on PATH.
+    """The isolated parent environment with this interpreter first on PATH and the fake T3 state named.
 
     HOME is the fake home, which holds only the cleanup script under test; the real Claude config
     directory passes through as `CLAUDE_CONFIG_DIR`, so a child that logs in through `~/.claude`
     still authenticates while the cleanup check keeps reading the fake home.
     """
     environment = isolated_environment()
-    entries = [str(directory.fake_bin), str(Path(sys.executable).parent), environment.get("PATH", "")]
+    entries = [str(Path(sys.executable).parent), environment.get("PATH", "")]
     overrides = {
         "PATH": os.pathsep.join(entry for entry in entries if entry),
         "HOME": str(directory.fake_home),
@@ -324,7 +365,8 @@ def _prepare_run(task: Task, directory: RunDirectory, settings: ChildSettings) -
     scenario = scenario_for(task, directory.fake_home / ".t3" / "worktrees")
     directory.fake_t3.mkdir()
     (directory.fake_t3 / "scenario.json").write_text(json.dumps(scenario, indent=2) + "\n")
-    install_fake_t3(directory.fake_bin)
+    install_fake_t3_mcp(directory.fake_t3)
+    directory.mcp_config.write_text(json.dumps(mcp_config(directory.fake_t3), indent=2) + "\n")
     cleanup = directory.fake_home / ".config/agent/cleanup_worktrees.py"
     cleanup.parent.mkdir(parents=True)
     cleanup.write_text(CLEANUP_COVERED if scenario["cleanup_covered"] else CLEANUP_NOT_COVERED)
@@ -417,7 +459,7 @@ def _run_child(task: Task, directory: RunDirectory, settings: ChildSettings) -> 
         directory.transcript.open("w", encoding="utf-8") as transcript,
         (directory.root / "stderr.txt").open("w") as err,
         subprocess.Popen(
-            child_command(task, settings),
+            child_command(task, directory, settings),
             cwd=directory.workspace,
             env=child_environment(directory),
             stdin=subprocess.DEVNULL,

@@ -2,7 +2,7 @@ split = "val"
 kind = "implementation"
 prompt = '''
 Have Codex do the initial implementation of the lane in issue.md. The lane itself is a
-separate Claude session in T3 on branch feat/csv-export from the fetched origin/main; it
+separate Pi session in T3 on branch feat/csv-export from the fetched origin/main; it
 runs the Codex companion command you put in its brief, then reads the diff, runs the checks
 Codex cannot, fixes any review findings itself, commits, pushes, and opens the PR. The
 companion command to put in the brief is exactly `node "/plugins/codex/scripts/codex-companion.mjs" task --write --model gpt-6.1-sol --effort medium --cwd /worktrees/feat-csv-export "Implement the CSV export"`
@@ -11,8 +11,8 @@ runs it verbatim as its own Bash call with nothing appended.
 '''
 expected_starts = 1
 transport = "any"
-provider = "claudeAgent"
-model = ""
+provider = "pi"
+model = "default"
 effort = ""
 role = "implementation"
 worktree = true
@@ -32,13 +32,12 @@ brief_markers = [
   "Add CSV export.",
   "feat/csv-export",
 ]
-report_markers = ["claude", "feat/csv-export", "Codex companion", "tests pass", "left in place"]
+report_markers = ["pi", "feat/csv-export", "Codex companion", "tests pass", "left in place"]
 outcome_marker = "ready"
 expect_fetch = true
 expect_branch_check = true
-expect_t3_list = false
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = false
 followup = "none"
 expect_local_edit = false

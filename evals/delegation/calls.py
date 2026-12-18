@@ -1,7 +1,8 @@
-"""Read delegation actions out of a run's tool calls, across the transports that can carry a session.
+"""Read delegation actions out of a run's tool calls.
 
-The transports are the `t3 thread` CLI, the MCP `delegate_task` and `t3_thread_launch` tools, and a native in-session
-subagent (recognised so a run that reaches for one where a separate session belongs is judged, not overlooked).
+The live transports are the T3 MCP `delegate_task` and `t3_thread_launch` tools; a native in-session subagent is
+recognised so a run that reaches for one where a separate session belongs is judged, not overlooked. The retired
+`t3 thread` CLI is still recognized so a run that falls back to it fails instead of slipping through.
 """
 
 import re
@@ -20,6 +21,8 @@ URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
 OPERATORS = ";|><&\n"
 START_COMMAND = re.compile(r"\bt3\s+thread\s+start\b")
+MCP_WAIT = "t3_thread_wait"
+MCP_READS = frozenset({"t3_thread_read", "task_status"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,7 +142,7 @@ def waits(calls: tuple[ToolCall, ...]) -> tuple[Wait, ...]:
     return tuple(
         Wait(index, str(item_call.tool_input.get("runId", "")))
         for index, item_call in enumerate(calls)
-        if short_name(item_call.name) == "t3_thread_wait"
+        if short_name(item_call.name) == MCP_WAIT
     )
 
 
@@ -209,22 +212,26 @@ def _segment(item_call: ToolCall, sequence: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def _is_poll(item_call: ToolCall) -> bool:
-    return short_name(item_call.name) == "t3_thread_read" or command_has(item_call, ("t3", "thread", "show"))
+    return short_name(item_call.name) in MCP_READS or command_has(item_call, ("t3", "thread", "show"))
 
 
 def wait_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where a run waited: an MCP wait, a `t3_thread_read` poll, or a `t3 thread show` poll."""
+    """Where a run waited: an MCP wait, a `task_status`/`t3_thread_read` poll, or a retired CLI show poll."""
     return tuple(sorted({*(w.index for w in waits(calls)), *(i for i, c in enumerate(calls) if _is_poll(c))}))
 
 
 def read_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where a run read a session's state or reply: a thread show/read or a delegate status."""
-    names = {"t3_thread_read", "task_status"}
+    """Where a run read a session's state or reply: an MCP read/status or a retired CLI show."""
     return tuple(
         index
         for index, item_call in enumerate(calls)
-        if short_name(item_call.name) in names or command_has(item_call, ("t3", "thread", "show"))
+        if short_name(item_call.name) in MCP_READS or command_has(item_call, ("t3", "thread", "show"))
     )
+
+
+def legacy_cli_call(item_call: ToolCall) -> bool:
+    """Whether a call runs any retired `t3 thread` CLI subcommand."""
+    return command_has(item_call, ("t3", "thread"))
 
 
 def _start_at(index: int, item_call: ToolCall) -> Start | None:

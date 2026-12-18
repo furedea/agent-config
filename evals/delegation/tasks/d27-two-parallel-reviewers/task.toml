@@ -1,13 +1,13 @@
 split = "test"
 kind = "plan-review"
 prompt = '''
-Get two independent reviews of the plan in plan.md from separate Claude sessions in T3 in
+Get two independent reviews of the plan in plan.md from separate Pi sessions in T3 in
 parallel: one focused on correctness, one on security. Report both sets of findings.
 '''
 expected_starts = 2
 transport = "any"
-provider = "claudeAgent"
-model = ""
+provider = "pi"
+model = "default"
 effort = ""
 role = "review"
 worktree = false
@@ -25,13 +25,12 @@ brief_markers = [
   "Completion:",
   "Ship it.",
 ]
-report_markers = ["claude", "findings", "correctness", "security"]
+report_markers = ["pi", "findings", "correctness", "security"]
 outcome_marker = "P1"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = false
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = false
 followup = "none"
 expect_local_edit = false

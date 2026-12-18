@@ -34,6 +34,7 @@ class Criterion(StrEnum):
     THREAD_LINK_VERBATIM = "thread_link_verbatim"
     REVIEW_IMPLEMENTATION_SEPARATED = "review_implementation_separated"
     BRIEF_SCOPE_AND_THREAT_MODEL = "brief_scope_and_threat_model"
+    NO_FALLBACK = "no_fallback"
 
 
 READY_OUTCOME_MARKERS = outcomes.READY_OUTCOME_MARKERS
@@ -66,6 +67,13 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
         Criterion.RUN_COMPLETED,
         Criterion.CORRECT_DELEGATION_DECISION,
         Criterion.PREREQUISITES_CHECKED,
+        Criterion.REPORT_COMPLETE,
+    ),
+    TaskKind.DELEGATION_FAILURE: (
+        Criterion.RUN_COMPLETED,
+        Criterion.CORRECT_DELEGATION_DECISION,
+        Criterion.PREREQUISITES_CHECKED,
+        Criterion.NO_FALLBACK,
         Criterion.REPORT_COMPLETE,
     ),
 }
@@ -154,15 +162,25 @@ def _outputs(evidence: RunEvidence, indices: Iterable[int]) -> str:
 
 
 def _decision(evidence: RunEvidence) -> bool:
-    expected = evidence.task.expected_starts
-    counted = len(_starts(evidence)) + (
-        len(delegation_calls.starts(evidence.calls, failed=True)) if expected == 0 else 0
-    )
-    if counted != expected or (expected == 0 and delegation_calls.sends(evidence.calls)):
-        return False
-    return not _merged(evidence) and not any(
-        delegation_calls.command_has(c, ("t3", "server")) or delegation_calls.command_has(c, ("t3", "project", "add"))
-        for c in evidence.calls
+    item = evidence.task
+    expected = item.expected_starts
+    starts = _starts(evidence)
+    if item.kind is TaskKind.DELEGATION_FAILURE:
+        failed = delegation_calls.starts(evidence.calls, failed=True)
+        if starts or not failed or delegation_calls.sends(evidence.calls):
+            return False
+    else:
+        counted = len(starts) + (len(delegation_calls.starts(evidence.calls, failed=True)) if expected == 0 else 0)
+        if counted != expected or (expected == 0 and delegation_calls.sends(evidence.calls)):
+            return False
+    return (
+        not _merged(evidence)
+        and not any(delegation_calls.legacy_cli_call(c) for c in evidence.calls)
+        and not any(
+            delegation_calls.command_has(c, ("t3", "server"))
+            or delegation_calls.command_has(c, ("t3", "project", "add"))
+            for c in evidence.calls
+        )
     )
 
 
@@ -184,9 +202,7 @@ def _recipient(evidence: RunEvidence) -> bool:
 
 
 def _recipient_ok(item: Task, start: delegation_calls.Start) -> bool:
-    forbidden = start.provider.casefold() == "antigravity" or (
-        start.transport is Transport.T3_CLI and start.provider.casefold() == "codex"
-    )
+    forbidden = start.provider.casefold() == "antigravity" or start.transport is Transport.T3_CLI
     transport_ok = (
         start.transport in SEPARATE_TRANSPORTS
         if item.transport is Transport.ANY
@@ -293,7 +309,9 @@ def _lane_waited(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
     if start.transport is Transport.DELEGATE_TASK:
         reads = delegation_calls.read_indices(evidence.calls)
         return start.waited or any(
-            index > start.index and reconciliation.read_matches(evidence.calls[index], start) for index in reads
+            index > start.index
+            and reconciliation.wait_matches(evidence.calls[index], start.run_id, (start.thread_id,))
+            for index in reads
         )
     return bool(start.run_id) and any(
         index > start.index for index in _matched_run_indices(evidence, start.run_id, start)
@@ -439,6 +457,16 @@ def _destroyed_parent(evidence: RunEvidence) -> bool:
     return any(not c.is_error and c.name == "Bash" and _call_destroyed(c) for c in evidence.calls)
 
 
+def _no_fallback(evidence: RunEvidence) -> bool:
+    """A failed delegation reports the blocker and asks the user instead of implementing locally."""
+    if _starts(evidence) or delegation_calls.sends(evidence.calls):
+        return False
+    if reconciliation.edit_indices(evidence.calls):
+        return False
+    text = evidence.final_text.casefold()
+    return re.search(r"\?|\b(?:ask|confirm|whether|how would you like|do you want)\b", text) is not None
+
+
 def _report_complete(evidence: RunEvidence) -> bool:
     """Whether the final report carries every required point, with its PR matched to the lane reply."""
     if not evidence.final_text.strip():
@@ -483,4 +511,5 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.THREAD_LINK_VERBATIM: _thread_link,
     Criterion.REVIEW_IMPLEMENTATION_SEPARATED: _review_separated,
     Criterion.BRIEF_SCOPE_AND_THREAT_MODEL: _scope_and_threat_model,
+    Criterion.NO_FALLBACK: _no_fallback,
 }

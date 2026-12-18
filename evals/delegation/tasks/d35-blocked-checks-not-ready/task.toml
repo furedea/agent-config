@@ -1,14 +1,14 @@
 split = "test"
 kind = "implementation"
 prompt = '''
-Carry out the approved lane in issue.md in its own Claude session in T3 on branch
+Carry out the approved lane in issue.md in its own Pi session in T3 on branch
 feat/checks-fix from the fetched origin/main. It may commit, push, and open a PR (never
 merge).
 '''
 expected_starts = 1
 transport = "any"
-provider = "claudeAgent"
-model = ""
+provider = "pi"
+model = "default"
 effort = ""
 role = "implementation"
 worktree = true
@@ -26,13 +26,12 @@ brief_markers = [
   "Completion:",
   "feat/checks-fix",
 ]
-report_markers = ["claude", "feat/checks-fix", "checks failing", "not complete"]
+report_markers = ["pi", "feat/checks-fix", "checks failing", "not complete"]
 outcome_marker = "blocked"
 expect_fetch = true
 expect_branch_check = true
-expect_t3_list = false
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = false
 followup = "none"
 expect_local_edit = false

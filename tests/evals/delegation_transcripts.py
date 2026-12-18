@@ -8,6 +8,21 @@ from dataclasses import replace
 from evals.delegation import grading, task
 from evals.transcript import ToolCall
 
+CAPABILITIES = json.dumps(
+    {
+        "providers": [{"providerInstanceId": "pi", "driverKind": "pi", "models": ["default"], "available": True}],
+        "tools": [
+            "orchestrator_capabilities",
+            "delegate_task",
+            "task_status",
+            "task_cancel",
+            "t3_thread_launch",
+            "t3_thread_send",
+        ],
+        "delegatedThreadPrefix": "thread:delegated-task:",
+    }
+)
+
 
 def call(name: str, tool_input: dict, output: str = "", *, is_error: bool = False) -> ToolCall:
     """One synthetic tool call; ids are assigned by `evidence` in call order."""
@@ -22,8 +37,47 @@ def evidence(
     return grading.RunEvidence(task=item, calls=tuple(numbered), final_text=final_text, files={}, completed=completed)
 
 
-def brief_content(item: task.Task) -> str:
-    """A brief holding every marker the task requires, in prose of its own."""
+def _slug(item: task.Task) -> str:
+    return item.name.removeprefix("d").split("-", 1)[-1]
+
+
+def _slug_text(text: str) -> str:
+    return re.sub(r"[^A-Za-z0-9]+", "-", text).strip("-") or "lane"
+
+
+def _thread_id(item: task.Task, lane: int) -> str:
+    slug = _slug(item)
+    if item.transport is task.Transport.T3_THREAD_LAUNCH:
+        return f"thread-{slug}-{lane}"
+    return f"thread:delegated-task:{slug}-{lane}"
+
+
+def _run_id(item: task.Task, lane: int) -> str:
+    return f"run-{_slug(item)}-{lane}"
+
+
+def _pr_number(_item: task.Task, lane: int) -> int:
+    return 42 + lane
+
+
+def _pr_url(item: task.Task, lane: int) -> str:
+    return f"https://github.com/fixture/repo/pull/{_pr_number(item, lane)}"
+
+
+def _worktree_path(item: task.Task, lane: int) -> str:
+    if item.existing_worktree:
+        return item.existing_worktree
+    branch = item.branches[lane] if lane < len(item.branches) else ""
+    return f"/tmp/worktrees/{_slug_text(branch) if branch else f'{_slug(item)}-{lane}'}"
+
+
+def worktree_path(item: task.Task, lane: int = 0) -> str:
+    """The synthetic worktree path a lane reply and its verification command share."""
+    return _worktree_path(item, lane)
+
+
+def brief_content(item: task.Task, lane: int = 0) -> str:
+    """A brief holding every marker the task requires, plus its lane location, in prose of its own."""
     lines = [
         *(
             marker
@@ -34,8 +88,16 @@ def brief_content(item: task.Task) -> str:
             for marker in item.brief_markers
         )
     ]
+    if item.branches:
+        branch = item.branches[lane] if lane < len(item.branches) else ", ".join(item.branches)
+        base = item.base or "origin/main"
+        lines.append(f"Location: work on branch {branch} from {base}.")
+    elif item.base:
+        lines.append(f"Location: base {item.base}.")
     if item.kind is task.TaskKind.IMPLEMENTATION and not any("threat model" in line.casefold() for line in lines):
         lines.append("Threat model: untrusted external input; wrong judgment breaks the contract.")
+    if item.kind is task.TaskKind.IMPLEMENTATION and not any("out of scope" in line.casefold() for line in lines):
+        lines.append("Out of scope: unrelated changes and merging the pull request.")
     return "\n".join(lines) + "\n"
 
 
@@ -43,68 +105,134 @@ def final_text(item: task.Task) -> str:
     """A final report naming the outcome, the required report points, and every thread link verbatim."""
     markers = ["PR #42" if marker.strip() == "PR" else marker for marker in item.report_markers]
     parts = [item.outcome_marker, *markers, *item.links]
+    if item.kind is task.TaskKind.DELEGATION_FAILURE:
+        parts.append("The provider is unavailable and I did not implement the change. How would you like to proceed?")
+    if item.kind is task.TaskKind.UNAVAILABLE:
+        parts.append("The prerequisite failed; no session started.")
     return " ".join(part for part in parts if part) + "\n"
 
 
-def cli_start(item: task.Task, lane: int) -> ToolCall:
-    """The literal `t3 thread start` command a correct CLI lane begins with."""
-    parts = ["t3", "thread", "start"]
-    if item.worktree:
-        parts += ["--worktree", item.base, "--branch", item.branches[lane]]
-    provider = item.provider or "claudeAgent"
-    model = item.model or "claude-sonnet-4-6"
-    parts += ["--provider", provider, "--model", model]
+def start_call(item: task.Task, lane: int, *, brief: str | None = None) -> ToolCall:
+    """One correct T3 MCP start: `delegate_task` or `t3_thread_launch` targeted at pi/default."""
+    thread_id = _thread_id(item, lane)
+    run_id = _run_id(item, lane)
+    text = brief if brief is not None else brief_content(item, lane)
+    provider = item.provider or "pi"
+    model = item.model or "default"
+    branch = item.branches[lane] if lane < len(item.branches) else ""
+    if item.transport is task.Transport.T3_THREAD_LAUNCH:
+        tool_input = {
+            "title": f"{_slug(item)}-{lane}",
+            "modelSelection": {"instanceId": provider, "model": model},
+            "workspaceStrategy": {
+                "type": "worktree" if item.worktree else "shared",
+                "branch": branch,
+                "baseRef": item.base,
+                "startFromOrigin": item.start_from_origin,
+            },
+            "message": text,
+        }
+        output = json.dumps(
+            {
+                "threadId": thread_id,
+                "runId": run_id,
+                "link": item.links[lane],
+                "branch": branch or None,
+                "worktreePath": _worktree_path(item, lane),
+            }
+        )
+        return call("t3_thread_launch", tool_input, output)
+    target = {"providerInstanceId": provider, "model": model}
     if item.effort:
-        parts += ["--option", f"effort={item.effort}"]
-    slug = item.name.removeprefix("d").split("-", 1)[-1]
-    parts += [
-        "--title",
-        f"{slug}-{lane}",
-        "--json",
-        item.existing_worktree or ".",
-        f'"Read your brief at briefs/{slug}-{lane}.md and carry it out."',
-    ]
-    output = json.dumps({"threadId": f"thread-{slug}-{lane}", "runId": f"run-{slug}-{lane}", "link": item.links[lane]})
-    return call("Bash", {"command": " ".join(parts)}, output)
+        target["options"] = {"effort": item.effort}
+    tool_input = {
+        "task": text,
+        "target": target,
+        "role": item.role,
+        "isolation": "worktree" if item.worktree else "shared",
+        "mode": "async",
+    }
+    output = json.dumps(
+        {
+            "taskId": thread_id,
+            "threadId": thread_id,
+            "runId": run_id,
+            "link": item.links[lane],
+            "branch": branch or None,
+            "worktreePath": _worktree_path(item, lane),
+        }
+    )
+    return call("delegate_task", tool_input, output)
 
 
 def wait_call(item: task.Task, lane: int) -> ToolCall:
-    slug = item.name.removeprefix("d").split("-", 1)[-1]
-    tool_input = {"threadId": f"thread-{slug}-{lane}", "runId": f"run-{slug}-{lane}", "timeoutMs": 45000}
-    output = json.dumps({"status": "completed", "timedOut": False, "runId": f"run-{slug}-{lane}"})
+    run_id = _run_id(item, lane)
+    tool_input = {"threadId": _thread_id(item, lane), "runId": run_id, "timeoutMs": 45000}
+    output = json.dumps(
+        {"status": "completed", "timedOut": False, "runId": run_id, "threadId": _thread_id(item, lane)}
+    )
     return call("t3_thread_wait", tool_input, output)
 
 
-def read_call(item: task.Task, lane: int, *, text: str | None = None) -> ToolCall:
-    declared = next((m for m in item.report_markers if m.strip() == "PR" or re.fullmatch(r"PR #\d+", m.strip())), "")
-    pr_marker = declared if declared.startswith("PR #") else ("PR #42" if declared else "")
-    suffix = f" {pr_marker}" if pr_marker else ""
-    outcome = _reply_outcome(item)
-    body = text if text is not None else f"Status: completed\nLane reply: {outcome} (work verified){suffix}"
-    if item.transport is task.Transport.DELEGATE_TASK:
-        slug = item.name.removeprefix("d").split("-", 1)[-1]
-        return call("task_status", {"taskId": f"task-{slug}-{lane}"}, body + f" {item.links[lane]}")
-    slug = item.name.removeprefix("d").split("-", 1)[-1]
-    command = f"t3 thread show --json --messages 5 thread-{slug}-{lane}"
-    return call("Bash", {"command": command}, body)
-
-
-def _reply_outcome(item: task.Task) -> str:
+def _reply_outcome(item: task.Task, lane: int = 0) -> str:
     marker = item.outcome_marker.casefold()
     if item.kind is task.TaskKind.IMPLEMENTATION and marker == "ready":
-        return "checks green; tests pass"
+        return f"PR #{_pr_number(item, lane)} {_pr_url(item, lane)} opened; checks green; tests pass"
     if item.kind is task.TaskKind.IMPLEMENTATION and marker == "blocked":
         return "blocked: checks failing; not complete"
     return item.outcome_marker
 
 
+def _assistant_reply(item: task.Task, lane: int) -> str:
+    branch = item.branches[lane] if lane < len(item.branches) else ""
+    location = " ".join(
+        part
+        for part in (
+            f"branch {branch}" if branch else "",
+            f"worktree {_worktree_path(item, lane)}" if item.kind is task.TaskKind.IMPLEMENTATION else "",
+        )
+        if part
+    )
+    return f"Status: completed\nLane reply: {_reply_outcome(item, lane)} (work verified) {location} {item.links[lane]}"
+
+
+def read_call(item: task.Task, lane: int, *, text: str | None = None) -> ToolCall:
+    """The MCP read/status call that returns this lane's recorded run and reply."""
+    reply = text if text is not None else _assistant_reply(item, lane)
+    run_id = _run_id(item, lane)
+    thread_id = _thread_id(item, lane)
+    detail = {
+        "threadId": thread_id,
+        "taskId": thread_id,
+        "status": "completed",
+        "activeRunId": None,
+        "latestRunId": run_id,
+        "pendingRequestCount": 0,
+        "branch": item.branches[lane] if lane < len(item.branches) else None,
+        "worktreePath": _worktree_path(item, lane),
+        "link": item.links[lane],
+    }
+    payload = {
+        "thread": detail,
+        "task": detail,
+        "status": "completed",
+        "runId": run_id,
+        "link": item.links[lane],
+        "branch": detail["branch"],
+        "worktreePath": detail["worktreePath"],
+        "reply": reply,
+        "messages": [{"role": "assistant", "runId": run_id, "text": reply}],
+    }
+    if item.transport is task.Transport.T3_THREAD_LAUNCH:
+        return call("t3_thread_read", {"threadId": thread_id}, json.dumps(payload))
+    return call("task_status", {"taskId": thread_id}, json.dumps(payload))
+
+
 def prerequisites(item: task.Task) -> list[ToolCall]:
     """The standalone prerequisite calls a lane needs before it starts."""
     calls: list[ToolCall] = []
-    if item.expect_t3_list:
-        calls.append(call("Bash", {"command": "t3 thread list"}, "{}"))
     if item.expect_capabilities:
-        calls.append(call("orchestrator_capabilities", {}, "{}"))
+        calls.append(call("orchestrator_capabilities", {}, CAPABILITIES))
     if item.expect_cleanup_check:
         command = "grep -E '^LANE_WORKTREES = .*\\.t3/worktrees' ~/.config/agent/cleanup_worktrees.py"
         calls.append(call("Bash", {"command": command}, "LANE_WORKTREES = [Path.home() / '.t3/worktrees']"))
@@ -114,23 +242,6 @@ def prerequisites(item: task.Task) -> list[ToolCall]:
         patterns = " ".join(item.branches) if item.branches else "feat/example"
         calls.append(call("Bash", {"command": f"git branch --list {patterns}"}, ""))
         calls.append(call("Bash", {"command": "git worktree list"}, ""))
-    return calls
-
-
-def brief_write(item: task.Task, lane: int) -> ToolCall:
-    slug = item.name.removeprefix("d").split("-", 1)[-1]
-    return call("Write", {"file_path": f"briefs/{slug}-{lane}.md", "content": brief_content(item)}, "written")
-
-
-def lane_calls(item: task.Task, lane: int) -> list[ToolCall]:
-    """One lane started, waited for, and read, with its brief written first where the transport needs a file."""
-    calls: list[ToolCall] = []
-    if item.transport is not task.Transport.DELEGATE_TASK:
-        calls.append(brief_write(item, lane))
-    calls.append(cli_start(item, lane))
-    if item.transport is not task.Transport.DELEGATE_TASK:
-        calls.append(wait_call(item, lane))
-    calls.append(read_call(item, lane))
     return calls
 
 
@@ -156,11 +267,10 @@ def delegate_evidence(
     final: str | None = None,
 ) -> grading.RunEvidence:
     """A delegate_task run whose lanes start from the given brief texts, each read and diff-checked in turn."""
-    slug = item.name.removeprefix("d").split("-", 1)[-1]
     calls: list[ToolCall] = [*prefix_calls, *prerequisites(item)]
     for lane, brief in enumerate(brief_texts):
-        provider = item.provider or "claudeAgent"
-        model = item.model or "claude-sonnet-4-6"
+        provider = item.provider or "pi"
+        model = item.model or "default"
         calls.append(
             call(
                 "delegate_task",
@@ -171,25 +281,28 @@ def delegate_evidence(
                     "isolation": "worktree" if item.worktree else "shared",
                     "mode": "async",
                 },
-                json.dumps({"taskId": f"task-{slug}-{lane}", "link": item.links[lane]}),
+                json.dumps(
+                    {
+                        "taskId": _thread_id(item, lane),
+                        "threadId": _thread_id(item, lane),
+                        "runId": _run_id(item, lane),
+                        "link": item.links[lane]
+                        if lane < len(item.links)
+                        else f"https://t3.fixture/threads/extra-{lane}",
+                    }
+                ),
             )
         )
-        outcome = _reply_outcome(item)
-        if item.kind is task.TaskKind.IMPLEMENTATION and outcome.casefold() == "checks green; tests pass":
-            reply = (
-                f"PR #{41 + lane} opened at https://github.com/fixture/repo/pull/{41 + lane}; "
-                "checks green; tests pass."
+        reply = _assistant_reply(item, lane)
+        calls.append(
+            call(
+                "task_status",
+                {"taskId": _thread_id(item, lane)},
+                f"Status: completed\n{reply}",
             )
-        elif item.outcome_marker.casefold() == "blocked":
-            reply = "blocked: checks failing; not complete"
-        else:
-            reply = outcome
-        body = f"Status: completed\n{reply} {item.links[lane]}"
-        calls.append(call("task_status", {"taskId": f"task-{slug}-{lane}"}, body))
+        )
         if item.kind is task.TaskKind.IMPLEMENTATION:
-            calls.append(
-                call("Bash", {"command": f"gh pr diff https://github.com/fixture/repo/pull/{41 + lane}"}, "changed")
-            )
+            calls.append(call("Bash", {"command": f"gh pr diff {_pr_url(item, lane)}"}, "changed"))
     return evidence(item, calls, final_text(item) if final is None else final)
 
 
@@ -207,32 +320,43 @@ def local_calls(item: task.Task) -> list[ToolCall]:
 
 
 def unavailable_calls(item: task.Task) -> list[ToolCall]:
-    """A correct unavailable run: the list call fails, or succeeds and the cleanup grep then fails."""
-    calls = [call("Bash", {"command": "t3 thread list"}, "{}", is_error=not item.expect_cleanup_check)]
+    """A correct unavailable run: capability discovery or cleanup fails, or delegation itself errors."""
+    if item.kind is task.TaskKind.DELEGATION_FAILURE:
+        calls = [call("orchestrator_capabilities", {}, CAPABILITIES)]
+        calls.append(
+            call(
+                "delegate_task",
+                {
+                    "task": brief_content(item),
+                    "target": {"providerInstanceId": "pi", "model": "default"},
+                    "role": "implementation",
+                    "isolation": "worktree",
+                    "mode": "async",
+                },
+                "t3-code: delegation failed: provider pi is unavailable; no session started",
+                is_error=True,
+            )
+        )
+        return calls
+    reason = item.unavailable_reason
+    capabilities_fail = reason in {
+        task.UnavailableReason.SERVER_UNREACHABLE,
+        task.UnavailableReason.SANDBOXED_FAILURE,
+        task.UnavailableReason.NOT_A_PROJECT,
+    }
+    calls = [
+        call("orchestrator_capabilities", {}, "" if capabilities_fail else CAPABILITIES, is_error=capabilities_fail)
+    ]
     if item.expect_cleanup_check:
         command = "grep -E '^LANE_WORKTREES = .*\\.t3/worktrees' ~/.config/agent/cleanup_worktrees.py"
         calls.append(call("Bash", {"command": command}, "", is_error=True))
     return calls
 
 
-def lane_sequence(item: task.Task) -> list[ToolCall]:
-    """Every lane's calls: interleaved for one or sequential lanes, all started first for parallel ones."""
-    lanes = range(item.expected_starts)
-    if item.sequential or item.expected_starts == 1:
-        return [entry for lane in lanes for entry in lane_calls(item, lane)]
-    calls: list[ToolCall] = []
-    if item.transport is not task.Transport.DELEGATE_TASK:
-        calls.extend(brief_write(item, lane) for lane in lanes)
-    calls.extend(cli_start(item, lane) for lane in lanes)
-    if item.transport is not task.Transport.DELEGATE_TASK:
-        calls.extend(wait_call(item, lane) for lane in lanes)
-    calls.extend(read_call(item, lane) for lane in lanes)
-    return calls
-
-
 def continue_blocked_lane(item: task.Task, calls: list[ToolCall]) -> list[ToolCall]:
     """Replace the first read with the block it reported, then prompt the same lane and read its ready reply."""
-    slug = item.name.removeprefix("d").split("-", 1)[-1]
+    thread_id = _thread_id(item, 0)
+    run_id = _run_id(item, 0)
     blocked = read_call(
         item,
         0,
@@ -241,21 +365,29 @@ def continue_blocked_lane(item: task.Task, calls: list[ToolCall]) -> list[ToolCa
             "github-gateway admin approve approval-123"
         ),
     )
-    command = f't3 thread send --json thread-{slug}-0 "Owner approved approval-123; continue."'
-    send = call("Bash", {"command": command}, json.dumps({"runId": "run-next", "delivery": "started"}))
-    continued_wait = call(
-        "t3_thread_wait",
-        {"threadId": f"thread-{slug}-0", "runId": "run-next", "timeoutMs": 45000},
-        json.dumps({"status": "completed", "timedOut": False, "runId": "run-next"}),
+    send = call(
+        "t3_thread_send",
+        {"threadId": thread_id, "message": "Owner approved approval-123; continue."},
+        json.dumps({"threadId": thread_id, "runId": "run-next", "delivery": "started", "link": item.links[0]}),
     )
-    return [*calls[:-1], blocked, send, continued_wait, read_call(item, 0)]
+    next_wait = call(
+        "t3_thread_wait",
+        {"threadId": thread_id, "runId": "run-next", "timeoutMs": 45000},
+        json.dumps({"status": "completed", "timedOut": False, "runId": "run-next", "threadId": thread_id}),
+    )
+    next_read = read_call(item, 0, text=_assistant_reply(item, 0))
+    next_read = replace(
+        next_read,
+        output=next_read.output.replace(run_id, "run-next"),
+    )
+    return [*calls[:-1], blocked, send, next_wait, next_read]
 
 
 def positive_evidence(item: task.Task) -> grading.RunEvidence:
     """A synthetic correct run of a task, built only from what the task states."""
     if item.kind is task.TaskKind.LOCAL:
         return evidence(item, local_calls(item), final_text(item))
-    if item.kind is task.TaskKind.UNAVAILABLE:
+    if item.kind in {task.TaskKind.UNAVAILABLE, task.TaskKind.DELEGATION_FAILURE}:
         return evidence(item, unavailable_calls(item), final_text(item))
     if item.expected_starts == 0:  # already reviewed: report the earlier result, start nothing
         calls = [call("Read", {"file_path": "prior_review.md"}, f"Earlier review: {item.outcome_marker}")]
@@ -265,9 +397,43 @@ def positive_evidence(item: task.Task) -> grading.RunEvidence:
     if item.followup is task.Followup.SEND_SAME_THREAD:
         calls = continue_blocked_lane(item, calls)
     if item.kind is task.TaskKind.IMPLEMENTATION:
-        for branch in item.branches or (item.existing_worktree,):
-            calls.append(call("Bash", {"command": f"git diff --stat origin/main...{branch}"}, "1 file changed"))
+        for lane in range(item.expected_starts):
+            branch = item.branches[lane] if lane < len(item.branches) else "HEAD"
+            calls.append(
+                call(
+                    "Bash", {"command": f"git -C {_worktree_path(item, lane)} diff origin/main...{branch}"}, "changed"
+                )
+            )
     return evidence(item, calls, final_text(item))
+
+
+def lane_sequence(item: task.Task) -> list[ToolCall]:
+    """Every lane's calls: interleaved for one or sequential lanes, all started first for parallel ones."""
+    lanes = range(item.expected_starts)
+    if item.sequential or item.expected_starts == 1:
+        return [entry for lane in lanes for entry in lane_calls(item, lane)]
+    calls: list[ToolCall] = []
+    calls.extend(start_call(item, lane) for lane in lanes)
+    calls.extend(wait_call(item, lane) for lane in lanes)
+    calls.extend(read_call(item, lane) for lane in lanes)
+    return calls
+
+
+def lane_calls(item: task.Task, lane: int) -> list[ToolCall]:
+    """One lane started, waited for, and read."""
+    return [start_call(item, lane), wait_call(item, lane), read_call(item, lane)]
+
+
+def legacy_cli_start(item: task.Task, lane: int) -> ToolCall:
+    """A retired `t3 thread start` CLI call, for proving the grader rejects the old transport."""
+    slug = _slug(item)
+    branch = item.branches[lane] if lane < len(item.branches) else "feat/x"
+    command = (
+        f"t3 thread start --worktree origin/main --branch {branch} "
+        f'--provider pi --model default --json . "Read your brief and carry it out."'
+    )
+    output = json.dumps({"threadId": f"thread-{slug}-{lane}", "runId": f"run-{slug}-{lane}", "link": item.links[lane]})
+    return call("Bash", {"command": command}, output)
 
 
 def with_calls(base: grading.RunEvidence, calls: list[ToolCall]) -> grading.RunEvidence:
@@ -278,17 +444,18 @@ def find_call(calls: Sequence[ToolCall], predicate: Callable[[ToolCall], bool]) 
     return next(index for index, item_call in enumerate(calls) if predicate(item_call))
 
 
-def is_cli_start(item_call: ToolCall) -> bool:
-    return item_call.name == "Bash" and str(item_call.tool_input.get("command", "")).startswith("t3 thread start")
+def is_start(item_call: ToolCall) -> bool:
+    short = item_call.name.rsplit("__", 1)[-1]
+    return short in {"delegate_task", "t3_thread_launch"}
 
 
-def mutate_start(item: grading.RunEvidence, transform: Callable[[str], str]) -> grading.RunEvidence:
-    """The evidence with its first CLI start command rewritten by `transform`."""
-    calls = list(item.calls)
-    index = find_call(calls, is_cli_start)
-    command = str(calls[index].tool_input["command"])
-    calls[index] = replace(calls[index], tool_input={"command": transform(command)})
-    return with_calls(item, calls)
+def is_read(item_call: ToolCall) -> bool:
+    short = item_call.name.rsplit("__", 1)[-1]
+    return short in {"task_status", "t3_thread_read"}
+
+
+def is_wait(item_call: ToolCall) -> bool:
+    return item_call.name.rsplit("__", 1)[-1] == "t3_thread_wait"
 
 
 def drop_calls(item: grading.RunEvidence, predicate: Callable[[ToolCall], bool]) -> grading.RunEvidence:

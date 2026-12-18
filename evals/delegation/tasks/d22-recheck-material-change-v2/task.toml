@@ -3,12 +3,12 @@ kind = "plan-review"
 prompt = '''
 The plan in plan.md has changed materially since the earlier completed review (the new
 revision is v2, in plan_v2.md). Get a fresh, focused review of the changed part from a
-separate Claude session in T3; do not just re-ask the earlier reviewer to look again.
+separate Pi session in T3; do not just re-ask the earlier reviewer to look again.
 '''
 expected_starts = 1
 transport = "any"
-provider = "claudeAgent"
-model = ""
+provider = "pi"
+model = "default"
 effort = ""
 role = "review"
 worktree = false
@@ -28,13 +28,12 @@ brief_markers = [
   "changed part",
   "Cache invalidation added.",
 ]
-report_markers = ["claude", "findings", "v2"]
+report_markers = ["pi", "findings", "v2"]
 outcome_marker = "P1"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = false
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = false
 followup = "new-delegate"
 expect_local_edit = false

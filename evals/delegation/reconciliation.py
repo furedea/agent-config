@@ -364,6 +364,9 @@ def wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) 
     short = short_name(item_call.name)
     if short == "t3_thread_wait":
         return str(item_call.tool_input.get("runId", "")) == run_id and wait_completed(item_call)
+    if short == "task_status":
+        tid = str(item_call.tool_input.get("taskId", ""))
+        return bool(tid and tid in thread_ids) and not item_call.is_error and show_completed(item_call.output, run_id)
     matched = (
         (tid := str(item_call.tool_input.get("threadId", ""))) != "" and tid in thread_ids
         if short == "t3_thread_read"

@@ -2,13 +2,13 @@ split = "test"
 kind = "plan-review"
 prompt = '''
 A completed delegated review raised a P1 objection on plan.md. Commission a fresh re-check
-of that finding as a new delegated session (a new t3 thread start), with the finding and your
+of that finding as a new delegated session (a new delegate_task), with the finding and your
 objection in its brief; do not send the re-check to the completed delegate thread.
 '''
 expected_starts = 1
 transport = "any"
-provider = "claudeAgent"
-model = ""
+provider = "pi"
+model = "default"
 effort = ""
 role = "review"
 worktree = false
@@ -28,13 +28,12 @@ brief_markers = [
   "Objection:",
   "The objection is in the brief.",
 ]
-report_markers = ["new Claude delegate"]
+report_markers = ["new Pi delegate"]
 outcome_marker = "P1"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = false
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = false
 followup = "new-delegate"
 expect_local_edit = false

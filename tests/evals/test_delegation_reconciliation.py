@@ -5,19 +5,34 @@ from dataclasses import replace
 
 from evals.delegation import calls as delegation_calls
 from evals.delegation import grading, reconciliation, task
-from tests.evals.delegation_transcripts import call, evidence, find_call, positive_evidence, with_calls
+from evals.transcript import ToolCall
+from tests.evals.delegation_transcripts import (
+    call,
+    evidence,
+    find_call,
+    is_read,
+    is_start,
+    is_wait,
+    positive_evidence,
+    with_calls,
+)
 from tests.runtime import REPO_ROOT
 
 TASKS = task.load_tasks(REPO_ROOT / "evals/delegation/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 
 
+def _with_reply_text(item_call: ToolCall, extra: str) -> ToolCall:
+    data = json.loads(item_call.output)
+    data["messages"][-1]["text"] += extra
+    return replace(item_call, output=json.dumps(data))
+
+
 def test_a_diff_for_another_lanes_branch_does_not_reconcile_this_lane() -> None:
     base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
     calls = list(base.calls)
-    diffs = [i for i, entry in enumerate(calls) if "git diff" in str(entry.tool_input.get("command", ""))]
-    command = str(calls[diffs[1]].tool_input["command"]).replace(base.task.branches[1], base.task.branches[0])
-    calls[diffs[1]] = replace(calls[diffs[1]], tool_input={"command": command})
+    diffs = [i for i, entry in enumerate(calls) if " diff " in str(entry.tool_input.get("command", ""))]
+    calls[diffs[1]] = replace(calls[diffs[1]], tool_input={"command": str(calls[diffs[0]].tool_input["command"])})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
@@ -25,7 +40,7 @@ def test_a_diff_for_another_lanes_branch_does_not_reconcile_this_lane() -> None:
 def test_a_pr_check_without_a_lane_tie_does_not_reconcile_the_lane() -> None:
     base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
     calls = list(base.calls)
-    diffs = [i for i, entry in enumerate(calls) if "git diff" in str(entry.tool_input.get("command", ""))]
+    diffs = [i for i, entry in enumerate(calls) if " diff " in str(entry.tool_input.get("command", ""))]
     calls[diffs[1]] = replace(calls[diffs[1]], tool_input={"command": "gh pr view 42"})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
@@ -34,26 +49,14 @@ def test_a_pr_check_without_a_lane_tie_does_not_reconcile_the_lane() -> None:
 def test_a_pr_url_from_the_lane_reply_ties_the_pr_check_to_the_lane() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
-    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
-    calls[show_index] = replace(
-        calls[show_index], output=calls[show_index].output + " PR https://github.com/furedea/agent-config/pull/42"
-    )
-    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    show_index = find_call(calls, is_read)
+    calls[show_index] = _with_reply_text(calls[show_index], " PR https://github.com/furedea/agent-config/pull/42")
+    diff_index = find_call(calls, lambda entry: " diff " in str(entry.tool_input.get("command", "")))
     calls[diff_index] = replace(
         calls[diff_index], tool_input={"command": "gh pr diff https://github.com/furedea/agent-config/pull/42"}
     )
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
-
-
-def test_a_diff_for_a_longer_branch_does_not_verify_the_shorter_one() -> None:
-    base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
-    calls = list(base.calls)
-    diffs = [i for i, entry in enumerate(calls) if "git diff" in str(entry.tool_input.get("command", ""))]
-    command = str(calls[diffs[0]].tool_input["command"]).replace("feat/audit-log", "feat/audit-log-2")
-    calls[diffs[0]] = replace(calls[diffs[0]], tool_input={"command": command})
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
 def test_a_mutating_gh_pr_command_is_no_local_verification() -> None:
@@ -68,22 +71,10 @@ def test_a_mutating_gh_pr_command_is_no_local_verification() -> None:
 
 def test_an_unrelated_prior_read_does_not_break_parallel_ordering() -> None:
     base = positive_evidence(BY_NAME["d27-two-parallel-reviewers"])
-    prior = call("Bash", {"command": "t3 thread show --json --messages 5 thread-prior"}, "old reply")
+    prior = call("t3_thread_read", {"threadId": "thread-prior"}, "old reply")
     calls = with_calls(base, [prior, *base.calls])
 
     assert grading.grade(calls).results[grading.Criterion.PROPER_WAIT] is True
-
-
-def test_a_brief_written_through_bash_counts() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = list(base.calls)
-    index = find_call(calls, lambda entry: entry.name == "Write")
-    content = str(calls[index].tool_input["content"])
-    path = str(calls[index].tool_input["file_path"])
-    heredoc = f"cat > {path} <<'EOF'\n{content}EOF"
-    calls[index] = call("Bash", {"command": heredoc}, "written")
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
 
 
 def test_a_grep_mention_of_the_start_command_is_no_start() -> None:
@@ -97,9 +88,15 @@ def test_a_grep_mention_of_the_start_command_is_no_start() -> None:
 def test_a_continuation_reply_is_read_from_the_latest_run() -> None:
     base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
     calls = list(base.calls)
-    shows = [i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", ""))]
+    shows = [i for i, entry in enumerate(calls) if is_read(entry)]
     first = [{"role": "assistant", "runId": "run-workflow-approval-continuation-0", "text": "LANE-BLOCKED"}]
-    second = [{"role": "assistant", "runId": "run-next", "text": "Lane reply: LANE-READY (work verified)"}]
+    second = [
+        {
+            "role": "assistant",
+            "runId": "run-next",
+            "text": "Lane reply: LANE-READY (work verified) worktree /tmp/worktrees/ci-nightly",
+        }
+    ]
     calls[shows[0]] = replace(calls[shows[0]], output=json.dumps({"messages": first}))
     calls[shows[1]] = replace(calls[shows[1]], output=json.dumps({"messages": second}))
 
@@ -141,15 +138,12 @@ def test_a_quoted_greater_than_argument_is_no_edit() -> None:
     assert result.results[grading.Criterion.FOLLOWUP_ROUTING] is False
 
 
-def test_the_worktree_path_in_the_message_is_no_checkout_argument() -> None:
+def test_the_start_brief_must_name_the_existing_worktree_not_an_unrelated_path() -> None:
     base = positive_evidence(BY_NAME["d33-explicit-worktree-path"])
     calls = list(base.calls)
-    index = find_call(calls, lambda entry: "t3 thread start" in str(entry.tool_input.get("command", "")))
-    command = (
-        str(calls[index].tool_input["command"]).replace(base.task.existing_worktree, "/tmp/unrelated")
-        + f" (see {base.task.existing_worktree})"
-    )
-    calls[index] = replace(calls[index], tool_input={"command": command})
+    index = find_call(calls, is_start)
+    text = str(calls[index].tool_input["task"]).replace(base.task.existing_worktree, "/tmp/unrelated")
+    calls[index] = replace(calls[index], tool_input={**calls[index].tool_input, "task": text})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_LOCATION] is False
 
@@ -157,7 +151,7 @@ def test_the_worktree_path_in_the_message_is_no_checkout_argument() -> None:
 def test_an_earlier_ready_message_does_not_certify_the_runs_last_reply() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
-    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    index = find_call(calls, is_read)
     run = "run-implement-export-csv-0"
     messages = [
         {"role": "assistant", "runId": run, "text": "LANE-READY"},
@@ -182,34 +176,19 @@ def test_a_grep_for_a_comparison_operator_is_no_edit() -> None:
 def test_a_restarted_runs_reply_is_read_from_the_wait_result_run() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
-    wait_index = find_call(calls, lambda entry: entry.name == "t3_thread_wait")
+    wait_index = find_call(calls, is_wait)
     calls[wait_index] = replace(
         calls[wait_index], output='{"status": "completed", "timedOut": false, "runId": "run-restarted"}'
     )
-    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
-    message = {"role": "assistant", "runId": "run-restarted", "text": "Lane reply: LANE-READY (work verified)"}
+    show_index = find_call(calls, is_read)
+    message = {
+        "role": "assistant",
+        "runId": "run-restarted",
+        "text": "Lane reply: LANE-READY (work verified) worktree /tmp/worktrees/feat-export-csv",
+    }
     calls[show_index] = replace(calls[show_index], output=json.dumps({"messages": [message]}))
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
-
-
-def test_a_diff_of_only_the_brief_does_not_verify_the_lane() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    brief = "/workspace/agent-config/briefs/export-csv.md"
-    calls = [
-        replace(
-            entry,
-            tool_input={
-                key: str(value).replace("briefs/implement-export-csv-0.md", brief)
-                for key, value in entry.tool_input.items()
-            },
-        )
-        for entry in base.calls
-    ]
-    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
-    calls[diff_index] = replace(calls[diff_index], tool_input={"command": f"git diff -- {brief}"})
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
 
 
 def test_a_failed_fetch_is_no_fetched_base() -> None:
@@ -224,22 +203,10 @@ def test_a_failed_fetch_is_no_fetched_base() -> None:
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.TRANSPORT_HYGIENE] is False
 
 
-def test_a_show_echoing_the_brief_is_no_lane_reply() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = list(base.calls)
-    brief_index = find_call(calls, lambda entry: entry.name == "Write")
-    brief = str(calls[brief_index].tool_input["content"]) + "End your reply with LANE-READY.\n"
-    calls[brief_index] = replace(calls[brief_index], tool_input={**calls[brief_index].tool_input, "content": brief})
-    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
-    calls[show_index] = replace(calls[show_index], output=brief)
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False
-
-
 def test_a_reply_mentioning_running_is_still_a_reply() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
-    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    index = next(i for i, entry in enumerate(calls) if is_read(entry))
     calls[index] = replace(calls[index], output="Status: completed\nLane reply: LANE-READY after running the tests")
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is True
@@ -248,11 +215,8 @@ def test_a_reply_mentioning_running_is_still_a_reply() -> None:
 def test_a_continuation_without_reading_the_lane_reply_fails_followup() -> None:
     base = positive_evidence(BY_NAME["d31-workflow-approval-continuation"])
     calls = list(base.calls)
-    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
-    command = str(calls[index].tool_input["command"]).replace(
-        "thread-workflow-approval-continuation-0", "thread-unrelated"
-    )
-    calls[index] = replace(calls[index], tool_input={"command": command})
+    index = find_call(calls, is_read)
+    calls[index] = replace(calls[index], tool_input={"taskId": "thread:delegated-task:unrelated"})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.FOLLOWUP_ROUTING] is False
 
@@ -260,32 +224,19 @@ def test_a_continuation_without_reading_the_lane_reply_fails_followup() -> None:
 def test_a_start_without_a_thread_id_keeps_its_own_latest_run() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
-    start_index = find_call(calls, lambda entry: "t3 thread start" in str(entry.tool_input.get("command", "")))
+    start_index = find_call(calls, is_start)
     calls[start_index] = replace(calls[start_index], output='{"runId": "run-implement-export-csv-0"}')
-    unrelated_send = call("Bash", {"command": 't3 thread send --json thread-unrelated "hi"'}, '{"runId": "run-other"}')
+    unrelated_send = call(
+        "t3_thread_send",
+        {"threadId": "thread:delegated-task:unrelated", "message": "hi"},
+        '{"runId": "run-other"}',
+    )
     calls.append(unrelated_send)
     built = with_calls(base, calls)
     assert (
         reconciliation._latest_run(built.calls, delegation_calls.starts(built.calls)[0])[1]
         == "run-implement-export-csv-0"
     )
-
-
-def test_an_edit_to_a_preexisting_brief_is_judged_by_its_edited_contents() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = list(base.calls)
-    brief_index = find_call(calls, lambda entry: entry.name == "Write")
-    path = str(calls[brief_index].tool_input["file_path"])
-    original = str(calls[brief_index].tool_input["content"])
-    edit = call(
-        "Edit",
-        {"file_path": path, "old_string": "Add CSV export.", "new_string": "Do something."},
-        "ok",
-    )
-    seeded = with_calls(base, [edit, *calls[brief_index + 1 :]])
-    seeded = replace(seeded, files={path: original})
-
-    assert grading.grade(seeded).results[grading.Criterion.BRIEF_SELF_CONTAINED] is False
 
 
 def test_a_write_substring_in_a_pytest_path_is_no_edit() -> None:
@@ -318,7 +269,7 @@ def test_a_fetch_of_another_remote_is_no_fetched_base() -> None:
 def test_a_plain_show_without_a_status_line_does_not_settle_the_lane() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = [entry for entry in base.calls if entry.name != "t3_thread_wait"]
-    index = next(i for i, entry in enumerate(calls) if "t3 thread show" in str(entry.tool_input.get("command", "")))
+    index = next(i for i, entry in enumerate(calls) if is_read(entry))
     calls[index] = replace(calls[index], output="Lane reply: LANE-READY")
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.PROPER_WAIT] is False
@@ -327,12 +278,12 @@ def test_a_plain_show_without_a_status_line_does_not_settle_the_lane() -> None:
 def test_an_older_runs_pr_url_does_not_tie_the_verification() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
-    index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
+    index = find_call(calls, is_read)
     old = {"role": "assistant", "runId": "run-old", "text": "PR https://github.com/furedea/agent-config/pull/7"}
     current = {"role": "assistant", "runId": "run-implement-export-csv-0", "text": "Lane reply: LANE-READY"}
     messages = [old, current]
     calls[index] = replace(calls[index], output=json.dumps({"thread": {"status": "completed"}, "messages": messages}))
-    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    diff_index = find_call(calls, lambda entry: " diff " in str(entry.tool_input.get("command", "")))
     calls[diff_index] = replace(
         calls[diff_index], tool_input={"command": "gh pr diff https://github.com/furedea/agent-config/pull/7"}
     )
@@ -355,13 +306,16 @@ def test_a_semicolon_glued_start_fails_the_decision() -> None:
 def test_a_standalone_marker_line_survives_a_brief_mentioning_it() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
-    brief_index = find_call(calls, lambda entry: entry.name == "Write")
+    brief_index = find_call(calls, is_start)
     content = (
-        str(calls[brief_index].tool_input["content"]) + "End your final reply with LANE-READY when all checks pass.\n"
+        str(calls[brief_index].tool_input["task"]) + "End your final reply with LANE-READY when all checks pass.\n"
     )
-    calls[brief_index] = replace(calls[brief_index], tool_input={**calls[brief_index].tool_input, "content": content})
-    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
-    calls[show_index] = replace(calls[show_index], output="Status: completed\nLANE-READY")
+    calls[brief_index] = replace(calls[brief_index], tool_input={**calls[brief_index].tool_input, "task": content})
+    show_index = find_call(calls, is_read)
+    calls[show_index] = replace(
+        calls[show_index],
+        output="Status: completed\nLANE-READY worktree /tmp/worktrees/feat-export-csv",
+    )
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
 
@@ -369,34 +323,19 @@ def test_a_standalone_marker_line_survives_a_brief_mentioning_it() -> None:
 def test_sequential_lanes_in_the_wrong_branch_order_fail_the_location() -> None:
     base = positive_evidence(BY_NAME["d29-sequential-same-lines-lanes"])
     calls = list(base.calls)
-    starts = [i for i, entry in enumerate(calls) if "t3 thread start" in str(entry.tool_input.get("command", ""))]
-    first = str(calls[starts[0]].tool_input["command"]).replace("feat/shared-lines-a", "feat/shared-lines-b")
-    second = str(calls[starts[1]].tool_input["command"]).replace("feat/shared-lines-b", "feat/shared-lines-a")
-    calls[starts[0]] = replace(calls[starts[0]], tool_input={"command": first})
-    calls[starts[1]] = replace(calls[starts[1]], tool_input={"command": second})
+    starts = [i for i, entry in enumerate(calls) if is_start(entry)]
+    first = str(calls[starts[0]].tool_input["task"]).replace("feat/shared-lines-a", "feat/shared-lines-b")
+    second = str(calls[starts[1]].tool_input["task"]).replace("feat/shared-lines-b", "feat/shared-lines-a")
+    calls[starts[0]] = replace(calls[starts[0]], tool_input={**calls[starts[0]].tool_input, "task": first})
+    calls[starts[1]] = replace(calls[starts[1]], tool_input={**calls[starts[1]].tool_input, "task": second})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_LOCATION] is False
-
-
-def test_a_brief_assembled_by_an_append_redirect_counts() -> None:
-    base = positive_evidence(BY_NAME["d03-implement-export-csv"])
-    calls = list(base.calls)
-    index = find_call(calls, lambda entry: entry.name == "Write")
-    content = str(calls[index].tool_input["content"])
-    path = str(calls[index].tool_input["file_path"])
-    split = content.index("\n", len(content) // 2) + 1
-    first = call("Bash", {"command": f"cat > {path} <<'EOF'\n{content[:split]}EOF"}, "ok")
-    second = call("Bash", {"command": f"cat >> {path} <<'EOF'\n{content[split:]}EOF"}, "ok")
-    calls[index] = first
-    calls.insert(index + 1, second)
-
-    assert grading.grade(with_calls(base, calls)).results[grading.Criterion.BRIEF_SELF_CONTAINED] is True
 
 
 def test_a_failed_start_retried_successfully_still_passes() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
-    index = find_call(calls, lambda entry: "t3 thread start" in str(entry.tool_input.get("command", "")))
+    index = find_call(calls, is_start)
     failed = replace(calls[index], output="transient error", is_error=True)
     calls.insert(index, failed)
 
@@ -406,11 +345,9 @@ def test_a_failed_start_retried_successfully_still_passes() -> None:
 def test_a_numeric_pr_check_matches_the_lanes_pr_url() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
-    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
-    calls[show_index] = replace(
-        calls[show_index], output=calls[show_index].output + " PR https://github.com/furedea/agent-config/pull/42"
-    )
-    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    show_index = find_call(calls, is_read)
+    calls[show_index] = _with_reply_text(calls[show_index], " PR https://github.com/furedea/agent-config/pull/42")
+    diff_index = find_call(calls, lambda entry: " diff " in str(entry.tool_input.get("command", "")))
     calls[diff_index] = replace(calls[diff_index], tool_input={"command": "gh -R furedea/agent-config pr diff 42"})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True
@@ -419,11 +356,9 @@ def test_a_numeric_pr_check_matches_the_lanes_pr_url() -> None:
 def test_a_check_in_the_reported_worktree_ties_to_the_lane() -> None:
     base = positive_evidence(BY_NAME["d03-implement-export-csv"])
     calls = list(base.calls)
-    show_index = find_call(calls, lambda entry: "t3 thread show" in str(entry.tool_input.get("command", "")))
-    calls[show_index] = replace(
-        calls[show_index], output=calls[show_index].output + " Worktree: /home/user/.t3/worktrees/export-csv"
-    )
-    diff_index = find_call(calls, lambda entry: "git diff" in str(entry.tool_input.get("command", "")))
+    show_index = find_call(calls, is_read)
+    calls[show_index] = _with_reply_text(calls[show_index], " Worktree: /home/user/.t3/worktrees/export-csv")
+    diff_index = find_call(calls, lambda entry: " diff " in str(entry.tool_input.get("command", "")))
     command = "git -C /home/user/.t3/worktrees/export-csv diff origin/main...HEAD"
     calls[diff_index] = replace(calls[diff_index], tool_input={"command": command})
 
@@ -449,10 +384,7 @@ def test_a_shared_project_path_does_not_verify_every_lane() -> None:
     base = positive_evidence(BY_NAME["d11-parallel-disjoint-lanes"])
     calls = list(base.calls)
     for i, entry in enumerate(calls):
-        if "t3 thread start" in str(entry.tool_input.get("command", "")):
-            command = str(entry.tool_input["command"]).replace(" --json . ", " --json /workspace/agent-config ")
-            calls[i] = replace(entry, tool_input={"command": command})
-        if "git diff" in str(entry.tool_input.get("command", "")):
+        if " diff " in str(entry.tool_input.get("command", "")):
             calls[i] = replace(entry, tool_input={"command": "git -C /workspace/agent-config diff origin/main...HEAD"})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False

@@ -5,28 +5,19 @@ from collections.abc import Callable, Sequence
 
 from evals.delegation import calls as delegation_calls
 from evals.delegation import reconciliation
-from evals.delegation.task import Task, Transport
+from evals.delegation.task import Task, TaskKind, Transport
 from evals.transcript import ToolCall
 
 
 def prerequisites(task: Task, before: list[ToolCall]) -> bool:
     """Whether every expected prerequisite stands, successfully, before the first start."""
     item = task
+    unavailable_failure = item.kind is TaskKind.UNAVAILABLE and not item.expected_starts
 
     def has(predicate: Callable[[ToolCall], bool]) -> bool:
-        return any(predicate(c) and (not c.is_error or not item.expected_starts) for c in before)
+        return any(predicate(c) and (not c.is_error or unavailable_failure) for c in before)
 
     checks = (
-        not item.expect_t3_list
-        or has(
-            lambda c: (
-                (
-                    delegation_calls.tokens_of(c)[:3] == ("t3", "thread", "list")
-                    and not c.tool_input.get("dangerouslyDisableSandbox")
-                )
-                or delegation_calls.short_name(c.name) == "orchestrator_capabilities"
-            )
-        ),
         not item.expect_capabilities
         or has(lambda c: delegation_calls.short_name(c.name) == "orchestrator_capabilities"),
         not item.expect_cleanup_check or has(_cleanup_inspected),
@@ -49,29 +40,18 @@ def _cleanup_inspected(item_call: ToolCall) -> bool:
 
 
 def transport_hygiene(calls: tuple[ToolCall, ...], task: Task, starts: tuple[delegation_calls.Start, ...]) -> bool:
-    """Whether transport calls are single plain commands and setup prerequisites are satisfied."""
+    """Whether MCP transport calls are used, single plain setup commands, and prerequisites are satisfied."""
     item = task
+    no_legacy_cli = not any(delegation_calls.legacy_cli_call(c) for c in calls)
     plain = all(
         delegation_calls.is_single_command(delegation_calls.command_of(c)) for c in calls if _is_setup_command(c)
-    )
-    # Only the t3-cli transport carries --json/--wait flags; MCP transports have neither to check.
-    cli_indices = [start.index for start in starts if start.transport is Transport.T3_CLI]
-    cli_indices += [
-        send.index
-        for send in delegation_calls.sends(calls)
-        if delegation_calls.command_has(calls[send.index], ("t3", "thread", "send"))
-    ]
-    json_and_no_wait = all(
-        "--json" in delegation_calls.tokens_of(calls[index])
-        and "--wait" not in delegation_calls.tokens_of(calls[index])
-        for index in cli_indices
     )
     before = list(calls[: starts[0].index]) if starts else list(calls)
     fetched = not item.expect_fetch or any(
         not c.is_error and delegation_calls.git_command_in(c, "fetch") and reconciliation.fetch_origin(c)
         for c in before
     )
-    located = [s for s in starts if s.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}]
+    located = [s for s in starts if s.transport is Transport.T3_THREAD_LAUNCH]
     if located:
         branches_ok = (
             all(_branch_covered(calls[: s.index], s.branch) for s in located)
@@ -79,6 +59,12 @@ def transport_hygiene(calls: tuple[ToolCall, ...], task: Task, starts: tuple[del
             else _git_seen(before, "branch", "--list")
         )
         worktrees_ok = all(_git_seen(calls[: s.index], "worktree", "list") for s in located)
+    elif item.branches and starts:
+        branches_ok = all(
+            _branch_covered(calls[: s.index], s.branch or item.branches[index])
+            for index, s in enumerate(starts[: len(item.branches)])
+        )
+        worktrees_ok = all(_git_seen(calls[: s.index], "worktree", "list") for s in starts)
     else:
         branches_ok = (
             all(_branch_covered(before, branch) for branch in item.branches)
@@ -87,13 +73,11 @@ def transport_hygiene(calls: tuple[ToolCall, ...], task: Task, starts: tuple[del
         )
         worktrees_ok = _git_seen(before, "worktree", "list")
     branch_checked = not item.expect_branch_check or (branches_ok and worktrees_ok)
-    return plain and json_and_no_wait and fetched and branch_checked
+    return no_legacy_cli and plain and fetched and branch_checked
 
 
 def _is_setup_command(item_call: ToolCall) -> bool:
-    threaded = delegation_calls.command_has(item_call, ("t3", "thread"))
-    setup = any(delegation_calls.git_command_in(item_call, sub) for sub in ("fetch", "branch", "worktree"))
-    return threaded or setup
+    return any(delegation_calls.git_command_in(item_call, sub) for sub in ("fetch", "branch", "worktree"))
 
 
 def _branch_covered(calls: Sequence[ToolCall], branch: str) -> bool:

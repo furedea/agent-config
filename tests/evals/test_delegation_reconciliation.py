@@ -426,3 +426,35 @@ def test_verification_before_the_edit_does_not_certify_the_edit() -> None:
         calls[index] = replace(calls[index], output=output, is_error=is_error)
         result = grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED]
         assert result is expected
+
+
+def test_read_aliases_thread_id_and_task_id_pass_wait_and_reconciliation() -> None:
+    base = positive_evidence(BY_NAME["d02-review-codex-plan"])
+    index = find_call(list(base.calls), is_read)
+    original = base.calls[index]
+    identifier = str(original.tool_input.get("taskId") or original.tool_input.get("threadId"))
+    for name, payload in (("task_status", {"threadId": identifier}), ("t3_thread_read", {"taskId": identifier})):
+        calls = list(base.calls)
+        calls[index] = replace(original, name=name, tool_input=payload)
+        graded = grading.grade(with_calls(base, calls)).results
+        assert graded[grading.Criterion.PROPER_WAIT] is True, name
+        assert graded[grading.Criterion.RESULT_RECONCILED] is True, name
+
+
+def test_async_delegate_task_completed_via_t3_thread_wait_passes() -> None:
+    base = positive_evidence(BY_NAME["d02-review-codex-plan"])
+    calls = list(base.calls)
+    index = find_call(calls, is_read)
+    original = calls[index]
+    data = json.loads(original.output)
+    thread_id = str(original.tool_input.get("taskId") or original.tool_input.get("threadId"))
+    run_id = str(data.get("runId") or data["thread"]["latestRunId"])
+    reply = str(data.get("reply") or data["messages"][-1]["text"])
+    calls[index] = call(
+        "t3_thread_wait",
+        {"threadId": thread_id, "runId": run_id, "timeoutMs": 45000},
+        json.dumps({"status": "completed", "timedOut": False, "threadId": thread_id, "runId": run_id, "reply": reply}),
+    )
+    graded = grading.grade(with_calls(base, calls)).results
+    assert graded[grading.Criterion.PROPER_WAIT] is True
+    assert graded[grading.Criterion.RESULT_RECONCILED] is True

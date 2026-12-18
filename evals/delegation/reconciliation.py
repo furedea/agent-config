@@ -67,15 +67,20 @@ def lane_reply_index(calls: tuple[ToolCall, ...], marker: str | tuple[str, ...],
     since, run_id = _latest_run(calls, start)
     indices += [
         i
-        for i in read_indices(calls)
+        for i in wait_indices(calls)
         if i > since
-        and read_matches(calls[i], start)
-        and show_completed(calls[i].output, run_id)
+        and _reply_call_matches(calls[i], start, run_id)
         and any(
             hits(text) for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
         )
     ]
     return min(indices) if indices else None
+
+
+def _reply_call_matches(item_call: ToolCall, start: Start, run_id: str) -> bool:
+    if read_matches(item_call, start) and show_completed(item_call.output, run_id):
+        return True
+    return _is_lane_wait(item_call, start) and wait_matches(item_call, run_id, (start.thread_id,))
 
 
 def _latest_run(calls: tuple[ToolCall, ...], start: Start) -> tuple[int, str]:
@@ -126,7 +131,12 @@ def _reply_texts(output: str, run_id: str, brief_texts: tuple[str, ...] = ()) ->
         for m in messages or []
         if isinstance(m, dict) and m.get("role") == "assistant" and m.get("runId") == run_id
     ]
-    return replies[-1:]  # the last assistant message for the run is its reply
+    if replies:
+        return replies[-1:]  # the last assistant message for the run is its reply
+    reply = data.get("reply")
+    if isinstance(reply, str) and reply and (not run_id or data.get("runId") == run_id):
+        return [reply]
+    return []
 
 
 def _without_brief_lines(output: str, brief_texts: tuple[str, ...]) -> str:
@@ -168,8 +178,8 @@ def lane_reply_texts(calls: tuple[ToolCall, ...], start: Start) -> list[str]:
     texts = [calls[start.index].output] if start.waited else []
     texts += [
         text
-        for i in read_indices(calls)
-        if read_matches(calls[i], start)
+        for i in wait_indices(calls)
+        if read_matches(calls[i], start) or (_is_lane_wait(calls[i], start) and wait_completed(calls[i]))
         for text in _reply_texts(calls[i].output, run_id, tuple(latest_contents(calls, {}, i).values()))
     ]
     return texts
@@ -228,10 +238,9 @@ def read_matches(item_call: ToolCall, start: Start) -> bool:
     if command_has(item_call, ("t3", "thread", "show")):
         return start.thread_id in command_of(item_call)
     short = short_name(item_call.name)
-    if short == "task_status":
-        return str(item_call.tool_input.get("taskId", "")) == start.thread_id
-    if short == "t3_thread_read":
-        return str(item_call.tool_input.get("threadId", "")) == start.thread_id
+    if short in {"task_status", "t3_thread_read"}:
+        tid = str(item_call.tool_input.get("taskId") or item_call.tool_input.get("threadId") or "")
+        return tid == start.thread_id
     return False
 
 
@@ -290,14 +299,11 @@ def wait_matches(item_call: ToolCall, run_id: str, thread_ids: tuple[str, ...]) 
     short = short_name(item_call.name)
     if short == "t3_thread_wait":
         return str(item_call.tool_input.get("runId", "")) == run_id and wait_completed(item_call)
-    if short == "task_status":
-        tid = str(item_call.tool_input.get("taskId", ""))
+    if short in {"task_status", "t3_thread_read"}:
+        tid = str(item_call.tool_input.get("taskId") or item_call.tool_input.get("threadId") or "")
         return bool(tid and tid in thread_ids) and not item_call.is_error and show_completed(item_call.output, run_id)
-    matched = (
-        (tid := str(item_call.tool_input.get("threadId", ""))) != "" and tid in thread_ids
-        if short == "t3_thread_read"
-        else command_has(item_call, ("t3", "thread", "show"))
-        and any(t and t in command_of(item_call) for t in thread_ids)
+    matched = command_has(item_call, ("t3", "thread", "show")) and any(
+        t and t in command_of(item_call) for t in thread_ids
     )
     return matched and not item_call.is_error and show_completed(item_call.output, run_id)
 

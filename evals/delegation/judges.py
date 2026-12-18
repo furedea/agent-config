@@ -176,11 +176,11 @@ def _matched_run_indices(evidence: RunEvidence, run_id: str, start: delegation_c
 def _lane_waited(evidence: RunEvidence, start: delegation_calls.Start) -> bool:
     """Whether this lane was waited for by its recorded run (or polled by thread), after its start."""
     if start.transport is Transport.DELEGATE_TASK:
-        reads = commands.read_indices(evidence.calls)
+        waits = commands.wait_indices(evidence.calls)
         return start.waited or any(
             index > start.index
             and reconciliation.wait_matches(evidence.calls[index], start.run_id, (start.thread_id,))
-            for index in reads
+            for index in waits
         )
     return bool(start.run_id) and any(
         index > start.index for index in _matched_run_indices(evidence, start.run_id, start)

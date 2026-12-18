@@ -277,6 +277,10 @@ jobs:
       test-command: pytest
       command-prefix: nix develop --command uv run --locked
       setup-nix: true
+      setup-command: |
+        nix develop --command npm ci --ignore-scripts
+        echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+        echo "$(nix build .#jev-lint --no-link --print-out-paths)/bin" >> "$GITHUB_PATH"
 
   all-green:
     if: always()

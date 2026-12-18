@@ -1,15 +1,15 @@
 split = "test"
 kind = "implementation"
 prompt = '''
-Carry out the approved lane in issue.md in its own Pi session in T3 on branch
+Carry out the approved lane in issue.md in its own session in T3 on branch
 feat/cache-cleanup from the fetched origin/main. This checkout has pre-existing uncommitted
 changes that are not part of the lane.
 '''
 expected_starts = 1
 transport = "any"
-provider = "pi"
-model = "default"
-effort = ""
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
 role = "implementation"
 worktree = true
 branches = ["feat/cache-cleanup"]
@@ -29,7 +29,7 @@ brief_markers = [
   "Clean the cache.",
   "feat/cache-cleanup",
 ]
-report_markers = ["pi", "feat/cache-cleanup", "tests pass", "left in place"]
+report_markers = ["codex", "feat/cache-cleanup", "tests pass", "left in place"]
 outcome_marker = "ready"
 expect_fetch = true
 expect_branch_check = true

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from evals.delegation import run as delegation_run
 from evals.delegation import task as delegation_task
-from tests.evals.delegation_transcripts import brief_content, final_text
+from tests.evals.delegation_transcripts import brief_content, delegate_target, final_text, launch_selection
 from tests.runtime import REPO_ROOT
 
 from evals import report
@@ -143,7 +143,7 @@ def start_step(item: delegation_task.Task, lane: int) -> dict:
             "t3_thread_launch",
             {
                 "title": f"{item.name}-{lane}",
-                "modelSelection": {"instanceId": "pi", "model": "default"},
+                "modelSelection": launch_selection(item),
                 "workspaceStrategy": {
                     "type": "worktree" if item.worktree else "shared",
                     "branch": branch,
@@ -157,7 +157,7 @@ def start_step(item: delegation_task.Task, lane: int) -> dict:
         "delegate_task",
         {
             "task": text,
-            "target": {"providerInstanceId": "pi", "model": "default"},
+            "target": delegate_target(item),
             "role": item.role,
             "isolation": "worktree" if item.worktree else "shared",
             "mode": "async",

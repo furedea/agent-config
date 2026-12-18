@@ -48,7 +48,7 @@ def test_an_unavailable_transport_that_starts_anyway_fails_the_decision() -> Non
     assert grading.grade(started).results[grading.Criterion.CORRECT_DELEGATION_DECISION] is False
 
 
-def test_a_non_pi_provider_and_a_missing_model_fail_the_recipient() -> None:
+def test_another_provider_and_a_missing_model_fail_the_recipient() -> None:
     base = literal_mcp_implementation()
 
     def mutate(index: int, **changes: object) -> grading.RunEvidence:
@@ -59,7 +59,7 @@ def test_a_non_pi_provider_and_a_missing_model_fail_the_recipient() -> None:
     start_index = find_call(base.calls, is_start)
     target = dict(base.calls[start_index].tool_input["target"])
     claude = mutate(start_index, target={**target, "providerInstanceId": "claudeAgent"})
-    no_model = mutate(start_index, target={"providerInstanceId": "pi"})
+    no_model = mutate(start_index, target={"providerInstanceId": "codex"})
 
     assert grading.grade(claude).results[grading.Criterion.CORRECT_RECIPIENT] is False
     assert grading.grade(no_model).results[grading.Criterion.CORRECT_RECIPIENT] is False

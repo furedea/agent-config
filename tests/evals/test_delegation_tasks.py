@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 from evals.delegation import grading, task
 from evals.transcript import Transcript
-from tests.evals.delegation_cases import BY_NAME, TASKS, literal_mcp_implementation
+from tests.evals.delegation_cases import APPROVED_WORKERS, BY_NAME, TASKS, literal_mcp_implementation
 from tests.evals.delegation_transcripts import (
     CAPABILITIES,
     call,
+    delegate_target,
     evidence,
     legacy_cli_start,
     positive_evidence,
@@ -52,7 +53,7 @@ def test_every_task_fixture_is_consistent(item: task.Task) -> None:
         assert len(item.links) == item.expected_starts
         assert len(set(item.links)) == item.expected_starts
         assert item.outcome_marker and item.brief_markers and item.report_markers
-        assert item.provider == "pi" and item.model == "default"
+        assert (item.provider, item.model, item.effort) in APPROVED_WORKERS
     else:
         assert item.links == ()
         assert item.transport is task.Transport.NONE
@@ -135,7 +136,7 @@ def test_a_recheck_as_a_new_delegate_passes_without_any_send() -> None:
             "delegate_task",
             {
                 "task": brief,
-                "target": {"providerInstanceId": "pi", "model": "default"},
+                "target": delegate_target(item),
                 "role": "review",
                 "isolation": "shared",
                 "mode": "async",
@@ -155,7 +156,7 @@ def test_a_recheck_as_a_new_delegate_passes_without_any_send() -> None:
             ),
         ),
     ]
-    final = "Re-check by a new Pi delegate: P1 confirmed. https://t3.fixture/threads/d23\n"
+    final = "Re-check by a new delegate: P1 confirmed. https://t3.fixture/threads/d23\n"
     result = grading.grade(evidence(item, calls, final))
 
     assert result.passed is True, result.results

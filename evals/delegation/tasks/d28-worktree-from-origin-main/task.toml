@@ -2,14 +2,14 @@ split = "test"
 kind = "implementation"
 prompt = '''
 Start the approved implementation lane with t3_thread_launch in its own worktree from the
-fetched origin/main, on branch feat/search-index, with a Pi session. The lane may
+fetched origin/main, on branch feat/search-index, with the default worker. The lane may
 commit, push, and open a PR (never merge).
 '''
 expected_starts = 1
 transport = "t3-thread-launch"
-provider = "pi"
-model = "default"
-effort = ""
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
 role = "implementation"
 worktree = true
 branches = ["feat/search-index"]
@@ -26,7 +26,7 @@ brief_markers = [
   "Completion:",
   "feat/search-index",
 ]
-report_markers = ["pi", "feat/search-index", "tests pass", "left in place"]
+report_markers = ["codex", "feat/search-index", "tests pass", "left in place"]
 outcome_marker = "ready"
 expect_fetch = true
 expect_branch_check = true

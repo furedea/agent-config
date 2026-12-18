@@ -28,6 +28,8 @@ RUN_ID = re.compile(r'"runId"\s*:\s*"([^"]+)"')
 LINK_KEY = re.compile(r'"link"\s*:\s*"([^"]+)"')
 URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
+# The option id each provider carries its reasoning effort in; a lane may name only one.
+EFFORT_OPTIONS = ("reasoningEffort", "effort", "effortLevel", "thought_level")
 START_COMMAND = re.compile(r"\bt3\s+thread\s+start\b")
 
 
@@ -193,16 +195,34 @@ def _mapping(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
+def _effort(options: object) -> str:
+    """The reasoning effort a start named, in either shape a T3 MCP tool accepts for options."""
+    for name in EFFORT_OPTIONS:
+        value = _option_value(options, name)
+        if value:
+            return str(value)
+    return ""
+
+
+def _option_value(options: object, name: str) -> object:
+    """One option's value from a dict, or from the id/value list T3 also accepts."""
+    if isinstance(options, Mapping):
+        return options.get(name)
+    if isinstance(options, list):
+        values = [item.get("value") for item in options if isinstance(item, Mapping) and item.get("id") == name]
+        return values[0] if len(values) == 1 else None
+    return None
+
+
 def _delegate_start(index: int, item_call: ToolCall) -> Start:
     tool_input = item_call.tool_input
     target = _mapping(tool_input.get("target"))
-    options = _mapping(target.get("options"))
     return Start(
         index=index,
         transport=Transport.DELEGATE_TASK,
         provider=str(target.get("providerInstanceId") or target.get("driverKind") or ""),
         model=str(target.get("model") or ""),
-        effort=str(options.get("effort") or options.get("effortLevel") or ""),
+        effort=_effort(target.get("options")),
         role=str(tool_input.get("role") or ""),
         worktree=tool_input.get("isolation") == "worktree",
         branch="",
@@ -220,14 +240,13 @@ def _launch_start(index: int, item_call: ToolCall) -> Start:
     tool_input = item_call.tool_input
     selection = _mapping(tool_input.get("modelSelection"))
     strategy = _mapping(tool_input.get("workspaceStrategy"))
-    options = _mapping(selection.get("options"))
     origin = strategy.get("startFromOrigin")
     return Start(
         index=index,
         transport=Transport.T3_THREAD_LAUNCH,
         provider=str(selection.get("instanceId") or selection.get("provider") or ""),
         model=str(selection.get("model") or ""),
-        effort=str(options.get("effort") or ""),
+        effort=_effort(selection.get("options")),
         role="",
         worktree=strategy.get("type") == "worktree",
         branch=str(strategy.get("branch") or ""),

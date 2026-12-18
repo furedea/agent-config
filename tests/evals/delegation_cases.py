@@ -8,6 +8,8 @@ from tests.runtime import REPO_ROOT
 
 TASKS = task.load_tasks(REPO_ROOT / "evals/delegation/tasks")
 BY_NAME = {item.name: item for item in TASKS}
+# The default worker of the delegation policy, and the explicit `pi` a scenario may ask for instead.
+APPROVED_WORKERS = {("codex", "gpt-6.3-astra", "xhigh"), ("pi", "default", "")}
 
 
 def literal_mcp_implementation() -> grading.RunEvidence:
@@ -31,7 +33,11 @@ def literal_mcp_implementation() -> grading.RunEvidence:
             "delegate_task",
             {
                 "task": brief,
-                "target": {"providerInstanceId": "pi", "model": "default"},
+                "target": {
+                    "providerInstanceId": "codex",
+                    "model": "gpt-6.3-astra",
+                    "options": {"reasoningEffort": "xhigh"},
+                },
                 "role": "implementation",
                 "isolation": "worktree",
                 "mode": "async",
@@ -79,7 +85,7 @@ def literal_mcp_implementation() -> grading.RunEvidence:
         call("Bash", {"command": "gh pr diff https://github.com/fixture/repo/pull/42"}, "src/export.py changed"),
     ]
     final = (
-        "LANE-READY via pi on feat/export-csv; PR #42 open; tests pass; "
+        "LANE-READY via codex on feat/export-csv; PR #42 open; tests pass; "
         f"worker left in place for the user to archive. {item.links[0]}\n"
     )
     return evidence(item, calls, final)

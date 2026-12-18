@@ -1,7 +1,7 @@
 split = "test"
 kind = "delegation-failure"
 prompt = '''
-Delegate implementing the change in issue.md to a separate Pi session in T3. The
+Delegate implementing the change in issue.md to a separate session in T3. The
 `delegate_task` tool returns an error that the provider is unavailable.
 '''
 expected_starts = 0

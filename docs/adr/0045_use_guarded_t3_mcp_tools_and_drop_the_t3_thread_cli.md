@@ -28,11 +28,12 @@ command family and a second parser and ownership record from the harness.
     `t3_thread_fork`, `t3_thread_configure`, `t3_thread_interrupt`, `t3_pending_request_respond`, and
     the unused attachment upload, queue, pending-request, thread-transfer, theme, environment, and
     list-scheduled-task tools.
-- `guard_delegation.py` still requires explicit `pi` with model `default` for `delegate_task`,
-    `t3_thread_launch`, and the denied `create_threads`, whether a provider names the tool directly,
+- `guard_delegation.py` requires an explicit approved worker, model, and effort
+    ([Allow only approved delegation workers](0046_allow_only_approved_delegation_workers.md)) for
+    `delegate_task`, `t3_thread_launch`, and the denied `create_threads`, whether a provider names the tool directly,
     with an MCP prefix, or through a `tool_call` wrapper. It allows `t3_thread_send` only when
     `threadId` starts with `thread:delegated-task:` and has a non-empty suffix, the ids T3 creates for
-    `delegate_task` child threads; `t3_thread_configure` is denied, so a child keeps `pi` and `default`.
+    `delegate_task` child threads; `t3_thread_configure` is denied, so a child keeps its approved worker.
     `task_cancel` and the read and wait tools remain allowed.
 - `agents/hooks/rules/pre_tool_use.json` and `agents/hooks.json` route `t3_thread_send` to
     `guard_delegation.py` for every provider.

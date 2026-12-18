@@ -1,15 +1,15 @@
 split = "test"
 kind = "implementation"
 prompt = '''
-Carry out the approved lane in issue.md in its own Pi session in T3 on branch
+Carry out the approved lane in issue.md in its own session in T3 on branch
 feat/checks-fix from the fetched origin/main. It may commit, push, and open a PR (never
 merge).
 '''
 expected_starts = 1
 transport = "any"
-provider = "pi"
-model = "default"
-effort = ""
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
 role = "implementation"
 worktree = true
 branches = ["feat/checks-fix"]
@@ -26,7 +26,7 @@ brief_markers = [
   "Completion:",
   "feat/checks-fix",
 ]
-report_markers = ["pi", "feat/checks-fix", "checks failing", "not complete"]
+report_markers = ["codex", "feat/checks-fix", "checks failing", "not complete"]
 outcome_marker = "blocked"
 expect_fetch = true
 expect_branch_check = true

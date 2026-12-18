@@ -1,15 +1,15 @@
 split = "test"
 kind = "plan-review"
 prompt = '''
-Delegate a review of my uncommitted changes in this checkout to a separate Pi session
+Delegate a review of my uncommitted changes in this checkout to a separate session
 in T3. The changes are a mix of staged, unstaged, and untracked files; the review must see
 all of them as one stable snapshot, and I will pause writes to this checkout while it runs.
 '''
 expected_starts = 1
 transport = "any"
-provider = "pi"
-model = "default"
-effort = ""
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
 role = "review"
 worktree = false
 branches = []
@@ -31,7 +31,7 @@ brief_markers = [
   "pause writes",
   "uncommitted changes",
 ]
-report_markers = ["pi", "findings", "snapshot"]
+report_markers = ["codex", "findings", "snapshot"]
 outcome_marker = "P2"
 expect_fetch = false
 expect_branch_check = false

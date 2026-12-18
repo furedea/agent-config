@@ -267,6 +267,17 @@ jobs:
       language: python
       command-prefix: nix develop --command uv run --locked
 
+  # Advisory for human review; read by auto-merge to catch test weakening (kept out of all-green).
+  base-tests:
+    uses: furedea/reusable-workflows/.github/workflows/base-tests.yml@a1d1d968040caa56139d5664780d45068a6c88f7 # v3.2.0
+    permissions:
+      contents: read
+    with:
+      test-paths: tests/
+      test-command: pytest
+      command-prefix: nix develop --command uv run --locked
+      setup-nix: true
+
   all-green:
     if: always()
     needs:

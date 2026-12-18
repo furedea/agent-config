@@ -74,6 +74,16 @@
         "^agent-desktop (--help|--version|-h|-V|help)$"
       ],
       "justification": "Let agents operate desktop apps outside the sandbox that a command names; a window-targeting command must name its app with --app, because without it the target is whichever window has focus, and the guard lets each subcommand use only the options it lists, so window IDs, physical input (--headed), trace and screenshot files, and permission requests ask. Keyboard and pointer input to the focused window or a screen position, batches, and launching an app (a name or path may reach a bundle the session wrote) ask, because the arguments cannot tell which app they reach. Each word must be a whole quoted or bare token, and the form must also match with quotes removed."
+    },
+    {
+      "programs": [
+        "t3"
+      ],
+      "ask_unlisted": true,
+      "patterns": [
+        "^t3 --version$"
+      ],
+      "justification": "The t3 CLI is no longer a delegation path; only its version check runs without review, and every other form asks so the guarded MCP tools remain the delegation interface."
     }
   ]
 }

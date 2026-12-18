@@ -316,3 +316,7 @@ def test_commit_messages_inline_through_a_quoted_heredoc_pass() -> None:
     command = "git commit -m \"$(cat <<'EOF'\nfix: don't run `rm -rf $HOME`\n\nBody.\nEOF\n)\""
     for kind in ("allowed", "forbidden"):
         assert guard.decide(kind, {"tool_input": {"command": command}}).decision == "allow"
+
+
+def test_t3_thread_cli_is_not_allowed_after_the_cli_path_is_removed() -> None:
+    assert guard.decide("allowed", {"tool_input": {"command": "t3 thread list"}}).decision == "ask"

@@ -12,7 +12,6 @@ sys.path.insert(0, str(ROOT / "lib"))
 import hook_input
 import patch_input
 import session_gate
-import t3_ownership
 from session_snapshot import repository_root
 from session_store import (
     LockTimeoutError,
@@ -80,8 +79,6 @@ def dispatch(provider: str, event: str, payload: dict) -> dict[str, object]:
     record = _registered_record(provider, payload, event)
     if event == "pre-tool-use":
         _check_scope(record, payload)
-    elif event == "post-tool-use":
-        _confirm_tool(record, payload)
     elif event == "stop":
         return {**session_gate.stop(record, stop_hook_active=bool(payload.get("stop_hook_active")))}
     elif event == "session-end":
@@ -138,9 +135,6 @@ def _check_scope(record: SessionRecord, payload: dict) -> None:
     for key in ("cwd", "workdir"):
         if directory := value.get(key):
             _require_inside(record, cwd / directory)
-    command = value.get("command", value.get("cmd", ""))
-    if isinstance(command, str):
-        t3_ownership.check(record, command)
     try:
         patch = hook_input.patch_body(value, payload.get("tool_name"))
     except ValueError as error:
@@ -159,13 +153,6 @@ def _require_inside(record: SessionRecord, path: Path) -> None:
     ):
         return
     raise ScopeError(f"Tool target {resolved} is outside the registered worktree {record.root}")
-
-
-def _confirm_tool(record: SessionRecord, payload: dict) -> None:
-    value = payload.get("tool_input", {})
-    command = value.get("command", value.get("cmd", "")) if isinstance(value, dict) else ""
-    if isinstance(command, str):
-        t3_ownership.confirm(record, command, payload.get("tool_response"))
 
 
 def _end_session(record: SessionRecord) -> None:

@@ -29,10 +29,8 @@
     ],
     "agent_spawn_and_thread_control": [
       "create_threads",
-      "t3_thread_launch",
       "t3_thread_start",
       "t3_thread_fork",
-      "t3_thread_send",
       "t3_thread_send_attachments",
       "t3_thread_transfer",
       "t3_thread_handoff",
@@ -54,11 +52,26 @@
       "t3_pending_request_respond",
       "write_pull_request_guides"
     ],
+    "attachment_uploads": [
+      "t3_attachment_prepare_upload",
+      "t3_attachment_discard"
+    ],
+    "unused_t3_reads": [
+      "t3_queue_list",
+      "t3_queue_read",
+      "t3_pending_request_list",
+      "t3_pending_request_read",
+      "t3_thread_transfers",
+      "t3_theme_read",
+      "t3_environment_read",
+      "t3_environment_links"
+    ],
     "scheduling": [
       "schedule_task",
       "update_scheduled_task",
       "run_scheduled_task_now",
-      "delete_scheduled_task"
+      "delete_scheduled_task",
+      "list_scheduled_tasks"
     ],
     "device_control": [
       "device_list",
@@ -81,7 +94,9 @@
   "allowed": {
     "delegation": [
       "delegate_task",
-      "task_cancel"
+      "task_cancel",
+      "t3_thread_launch",
+      "t3_thread_send"
     ],
     "notification_and_preview": [
       "send_to_user",
@@ -120,25 +135,14 @@
       "unlink_issue",
       "orchestrator_capabilities",
       "task_status",
-      "list_scheduled_tasks",
       "t3_background_wait",
       "t3_submit_output",
-      "t3_attachment_prepare_upload",
-      "t3_attachment_discard",
-      "t3_environment_read",
-      "t3_environment_links",
-      "t3_pending_request_list",
-      "t3_pending_request_read",
       "t3_project_list",
       "t3_project_read",
-      "t3_queue_list",
-      "t3_queue_read",
-      "t3_theme_read",
       "t3_thread_configuration",
       "t3_thread_list",
       "t3_thread_read",
       "t3_thread_search",
-      "t3_thread_transfers",
       "t3_thread_wait",
       "t3_worktree_list",
       "t3_worktree_status"

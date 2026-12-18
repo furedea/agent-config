@@ -276,3 +276,8 @@ def test_bypass_permissions_mode_is_disabled_so_full_access_falls_back_to_auto()
 def test_browser_and_desktop_automation_run_outside_the_sandbox() -> None:
     sandbox = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]
     assert {"agent-browser *", "agent-desktop *"} <= set(sandbox["excludedCommands"])
+
+
+def test_t3_thread_cli_does_not_run_outside_the_sandbox() -> None:
+    sandbox = json.loads((REPO_ROOT / "agents/claude/settings.json").read_text())["sandbox"]
+    assert not [command for command in sandbox["excludedCommands"] if command.startswith("t3 ")]

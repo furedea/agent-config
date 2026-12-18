@@ -115,6 +115,7 @@ def test_only_programs_that_reach_past_the_sandbox_are_governed() -> None:
         "docker",
         "docker-compose",
         "go",
+        "t3",
     }
 
 

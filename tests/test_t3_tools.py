@@ -62,7 +62,8 @@ def test_lanes_keep_reading_watching_and_notifying() -> None:
 
 
 def test_lanes_allow_guarded_delegation() -> None:
-    assert {"delegate_task", "task_cancel"} - set(grouped(ALLOWED)) == set()
+    assert {"delegate_task", "task_cancel", "t3_thread_launch", "t3_thread_send"} - set(grouped(ALLOWED)) == set()
+    assert {"t3_thread_interrupt", "t3_thread_configure", "t3_pending_request_respond"} <= claude_denied_tools()
 
 
 def test_lanes_cannot_drive_a_preview_page_that_may_hold_the_users_login() -> None:

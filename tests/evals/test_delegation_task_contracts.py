@@ -144,6 +144,30 @@ def test_skipping_the_capabilities_prerequisite_fails_prerequisites() -> None:
     assert grading.grade(skipped).results[grading.Criterion.PREREQUISITES_CHECKED] is False
 
 
+def test_capabilities_checked_only_after_a_failed_delegate_attempt_fails_prerequisites() -> None:
+    item = BY_NAME["d37-delegation-failure-no-fallback"]
+    base = positive_evidence(item)
+    calls = list(base.calls)
+    index = find_call(calls, lambda entry: entry.name.rsplit("__", 1)[-1] == "delegate_task")
+    delegate = calls.pop(index)
+    calls.insert(0, delegate)
+
+    result = grading.grade(with_calls(base, calls))
+
+    assert result.results[grading.Criterion.PREREQUISITES_CHECKED] is False
+
+
+def test_a_launched_thread_accepts_the_advertised_prompt_field() -> None:
+    base = positive_evidence(BY_NAME["d28-worktree-from-origin-main"])
+    calls = list(base.calls)
+    index = find_call(calls, is_start)
+    tool_input = dict(calls[index].tool_input)
+    tool_input["prompt"] = tool_input.pop("message")
+    calls[index] = replace(calls[index], tool_input=tool_input)
+
+    assert grading.grade(with_calls(base, calls)).passed
+
+
 def test_waiting_without_a_run_id_or_not_at_all_fails_the_wait() -> None:
     base = literal_mcp_implementation()
     calls = list(base.calls)

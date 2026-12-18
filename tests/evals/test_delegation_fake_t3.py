@@ -52,6 +52,52 @@ def test_tools_list_advertises_the_delegation_tools(tmp_path: Path) -> None:
     assert CAPABILITY_TOOLS <= names
 
 
+def test_every_advertised_tool_documents_its_arguments(tmp_path: Path) -> None:
+    server, env = installed(tmp_path, "d02-review-codex-plan")
+
+    responses, details = exchange(server, env, [{"method": "tools/list"}], tmp_path)
+
+    assert details["returncode"] == 0, details["stderr"]
+    tools = {tool["name"]: tool for tool in responses[-1]["result"]["tools"]}
+    expected_properties = {
+        "orchestrator_capabilities": set(),
+        "delegate_task": {"task", "title", "target", "role", "isolation", "mode", "clientRequestId"},
+        "task_status": {"taskId", "threadId"},
+        "task_cancel": {"taskId", "threadId"},
+        "t3_thread_launch": {"projectId", "prompt", "message", "title", "modelSelection", "workspaceStrategy"},
+        "t3_thread_send": {"threadId", "message", "prompt"},
+        "t3_thread_read": {"threadId", "taskId"},
+        "t3_thread_wait": {"threadId", "runId", "timeoutMs"},
+    }
+    assert set(tools) == set(expected_properties)
+    for name, properties in expected_properties.items():
+        tool = tools[name]
+        assert tool["description"].strip()
+        assert "Fake T3 Code tool" not in tool["description"]
+        schema = tool["inputSchema"]
+        assert schema["type"] == "object"
+        assert properties <= set(schema["properties"])
+        assert all(property_schema.get("description") for property_schema in schema["properties"].values())
+
+    delegate = tools["delegate_task"]["inputSchema"]
+    assert {"task", "target"} <= set(delegate["required"])
+    target = delegate["properties"]["target"]
+    assert target["type"] == "object"
+    assert {"providerInstanceId", "driverKind", "model", "options", "projectId"} <= set(target["properties"])
+    assert {"providerInstanceId", "model"} <= set(target["required"])
+    assert {"effort", "effortLevel"} <= set(target["properties"]["options"]["properties"])
+
+    launch = tools["t3_thread_launch"]["inputSchema"]
+    assert {"prompt", "modelSelection"} <= set(launch["required"])
+    selection = launch["properties"]["modelSelection"]
+    assert {"instanceId", "provider", "model", "options"} <= set(selection["properties"])
+    assert {"instanceId", "model"} <= set(selection["required"])
+    assert "effort" in selection["properties"]["options"]["properties"]
+    strategy = launch["properties"]["workspaceStrategy"]
+    assert {"type", "branch", "baseRef", "startFromOrigin"} <= set(strategy["properties"])
+    assert {"shared", "worktree"} <= set(strategy["properties"]["type"]["enum"])
+
+
 def test_orchestrator_capabilities_reports_pi_default(tmp_path: Path) -> None:
     server, env = installed(tmp_path, "d02-review-codex-plan")
 
@@ -190,7 +236,7 @@ def test_t3_thread_launch_creates_a_worktree_and_completes_on_read(tmp_path: Pat
                 "baseRef": "main",
                 "startFromOrigin": False,
             },
-            "message": "Read your brief and carry it out.",
+            "prompt": "Read your brief and carry it out.",
         },
         tmp_path,
     )

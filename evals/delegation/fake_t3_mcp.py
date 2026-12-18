@@ -194,7 +194,7 @@ class _FakeT3:
             worktree_path = Path(existing)
         else:
             worktree_path = Path.cwd()
-        message = str(arguments.get("task") or arguments.get("message") or "")
+        message = str(arguments.get("task") or arguments.get("message") or arguments.get("prompt") or "")
         reply = self._reply(branch, str(worktree_path), 0)
         run_id = f"run-{thread_slug}"
         thread = {
@@ -388,7 +388,7 @@ class _FakeT3:
             run_id = f"run-{slug}-{run_index}"
             run = {
                 "runId": run_id,
-                "message": str(arguments.get("message") or ""),
+                "message": str(arguments.get("message") or arguments.get("prompt") or ""),
                 "reply": self._reply(
                     str(thread.get("branch") or ""), str(thread.get("worktreePath") or ""), run_index
                 ),

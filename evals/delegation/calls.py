@@ -233,7 +233,7 @@ def _launch_start(index: int, item_call: ToolCall) -> Start:
         branch=str(strategy.get("branch") or ""),
         base=str(strategy.get("baseRef") or ""),
         start_from_origin=origin if isinstance(origin, bool) else None,
-        raw=str(tool_input.get("message") or ""),
+        raw=str(tool_input.get("message") or tool_input.get("prompt") or ""),
         thread_id=_thread_id(item_call.output),
         run_id=_run_id(item_call.output),
         link=_link(item_call.output),
@@ -269,5 +269,6 @@ def _send_at(index: int, item_call: ToolCall) -> Send | None:
         return Send(index, command_of(item_call), ref, _run_id(item_call.output))
     if short_name(item_call.name) == "t3_thread_send":
         ref = str(item_call.tool_input.get("threadId") or "")
-        return Send(index, str(item_call.tool_input.get("message") or ""), ref, _run_id(item_call.output))
+        message = item_call.tool_input.get("message") or item_call.tool_input.get("prompt") or ""
+        return Send(index, str(message), ref, _run_id(item_call.output))
     return None

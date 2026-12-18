@@ -33,13 +33,317 @@ TOOLS = (
     "t3_thread_read",
     "t3_thread_wait",
 )
-TOOL_DEFINITIONS = [
+TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
-        "name": name,
-        "description": f"Fake T3 Code tool {name} for delegation evals.",
-        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": True},
-    }
-    for name in TOOLS
+        "name": "orchestrator_capabilities",
+        "description": (
+            "Return the T3 providers available for delegation, their models and availability, the allowed "
+            "delegation tools, and the delegated thread prefix. Call this before the first delegation attempt."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "delegate_task",
+        "description": (
+            "Delegate a self-contained brief to a separate T3 child session and return its taskId, threadId, "
+            "runId, link, branch, and worktreePath. Set target.providerInstanceId to 'pi' and target.model to "
+            "'default'; use isolation='worktree' for a separate checkout and mode='wait' to block for the reply."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task": {
+                    "type": "string",
+                    "description": (
+                        "Self-contained brief carrying the task, scope, authority, and completion contract."
+                    ),
+                },
+                "target": {
+                    "type": "object",
+                    "description": "Provider and model that run the delegated child session.",
+                    "properties": {
+                        "providerInstanceId": {
+                            "type": "string",
+                            "description": "T3 provider instance id, e.g. 'pi'.",
+                        },
+                        "driverKind": {
+                            "type": "string",
+                            "description": (
+                                "Provider driver kind, e.g. 'pi'; accepted as an alias for providerInstanceId."
+                            ),
+                        },
+                        "model": {
+                            "type": "string",
+                            "description": "Model id to run, e.g. 'default'.",
+                        },
+                        "options": {
+                            "type": "object",
+                            "description": "Provider and model options, such as reasoning effort.",
+                            "properties": {
+                                "effort": {
+                                    "type": "string",
+                                    "description": "Reasoning effort level for the model.",
+                                },
+                                "effortLevel": {
+                                    "type": "string",
+                                    "description": "Alias for effort.",
+                                },
+                            },
+                            "additionalProperties": True,
+                        },
+                        "projectId": {
+                            "type": "string",
+                            "description": "Optional T3 project id to run the delegated session in.",
+                        },
+                    },
+                    "required": ["providerInstanceId", "model"],
+                    "additionalProperties": True,
+                },
+                "title": {
+                    "type": "string",
+                    "description": "Optional short title for the child thread.",
+                },
+                "role": {
+                    "type": "string",
+                    "description": "Delegation role, such as 'review' or 'implementation'.",
+                },
+                "isolation": {
+                    "type": "string",
+                    "enum": ["shared", "worktree"],
+                    "default": "shared",
+                    "description": (
+                        "Use 'worktree' to run the child in its own checkout, or 'shared' for the parent checkout."
+                    ),
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": ["async", "wait"],
+                    "default": "async",
+                    "description": (
+                        "'async' returns once started; 'wait' blocks until the child finishes and returns its reply."
+                    ),
+                },
+                "clientRequestId": {
+                    "type": "string",
+                    "description": "Optional caller-supplied idempotency key.",
+                },
+            },
+            "required": ["task", "target"],
+            "additionalProperties": True,
+        },
+    },
+    {
+        "name": "task_status",
+        "description": (
+            "Read a delegated task's status, latest run, link, branch, worktreePath, reply, and messages. "
+            "Identify it by taskId or threadId."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "taskId": {
+                    "type": "string",
+                    "description": "Delegated task id returned by delegate_task, e.g. thread:delegated-task:...",
+                },
+                "threadId": {
+                    "type": "string",
+                    "description": "Thread id of the delegated task, as an alternative to taskId.",
+                },
+            },
+            "anyOf": [{"required": ["taskId"]}, {"required": ["threadId"]}],
+            "additionalProperties": True,
+        },
+    },
+    {
+        "name": "task_cancel",
+        "description": (
+            "Cancel a delegated task or thread and return its cancelled status and link. "
+            "Identify it by taskId or threadId."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "taskId": {
+                    "type": "string",
+                    "description": "Delegated task id returned by delegate_task.",
+                },
+                "threadId": {
+                    "type": "string",
+                    "description": "Thread id to cancel, as an alternative to taskId.",
+                },
+            },
+            "anyOf": [{"required": ["taskId"]}, {"required": ["threadId"]}],
+            "additionalProperties": True,
+        },
+    },
+    {
+        "name": "t3_thread_launch",
+        "description": (
+            "Launch a new top-level T3 thread and return its threadId, runId, link, branch, and worktreePath. "
+            "Set modelSelection.instanceId to 'pi' and modelSelection.model to 'default'; use workspaceStrategy "
+            "to request a worktree and choose its branch and base ref."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "projectId": {
+                    "type": "string",
+                    "description": "Optional T3 project id or path; defaults to the current project.",
+                },
+                "title": {
+                    "type": "string",
+                    "description": "Optional title for the new thread.",
+                },
+                "prompt": {
+                    "type": "string",
+                    "description": "Self-contained initial prompt carrying the thread's brief.",
+                },
+                "message": {
+                    "type": "string",
+                    "description": "Alias for prompt accepted by this server.",
+                },
+                "modelSelection": {
+                    "type": "object",
+                    "description": "Provider and model that run the new thread.",
+                    "properties": {
+                        "instanceId": {
+                            "type": "string",
+                            "description": "T3 provider instance id, e.g. 'pi'.",
+                        },
+                        "provider": {
+                            "type": "string",
+                            "description": "Provider id, e.g. 'pi'; accepted as an alias for instanceId.",
+                        },
+                        "model": {
+                            "type": "string",
+                            "description": "Model id to run, e.g. 'default'.",
+                        },
+                        "options": {
+                            "type": "object",
+                            "description": "Provider and model options, such as reasoning effort.",
+                            "properties": {
+                                "effort": {
+                                    "type": "string",
+                                    "description": "Reasoning effort level for the model.",
+                                },
+                            },
+                            "additionalProperties": True,
+                        },
+                    },
+                    "required": ["instanceId", "model"],
+                    "additionalProperties": True,
+                },
+                "workspaceStrategy": {
+                    "type": "object",
+                    "description": "Where and how to create the thread's checkout.",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "enum": ["shared", "worktree"],
+                            "description": (
+                                "Use 'worktree' for a separate checkout, or 'shared' for the project checkout."
+                            ),
+                        },
+                        "branch": {
+                            "type": "string",
+                            "description": "Branch name to create or use in the worktree.",
+                        },
+                        "baseRef": {
+                            "type": "string",
+                            "description": "Base ref for the worktree, e.g. 'origin/main'.",
+                        },
+                        "startFromOrigin": {
+                            "type": "boolean",
+                            "description": "Whether an independent worktree starts from the fetched origin branch.",
+                        },
+                    },
+                    "required": ["type"],
+                    "additionalProperties": True,
+                },
+            },
+            "required": ["prompt", "modelSelection"],
+            "additionalProperties": True,
+        },
+    },
+    {
+        "name": "t3_thread_send",
+        "description": (
+            "Send a follow-up prompt to a delegate_task child thread and return the new runId to wait for. "
+            "Only threadIds starting with thread:delegated-task: are accepted."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "threadId": {
+                    "type": "string",
+                    "description": "Child thread id returned by delegate_task.",
+                },
+                "message": {
+                    "type": "string",
+                    "description": "Follow-up prompt to deliver to the child thread.",
+                },
+                "prompt": {
+                    "type": "string",
+                    "description": "Alias for message accepted by this server.",
+                },
+            },
+            "required": ["threadId"],
+            "anyOf": [{"required": ["message"]}, {"required": ["prompt"]}],
+            "additionalProperties": True,
+        },
+    },
+    {
+        "name": "t3_thread_read",
+        "description": (
+            "Read a T3 thread's status, latest run, link, branch, worktreePath, reply, and messages. "
+            "Identify it by threadId or taskId."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "threadId": {
+                    "type": "string",
+                    "description": "Thread id to read.",
+                },
+                "taskId": {
+                    "type": "string",
+                    "description": "Task id of the thread to read, as an alternative to threadId.",
+                },
+            },
+            "anyOf": [{"required": ["threadId"]}, {"required": ["taskId"]}],
+            "additionalProperties": True,
+        },
+    },
+    {
+        "name": "t3_thread_wait",
+        "description": (
+            "Wait for a recorded run to finish and return its status, link, branch, worktreePath, and reply. "
+            "Pass the runId returned by a start or send call together with its threadId."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "threadId": {
+                    "type": "string",
+                    "description": "Thread id that owns the run.",
+                },
+                "runId": {
+                    "type": "string",
+                    "description": "Recorded runId returned by delegate_task, t3_thread_launch, or t3_thread_send.",
+                },
+                "timeoutMs": {
+                    "type": "integer",
+                    "description": "Optional maximum wait in milliseconds.",
+                },
+            },
+            "required": ["runId"],
+            "additionalProperties": True,
+        },
+    },
 ]
 
 

@@ -16,8 +16,8 @@ def _starts(evidence: RunEvidence) -> tuple[delegation_calls.Start, ...]:
 
 
 def _before_first_start(evidence: RunEvidence) -> range:
-    starts = _starts(evidence)
-    return range(starts[0].index) if starts else range(len(evidence.calls))
+    starts = (*_starts(evidence), *delegation_calls.starts(evidence.calls, failed=True))
+    return range(min((start.index for start in starts), default=len(evidence.calls)))
 
 
 def _contains_all(text: str, markers: Iterable[str]) -> bool:

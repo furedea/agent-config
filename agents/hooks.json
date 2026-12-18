@@ -37,17 +37,6 @@
         "matcher": "Bash",
         "hooks": [
           {
-            "command": "\"$HOME/.claude/hooks/verification_session.py\" claude post-tool-use",
-            "if": "Bash(t3 thread start *)",
-            "type": "command",
-            "timeout": 30
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
             "command": "\"$HOME/.claude/hooks/guard_test_first.py\" record",
             "type": "command"
           }
@@ -378,7 +367,7 @@
           ]
         },
         {
-          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|t3_thread_send|create_threads|tool_call)$",
           "hooks": [
             {
               "command": "\"$HOME/.hermes/hooks/hook_adapter.py\" delegation",
@@ -549,7 +538,7 @@
           ]
         },
         {
-          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|t3_thread_send|create_threads|tool_call)$",
           "hooks": [
             {
               "command": "\"$HOME/.pi/hooks/hook_adapter.py\" delegation",
@@ -698,7 +687,7 @@
           ]
         },
         {
-          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+          "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|t3_thread_send|create_threads|tool_call)$",
           "hooks": [
             {
               "command": "\"$HOME/.dsh/hooks/hook_adapter.py\" delegation",

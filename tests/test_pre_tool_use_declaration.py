@@ -109,6 +109,8 @@ DELEGATION_TOOLS = [
     "mcp_t3-code_delegate_task",
     "t3_thread_launch",
     "mcp__t3-code__t3_thread_launch",
+    "t3_thread_send",
+    "mcp__t3-code__t3_thread_send",
     "create_threads",
     "mcp__t3-code__create_threads",
     "tool_call",

@@ -20,13 +20,16 @@ Chosen option: "Deny the tools in the agent settings, classified in one file tha
 T3 Code", because the guarantee has to sit in settings and code, not in a sentence a lane may ignore.
 
 - `agents/t3_tools.json` holds the decision for every tool. The denied groups are GitHub writes, changes to T3 itself
-    and secrets, spawning and steering threads, scheduling, device control, and the preview tools that act on a page or run code in it (`preview_act`, `preview_click`,
-    `preview_type`, `preview_press`, `preview_select`, `preview_drag`, `preview_upload`, `preview_evaluate`,
-    `preview_dialog`), because the preview browser may hold the user's login and could reach GitHub as the user around
-    the denied tools. Reads, watching, linking, notification, the viewing preview tools, `delegate_task` (bounded by
-    `guard_delegation.py` to `pi` with model `default`, revising [ADR-0028](0028_hand_approved_lanes_to_t3_code_threads.md)'s
-    rejection of `delegate_task`), and `task_cancel` (allowed without per-task-ID filtering so a caller can stop
-    delegates it started, accepting that a lane with another task's ID could cancel it) stay allowed.
+    and secrets, spawning threads outside delegation and steering existing threads, attachment uploads, unused T3 reads,
+    scheduling including `list_scheduled_tasks`, device control, and the preview tools that act on a page or run code in
+    it (`preview_act`, `preview_click`, `preview_type`, `preview_press`, `preview_select`, `preview_drag`,
+    `preview_upload`, `preview_evaluate`, `preview_dialog`), because the preview browser may hold the user's login and
+    could reach GitHub as the user around the denied tools. Reads, watching, linking, notification, the viewing preview
+    tools, `delegate_task` and `t3_thread_launch` (bounded by `guard_delegation.py` to `pi` with model `default`,
+    revising the old rejection of `delegate_task` in [Use guarded T3 MCP tools and drop the t3 thread CLI](0045_use_guarded_t3_mcp_tools_and_drop_the_t3_thread_cli.md)),
+    `t3_thread_send` (allowed only to `thread:delegated-task:` child threads), and `task_cancel` (allowed without
+    per-task-ID filtering so a caller can stop delegates it started, accepting that a lane with another task's ID could
+    cancel it) stay allowed; `t3_thread_interrupt`, `t3_thread_configure`, and `t3_pending_request_respond` remain denied.
 - The MCP server tools `t3_mcp_server_update` and `t3_mcp_servers_read` are denied with the changes to T3 itself and
     secrets. MCP servers run outside every provider's sandbox, so a lane that can add or change one can run any program
     outside its sandbox. The read hides only stored secrets and returns other `env`, `args`, `url`, and `headers` values
@@ -47,7 +50,7 @@ T3 Code", because the guarantee has to sit in settings and code, not in a senten
     upgrades T3 and not CI; an installed `t3` whose bundle cannot be read fails it.
 - The bootstrap script keeps these denials when the host's `claude_settings_override.json` replaces the `deny`
     array.
-- T3 lanes use Claude only, for now. Codex cannot be bound: T3 sets `disabled_tools` of `mcp_servers.t3-code` for each
+- T3 lanes run on `pi` with model `default`. Codex cannot be bound: T3 sets `disabled_tools` of `mcp_servers.t3-code` for each
     thread at run time, and that value replaces any `disabled_tools` in `config.toml`, so the user-credential GitHub
     write tools cannot be disabled for it. Codex also cannot write to git in its sandbox today, so it does not work as an
     implementation lane either.
@@ -70,4 +73,4 @@ user config disable the tools of the server it injects.
 
 Related: [ADR-0035](0035_carry_lanes_only_on_t3_code_and_drop_herdr.md),
 [ADR-0031](0031_own_the_harness_protection_and_agent_github_policy_in_the_source.md),
-[ADR-0028](0028_hand_approved_lanes_to_t3_code_threads.md).
+[Use guarded T3 MCP tools and drop the t3 thread CLI](0045_use_guarded_t3_mcp_tools_and_drop_the_t3_thread_cli.md).

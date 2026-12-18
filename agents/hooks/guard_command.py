@@ -31,7 +31,6 @@ import hook_input
 import literal_words
 import removal_paths
 import shell_syntax
-import t3_thread
 import trusted_owners
 import write_protected_paths
 from hook_decision import Verdict
@@ -182,17 +181,13 @@ def command_verdict(kind: str, payload: dict, policy: Policy) -> Verdict:
 
 def forbidden_line_objection(command: str, commands: tuple[shell_syntax.Command, ...]) -> Verdict:
     """The forbidden guard's checks that read the whole command line before any segment's rules."""
-    checks = (
-        lambda: t3_thread.refusal(commands),
-        lambda: command_objections.companion_objection(command, commands),
-    )
+    checks = (lambda: command_objections.companion_objection(command, commands),)
     return next((verdict for check in checks if (verdict := check()).decision != "allow"), hook_decision.ALLOW)
 
 
 def allowed_line_objection(command: str, commands: tuple[shell_syntax.Command, ...], policy: Policy) -> Verdict:
     """The allowed guard's checks that read the whole command line before any segment's rules."""
     checks = (
-        lambda: t3_thread.objection(command, commands),
         lambda: command_objections.cleanup_objection(command, commands),
         lambda: command_objections.pinned_program_objection(command, commands, policy),
     )

@@ -4,6 +4,7 @@
 An omitted provider or model inherits the caller's, so only an explicit `pi` together with
 model `default` lets `delegate_task`, `t3_thread_launch`, or `create_threads` through, whether
 the provider names the tool directly, with an MCP prefix, or through a `tool_call` wrapper.
+`t3_thread_send` names no model, so it is allowed only for a `delegate_task` child thread.
 """
 
 import json
@@ -23,7 +24,7 @@ RULE = "guard_delegation.py"
 PROVIDER = "pi"
 MODEL = "default"
 REASON = "Sub-threads and delegates must explicitly use provider 'pi' with model 'default'."
-TOOL_PATTERN = re.compile(r"(?:^|[._-])(delegate_task|t3_thread_launch|create_threads)$")
+TOOL_PATTERN = re.compile(r"(?:^|[._-])(delegate_task|t3_thread_launch|t3_thread_send|create_threads)$")
 WRAPPER_TOOL = "tool_call"
 WRAPPER_PATTERN = re.compile(r"(?:^|[._-])tool_call$")
 MAX_WRAPPER_DEPTH = 8
@@ -32,6 +33,7 @@ UNRESOLVED_WRAPPER_HINT = "Name the wrapped tool explicitly so the call can be c
 # ignores does not stop it inheriting the caller's provider, so it is not evidence either.
 TARGET_PROVIDERS = ("providerInstanceId", "driverKind")
 SELECTION_PROVIDERS = ("provider", "instanceId")
+DELEGATED_THREAD_PREFIX = "thread:delegated-task:"
 HINTS = {
     "delegate_task": (
         "Set target.providerInstanceId to 'pi' (or target.driverKind to 'pi') and target.model to 'default'."
@@ -43,6 +45,9 @@ HINTS = {
     "create_threads": (
         "Set every threads element's target.providerInstanceId to 'pi' (or its target.driverKind to 'pi') "
         "and every target.model to 'default'."
+    ),
+    "t3_thread_send": (
+        "Send only to a delegate_task child thread whose threadId starts with 'thread:delegated-task:'."
     ),
 }
 
@@ -66,6 +71,8 @@ def _allowed(tool: str, values: object) -> bool:
         return _target(values.get("target"))
     if tool == "t3_thread_launch":
         return _selection(values.get("modelSelection"))
+    if tool == "t3_thread_send":
+        return _delegated_child(values.get("threadId"))
     threads = values.get("threads")
     return (
         isinstance(threads, list)
@@ -88,6 +95,15 @@ def _selection(selection: object) -> bool:
         return False
     named = [selection[field] for field in SELECTION_PROVIDERS if field in selection]
     return bool(named) and all(value == PROVIDER for value in named) and selection.get("model") == MODEL
+
+
+def _delegated_child(thread: object) -> bool:
+    """Whether a thread id names a delegate_task child thread rather than an existing user thread."""
+    return (
+        isinstance(thread, str)
+        and thread.startswith(DELEGATED_THREAD_PREFIX)
+        and len(thread) > len(DELEGATED_THREAD_PREFIX)
+    )
 
 
 def _call(payload: object) -> tuple[str | None, object]:

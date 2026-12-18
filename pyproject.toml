@@ -66,6 +66,7 @@ known_first_party = [
   "comment_nodes",
   "dev_shell",
   "explicit_targets",
+  "fake_t3_store",
   "feedback_budget",
   "fish_script",
   "fixture_tree",

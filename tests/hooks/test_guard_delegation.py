@@ -25,6 +25,19 @@ ALLOWED = [
     ("t3_thread_launch", {"title": "x", "modelSelection": {"instanceId": "pi", "model": "default"}}),
     ("t3_thread_launch", {"title": "x", "modelSelection": {"provider": "pi", "model": "default"}}),
     ("mcp__t3-code__t3_thread_launch", {"modelSelection": {"instanceId": "pi", "model": "default"}}),
+    ("t3_thread_send", {"threadId": "thread:delegated-task:abc123", "message": "x"}),
+    ("mcp__t3-code__t3_thread_send", {"threadId": "thread:delegated-task:abc123", "message": "x"}),
+    (
+        "tool_call",
+        {"name": "t3_thread_send", "arguments": {"threadId": "thread:delegated-task:abc123", "message": "x"}},
+    ),
+    (
+        "tool_call",
+        {
+            "name": "mcp__t3-code__t3_thread_send",
+            "arguments": json.dumps({"threadId": "thread:delegated-task:abc123", "message": "x"}),
+        },
+    ),
     (
         "create_threads",
         {
@@ -87,6 +100,22 @@ DENIED = [
     ("t3_thread_launch", {"modelSelection": {"provider": "codex", "model": "default"}}),
     ("t3_thread_launch", {"modelSelection": {"provider": "pi", "instanceId": "codex", "model": "default"}}),
     ("t3_thread_launch", {"modelSelection": {"providerInstanceId": "pi", "model": "default"}}),
+    ("t3_thread_send", {"threadId": "e0808c6c-ac93-4e9e-9a0b-cbbd0ad58a8c", "message": "x"}),
+    ("mcp__t3-code__t3_thread_send", {"threadId": "e0808c6c-ac93-4e9e-9a0b-cbbd0ad58a8c", "message": "x"}),
+    ("t3_thread_send", {"threadId": "", "message": "x"}),
+    ("t3_thread_send", {"threadId": "thread:delegated-task:", "message": "x"}),
+    ("t3_thread_send", {"message": "x"}),
+    ("t3_thread_send", {"threadId": 123, "message": "x"}),
+    ("t3_thread_send", {"threadId": None, "message": "x"}),
+    ("t3_thread_send", {"threadId": ["thread:delegated-task:abc123"], "message": "x"}),
+    (
+        "tool_call",
+        {"name": "t3_thread_send", "arguments": {"threadId": "e0808c6c-ac93-4e9e-9a0b-cbbd0ad58a8c", "message": "x"}},
+    ),
+    ("tool_call", {"name": "t3_thread_send", "arguments": {"threadId": "thread:delegated-task:", "message": "x"}}),
+    ("tool_call", {"name": "t3_thread_send", "arguments": {"message": "x"}}),
+    ("tool_call", {"name": "t3_thread_send", "arguments": json.dumps({"threadId": "", "message": "x"})}),
+    ("tool_call", {"name": "t3_thread_send", "arguments": {"threadId": 123, "message": "x"}}),
     ("create_threads", {"threads": []}),
     ("create_threads", {"threads": [{"prompt": "a"}]}),
     (
@@ -197,3 +226,14 @@ def test_every_provider_adapter_enforces_the_guard(
     assert result.returncode == status
     if status == 2:
         assert "provider 'pi' with model 'default'" in result.stderr
+
+
+def test_sending_to_an_existing_thread_is_denied_with_a_child_thread_hint() -> None:
+    thread = "e0808c6c-ac93-4e9e-9a0b-cbbd0ad58a8c"
+    for tool, values in (
+        ("t3_thread_send", {"threadId": thread, "message": "x"}),
+        ("tool_call", {"name": "t3_thread_send", "arguments": {"threadId": thread, "message": "x"}}),
+    ):
+        verdict = guard.decide(call(tool, values))
+        assert verdict.decision == "deny"
+        assert guard.HINTS["t3_thread_send"] in verdict.reason

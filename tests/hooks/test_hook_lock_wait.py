@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 import session_store as store
-import t3_ownership
 from tests.hooks.hook_runtime import hook
 
 pytestmark = pytest.mark.stateful
@@ -27,7 +26,6 @@ import runpy
 import sys
 sys.path.insert(0, str(Path(sys.argv[1]).parent / 'lib'))
 import session_store
-import t3_ownership
 if sys.argv[4]:
     session_store.LOCK_WAIT_SECONDS = float(sys.argv[4])
 flock = fcntl.flock
@@ -75,17 +73,13 @@ def wait_for_contention(markers: list[Path]) -> None:
         time.sleep(0.001)
 
 
-@pytest.mark.parametrize("event", ["post-thread", "session-start", "resume"])
+@pytest.mark.parametrize("event", ["session-start", "resume"])
 def test_concurrent_hook_entries_wait_and_preserve_results(repository: Path, tmp_path: Path, event: str) -> None:
     record = store.register(repository, "codex", "session")
-    lock_path = (
-        record.directory.parent / ".register.lock"
-        if event == "session-start"
-        else record.directory / (".t3.lock" if event.startswith("post-") else ".lock")
-    )
+    lock_path = record.directory.parent / ".register.lock" if event == "session-start" else record.directory / ".lock"
     count = 2
     markers = [tmp_path / f"waiting-{index}" for index in range(count)]
-    native_event = "post-tool-use" if event.startswith("post-") else "session-start" if event == "resume" else event
+    native_event = "session-start" if event == "resume" else event
     payloads = [hook_payload(repository, event, index) for index in range(count)]
     with ExitStack() as children:
         with store.file_lock(lock_path):
@@ -98,12 +92,7 @@ def test_concurrent_hook_entries_wait_and_preserve_results(repository: Path, tmp
             assert all(process.poll() is None for process in processes)
         outputs = [hook_output(process) for process in processes]
     for output in outputs:
-        if event in {"session-start", "resume"}:
-            assert "additionalContext" in output["hookSpecificOutput"], output
-        else:
-            assert output == {}, output
-    if event.startswith("post-"):
-        assert t3_ownership.threads(record) == {f"thread-{index}" for index in range(count)}
+        assert "additionalContext" in output["hookSpecificOutput"], output
 
 
 def hook_payload(repository: Path, event: str, index: int) -> dict:
@@ -112,15 +101,7 @@ def hook_payload(repository: Path, event: str, index: int) -> dict:
         return {**payload, "session_id": f"new-{index}", "source": "startup"}
     if event == "resume":
         return {**payload, "source": "resume"}
-    if not event.startswith("post-"):
-        return payload
-    command, response = successful_result(index)
-    return {**payload, "tool_name": "Bash", "tool_input": {"command": command}, "tool_response": {"stdout": response}}
-
-
-def successful_result(index: int) -> tuple[str, str]:
-    command = "t3 thread start --provider claudeAgent --model gpt-5.5 --json . 'Read /tmp/brief.md'"
-    return command, json.dumps({"threadId": f"thread-{index}", "projectId": "project-1", "runId": "run-1"})
+    return payload
 
 
 def hook_output(process: subprocess.Popen[str]) -> dict:
@@ -134,7 +115,7 @@ def hook_output(process: subprocess.Popen[str]) -> dict:
     return json.loads(stdout)
 
 
-@pytest.mark.parametrize("event", ["session-start", "resume", "post-thread"])
+@pytest.mark.parametrize("event", ["session-start", "resume"])
 def test_hook_reports_the_lock_held_past_the_wait_limit(repository: Path, tmp_path: Path, event: str) -> None:
     record = store.register(repository, "codex", "session")
     lock_path = record.directory / ".lock"
@@ -148,10 +129,6 @@ def test_hook_reports_the_lock_held_past_the_wait_limit(repository: Path, tmp_pa
         payload["source"] = "resume"
         record.end(now=1)
         os.utime(record.directory, (1, 1))
-    elif event == "post-thread":
-        native_event = "post-tool-use"
-        lock_path = record.directory / ".t3.lock"
-        payload = hook_payload(repository, event, 0)
     with (
         store.file_lock(lock_path),
         start_hook(native_event, payload, tmp_path / "waiting", wait_seconds=0.5) as process,
@@ -205,24 +182,6 @@ def test_busy_gc_does_not_fail_hooks(repository: Path, tmp_path: Path, event: st
         assert "decision" not in output
     else:
         assert output == {}
-
-
-def test_tools_keep_t3_ownership_during_verification(repository: Path, tmp_path: Path) -> None:
-    record = store.register(repository, "codex", "session")
-    with record.lock():
-        with start_hook("pre-tool-use", hook_payload(repository, "pre-tool-use", 0), tmp_path / "pre") as process:
-            assert hook_output(process) == {}
-        with start_hook("post-tool-use", hook_payload(repository, "post-thread", 0), tmp_path / "post") as process:
-            assert hook_output(process) == {}
-        assert t3_ownership.threads(record) == {"thread-0"}
-        payload = {
-            "cwd": str(repository),
-            "session_id": "session",
-            "tool_name": "Bash",
-            "tool_input": {"command": "t3 thread send thread-0 hello"},
-        }
-        with start_hook("pre-tool-use", payload, tmp_path / "prompt") as process:
-            assert hook_output(process) == {}
 
 
 @pytest.mark.parametrize("event", ["stop", "session-end"])

@@ -62,6 +62,7 @@ DENIED = [
     ("t3_code/pull_request_merge", {"number": 1}),
     ("mcp__t3-code-direct__pull_request_merge", {"number": 1}),
     ("mcp__t3_code_direct__pull_request_merge", {"number": 1}),
+    ("mcp_t3_code_direct_pull_request_merge", {"number": 1}),
     ("mcp__t3-code__t3_thread_configure", {}),
     ("mcp_t3-code_pull_request_merge", {}),
     ("t3-code/pull_request_merge", {}),

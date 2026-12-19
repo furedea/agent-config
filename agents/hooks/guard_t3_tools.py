@@ -10,6 +10,7 @@ JSON-encoded arguments and nested wrappers, and an unresolved wrapper fails clos
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -26,24 +27,7 @@ RULE_FILE = "rules/t3_denied_tools.json"
 RULE_ENV = "AGENT_T3_DENIED_TOOLS"
 REASON = "T3 Code tool is denied for agent lanes by agents/t3_tools.json."
 UNRESOLVED_REASON = f"BLOCKED: {REASON} Name the wrapped tool explicitly so the call can be checked."
-T3_PREFIXES = (
-    "mcp__t3-code__",
-    "mcp__t3_code__",
-    "mcp__t3-code-direct__",
-    "mcp__t3_code_direct__",
-    "mcp_t3-code_",
-    "mcp_t3_code_",
-    "mcp_t3-code-direct_",
-    "mcp_t3_code_direct_",
-    "t3-code/",
-    "t3_code/",
-    "t3-code.",
-    "t3_code.",
-    "t3-code-direct/",
-    "t3_code_direct/",
-    "t3-code-direct.",
-    "t3_code_direct.",
-)
+T3_PREFIX_PATTERN = re.compile(r"^(?:mcp[._-]+)?t3[-_]code(?:[-_]direct)?[._/-]+")
 MAX_WRAPPER_DEPTH = 8
 
 
@@ -125,9 +109,9 @@ def _wrapped(values: object, denied: frozenset[str]) -> tuple[str | None, bool]:
 
 def _strip_t3_prefix(name: str) -> str | None:
     """The bare T3 tool name when `name` is unprefixed or in a `t3-code` namespace; None for other servers."""
-    for prefix in T3_PREFIXES:
-        if name.startswith(prefix):
-            return name.removeprefix(prefix)
+    match = T3_PREFIX_PATTERN.match(name)
+    if match is not None:
+        return name[match.end() :]
     if any(sep in name for sep in ("/", ".", "__")) or name.startswith("mcp_"):
         return None
     return name

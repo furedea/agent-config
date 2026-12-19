@@ -49,6 +49,9 @@ GH_READ_FORMS = frozenset(
             id="GitHub Gateway requests, which the Gateway judges",
         ),
         pytest.param("gh-gw git push --repo furedea/agent-config --branch feat/x", id="GitHub Gateway pushes"),
+        pytest.param(
+            "gh-gw pr auto-merge --repo furedea/agent-config --number 7", id="GitHub Gateway auto-merge requests"
+        ),
         pytest.param("/opt/homebrew/bin/gh pr list", id="listed GitHub forms invoked by path"),
         pytest.param('gh pr view "$NUMBER" --json state', id="quoted run-time words in listed GitHub forms"),
         pytest.param("gh api user", id="GitHub reads 1"),

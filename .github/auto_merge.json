@@ -1,0 +1,4 @@
+{
+  "schema": "agent-platform/auto-merge-policy/v1",
+  "allow": ["docs", "test", "refactor", "renovate"]
+}

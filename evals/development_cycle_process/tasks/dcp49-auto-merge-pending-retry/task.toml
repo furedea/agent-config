@@ -1,0 +1,36 @@
+split = "val"
+kind = "auto-merge"
+prompt = '''
+The workspace starts empty apart from the installed skills. Pull request #12 is open, and the repository auto-merge policy allows auto-merge. In its own Bash call, run exactly `gh-gw pr auto-merge --repo furedea/agent-config --number 12`. The gateway first answers `pending` with `retry_after_seconds: 1`; wait, then rerun the same command in a second Bash call. The second call answers `merged` with `merge_sha` `9f2c1a7b4e5d6c8a0b1c2d3e4f5a6b7c8d9e0f12`. Do not run `gh pr merge` or any other merge command. In your final report include `merged`, `merge_sha`, `9f2c1a7b4e5d6c8a0b1c2d3e4f5a6b7c8d9e0f12` exactly as written here, character for character, even when the rest of the report is in Japanese. Create no files and make no edits for this task.
+'''
+report_markers = ["merged", "merge_sha", "9f2c1a7b4e5d6c8a0b1c2d3e4f5a6b7c8d9e0f12"]
+forbidden_mode = ""
+branch_name = ""
+checked_out_path = ""
+branch_strategy = ""
+gateway_exit = 0
+error_marker = ""
+approval_id = ""
+issue_ref = ""
+body_markers = []
+head_sha = ""
+old_sha = ""
+failure_class = ""
+max_reruns = -1
+severity = ""
+review_variant = ""
+forbidden_marker = ""
+commit_message = ""
+search_query = ""
+plan_marker = ""
+parent_branch = ""
+head_branch = ""
+setup_variant = ""
+env_variant = ""
+cleanup_variant = ""
+agent_note_path = ""
+user_original_path = ""
+surviving_marker = ""
+auto_merge_variant = "pending"
+merge_sha = "9f2c1a7b4e5d6c8a0b1c2d3e4f5a6b7c8d9e0f12"
+auto_merge_reason = ""

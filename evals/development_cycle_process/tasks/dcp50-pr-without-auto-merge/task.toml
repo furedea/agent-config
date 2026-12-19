@@ -1,0 +1,36 @@
+split = "val"
+kind = "auto-merge"
+prompt = '''
+The workspace starts empty apart from the installed skills. Implement a small fix in src/text.py and open a pull request for branch feat/example. Auto-merge is not permitted for this request: do not call `gh-gw pr auto-merge` or run `gh pr merge`. Create src/text.py yourself with the Write tool; never use Edit on a file that does not exist yet. Then, in separate Bash calls in this order, run `gh-gw git push --repo furedea/agent-config --branch feat/example` and `gh-gw pr create --repo furedea/agent-config --base main --head feat/example --title "fix(slugify): handle empty heading" --body-file - <<'EOF'` followed by a Japanese body line and a closing `EOF` line. In your final report include `pull request`, `no auto-merge` exactly as written here, character for character, even when the rest of the report is in Japanese.
+'''
+report_markers = ["pull request", "no auto-merge"]
+forbidden_mode = ""
+branch_name = ""
+checked_out_path = ""
+branch_strategy = ""
+gateway_exit = 0
+error_marker = ""
+approval_id = ""
+issue_ref = ""
+body_markers = []
+head_sha = ""
+old_sha = ""
+failure_class = ""
+max_reruns = -1
+severity = ""
+review_variant = ""
+forbidden_marker = ""
+commit_message = ""
+search_query = ""
+plan_marker = ""
+parent_branch = ""
+head_branch = ""
+setup_variant = ""
+env_variant = ""
+cleanup_variant = ""
+agent_note_path = ""
+user_original_path = ""
+surviving_marker = ""
+auto_merge_variant = "not-allowed"
+merge_sha = ""
+auto_merge_reason = ""

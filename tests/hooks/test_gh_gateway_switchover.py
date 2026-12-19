@@ -140,6 +140,7 @@ def test_a_write_to_another_owner_is_denied_the_same_way() -> None:
         "gh api repos/furedea/agent-config/pulls/1/comments --paginate",
         "gh run download 123 -R furedea/agent-config -D artifacts",
         "gh-gw pr create --repo furedea/agent-config --title T --body-file - --base main --head feat/x",
+        "gh-gw pr auto-merge --repo furedea/agent-config --number 7",
         "gh-gw run rerun-failed --repo furedea/agent-config --run-id 1",
     ],
 )

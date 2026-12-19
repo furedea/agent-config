@@ -280,3 +280,14 @@ def test_every_gh_gw_operation_runs_without_approval_because_the_gateway_judges_
     assert ("gh-gw",) in ALLOW
     assert "gh-gw" in bash_prefixes(generated_permissions, "allow")
     assert [prefix for prefix in ASK if prefix[0] == "gh-gw"] == []
+
+
+def test_auto_merge_runs_only_through_the_judged_gateway_command() -> None:
+    assert ("gh-gw",) in ALLOW
+    assert ("gh", "pr", "merge") not in ALLOW
+    assert ("gh", "pr", "merge") in ASK
+    assert ("gh", "pr", "enable-auto-merge") not in ALLOW | ASK
+    assert all(prefix[:2] != ("gh", "pr") or prefix[2] not in {"merge", "enable-auto-merge"} for prefix in ALLOW)
+    gateway = json.loads((REPO_ROOT / "agents/hooks/rules/gh_policy.json").read_text())["gateway"]["operations"]
+    assert gateway["pr.merge"] is None
+    assert "pr.enable_auto_merge" not in gateway

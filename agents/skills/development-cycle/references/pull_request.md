@@ -13,7 +13,7 @@ For implementation tasks:
     - optionally `git rebase origin/<base>` before the first push when the feature branch should be refreshed onto the latest base
     - `gh-gw git push --repo <owner>/<name> --branch <branch>`
     - `gh-gw pr create --repo <owner>/<name> --base <base> --head <branch> --title "<title>" --body-file - <<'EOF' … EOF`, with a pull request body written inline
-6. Stop before merge: the user merges. The agent's `gh` token cannot write and `gh-gw` has no merge, so no agent command merges a pull request.
+6. Stop before merge unless the user or repository auto-merge policy permits auto-merge; if permitted, run `gh-gw pr auto-merge --repo <owner>/<name> --number <n>` (see [GitHub Gateway](github_gateway.md)) and leave any blocked or disabled pull request to the user.
 
 For explicit PR requests:
 

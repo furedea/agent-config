@@ -90,6 +90,7 @@ known_first_party = [
   "guard_file",
   "guard_git",
   "guard_suppression",
+  "guard_t3_tools",
   "hook_chain",
   "hook_decision",
   "hook_dispatch",

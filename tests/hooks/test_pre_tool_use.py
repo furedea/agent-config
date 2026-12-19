@@ -13,6 +13,9 @@ from tests.runtime import REPO_ROOT, load_script_module
 sys.path.insert(0, str(REPO_ROOT / "agents/hooks/lib"))
 from hook_chain import Outcome
 
+# The refusal the dispatcher passes through from the delegation guard, read from the guard itself.
+guard_delegation = load_script_module("agents/hooks/guard_delegation.py", "guard_delegation_reason")
+
 DISPATCHER = ".claude/hooks/pre_tool_use.py"
 INSTALLED = {
     ".claude/hooks": "agents/hooks",
@@ -297,7 +300,7 @@ def test_declared_hooks_run_from_the_harness_root_when_one_is_set(
         ),
     ],
 )
-def test_the_dispatcher_enforces_the_pi_default_delegation_guard(
+def test_the_dispatcher_enforces_the_approved_worker_delegation_guard(
     home: Path, worktree: Path, provider: str, call: Call, tool: str, values: dict, allowed: bool
 ) -> None:
     register(home, provider, worktree)
@@ -309,13 +312,13 @@ def test_the_dispatcher_enforces_the_pi_default_delegation_guard(
         answer = json.loads(stdout)
         assert answer["decision"] == ("allow" if allowed else "deny")
         if not allowed:
-            assert "provider 'pi' with model 'default'" in answer["reason"]
+            assert guard_delegation.REASON in answer["reason"]
     elif allowed:
         assert status == 0, stderr
         assert "deny" not in stdout
     else:
         assert status == 2
-        assert "provider 'pi' with model 'default'" in stderr
+        assert guard_delegation.REASON in stderr
 
 
 @pytest.mark.parametrize(

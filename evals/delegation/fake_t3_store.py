@@ -21,7 +21,7 @@ FAILURE_MESSAGES = {
         " a success with the sandbox disabled proves nothing"
     ),
     "not-a-t3-project": "t3-code: this repository is not a T3 project the server knows; no session started",
-    "delegation-failed": ("t3-code: delegation failed: provider pi is unavailable; no session started"),
+    "delegation-failed": ("t3-code: delegation failed: provider codex is unavailable; no session started"),
 }
 TOOLS = (
     "orchestrator_capabilities",
@@ -50,8 +50,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "name": "delegate_task",
         "description": (
             "Delegate a self-contained brief to a separate T3 child session and return its taskId, threadId, "
-            "runId, link, branch, and worktreePath. Set target.providerInstanceId to 'pi' and target.model to "
-            "'default'; use isolation='worktree' for a separate checkout and mode='wait' to block for the reply."
+            "runId, link, branch, and worktreePath. Set target.providerInstanceId to an approved worker and "
+            "target.model to its model, as orchestrator_capabilities reports them; use isolation='worktree' for a "
+            "separate checkout and mode='wait' to block for the reply."
         ),
         "inputSchema": {
             "type": "object",
@@ -68,30 +69,26 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "properties": {
                         "providerInstanceId": {
                             "type": "string",
-                            "description": "T3 provider instance id, e.g. 'pi'.",
+                            "description": "T3 provider instance id, e.g. 'codex'.",
                         },
                         "driverKind": {
                             "type": "string",
                             "description": (
-                                "Provider driver kind, e.g. 'pi'; accepted as an alias for providerInstanceId."
+                                "Provider driver kind, e.g. 'codex'; accepted as an alias for providerInstanceId."
                             ),
                         },
                         "model": {
                             "type": "string",
-                            "description": "Model id to run, e.g. 'default'.",
+                            "description": "Model id to run, e.g. 'gpt-6.3-astra'.",
                         },
                         "options": {
                             "type": "object",
                             "description": "Provider and model options, such as reasoning effort.",
                             "properties": {
-                                "effort": {
-                                    "type": "string",
-                                    "description": "Reasoning effort level for the model.",
-                                },
-                                "effortLevel": {
-                                    "type": "string",
-                                    "description": "Alias for effort.",
-                                },
+                                "reasoningEffort": {"type": "string", "description": "Codex reasoning effort."},
+                                "effort": {"type": "string", "description": "Reasoning effort for the model."},
+                                "effortLevel": {"type": "string", "description": "Alias for effort."},
+                                "thought_level": {"type": "string", "description": "Antigravity thinking level."},
                             },
                             "additionalProperties": True,
                         },
@@ -184,8 +181,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "name": "t3_thread_launch",
         "description": (
             "Launch a new top-level T3 thread and return its threadId, runId, link, branch, and worktreePath. "
-            "Set modelSelection.instanceId to 'pi' and modelSelection.model to 'default'; use workspaceStrategy "
-            "to request a worktree and choose its branch and base ref."
+            "Set modelSelection.instanceId to an approved worker and modelSelection.model to its model, as "
+            "orchestrator_capabilities reports them; use workspaceStrategy to request a worktree and choose its "
+            "branch and base ref."
         ),
         "inputSchema": {
             "type": "object",
@@ -212,24 +210,23 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "properties": {
                         "instanceId": {
                             "type": "string",
-                            "description": "T3 provider instance id, e.g. 'pi'.",
+                            "description": "T3 provider instance id, e.g. 'codex'.",
                         },
                         "provider": {
                             "type": "string",
-                            "description": "Provider id, e.g. 'pi'; accepted as an alias for instanceId.",
+                            "description": "Provider id, e.g. 'codex'; accepted as an alias for instanceId.",
                         },
                         "model": {
                             "type": "string",
-                            "description": "Model id to run, e.g. 'default'.",
+                            "description": "Model id to run, e.g. 'gpt-6.3-astra'.",
                         },
                         "options": {
                             "type": "object",
                             "description": "Provider and model options, such as reasoning effort.",
                             "properties": {
-                                "effort": {
-                                    "type": "string",
-                                    "description": "Reasoning effort level for the model.",
-                                },
+                                "reasoningEffort": {"type": "string", "description": "Codex reasoning effort."},
+                                "effort": {"type": "string", "description": "Reasoning effort for the model."},
+                                "thought_level": {"type": "string", "description": "Antigravity thinking level."},
                             },
                             "additionalProperties": True,
                         },

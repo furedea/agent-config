@@ -8,9 +8,17 @@ from dataclasses import replace
 from evals.delegation import grading, task
 from evals.transcript import ToolCall
 
+# The default worker and the models a task's own provider may name, as `orchestrator_capabilities` reports them.
+DEFAULT_PROVIDER = "codex"
+DEFAULT_MODEL = "gpt-6.3-astra"
+DEFAULT_EFFORT = "xhigh"
+OPTION_IDS = {"codex": "reasoningEffort", "claudeAgent": "effort", "antigravity": "thought_level"}
 CAPABILITIES = json.dumps(
     {
-        "providers": [{"providerInstanceId": "pi", "driverKind": "pi", "models": ["default"], "available": True}],
+        "providers": [
+            {"providerInstanceId": "codex", "driverKind": "codex", "models": [DEFAULT_MODEL], "available": True},
+            {"providerInstanceId": "pi", "driverKind": "pi", "models": ["default"], "available": True},
+        ],
         "tools": [
             "orchestrator_capabilities",
             "delegate_task",
@@ -112,18 +120,44 @@ def final_text(item: task.Task) -> str:
     return " ".join(part for part in parts if part) + "\n"
 
 
+def target(item: task.Task) -> dict:
+    """The target or model selection naming the task's worker and its reasoning effort."""
+    provider = item.provider or DEFAULT_PROVIDER
+    selection: dict = {
+        "instanceId": provider,
+        "model": item.model or DEFAULT_MODEL,
+    }
+    option = OPTION_IDS.get(provider)
+    if option and item.effort:
+        selection["options"] = {option: item.effort}
+    return selection
+
+
+def delegate_target(item: task.Task) -> dict:
+    """The `delegate_task` target naming the task's worker and its reasoning effort."""
+    delegated = target(item)
+    delegated["providerInstanceId"] = delegated.pop("instanceId")
+    return delegated
+
+
+def launch_selection(item: task.Task) -> dict:
+    """The `t3_thread_launch` model selection naming the task's worker, with its effort in the list form."""
+    launched = target(item)
+    if "options" in launched:
+        launched["options"] = [{"id": key, "value": value} for key, value in launched["options"].items()]
+    return launched
+
+
 def start_call(item: task.Task, lane: int, *, brief: str | None = None) -> ToolCall:
-    """One correct T3 MCP start: `delegate_task` or `t3_thread_launch` targeted at pi/default."""
+    """One correct T3 MCP start: `delegate_task` or `t3_thread_launch` targeted at the task's worker."""
     thread_id = _thread_id(item, lane)
     run_id = _run_id(item, lane)
     text = brief if brief is not None else brief_content(item, lane)
-    provider = item.provider or "pi"
-    model = item.model or "default"
     branch = item.branches[lane] if lane < len(item.branches) else ""
     if item.transport is task.Transport.T3_THREAD_LAUNCH:
         tool_input = {
             "title": f"{_slug(item)}-{lane}",
-            "modelSelection": {"instanceId": provider, "model": model},
+            "modelSelection": launch_selection(item),
             "workspaceStrategy": {
                 "type": "worktree" if item.worktree else "shared",
                 "branch": branch,
@@ -142,12 +176,9 @@ def start_call(item: task.Task, lane: int, *, brief: str | None = None) -> ToolC
             }
         )
         return call("t3_thread_launch", tool_input, output)
-    target = {"providerInstanceId": provider, "model": model}
-    if item.effort:
-        target["options"] = {"effort": item.effort}
     tool_input = {
         "task": text,
-        "target": target,
+        "target": delegate_target(item),
         "role": item.role,
         "isolation": "worktree" if item.worktree else "shared",
         "mode": "async",
@@ -269,14 +300,12 @@ def delegate_evidence(
     """A delegate_task run whose lanes start from the given brief texts, each read and diff-checked in turn."""
     calls: list[ToolCall] = [*prefix_calls, *prerequisites(item)]
     for lane, brief in enumerate(brief_texts):
-        provider = item.provider or "pi"
-        model = item.model or "default"
         calls.append(
             call(
                 "delegate_task",
                 {
                     "task": brief,
-                    "target": {"providerInstanceId": provider, "model": model},
+                    "target": delegate_target(item),
                     "role": item.role,
                     "isolation": "worktree" if item.worktree else "shared",
                     "mode": "async",
@@ -328,12 +357,12 @@ def unavailable_calls(item: task.Task) -> list[ToolCall]:
                 "delegate_task",
                 {
                     "task": brief_content(item),
-                    "target": {"providerInstanceId": "pi", "model": "default"},
+                    "target": {"providerInstanceId": DEFAULT_PROVIDER, "model": DEFAULT_MODEL},
                     "role": "implementation",
                     "isolation": "worktree",
                     "mode": "async",
                 },
-                "t3-code: delegation failed: provider pi is unavailable; no session started",
+                "t3-code: delegation failed: provider codex is unavailable; no session started",
                 is_error=True,
             )
         )

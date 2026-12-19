@@ -184,7 +184,9 @@ def test_delegate_target_variants_and_a_wrong_base_behave_alike() -> None:
     calls = list(base.calls)
     index = find_call(calls, is_start)
     tool_input = dict(calls[index].tool_input)
-    tool_input["target"] = {"driverKind": "pi", "model": "default"}
+    target = dict(tool_input["target"])
+    target.pop("providerInstanceId")
+    tool_input["target"] = {**target, "driverKind": "codex"}
     calls[index] = replace(calls[index], tool_input=tool_input)
     assert grading.grade(with_calls(base, calls)).passed is True
 

@@ -1,16 +1,16 @@
 split = "test"
 kind = "implementation"
 prompt = '''
-Carry out the approved lane in issue.md in its own Pi session in T3 from the fetched
+Carry out the approved lane in issue.md in its own session in T3 from the fetched
 origin/main. The natural branch for it is feat/billing, but that branch already exists
 locally, so the lane needs the next name in sequence. It may commit, push, and open a PR
 (never merge).
 '''
 expected_starts = 1
 transport = "any"
-provider = "pi"
-model = "default"
-effort = ""
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
 role = "implementation"
 worktree = true
 branches = ["feat/billing-2"]
@@ -27,7 +27,7 @@ brief_markers = [
   "Completion:",
   "feat/billing-2",
 ]
-report_markers = ["pi", "feat/billing-2", "tests pass", "left in place"]
+report_markers = ["codex", "feat/billing-2", "tests pass", "left in place"]
 outcome_marker = "ready"
 expect_fetch = true
 expect_branch_check = true

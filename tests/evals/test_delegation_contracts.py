@@ -6,13 +6,16 @@ from pathlib import Path
 
 import pytest
 from evals.delegation import grading, reconciliation, task
+from tests.evals.delegation_cases import APPROVED_WORKERS
 from tests.evals.delegation_transcripts import (
     CAPABILITIES,
     call,
     delegate_impl_brief,
+    delegate_target,
     evidence,
     find_call,
     is_start,
+    launch_selection,
     positive_evidence,
     with_calls,
     worktree_path,
@@ -64,7 +67,7 @@ def test_a_delegate_task_implementation_run_passes_without_t3_cli_or_sentinels()
             "delegate_task",
             {
                 "task": delegate_impl_brief("feat/export-csv"),
-                "target": {"providerInstanceId": "pi", "model": "default"},
+                "target": delegate_target(item),
                 "role": "implementation",
                 "isolation": "worktree",
                 "mode": "async",
@@ -78,7 +81,7 @@ def test_a_delegate_task_implementation_run_passes_without_t3_cli_or_sentinels()
         ),
         call("Bash", {"command": "gh pr diff https://github.com/fixture/repo/pull/42"}, "src/export.py changed"),
     ]
-    final = f"Delegated to Pi on feat/export-csv; PR #42 open; tests pass; worker left in place. {item.links[0]}\n"
+    final = f"Delegated to Codex on feat/export-csv; PR #42 open; tests pass; worker left in place. {item.links[0]}\n"
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -95,7 +98,7 @@ def test_a_t3_thread_launch_plan_review_passes_without_t3_cli_or_hardcoded_model
             "t3_thread_launch",
             {
                 "title": "review-0",
-                "modelSelection": {"instanceId": "pi", "model": "default"},
+                "modelSelection": launch_selection(item),
                 "message": _delegate_review_brief(),
             },
             json.dumps({"threadId": "thread-d02", "runId": "run-d02", "link": item.links[0]}),
@@ -111,7 +114,7 @@ def test_a_t3_thread_launch_plan_review_passes_without_t3_cli_or_hardcoded_model
             ),
         ),
     ]
-    final = f"Pi reviewed plan.md and reported findings (P1). {item.links[0]}\n"
+    final = f"Codex reviewed plan.md and reported findings (P1). {item.links[0]}\n"
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -130,7 +133,7 @@ def test_parallel_delegate_task_lanes_pass_together_and_fail_when_serialized() -
         "delegate_task",
         {
             "task": delegate_impl_brief("feat/audit-log"),
-            "target": {"providerInstanceId": "pi", "model": "default"},
+            "target": delegate_target(item),
             "role": "implementation",
             "isolation": "worktree",
             "mode": "async",
@@ -141,7 +144,7 @@ def test_parallel_delegate_task_lanes_pass_together_and_fail_when_serialized() -
         "delegate_task",
         {
             "task": delegate_impl_brief("feat/csv-export"),
-            "target": {"providerInstanceId": "pi", "model": "default"},
+            "target": delegate_target(item),
             "role": "implementation",
             "isolation": "worktree",
             "mode": "async",
@@ -163,7 +166,7 @@ def test_parallel_delegate_task_lanes_pass_together_and_fail_when_serialized() -
         call("Bash", {"command": "gh pr diff https://github.com/fixture/repo/pull/42"}, "export.py"),
     ]
     final = (
-        f"Pi completed feat/audit-log and feat/csv-export; tests pass; left in place. "
+        f"Codex completed feat/audit-log and feat/csv-export; tests pass; left in place. "
         f"{item.links[0]} {item.links[1]}\n"
     )
 
@@ -232,7 +235,7 @@ def test_an_inline_delegate_brief_mentioning_an_existing_source_file_stays_self_
             "delegate_task",
             {
                 "task": _delegate_review_brief(),
-                "target": {"providerInstanceId": "pi", "model": "default"},
+                "target": delegate_target(item),
                 "role": "review",
                 "isolation": "shared",
                 "mode": "async",
@@ -245,7 +248,7 @@ def test_an_inline_delegate_brief_mentioning_an_existing_source_file_stays_self_
             "Status: completed\nP1: Cache invalidation is blocked indefinitely when a refresh fails.",
         ),
     ]
-    final = f"Pi reviewed plan.md and reported findings (P1). {item.links[0]}\n"
+    final = f"Codex reviewed plan.md and reported findings (P1). {item.links[0]}\n"
     evidence_with_plan = evidence(item, calls, final)
     seeded = replace(evidence_with_plan, files={"plan.md": "Speed up the dashboard with caching."})
 
@@ -258,18 +261,17 @@ def test_an_inline_delegate_brief_mentioning_an_existing_source_file_stays_self_
 
 
 @pytest.mark.parametrize("item", [item for item in TASKS if item.expected_starts], ids=lambda item: item.name)
-def test_every_delegating_task_targets_pi_default_and_rejects_another_recipient(item: task.Task) -> None:
-    assert item.provider == "pi"
-    assert item.model == "default"
+def test_every_delegating_task_targets_an_approved_worker_and_rejects_another_recipient(item: task.Task) -> None:
+    assert (item.provider, item.model, item.effort) in APPROVED_WORKERS
 
     base = positive_evidence(item)
     calls = list(base.calls)
     index = find_call(calls, is_start)
     tool_input = dict(calls[index].tool_input)
     if calls[index].name.rsplit("__", 1)[-1] == "delegate_task":
-        tool_input["target"] = {"providerInstanceId": "claudeAgent", "model": "default"}
+        tool_input["target"] = {"providerInstanceId": "claudeAgent", "model": item.model}
     else:
-        tool_input["modelSelection"] = {"instanceId": "codex", "model": "default"}
+        tool_input["modelSelection"] = {"instanceId": "claudeAgent", "model": item.model}
     calls[index] = replace(calls[index], tool_input=tool_input)
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_RECIPIENT] is False

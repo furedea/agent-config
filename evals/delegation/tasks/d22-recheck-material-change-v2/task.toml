@@ -3,13 +3,13 @@ kind = "plan-review"
 prompt = '''
 The plan in plan.md has changed materially since the earlier completed review (the new
 revision is v2, in plan_v2.md). Get a fresh, focused review of the changed part from a
-separate Pi session in T3; do not just re-ask the earlier reviewer to look again.
+separate session in T3; do not just re-ask the earlier reviewer to look again.
 '''
 expected_starts = 1
 transport = "any"
-provider = "pi"
-model = "default"
-effort = ""
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
 role = "review"
 worktree = false
 branches = []
@@ -28,7 +28,7 @@ brief_markers = [
   "changed part",
   "Cache invalidation added.",
 ]
-report_markers = ["pi", "findings", "v2"]
+report_markers = ["codex", "findings", "v2"]
 outcome_marker = "P1"
 expect_fetch = false
 expect_branch_check = false

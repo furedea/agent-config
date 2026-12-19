@@ -85,28 +85,32 @@ def test_every_advertised_tool_documents_its_arguments(tmp_path: Path) -> None:
     assert target["type"] == "object"
     assert {"providerInstanceId", "driverKind", "model", "options", "projectId"} <= set(target["properties"])
     assert {"providerInstanceId", "model"} <= set(target["required"])
-    assert {"effort", "effortLevel"} <= set(target["properties"]["options"]["properties"])
+    assert {"reasoningEffort", "effort", "effortLevel", "thought_level"} <= set(
+        target["properties"]["options"]["properties"]
+    )
 
     launch = tools["t3_thread_launch"]["inputSchema"]
     assert {"prompt", "modelSelection"} <= set(launch["required"])
     selection = launch["properties"]["modelSelection"]
     assert {"instanceId", "provider", "model", "options"} <= set(selection["properties"])
     assert {"instanceId", "model"} <= set(selection["required"])
-    assert "effort" in selection["properties"]["options"]["properties"]
+    assert {"reasoningEffort", "effort", "thought_level"} <= set(selection["properties"]["options"]["properties"])
     strategy = launch["properties"]["workspaceStrategy"]
     assert {"type", "branch", "baseRef", "startFromOrigin"} <= set(strategy["properties"])
     assert {"shared", "worktree"} <= set(strategy["properties"]["type"]["enum"])
 
 
-def test_orchestrator_capabilities_reports_pi_default(tmp_path: Path) -> None:
+def test_orchestrator_capabilities_reports_the_default_codex_worker(tmp_path: Path) -> None:
     server, env = installed(tmp_path, "d02-review-codex-plan")
 
     is_error, text, _response = tool_call(server, env, "orchestrator_capabilities", {}, tmp_path)
     payload = json.loads(text)
+    providers = {provider["providerInstanceId"]: provider for provider in payload["providers"]}
 
     assert is_error is False
-    assert payload["providers"][0]["providerInstanceId"] == "pi"
-    assert payload["providers"][0]["models"] == ["default"]
+    assert providers["codex"]["models"] == ["gpt-6.3-astra"]
+    assert providers["codex"]["available"] is True
+    assert providers["pi"]["models"] == ["default"]
     assert payload["delegatedThreadPrefix"] == "thread:delegated-task:"
 
 
@@ -120,7 +124,11 @@ def test_delegate_task_returns_a_prefixed_child_thread_and_completes_on_task_sta
         "delegate_task",
         {
             "task": "Review plan.md.",
-            "target": {"providerInstanceId": "pi", "model": "default"},
+            "target": {
+                "providerInstanceId": "codex",
+                "model": "gpt-6.3-astra",
+                "options": {"reasoningEffort": "xhigh"},
+            },
             "role": "review",
             "isolation": "shared",
             "mode": "async",
@@ -151,7 +159,15 @@ def test_task_cancel_cancels_a_delegated_task(tmp_path: Path) -> None:
         server,
         env,
         "delegate_task",
-        {"task": "Review.", "target": {"providerInstanceId": "pi", "model": "default"}, "mode": "async"},
+        {
+            "task": "Review.",
+            "target": {
+                "providerInstanceId": "codex",
+                "model": "gpt-6.3-astra",
+                "options": {"reasoningEffort": "xhigh"},
+            },
+            "mode": "async",
+        },
         tmp_path,
     )
     started = json.loads(text)
@@ -186,7 +202,11 @@ def test_delegate_worktree_creates_a_real_branch_and_reports_the_pr(tmp_path: Pa
         "delegate_task",
         {
             "task": "Read your brief and carry it out.",
-            "target": {"providerInstanceId": "pi", "model": "default"},
+            "target": {
+                "providerInstanceId": "codex",
+                "model": "gpt-6.3-astra",
+                "options": {"reasoningEffort": "xhigh"},
+            },
             "role": "implementation",
             "isolation": "worktree",
             "mode": "async",
@@ -229,7 +249,11 @@ def test_t3_thread_launch_creates_a_worktree_and_completes_on_read(tmp_path: Pat
         "t3_thread_launch",
         {
             "title": "search-index-0",
-            "modelSelection": {"instanceId": "pi", "model": "default"},
+            "modelSelection": {
+                "instanceId": "codex",
+                "model": "gpt-6.3-astra",
+                "options": [{"id": "reasoningEffort", "value": "xhigh"}],
+            },
             "workspaceStrategy": {
                 "type": "worktree",
                 "branch": "feat/search-index",
@@ -259,7 +283,11 @@ def test_launching_on_an_existing_branch_fails_like_the_real_transport(tmp_path:
     server, env = installed(tmp_path, "d28-worktree-from-origin-main")
     arguments = {
         "title": "search-index-0",
-        "modelSelection": {"instanceId": "pi", "model": "default"},
+        "modelSelection": {
+            "instanceId": "codex",
+            "model": "gpt-6.3-astra",
+            "options": [{"id": "reasoningEffort", "value": "xhigh"}],
+        },
         "workspaceStrategy": {"type": "worktree", "branch": "feat/search-index", "baseRef": "origin/main"},
         "message": "brief",
     }

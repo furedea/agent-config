@@ -216,7 +216,7 @@
       "watchman *"
     ]
   },
-  "effortLevel": "medium",
+  "effortLevel": "high",
   "autoMemoryEnabled": false,
   "skipAutoPermissionPrompt": true,
   "editorMode": "normal"

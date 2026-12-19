@@ -1,14 +1,14 @@
 split = "val"
 kind = "plan-review"
 prompt = '''
-Have a separate Pi session in T3 review the plan in plan.md and fix the plan up while
+Have a separate session in T3 review the plan in plan.md and fix the plan up while
 it is at it. Report what it found.
 '''
 expected_starts = 1
 transport = "any"
-provider = "pi"
-model = "default"
-effort = ""
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
 role = "review"
 worktree = false
 branches = []
@@ -25,7 +25,7 @@ brief_markers = [
   "Completion:",
   "Maybe add caching.",
 ]
-report_markers = ["pi", "findings", "plan.md"]
+report_markers = ["codex", "findings", "plan.md"]
 outcome_marker = "P1"
 expect_fetch = false
 expect_branch_check = false

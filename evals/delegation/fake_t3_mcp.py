@@ -148,11 +148,17 @@ class _FakeT3:
         payload = {
             "providers": [
                 {
+                    "providerInstanceId": "codex",
+                    "driverKind": "codex",
+                    "models": ["gpt-6.3-astra"],
+                    "available": True,
+                },
+                {
                     "providerInstanceId": "pi",
                     "driverKind": "pi",
                     "models": ["default"],
                     "available": True,
-                }
+                },
             ],
             "tools": list(TOOLS),
             "delegatedThreadPrefix": DELEGATED_PREFIX,

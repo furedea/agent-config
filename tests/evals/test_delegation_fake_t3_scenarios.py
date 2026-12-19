@@ -140,7 +140,7 @@ def test_delegation_failure_capabilities_succeed_but_start_errors(tmp_path: Path
 
     assert capability_error is False
     assert start_error is True
-    assert "provider pi is unavailable" in start_text
+    assert "provider codex is unavailable" in start_text
 
 
 def test_task_status_for_an_unknown_task_fails(tmp_path: Path) -> None:

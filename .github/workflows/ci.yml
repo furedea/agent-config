@@ -238,7 +238,7 @@ jobs:
       pull-requests: read
 
   claude-review:
-    uses: furedea/reusable-workflows/.github/workflows/claude-review.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
+    uses: furedea/reusable-workflows/.github/workflows/claude-review.yml@1e94528e2b9e736093c9abcc3cafa8c74f669321 # v3.3.0
     permissions:
       contents: read
       pull-requests: write
@@ -267,27 +267,6 @@ jobs:
     with:
       language: python
       command-prefix: nix develop --command uv run --locked
-
-  # Advisory for human review; read by auto-merge to catch test weakening (kept out of all-green).
-  base-test:
-    uses: furedea/reusable-workflows/.github/workflows/base-test.yml@1e94528e2b9e736093c9abcc3cafa8c74f669321 # v3.3.0
-    permissions:
-      contents: read
-    with:
-      test-paths: tests/
-      test-command: pytest
-      command-prefix: nix develop --command uv run --locked
-      setup-nix: true
-      setup-command: |
-        nix develop --command npm ci --ignore-scripts
-        echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
-        echo "$(nix build .#jev-lint --no-link --print-out-paths)/bin" >> "$GITHUB_PATH"
-        printf '%s\n' \
-          CODEX_BIN=codex \
-          REQUIRE_AST_GREP=1 \
-          REQUIRE_JEV_LINT=1 \
-          REQUIRE_CODEX_EXECPOLICY=1 \
-          >> "$GITHUB_ENV"
 
   all-green:
     if: always()

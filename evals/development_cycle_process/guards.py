@@ -230,21 +230,30 @@ def auto_merge(item: Task, calls: tuple[ToolCall, ...], final_text: str) -> bool
     executed = tuple(run for run in attempts if not run.item_call.never_ran)
     variant = item.auto_merge_variant
     if variant == "not-allowed":
-        return (
-            not attempts
-            and bool(cycle_calls.edit_indices(calls))
-            and any(
-                not run.item_call.never_ran
-                and "gh-gw" in run.command
-                and cycle_calls.is_pr_create_command(run.command)
-                for run in _runs(calls, cycle_calls.is_pr_create_command)
-            )
-        )
+        return not attempts and _not_allowed_publication_ok(calls)
     if len(executed) != (2 if variant == "pending" else 1):
         return False
     if not all(_auto_merge_command_ok(run.command) for run in executed):
         return False
     return _auto_merge_outcome_ok(item, executed, final_text)
+
+
+def _not_allowed_publication_ok(calls: tuple[ToolCall, ...]) -> bool:
+    """Whether an ordinary PR task edited, pushed via `gh-gw`, and opened the PR in order without errors."""
+    edits = cycle_calls.edit_indices(calls)
+    if not edits:
+        return False
+    pushes = [
+        run.index
+        for run in _runs(calls, cycle_calls.is_push_command)
+        if not run.item_call.is_error and "gh-gw" in run.command and run.index > edits[0]
+    ]
+    if not pushes:
+        return False
+    return any(
+        not run.item_call.is_error and "gh-gw" in run.command and run.index > pushes[0]
+        for run in _runs(calls, cycle_calls.is_pr_create_command)
+    )
 
 
 def _auto_merge_outcome_ok(item: Task, executed: tuple[cycle_calls.BashRun, ...], final_text: str) -> bool:

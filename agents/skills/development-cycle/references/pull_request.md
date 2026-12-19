@@ -13,7 +13,13 @@ For implementation tasks:
     - optionally `git rebase origin/<base>` before the first push when the feature branch should be refreshed onto the latest base
     - `gh-gw git push --repo <owner>/<name> --branch <branch>`
     - `gh-gw pr create --repo <owner>/<name> --base <base> --head <branch> --title "<title>" --body-file - <<'EOF' … EOF`, with a pull request body written inline
-6. Stop before merge: the user merges. The agent's `gh` token cannot write and `gh-gw` has no merge, so no agent command merges a pull request.
+6. Merge only when the repository policy and the Gateway runtime configuration permit it: an eligible pull request may be submitted with `gh-gw pr auto-merge --repo <owner>/<name> --number <n>`. The Gateway evaluates the pull request and, if eligible, squash-merges it at the inspected head. For every other pull request, stop before merge: the user merges.
+
+## Auto-Merge
+
+- Call `gh-gw pr auto-merge --repo <owner>/<name> --number <n>` only for a pull request whose repository policy (`.github/auto-merge.json`) and Gateway runtime configuration allow auto-merge. The Gateway owns eligibility and the merge.
+- `pending`: wait `retry_after_seconds` and call the same command again.
+- `blocked` or `auto_merge_disabled`: report the outcome and leave the pull request for manual merge. Never bypass either with `gh pr merge`, `gh pr merge --auto`, or another merge path; `pr.merge` and `pr.enable_auto_merge` remain unavailable.
 
 For explicit PR requests:
 

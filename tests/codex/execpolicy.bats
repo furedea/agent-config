@@ -45,3 +45,7 @@ function decision_for() {
 @test "installed rules let gh-gw ask the GitHub Gateway without a prompt" {
   [ "$(decision_for gh-gw git push --repo furedea/agent-config --branch feat/example)" = "allow" ]
 }
+
+@test "installed rules let gh-gw auto-merge an eligible pull request without a prompt" {
+  [ "$(decision_for gh-gw pr auto-merge --repo furedea/agent-config --number 7)" = "allow" ]
+}

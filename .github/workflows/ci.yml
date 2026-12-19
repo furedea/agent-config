@@ -268,8 +268,8 @@ jobs:
       command-prefix: nix develop --command uv run --locked
 
   # Advisory for human review; read by auto-merge to catch test weakening (kept out of all-green).
-  base-tests:
-    uses: furedea/reusable-workflows/.github/workflows/base-tests.yml@a1d1d968040caa56139d5664780d45068a6c88f7 # v3.2.0
+  base-test:
+    uses: furedea/reusable-workflows/.github/workflows/base-test.yml@1e94528e2b9e736093c9abcc3cafa8c74f669321 # v3.3.0
     permissions:
       contents: read
     with:
@@ -281,6 +281,12 @@ jobs:
         nix develop --command npm ci --ignore-scripts
         echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
         echo "$(nix build .#jev-lint --no-link --print-out-paths)/bin" >> "$GITHUB_PATH"
+        printf '%s\n' \
+          CODEX_BIN=codex \
+          REQUIRE_AST_GREP=1 \
+          REQUIRE_JEV_LINT=1 \
+          REQUIRE_CODEX_EXECPOLICY=1 \
+          >> "$GITHUB_ENV"
 
   all-green:
     if: always()

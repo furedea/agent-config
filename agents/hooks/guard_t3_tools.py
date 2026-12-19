@@ -28,13 +28,21 @@ REASON = "T3 Code tool is denied for agent lanes by agents/t3_tools.json."
 UNRESOLVED_REASON = f"BLOCKED: {REASON} Name the wrapped tool explicitly so the call can be checked."
 T3_PREFIXES = (
     "mcp__t3-code__",
+    "mcp__t3_code__",
     "mcp__t3-code-direct__",
+    "mcp__t3_code_direct__",
     "mcp_t3-code_",
+    "mcp_t3_code_",
     "mcp_t3-code-direct_",
+    "mcp_t3_code_direct_",
     "t3-code/",
+    "t3_code/",
     "t3-code.",
+    "t3_code.",
     "t3-code-direct/",
+    "t3_code_direct/",
     "t3-code-direct.",
+    "t3_code_direct.",
 )
 MAX_WRAPPER_DEPTH = 8
 

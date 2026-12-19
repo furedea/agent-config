@@ -56,6 +56,16 @@ T3 Code", because the guarantee has to sit in settings and code, not in a senten
     upgrades T3 and not CI; an installed `t3` whose bundle cannot be read fails it.
 - The bootstrap script keeps these denials when the host's `claude_settings_override.json` replaces the `deny`
     array.
+- Codex T3 threads are bound through the T3-only `codex` launcher in furedea/dotfiles, paralleling
+    `scripts/agy/run_agy.sh` for Antigravity. furedea/dotfiles#626 (dotfiles ADR-0059) runs T3 Code's `codex` inside
+    the outer `srt` sandbox through `providerPackages`: T3's `danger-full-access` then disables only Codex's inner
+    Seatbelt, so linked-worktree `.git` writes work while dotfiles' denies keep `.git/hooks`, `.git/config`, and
+    `gh-gw` protection; terminal `codex` stays unwrapped. furedea/dotfiles#628 (dotfiles ADR-0060) interposes
+    `scripts/codex/filter_app_server.py` (using `python315`) on `codex app-server` stdio JSON-RPC; the filter bakes
+    `agents/t3_tools.json`'s `.denied` list plus `tool_call` into the launcher from the pinned agent-config input at
+    Nix build time and forces them into `disabled_tools` (and strips them from `enabled_tools`) of every
+    `mcp_servers.t3-code*` entry on `thread/start`, `thread/resume`, `thread/fork`, and the other requests T3 Code uses
+    to overwrite the file's filtering. T3 lanes therefore run on `pi`, `codex`, `claudeAgent`, or `antigravity`.
 
 Prose only was rejected because it is not enforced. Waiting for T3 was rejected because it leaves the path open
 meanwhile; no request is made to pingdotgg/t3code, and this decision is revisited if T3 separates the login or lets
@@ -63,14 +73,16 @@ user config disable the tools of the server it injects.
 
 ### Consequences
 
-- Good, because a Claude or Antigravity lane cannot create, merge, or approve as the user, and a new T3 tool cannot be used unclassified.
-- Bad, because a Claude or Antigravity lane cannot use T3's PR tools for writes and uses `gh`, and every T3 upgrade may need a
-    classification.
+- Good, because a Claude, Antigravity, `pi`, or Codex lane cannot create, merge, or approve as the user, and a new T3
+    tool cannot be used unclassified.
+- Bad, because a Claude, Antigravity, `pi`, or Codex lane cannot use T3's PR tools for writes and uses `gh`, and every
+    T3 upgrade may need a classification.
 - Bad, because the allowed `open`, `navigate`, and `snapshot` preview tools run in T3's preview browser, outside the
     Claude sandbox's network allowlist, so a lane could still load a URL or read a page through them; the owner accepted
     this because they cannot act on a page.
-- Bad, because the Antigravity rules reach a T3 thread only through the furedea/dotfiles wrapper, which has to follow
-    any change in how T3 writes the profile.
+- Bad, because the Antigravity and Codex rules reach a T3 thread only through furedea/dotfiles wrappers
+    (`scripts/agy/run_agy.sh` and the T3-only `codex` launcher with `scripts/codex/filter_app_server.py`), which have
+    to follow any change in how T3 writes the profile or injects `mcp_servers.t3-code*`.
 
 Related: [ADR-0035](0035_carry_lanes_only_on_t3_code_and_drop_herdr.md),
 [ADR-0031](0031_own_the_harness_protection_and_agent_github_policy_in_the_source.md),

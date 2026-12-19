@@ -50,8 +50,11 @@ model or an effort, and one fixed default keeps lanes comparable between session
     constants deny rather than fall back when they disagree with a provider's settings.
 - Bad, because a T3 change to the provider ids, the option ids, or the option shape needs a matching guard change; the
     refusal is the signal and the pull request that discovers it has to update the guard.
-- Bad, because the guard bounds a lane's recipient, not its tool surface: the settings that deny T3's user-credential
-    GitHub write tools are Claude's and Antigravity's, and a Codex lane keeps whatever tools T3 injects for it.
+- Bad, because the guard bounds a lane's recipient, not its tool surface: enforcing the denied T3 tools on a host
+    requires the furedea/dotfiles wrappers (`scripts/agy/run_agy.sh` for Antigravity and the T3-only `codex` launcher
+    with `scripts/codex/filter_app_server.py` for Codex, dotfiles ADR-0059 and ADR-0060) on top of Claude's
+    `permissions.deny` and `pi`'s `guard_t3_tools.py`, and any change to how T3 writes the profile or injects
+    `mcp_servers.t3-code*` must be tracked by those wrappers (see ADR-0036).
 
 Related: [Deny the T3 Code tools that write as the user in agent lanes](0036_deny_t3_code_tools_that_write_as_the_user_in_agent_lanes.md),
 [Use guarded T3 MCP tools and drop the t3 thread CLI](0045_use_guarded_t3_mcp_tools_and_drop_the_t3_thread_cli.md),

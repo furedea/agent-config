@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.15.0](https://github.com/furedea/agent-config/compare/v0.14.0...v0.15.0) (2026-12-19)
+
+
+### Features
+
+* **auto-merge:** add pilot policy and skill permissions ([#458](https://github.com/furedea/agent-config/issues/458)) ([1c2ed7d](https://github.com/furedea/agent-config/commit/1c2ed7d786d37c7b3870a79b3fa935c3c9f052c9))
+* **hooks:** guard denied T3 Code tools at PreToolUse ([#457](https://github.com/furedea/agent-config/issues/457)) ([3f28a88](https://github.com/furedea/agent-config/commit/3f28a88715b02042146dccc3aa889cdd4231a768))
+* **t3:** allow approved delegation workers and default to codex ([#456](https://github.com/furedea/agent-config/issues/456)) ([d067d51](https://github.com/furedea/agent-config/commit/d067d515bbda8fc0b16c62e8af8968dd1adf4788))
+* **t3:** allow guarded delegate_task and task_cancel ([#451](https://github.com/furedea/agent-config/issues/451)) ([ed6ab53](https://github.com/furedea/agent-config/commit/ed6ab53c506d48eaeee0360f0f5894fc35c308c9))
+* **t3:** unify delegation on guarded MCP tools ([#454](https://github.com/furedea/agent-config/issues/454)) ([d22afd4](https://github.com/furedea/agent-config/commit/d22afd48d1405f8c4044686737bf3043d481fc2d))
+
 ## [0.14.0](https://github.com/furedea/agent-config/compare/v0.13.1...v0.14.0) (2026-12-16)
 
 

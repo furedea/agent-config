@@ -19,6 +19,7 @@ import guard_delegation
 import guard_file
 import guard_git
 import guard_suppression
+import guard_t3_tools
 import hook_chain
 import hook_decision
 import hook_dispatch
@@ -35,7 +36,7 @@ SHELL_MODES = ("allowed", "forbidden", "git", "commit")
 PATH_MODES = ("command", "patch", "read")
 CONTENT_MODES = ("prompt", "read", "write", "apply-patch", "suppression")
 VIEW_FIELDS = frozenset({"command", "path", "file_path", "view_range"})
-GUARD_KINDS = frozenset({"shell", "paths", "content", "harness", "delegation"})
+GUARD_KINDS = frozenset({"shell", "paths", "content", "harness", "delegation", "t3-tools"})
 PRE_TOOL_USE_COMMAND = "pre-tool-use"
 NO_ARGUMENT: tuple[str, ...] = ()
 ANY_ARGUMENT = None
@@ -177,6 +178,8 @@ class Adapter:
             return self._harness(payload)
         if kind == "delegation":
             return self._delegation(payload)
+        if kind == "t3-tools":
+            return self._t3_tools(payload)
         commands = {
             "native": self._native,
             "dispatch": self._fan_out,
@@ -226,6 +229,9 @@ class Adapter:
 
     def _delegation(self, payload: dict) -> int:
         return guard_delegation.check(self.normalized(payload))
+
+    def _t3_tools(self, payload: dict) -> int:
+        return guard_t3_tools.check(self.normalized(payload))
 
     def _shell(self, mode: str, payload: dict) -> int:
         values = {"command": _command_text(self.normalized(payload)["tool_input"])}
@@ -349,6 +355,7 @@ class Adapter:
             "paths": PATH_MODES,
             "content": self.profile.content_modes,
             "delegation": NO_ARGUMENT,
+            "t3-tools": NO_ARGUMENT,
         }
 
     def _usage(self) -> str:

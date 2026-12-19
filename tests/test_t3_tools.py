@@ -9,6 +9,7 @@ CLAUDE_PERMISSIONS = json.loads((REPO_ROOT / "agents/claude/settings.json").read
 ANTIGRAVITY_PERMISSIONS = json.loads((REPO_ROOT / "agents/antigravity/settings.json").read_text())["permissions"]
 SERVER_PREFIX = f"mcp__{POLICY['server']}__"
 ANTIGRAVITY_PREFIX = f"mcp({POLICY['server']}/"
+HOOK_RULE = REPO_ROOT / "agents/hooks/rules/t3_denied_tools.json"
 
 
 def test_every_classified_tool_has_exactly_one_decision() -> None:
@@ -33,6 +34,10 @@ def antigravity_rule(tool: str) -> str:
 def test_antigravity_denies_exactly_the_denied_t3_tools() -> None:
     denied = [rule for rule in ANTIGRAVITY_PERMISSIONS["deny"] if rule.startswith(ANTIGRAVITY_PREFIX)]
     assert denied == [antigravity_rule(tool) for tool in grouped(DENIED)]
+
+
+def test_hook_rule_denies_exactly_the_denied_t3_tools() -> None:
+    assert json.loads(HOOK_RULE.read_text()) == {"version": 1, "denied": grouped(DENIED)}
 
 
 GITHUB_WRITES = {

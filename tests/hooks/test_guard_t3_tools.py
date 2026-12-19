@@ -30,6 +30,10 @@ ALLOWED = [
     ("Read", {"file_path": "notes.txt"}),
     ("Edit", {"file_path": "notes.txt"}),
     ("mcp__server__tool", {}),
+    ("mcp__github__create_issue", {"title": "x"}),
+    ("mcp__playwright__preview_click", {}),
+    ("mcp__other__tool_call", {"name": "pull_request_merge"}),
+    ("other-server/create_issue", {}),
     ("delegate_tasks", {}),
     ("tool_call", {"name": "delegate_task", "arguments": {"task": "x"}}),
     ("tool_call", {"name": "mcp__t3-code__delegate_task", "arguments": json.dumps({"task": "x"})}),
@@ -53,6 +57,7 @@ DENIED = [
     ("preview_evaluate", {}),
     ("request_secret", {}),
     ("mcp__t3-code__pull_request_merge", {"number": 1}),
+    ("mcp__t3-code-direct__pull_request_merge", {"number": 1}),
     ("mcp__t3-code__t3_thread_configure", {}),
     ("mcp_t3-code_pull_request_merge", {}),
     ("t3-code/pull_request_merge", {}),
@@ -121,6 +126,13 @@ def test_a_tool_call_wrapper_nested_past_the_limit_fails_closed() -> None:
     for _ in range(32):
         values = {"name": "tool_call", "arguments": values}
     verdict = guard.decide(call("tool_call", values))
+    assert verdict.decision == "deny"
+    assert "Name the wrapped tool explicitly" in verdict.reason
+
+
+def test_deeply_nested_json_string_in_tool_call_fails_closed() -> None:
+    deep = "[" * 5000 + "]" * 5000
+    verdict = guard.decide(call("mcp__t3-code__tool_call", {"arguments": deep}))
     assert verdict.decision == "deny"
     assert "Name the wrapped tool explicitly" in verdict.reason
 

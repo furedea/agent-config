@@ -10,7 +10,6 @@ JSON-encoded arguments and nested wrappers, and an unresolved wrapper fails clos
 
 import json
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -27,8 +26,16 @@ RULE_FILE = "rules/t3_denied_tools.json"
 RULE_ENV = "AGENT_T3_DENIED_TOOLS"
 REASON = "T3 Code tool is denied for agent lanes by agents/t3_tools.json."
 UNRESOLVED_REASON = f"BLOCKED: {REASON} Name the wrapped tool explicitly so the call can be checked."
-WRAPPER_PATTERN = re.compile(r"(?:^|[._/-])tool_call$")
-SEPARATORS = ("_", "-", ".", "/")
+T3_PREFIXES = (
+    "mcp__t3-code__",
+    "mcp__t3-code-direct__",
+    "mcp_t3-code_",
+    "mcp_t3-code-direct_",
+    "t3-code/",
+    "t3-code.",
+    "t3-code-direct/",
+    "t3-code-direct.",
+)
 MAX_WRAPPER_DEPTH = 8
 
 
@@ -108,9 +115,19 @@ def _wrapped(values: object, denied: frozenset[str]) -> tuple[str | None, bool]:
     return None, True
 
 
+def _strip_t3_prefix(name: str) -> str | None:
+    """The bare T3 tool name when `name` is unprefixed or in a `t3-code` namespace; None for other servers."""
+    for prefix in T3_PREFIXES:
+        if name.startswith(prefix):
+            return name.removeprefix(prefix)
+    if any(sep in name for sep in ("/", ".", "__")) or name.startswith("mcp_"):
+        return None
+    return name
+
+
 def _is_wrapper(name: object) -> bool:
-    """Whether `name` is the generic `tool_call` wrapper, ignoring an MCP or namespace prefix."""
-    return isinstance(name, str) and WRAPPER_PATTERN.search(name) is not None
+    """Whether `name` is the T3 `tool_call` wrapper (bare or under a `t3-code` MCP prefix)."""
+    return isinstance(name, str) and _strip_t3_prefix(name) == "tool_call"
 
 
 def _arguments(values: dict) -> object:
@@ -127,25 +144,23 @@ def _parsed(values: object) -> object:
         return values
     try:
         return json.loads(values)
-    except ValueError:
+    except ValueError, RecursionError:
         return values
 
 
 def _denied_name(name: object, denied: frozenset[str]) -> str | None:
-    """The denied T3 tool `name` calls, ignoring an MCP or namespace prefix; None for any other tool."""
+    """The denied T3 tool `name` calls (bare or under a `t3-code` prefix); None for any other tool."""
     if not isinstance(name, str):
         return None
-    return next(
-        (tool for tool in denied if name == tool or any(name.endswith(separator + tool) for separator in SEPARATORS)),
-        None,
-    )
+    bare = _strip_t3_prefix(name)
+    return bare if bare in denied else None
 
 
 def check(payload: dict) -> int:
     """Enforce the denied T3 tool policy for an already decoded provider payload, recording every denial."""
     try:
         verdict = decide(payload)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         verdict = hook_decision.deny(f"BLOCKED: unreadable T3 tool policy: {error}", "policy")
     if verdict.decision == "deny":
         audit_log.blocked(
@@ -170,7 +185,7 @@ def main(arguments: list[str]) -> int:
         return 1
     try:
         payload = json.load(sys.stdin)
-    except ValueError, OSError:
+    except ValueError, OSError, RecursionError:
         audit_log.blocked(audit_log.Refusal("tool_call", RULE))
         print("BLOCKED: failed to parse tool input JSON", file=sys.stderr)
         return 2

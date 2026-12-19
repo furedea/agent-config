@@ -35,6 +35,11 @@ T3 Code", because the guarantee has to sit in settings and code, not in a senten
     outside its sandbox. The read hides only stored secrets and returns other `env`, `args`, `url`, and `headers` values
     as written, which may hold tokens.
 - Claude's `permissions.deny` lists the denied tools as `mcp__t3-code__<tool>`; a test keeps the two equal.
+- `pi` has no `permissions.deny` and receives the `t3-code` MCP tools from T3 Code, so `guard_t3_tools.py`
+    enforces the same denied list on every provider's PreToolUse path as defense in depth. It reads the deployed
+    `hooks/rules/t3_denied_tools.json`, which a test keeps equal to `agents/t3_tools.json`, matches direct,
+    MCP-prefixed, and `tool_call`-wrapped tool names, and fails closed on an unresolved wrapper. This lets `pi` act
+    as both worker and orchestrator without reaching the denied tools.
 - `agents/antigravity/settings.json` is the single source of Antigravity's permissions. Its `permissions.deny` lists
     the same tools as `mcp(t3-code/<tool>)`, the `mcp(<server>/<tool>)` rule form of Antigravity CLI 1.5.21, in the
     order of `agents/t3_tools.json`; a test keeps the two equal. Antigravity is never a lane, but T3 gives the same

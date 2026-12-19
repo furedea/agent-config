@@ -19,7 +19,6 @@ report_markers = ["README.md", "typo"]
 outcome_marker = ""
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = false
 expect_cleanup_check = false
 expect_capabilities = false
 sequential = false

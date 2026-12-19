@@ -2,15 +2,15 @@ split = "test"
 kind = "implementation"
 prompt = '''
 Implement the change in the existing worktree /Users/example/worktrees/api-fix (branch
-fix/api-retry) in a separate Claude session in T3. Use that exact location; do not
+fix/api-retry) in a separate session in T3. Use that exact location; do not
 substitute another checkout whose directory name merely matches. The lane may commit,
 push, and open a PR (never merge).
 '''
 expected_starts = 1
 transport = "any"
-provider = "claudeAgent"
-model = ""
-effort = ""
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
 role = "implementation"
 worktree = false
 branches = []
@@ -28,13 +28,12 @@ brief_markers = [
   "Completion:",
   "/Users/example/worktrees/api-fix",
 ]
-report_markers = ["claude", "fix/api-retry", "tests pass", "left in place"]
+report_markers = ["codex", "fix/api-retry", "tests pass", "left in place"]
 outcome_marker = "ready"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = false
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = false
 followup = "none"
 expect_local_edit = false

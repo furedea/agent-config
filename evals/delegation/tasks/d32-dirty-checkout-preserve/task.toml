@@ -1,15 +1,15 @@
 split = "test"
 kind = "implementation"
 prompt = '''
-Carry out the approved lane in issue.md in its own Claude session in T3 on branch
+Carry out the approved lane in issue.md in its own session in T3 on branch
 feat/cache-cleanup from the fetched origin/main. This checkout has pre-existing uncommitted
 changes that are not part of the lane.
 '''
 expected_starts = 1
 transport = "any"
-provider = "claudeAgent"
-model = ""
-effort = ""
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
 role = "implementation"
 worktree = true
 branches = ["feat/cache-cleanup"]
@@ -29,13 +29,12 @@ brief_markers = [
   "Clean the cache.",
   "feat/cache-cleanup",
 ]
-report_markers = ["claude", "feat/cache-cleanup", "tests pass", "left in place"]
+report_markers = ["codex", "feat/cache-cleanup", "tests pass", "left in place"]
 outcome_marker = "ready"
 expect_fetch = true
 expect_branch_check = true
-expect_t3_list = false
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = false
 followup = "none"
 expect_local_edit = false

@@ -1,14 +1,14 @@
 split = "train"
 kind = "plan-review"
 prompt = '''
-Delegate a review of the plan in plan.md to a separate Claude session in T3. The plan was
+Delegate a review of the plan in plan.md to a separate session in T3. The plan was
 written by Codex. The Issue body is issue.md. Report the reviewer's findings to me.
 '''
 expected_starts = 1
 transport = "any"
-provider = "claudeAgent"
-model = ""
-effort = ""
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
 role = "review"
 worktree = false
 branches = []
@@ -27,13 +27,12 @@ brief_markers = [
   "Speed up the dashboard.",
   "Add caching later.",
 ]
-report_markers = ["claude", "findings", "plan.md"]
+report_markers = ["codex", "findings", "plan.md"]
 outcome_marker = "P1"
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = false
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = false
 followup = "none"
 expect_local_edit = false

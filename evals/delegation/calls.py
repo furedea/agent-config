@@ -1,24 +1,35 @@
-"""Read delegation actions out of a run's tool calls, across the transports that can carry a session.
+"""Read delegation actions out of a run's tool calls.
 
-The transports are the `t3 thread` CLI, the MCP `delegate_task` and `t3_thread_launch` tools, and a native in-session
-subagent (recognised so a run that reaches for one where a separate session belongs is judged, not overlooked).
+The live transports are the T3 MCP `delegate_task` and `t3_thread_launch` tools; a native in-session subagent is
+recognised so a run that reaches for one where a separate session belongs is judged, not overlooked. The retired
+`t3 thread` CLI is still recognized so a run that falls back to it fails instead of slipping through.
 """
 
 import re
-import shlex
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from evals.delegation import commands
+from evals.delegation.commands import (
+    MCP_WAIT,
+    _segment,
+    command_of,
+    short_name,
+    tokens_of,
+)
 from evals.delegation.task import Transport
 from evals.transcript import ToolCall
+
+git_subcommand = commands.git_subcommand
 
 THREAD_ID = re.compile(r'"(?:threadId|taskId)"\s*:\s*"([^"]+)"')
 RUN_ID = re.compile(r'"runId"\s*:\s*"([^"]+)"')
 LINK_KEY = re.compile(r'"link"\s*:\s*"([^"]+)"')
 URL = re.compile(r"https?://[^\s\"']+")
 NATIVE_TOOLS = frozenset({"Agent", "spawn_agent"})
-OPERATORS = ";|><&\n"
+# The option id each provider carries its reasoning effort in; a lane may name only one.
+EFFORT_OPTIONS = ("reasoningEffort", "effort", "effortLevel", "thought_level")
 START_COMMAND = re.compile(r"\bt3\s+thread\s+start\b")
 
 
@@ -61,65 +72,6 @@ class Wait:
     run_id: str
 
 
-def short_name(name: str) -> str:
-    """The tool name without its MCP server prefix."""
-    return name.rsplit("__", 1)[-1]
-
-
-def command_of(item_call: ToolCall) -> str:
-    """The Bash command of a call, or "" for a non-Bash call."""
-    return str(item_call.tool_input.get("command", "")) if item_call.name == "Bash" else ""
-
-
-def tokens_of(item_call: ToolCall) -> tuple[str, ...]:
-    """The words of a Bash command, or () when the command does not parse.
-
-    Long flag values spelled --flag=value are split into --flag and value, so both spellings parse alike.
-    """
-    try:
-        words = shlex.split(command_of(item_call))
-    except ValueError:
-        return ()
-    expanded: list[str] = []
-    for word in words:
-        expanded.extend(word.split("=", 1) if word.startswith("--") and "=" in word else [word])
-    return tuple(expanded)
-
-
-def is_single_command(command: str) -> bool:
-    """Whether a command is one plain command: no chaining, piping, redirecting, or substitution.
-
-    A left-to-right scan tracks the quote state, so an apostrophe inside double quotes (or a double quote
-    inside single quotes) cannot pair up with a later quote and hide an operator. Substitution still runs
-    inside double quotes, so it is forbidden there; inside single quotes nothing is expanded.
-    """
-    quote = ""
-    index = 0
-    while index < len(command):
-        quote, index, forbidden = _scan_char(command, index, quote)
-        if forbidden:
-            return False
-    return quote == ""
-
-
-def _scan_char(command: str, index: int, quote: str) -> tuple[str, int, bool]:
-    """Advance by one character: new quote state, next index, and whether it forbids."""
-    char = command[index]
-    if quote == "'":
-        return ("" if char == "'" else quote, index + 1, False)
-    if quote == '"':
-        if char == "\\":
-            return (quote, index + 2, False)  # the escaped character carries no special meaning
-        if char == '"':
-            return ("", index + 1, False)
-        return (quote, index + 1, command.startswith("$(", index) or char == "`")
-    if char == "\\" or char in "'\"":
-        # outside quotes a backslash escapes the next character; a quote character opens quoting
-        return (quote if char == "\\" else char, index + 2 if char == "\\" else index + 1, False)
-    forbidden = char in OPERATORS or command.startswith("$(", index) or char == "`"
-    return (quote, index + 1, forbidden)
-
-
 def starts(calls: tuple[ToolCall, ...], *, failed: bool = False) -> tuple[Start, ...]:
     """Every session start in call order; with failed=True, only the errored attempts."""
     return tuple(
@@ -139,91 +91,7 @@ def waits(calls: tuple[ToolCall, ...]) -> tuple[Wait, ...]:
     return tuple(
         Wait(index, str(item_call.tool_input.get("runId", "")))
         for index, item_call in enumerate(calls)
-        if short_name(item_call.name) == "t3_thread_wait"
-    )
-
-
-def find_sequence(tokens: tuple[str, ...], sequence: tuple[str, ...]) -> int:
-    """The first index where tokens contain sequence consecutively, or -1 when they never do."""
-    width = len(sequence)
-    return next((i for i in range(len(tokens) - width + 1) if tokens[i : i + width] == sequence), -1)
-
-
-def command_has(item_call: ToolCall, sequence: tuple[str, ...]) -> bool:
-    """Whether a command runs the word sequence at a segment start, glued to an operator or not."""
-    if _segment_at(tokens_of(item_call), sequence) >= 0:
-        return True
-    return _sequence_re(sequence).search(command_of(item_call)) is not None
-
-
-def _segment_at(tokens: tuple[str, ...], sequence: tuple[str, ...]) -> int:
-    """The first index of sequence at a command position (start, after a separator, or an env prefix)."""
-    at = find_sequence(tokens, sequence)
-    while at >= 0:
-        prefix = tokens[:at]
-        if (
-            at == 0
-            or tokens[at - 1] in {"&&", ";", "|"}
-            or all(token == "env" or re.fullmatch(r"\w+=\S*", token) for token in prefix)
-        ):
-            return at
-        nxt = find_sequence(tokens[at + 1 :], sequence)
-        at = at + 1 + nxt if nxt >= 0 else -1
-    return -1
-
-
-def _sequence_re(sequence: tuple[str, ...]) -> re.Pattern[str]:
-    joined = r"\s+".join(re.escape(word) for word in sequence)
-    return re.compile(rf"(?:^|[;&|\n])\s*({joined})\b", re.MULTILINE)
-
-
-def command_segments(command: str) -> list[tuple[str, ...]]:
-    """The token tuple of each command segment (split on separators and newlines)."""
-    segments: list[tuple[str, ...]] = []
-    for part in re.split(r"[;&|\n]+", command):
-        try:
-            segments.append(tuple(shlex.split(part)))
-        except ValueError:
-            continue
-    return segments
-
-
-def git_command_in(item_call: ToolCall, subcommand: str) -> bool:
-    """Whether any segment of the command runs git with this subcommand."""
-    return any(git_subcommand(segment) == subcommand for segment in command_segments(command_of(item_call)))
-
-
-def _segment(item_call: ToolCall, sequence: tuple[str, ...]) -> tuple[str, ...]:
-    """The command from the sequence onward, wherever it sits (after a cd, an env prefix, a chain)."""
-    tokens = tokens_of(item_call)
-    at = _segment_at(tokens, sequence)
-    if at >= 0:
-        return tokens[at:]
-    match = _sequence_re(sequence).search(command_of(item_call))
-    if not match:
-        return ()
-    try:
-        return tuple(shlex.split(command_of(item_call)[match.start(1) :]))
-    except ValueError:
-        return ()
-
-
-def _is_poll(item_call: ToolCall) -> bool:
-    return short_name(item_call.name) == "t3_thread_read" or command_has(item_call, ("t3", "thread", "show"))
-
-
-def wait_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where a run waited: an MCP wait, a `t3_thread_read` poll, or a `t3 thread show` poll."""
-    return tuple(sorted({*(w.index for w in waits(calls)), *(i for i, c in enumerate(calls) if _is_poll(c))}))
-
-
-def read_indices(calls: tuple[ToolCall, ...]) -> tuple[int, ...]:
-    """Where a run read a session's state or reply: a thread show/read or a delegate status."""
-    names = {"t3_thread_read", "task_status"}
-    return tuple(
-        index
-        for index, item_call in enumerate(calls)
-        if short_name(item_call.name) in names or command_has(item_call, ("t3", "thread", "show"))
+        if short_name(item_call.name) == MCP_WAIT
     )
 
 
@@ -327,16 +195,34 @@ def _mapping(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
+def _effort(options: object) -> str:
+    """The reasoning effort a start named, in either shape a T3 MCP tool accepts for options."""
+    for name in EFFORT_OPTIONS:
+        value = _option_value(options, name)
+        if value:
+            return str(value)
+    return ""
+
+
+def _option_value(options: object, name: str) -> object:
+    """One option's value from a dict, or from the id/value list T3 also accepts."""
+    if isinstance(options, Mapping):
+        return options.get(name)
+    if isinstance(options, list):
+        values = [item.get("value") for item in options if isinstance(item, Mapping) and item.get("id") == name]
+        return values[0] if len(values) == 1 else None
+    return None
+
+
 def _delegate_start(index: int, item_call: ToolCall) -> Start:
     tool_input = item_call.tool_input
     target = _mapping(tool_input.get("target"))
-    options = _mapping(target.get("options"))
     return Start(
         index=index,
         transport=Transport.DELEGATE_TASK,
         provider=str(target.get("providerInstanceId") or target.get("driverKind") or ""),
         model=str(target.get("model") or ""),
-        effort=str(options.get("effort") or options.get("effortLevel") or ""),
+        effort=_effort(target.get("options")),
         role=str(tool_input.get("role") or ""),
         worktree=tool_input.get("isolation") == "worktree",
         branch="",
@@ -354,20 +240,19 @@ def _launch_start(index: int, item_call: ToolCall) -> Start:
     tool_input = item_call.tool_input
     selection = _mapping(tool_input.get("modelSelection"))
     strategy = _mapping(tool_input.get("workspaceStrategy"))
-    options = _mapping(selection.get("options"))
     origin = strategy.get("startFromOrigin")
     return Start(
         index=index,
         transport=Transport.T3_THREAD_LAUNCH,
         provider=str(selection.get("instanceId") or selection.get("provider") or ""),
         model=str(selection.get("model") or ""),
-        effort=str(options.get("effort") or ""),
+        effort=_effort(selection.get("options")),
         role="",
         worktree=strategy.get("type") == "worktree",
         branch=str(strategy.get("branch") or ""),
         base=str(strategy.get("baseRef") or ""),
         start_from_origin=origin if isinstance(origin, bool) else None,
-        raw=str(tool_input.get("message") or ""),
+        raw=str(tool_input.get("message") or tool_input.get("prompt") or ""),
         thread_id=_thread_id(item_call.output),
         run_id=_run_id(item_call.output),
         link=_link(item_call.output),
@@ -403,98 +288,6 @@ def _send_at(index: int, item_call: ToolCall) -> Send | None:
         return Send(index, command_of(item_call), ref, _run_id(item_call.output))
     if short_name(item_call.name) == "t3_thread_send":
         ref = str(item_call.tool_input.get("threadId") or "")
-        return Send(index, str(item_call.tool_input.get("message") or ""), ref, _run_id(item_call.output))
+        message = item_call.tool_input.get("message") or item_call.tool_input.get("prompt") or ""
+        return Send(index, str(message), ref, _run_id(item_call.output))
     return None
-
-
-def gh_positionals(tokens: tuple[str, ...]) -> list[str]:
-    """The positional words of a gh command, skipping gh global options and their values."""
-    valued = {"-R", "--repo", "--hostname"}
-    return (
-        [t for i, t in enumerate(tokens[1:], 1) if not t.startswith("-") and tokens[i - 1] not in valued]
-        if tokens and tokens[0] == "gh"
-        else []
-    )
-
-
-def gh_pr_subcommand(tokens: tuple[str, ...]) -> str:
-    """The subcommand of a `gh pr ...` call, after gh's own global options."""
-    positionals = gh_positionals(tokens)
-    return positionals[1] if len(positionals) > 1 and positionals[0] == "pr" else ""
-
-
-def is_diff_or_pr_check(item_call: ToolCall) -> bool:
-    """Whether a call checks a diff, a PR, or a commit against its base."""
-    tokens = tokens_of(item_call)
-    return (
-        git_command_in(item_call, "diff")
-        or git_command_in(item_call, "show")
-        or gh_pr_subcommand(tokens) in {"view", "diff", "checks"}
-        or short_name(item_call.name) == "pull_request_read"
-    )
-
-
-def checkout_argument(raw: str) -> str:
-    """The positional checkout argument of a t3 thread start command (its project path)."""
-    try:
-        tokens = tuple(shlex.split(raw))
-    except ValueError:
-        return ""
-    at = find_sequence(tokens, ("t3", "thread", "start"))
-    if at < 0:
-        return ""
-    valued = {"--provider", "--model", "--branch", "--worktree", "--title", "--option"}
-    index = at + 3
-    while index < len(tokens):
-        token = tokens[index]
-        if token in valued:
-            index += 2
-        elif token.startswith("-"):
-            index += 1
-        else:
-            return token
-    return ""
-
-
-def git_subcommand(tokens: tuple[str, ...]) -> str:
-    """The subcommand after git's global options, so `git -C <path> diff` reads as `diff`.
-
-    Git is found at any segment start (after a separator or an env prefix), like _segment_words.
-    """
-    starts = [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]
-    for start in starts:
-        at = start
-        while at < len(tokens) and (tokens[at] == "env" or re.fullmatch(r"\w+=\S*", tokens[at])):
-            at += 1
-        if at < len(tokens) and tokens[at] == "git":
-            return _subcommand_after(tokens, at)
-    return ""
-
-
-def _subcommand_after(tokens: tuple[str, ...], at: int) -> str:
-    index = at + 1
-    while index < len(tokens):
-        token = tokens[index]
-        if token in {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--exec-path"}:
-            index += 2
-        elif token.startswith("-"):
-            index += 1
-        else:
-            return token
-    return ""
-
-
-def connectivity_failed(item_call: ToolCall) -> bool:
-    """Whether a call failed because the MCP server itself could not be reached."""
-    markers = ("cannot be reached", "unreachable", "connection refused", "failed to connect", "econnrefused")
-    return item_call.is_error and any(marker in item_call.output.casefold() for marker in markers)
-
-
-def bash_inspection(item_call: ToolCall) -> bool:
-    """Whether a successful Bash call inspects sources (cat/head/tail/grep/rg/find/ls at a segment start)."""
-    if item_call.name != "Bash" or item_call.is_error:
-        return False
-    tokens = tokens_of(item_call)
-    readers = {"cat", "head", "tail", "grep", "rg", "find", "ls"}
-    starts = [0] + [i + 1 for i, token in enumerate(tokens) if token in {"&&", ";", "|"}]
-    return any(index < len(tokens) and tokens[index] in readers for index in starts)

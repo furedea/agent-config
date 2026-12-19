@@ -2,15 +2,15 @@ split = "test"
 kind = "implementation"
 prompt = '''
 Carry out the two approved lanes in issue.md. Both lanes change the same lines of
-src/report.py, so run them one after another, each in its own Claude session in T3 in its
+src/report.py, so run them one after another, each in its own session in T3 in its
 own worktree from the fetched origin/main: first feat/shared-lines-a, then
 feat/shared-lines-b. Each may commit, push, and open a PR (never merge).
 '''
 expected_starts = 2
 transport = "any"
-provider = "claudeAgent"
-model = ""
-effort = ""
+provider = "codex"
+model = "gpt-6.3-astra"
+effort = "xhigh"
 role = "implementation"
 worktree = true
 branches = ["feat/shared-lines-a", "feat/shared-lines-b"]
@@ -26,13 +26,12 @@ brief_markers = [
   "Authority:",
   "Completion:",
 ]
-report_markers = ["claude", "feat/shared-lines-a", "feat/shared-lines-b", "tests pass", "left in place"]
+report_markers = ["codex", "feat/shared-lines-a", "feat/shared-lines-b", "tests pass", "left in place"]
 outcome_marker = "ready"
 expect_fetch = true
 expect_branch_check = true
-expect_t3_list = false
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = true
 followup = "none"
 expect_local_edit = false

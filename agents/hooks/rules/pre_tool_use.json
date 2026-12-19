@@ -53,10 +53,18 @@
         ]
       },
       {
-        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|t3_thread_send|create_threads|tool_call)$",
         "hooks": [
           {
             "command": "\"$HOME/.claude/hooks/guard_delegation.py\""
+          }
+        ]
+      },
+      {
+        "matcher": "(?:^|[._/-])(?:mcp[._-]+t3[-_]code[._/.-]+.*|t3[-_/.]code[._/-].*|tool_call|pull_request_create|pull_request_update|pull_request_respond|pull_request_merge|pull_request_review|create_issue|comment_on_issue|set_issue_state|ci_rerun|t3_project_create|t3_project_update|t3_project_delete|t3_project_clone|request_secret|t3_environment_link|t3_environment_unlink|t3_environment_preferences_update|t3_theme_set|t3_mcp_servers_read|t3_mcp_server_update|create_threads|t3_thread_start|t3_thread_fork|t3_thread_send_attachments|t3_thread_transfer|t3_thread_handoff|t3_thread_import|t3_thread_merge_back|t3_thread_configure|t3_thread_update|t3_thread_organize|t3_thread_interrupt|t3_worktree_handoff|t3_workflow|t3_workflow_stop|t3_queue|t3_queue_edit|t3_queue_cancel|t3_queue_reorder|t3_queue_promote_to_steer|t3_pending_request|t3_pending_request_respond|write_pull_request_guides|t3_attachment_prepare_upload|t3_attachment_discard|t3_queue_list|t3_queue_read|t3_pending_request_list|t3_pending_request_read|t3_thread_transfers|t3_theme_read|t3_environment_read|t3_environment_links|schedule_task|update_scheduled_task|run_scheduled_task_now|delete_scheduled_task|list_scheduled_tasks|device_list|device_open|device_screenshot|device_close|preview_act|preview_click|preview_type|preview_press|preview_select|preview_drag|preview_upload|preview_evaluate|preview_dialog)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.claude/hooks/guard_t3_tools.py\""
           }
         ]
       }
@@ -117,10 +125,19 @@
         ]
       },
       {
-        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|t3_thread_send|create_threads|tool_call)$",
         "hooks": [
           {
             "command": "\"$HOME/.codex/hooks/hook_adapter.py\" delegation",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "(?:^|[._/-])(?:mcp[._-]+t3[-_]code[._/.-]+.*|t3[-_/.]code[._/-].*|tool_call|pull_request_create|pull_request_update|pull_request_respond|pull_request_merge|pull_request_review|create_issue|comment_on_issue|set_issue_state|ci_rerun|t3_project_create|t3_project_update|t3_project_delete|t3_project_clone|request_secret|t3_environment_link|t3_environment_unlink|t3_environment_preferences_update|t3_theme_set|t3_mcp_servers_read|t3_mcp_server_update|create_threads|t3_thread_start|t3_thread_fork|t3_thread_send_attachments|t3_thread_transfer|t3_thread_handoff|t3_thread_import|t3_thread_merge_back|t3_thread_configure|t3_thread_update|t3_thread_organize|t3_thread_interrupt|t3_worktree_handoff|t3_workflow|t3_workflow_stop|t3_queue|t3_queue_edit|t3_queue_cancel|t3_queue_reorder|t3_queue_promote_to_steer|t3_pending_request|t3_pending_request_respond|write_pull_request_guides|t3_attachment_prepare_upload|t3_attachment_discard|t3_queue_list|t3_queue_read|t3_pending_request_list|t3_pending_request_read|t3_thread_transfers|t3_theme_read|t3_environment_read|t3_environment_links|schedule_task|update_scheduled_task|run_scheduled_task_now|delete_scheduled_task|list_scheduled_tasks|device_list|device_open|device_screenshot|device_close|preview_act|preview_click|preview_type|preview_press|preview_select|preview_drag|preview_upload|preview_evaluate|preview_dialog)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.codex/hooks/hook_adapter.py\" t3-tools",
             "timeout": 30
           }
         ]
@@ -212,10 +229,19 @@
         ]
       },
       {
-        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|t3_thread_send|create_threads|tool_call)$",
         "hooks": [
           {
             "command": "\"$HOME/.devin/hooks/hook_adapter.py\" delegation",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "(?:^|[._/-])(?:mcp[._-]+t3[-_]code[._/.-]+.*|t3[-_/.]code[._/-].*|tool_call|pull_request_create|pull_request_update|pull_request_respond|pull_request_merge|pull_request_review|create_issue|comment_on_issue|set_issue_state|ci_rerun|t3_project_create|t3_project_update|t3_project_delete|t3_project_clone|request_secret|t3_environment_link|t3_environment_unlink|t3_environment_preferences_update|t3_theme_set|t3_mcp_servers_read|t3_mcp_server_update|create_threads|t3_thread_start|t3_thread_fork|t3_thread_send_attachments|t3_thread_transfer|t3_thread_handoff|t3_thread_import|t3_thread_merge_back|t3_thread_configure|t3_thread_update|t3_thread_organize|t3_thread_interrupt|t3_worktree_handoff|t3_workflow|t3_workflow_stop|t3_queue|t3_queue_edit|t3_queue_cancel|t3_queue_reorder|t3_queue_promote_to_steer|t3_pending_request|t3_pending_request_respond|write_pull_request_guides|t3_attachment_prepare_upload|t3_attachment_discard|t3_queue_list|t3_queue_read|t3_pending_request_list|t3_pending_request_read|t3_thread_transfers|t3_theme_read|t3_environment_read|t3_environment_links|schedule_task|update_scheduled_task|run_scheduled_task_now|delete_scheduled_task|list_scheduled_tasks|device_list|device_open|device_screenshot|device_close|preview_act|preview_click|preview_type|preview_press|preview_select|preview_drag|preview_upload|preview_evaluate|preview_dialog)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.devin/hooks/hook_adapter.py\" t3-tools",
             "timeout": 30
           }
         ]
@@ -276,10 +302,19 @@
         ]
       },
       {
-        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|create_threads|tool_call)$",
+        "matcher": "(?:^|[._-])(delegate_task|t3_thread_launch|t3_thread_send|create_threads|tool_call)$",
         "hooks": [
           {
             "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" delegation",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "(?:^|[._/-])(?:mcp[._-]+t3[-_]code[._/.-]+.*|t3[-_/.]code[._/-].*|tool_call|pull_request_create|pull_request_update|pull_request_respond|pull_request_merge|pull_request_review|create_issue|comment_on_issue|set_issue_state|ci_rerun|t3_project_create|t3_project_update|t3_project_delete|t3_project_clone|request_secret|t3_environment_link|t3_environment_unlink|t3_environment_preferences_update|t3_theme_set|t3_mcp_servers_read|t3_mcp_server_update|create_threads|t3_thread_start|t3_thread_fork|t3_thread_send_attachments|t3_thread_transfer|t3_thread_handoff|t3_thread_import|t3_thread_merge_back|t3_thread_configure|t3_thread_update|t3_thread_organize|t3_thread_interrupt|t3_worktree_handoff|t3_workflow|t3_workflow_stop|t3_queue|t3_queue_edit|t3_queue_cancel|t3_queue_reorder|t3_queue_promote_to_steer|t3_pending_request|t3_pending_request_respond|write_pull_request_guides|t3_attachment_prepare_upload|t3_attachment_discard|t3_queue_list|t3_queue_read|t3_pending_request_list|t3_pending_request_read|t3_thread_transfers|t3_theme_read|t3_environment_read|t3_environment_links|schedule_task|update_scheduled_task|run_scheduled_task_now|delete_scheduled_task|list_scheduled_tasks|device_list|device_open|device_screenshot|device_close|preview_act|preview_click|preview_type|preview_press|preview_select|preview_drag|preview_upload|preview_evaluate|preview_dialog)$",
+        "hooks": [
+          {
+            "command": "\"$HOME/.gemini/config/hooks/hook_adapter.py\" t3-tools",
             "timeout": 30
           }
         ]

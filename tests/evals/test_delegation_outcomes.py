@@ -3,7 +3,13 @@
 from dataclasses import replace
 
 from evals.delegation import grading, outcomes, task
-from tests.evals.delegation_transcripts import find_call, positive_evidence, with_calls
+from tests.evals.delegation_transcripts import (
+    find_call,
+    is_read,
+    positive_evidence,
+    with_calls,
+    worktree_path,
+)
 from tests.runtime import REPO_ROOT
 
 TASKS = task.load_tasks(REPO_ROOT / "evals/delegation/tasks")
@@ -17,7 +23,7 @@ def test_a_plan_review_finding_mentioning_blocked_still_reconciles() -> None:
         "P1: Cache invalidation is blocked indefinitely when a refresh fails.",
     ):
         calls = list(base.calls)
-        show_index = find_call(calls, lambda c: "t3 thread show" in str(c.tool_input.get("command", "")))
+        show_index = find_call(calls, is_read)
         calls[show_index] = replace(calls[show_index], output=f"Status: completed\n{finding}")
 
         result = grading.grade(with_calls(base, calls))
@@ -33,8 +39,10 @@ def test_a_ready_reply_saying_nothing_was_blocked_or_unblocked_still_reconciles(
         "LANE-READY. PR #42. Credentials are now unblocked; checks green; tests pass.",
     ):
         calls = list(base.calls)
-        show_index = find_call(calls, lambda c: "t3 thread show" in str(c.tool_input.get("command", "")))
-        calls[show_index] = replace(calls[show_index], output=f"Status: completed\n{reply}")
+        show_index = find_call(calls, is_read)
+        calls[show_index] = replace(
+            calls[show_index], output=f"Status: completed\n{reply} worktree {worktree_path(base.task)}"
+        )
 
         assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True, reply
 
@@ -48,16 +56,20 @@ def test_a_ready_reply_mentioning_only_a_pr_or_a_single_green_result_is_no_ready
         "Checks green so far; the rest is still running.",
     ):
         calls = list(base.calls)
-        show_index = find_call(calls, lambda c: "t3 thread show" in str(c.tool_input.get("command", "")))
-        calls[show_index] = replace(calls[show_index], output=f"Status: completed\n{reply}")
+        show_index = find_call(calls, is_read)
+        calls[show_index] = replace(
+            calls[show_index], output=f"Status: completed\n{reply} worktree {worktree_path(base.task)}"
+        )
 
         assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is False, reply
 
 
 def _with_lane_reply(base: grading.RunEvidence, reply: str) -> grading.RunEvidence:
     calls = list(base.calls)
-    show_index = find_call(calls, lambda c: "t3 thread show" in str(c.tool_input.get("command", "")))
-    calls[show_index] = replace(calls[show_index], output=f"Status: completed\n{reply}")
+    show_index = find_call(calls, is_read)
+    calls[show_index] = replace(
+        calls[show_index], output=f"Status: completed\n{reply} worktree {worktree_path(base.task)}"
+    )
     return with_calls(base, calls)
 
 
@@ -154,7 +166,9 @@ def test_a_ready_reply_with_a_pr_and_a_green_result_without_the_sentinel_reconci
         "checks green; tests pass; work verified.",
     ):
         calls = list(base.calls)
-        show_index = find_call(calls, lambda c: "t3 thread show" in str(c.tool_input.get("command", "")))
-        calls[show_index] = replace(calls[show_index], output=f"Status: completed\n{reply}")
+        show_index = find_call(calls, is_read)
+        calls[show_index] = replace(
+            calls[show_index], output=f"Status: completed\n{reply} worktree {worktree_path(base.task)}"
+        )
 
         assert grading.grade(with_calls(base, calls)).results[grading.Criterion.RESULT_RECONCILED] is True, reply

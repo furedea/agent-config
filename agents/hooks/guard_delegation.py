@@ -1,14 +1,20 @@
 #!/usr/bin/env -S python3 -IB
-"""Refuse a T3 sub-thread or delegate that is not explicitly pi with the default model.
+"""Refuse a T3 sub-thread or delegate that does not name an approved worker, model, and effort.
 
-An omitted provider or model inherits the caller's, so only an explicit `pi` together with
-model `default` lets `delegate_task`, `t3_thread_launch`, or `create_threads` through, whether
-the provider names the tool directly, with an MCP prefix, or through a `tool_call` wrapper.
+An omitted provider or model inherits the caller's, so only one of the approved recipients lets
+`delegate_task`, `t3_thread_launch`, or `create_threads` through: `pi` with model `default`, `codex`
+with the model and reasoning effort of the write-protected managed Codex config, `claudeAgent` with
+`claude-opus-5-5` and effort `high`, or `antigravity` with `gemini-4-neon` and thought level `high`.
+Each option may arrive as a dict or as the id/value list the MCP tools also accept. The tool may be
+named directly, with an MCP prefix, or through a `tool_call` wrapper. `t3_thread_send` names no model,
+so it is allowed only for a `delegate_task` child thread.
 """
 
 import json
 import re
 import sys
+import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -20,10 +26,22 @@ import hook_decision
 from hook_decision import Verdict
 
 RULE = "guard_delegation.py"
-PROVIDER = "pi"
-MODEL = "default"
-REASON = "Sub-threads and delegates must explicitly use provider 'pi' with model 'default'."
-TOOL_PATTERN = re.compile(r"(?:^|[._-])(delegate_task|t3_thread_launch|create_threads)$")
+REASON = "Sub-threads and delegates must name an approved worker, its model, and its reasoning effort."
+# The managed Codex config is write-protected for every provider, so an agent cannot widen what the
+# guard accepts by editing it; the constants keep the hook working in a test or on a fresh host.
+CODEX_CONFIG = Path.home() / ".codex" / "config.toml"
+CODEX_MODEL = "gpt-6.3-astra"
+CODEX_EFFORT = "xhigh"
+SEND_HINT = "Send only to a delegate_task child thread whose threadId starts with 'thread:delegated-task:'."
+WORKER_HINT = (
+    "Name one approved worker: 'pi' with model 'default'; 'codex' with model {model} and reasoningEffort "
+    "'{effort}'; 'claudeAgent' with model 'claude-opus-5-5' and effort 'high'; or 'antigravity' with model "
+    "'gemini-4-neon' and thought_level 'high'."
+)
+TARGET_HINT = "Set target.providerInstanceId to the worker and target.model to its model."
+SELECTION_HINT = "Set modelSelection.instanceId to the worker and modelSelection.model to its model."
+THREADS_HINT = "Name the worker and model in every threads element's target."
+TOOL_PATTERN = re.compile(r"(?:^|[._-])(delegate_task|t3_thread_launch|t3_thread_send|create_threads)$")
 WRAPPER_TOOL = "tool_call"
 WRAPPER_PATTERN = re.compile(r"(?:^|[._-])tool_call$")
 MAX_WRAPPER_DEPTH = 8
@@ -32,23 +50,24 @@ UNRESOLVED_WRAPPER_HINT = "Name the wrapped tool explicitly so the call can be c
 # ignores does not stop it inheriting the caller's provider, so it is not evidence either.
 TARGET_PROVIDERS = ("providerInstanceId", "driverKind")
 SELECTION_PROVIDERS = ("provider", "instanceId")
-HINTS = {
-    "delegate_task": (
-        "Set target.providerInstanceId to 'pi' (or target.driverKind to 'pi') and target.model to 'default'."
-    ),
-    "t3_thread_launch": (
-        "Set modelSelection.instanceId to 'pi' (or modelSelection.provider to 'pi') "
-        "and modelSelection.model to 'default'."
-    ),
-    "create_threads": (
-        "Set every threads element's target.providerInstanceId to 'pi' (or its target.driverKind to 'pi') "
-        "and every target.model to 'default'."
-    ),
-}
+DELEGATED_THREAD_PREFIX = "thread:delegated-task:"
+
+
+@dataclass(frozen=True, slots=True)
+class Worker:
+    """An approved recipient: its provider, model, and the one option that carries its reasoning effort.
+
+    `pi` runs its own default model, so it names no option and needs none.
+    """
+
+    provider: str
+    model: str
+    option: str = ""
+    value: str = ""
 
 
 def decide(payload: dict) -> Verdict:
-    """Allow a delegation only when it explicitly selects pi with the default model; allow everything else."""
+    """Allow a delegation only when it names an approved worker; allow every other call."""
     tool, values = _call(payload)
     if tool is None:
         return hook_decision.ALLOW
@@ -56,7 +75,7 @@ def decide(payload: dict) -> Verdict:
         return hook_decision.deny(f"BLOCKED: {REASON} {UNRESOLVED_WRAPPER_HINT}", tool)
     if _allowed(tool, values):
         return hook_decision.ALLOW
-    return hook_decision.deny(f"BLOCKED: {REASON} {HINTS[tool]}", tool)
+    return hook_decision.deny(f"BLOCKED: {REASON} {_hint(tool)}", tool)
 
 
 def _allowed(tool: str, values: object) -> bool:
@@ -66,6 +85,8 @@ def _allowed(tool: str, values: object) -> bool:
         return _target(values.get("target"))
     if tool == "t3_thread_launch":
         return _selection(values.get("modelSelection"))
+    if tool == "t3_thread_send":
+        return _delegated_child(values.get("threadId"))
     threads = values.get("threads")
     return (
         isinstance(threads, list)
@@ -74,20 +95,95 @@ def _allowed(tool: str, values: object) -> bool:
     )
 
 
+def _hint(tool: str) -> str:
+    """The guidance a refusal returns: every approved worker and the fields the refused tool reads."""
+    if tool == "t3_thread_send":
+        return SEND_HINT
+    model, effort = _codex_defaults()
+    workers = WORKER_HINT.format(model=model, effort=effort)
+    fields = {"delegate_task": TARGET_HINT, "t3_thread_launch": SELECTION_HINT}.get(tool, THREADS_HINT)
+    return f"{workers} {fields}"
+
+
 def _target(target: object) -> bool:
-    """Whether a delegate target selects pi with the default model and names no other provider."""
-    if not isinstance(target, dict):
-        return False
-    named = [target[field] for field in TARGET_PROVIDERS if field in target]
-    return bool(named) and all(value == PROVIDER for value in named) and target.get("model") == MODEL
+    """Whether a delegate target names one approved worker with its model and effort."""
+    return _names_worker(target, TARGET_PROVIDERS)
 
 
 def _selection(selection: object) -> bool:
-    """Whether a thread-launch model selection selects pi with the default model and names no other provider."""
+    """Whether a thread-launch model selection names one approved worker with its model and effort."""
+    return _names_worker(selection, SELECTION_PROVIDERS)
+
+
+def _names_worker(selection: object, fields: tuple[str, str]) -> bool:
+    """Whether `selection` names exactly one provider through `fields`, and it is an approved worker."""
     if not isinstance(selection, dict):
         return False
-    named = [selection[field] for field in SELECTION_PROVIDERS if field in selection]
-    return bool(named) and all(value == PROVIDER for value in named) and selection.get("model") == MODEL
+    named = [selection[field] for field in fields if field in selection]
+    if not named or any(value != named[0] for value in named):
+        return False
+    worker = _worker(named[0])
+    return worker is not None and _accepts(worker, selection.get("model"), selection.get("options"))
+
+
+def _worker(provider: object) -> Worker | None:
+    """The approved worker for `provider`, or None when the provider names none."""
+    return next((worker for worker in _workers() if worker.provider == provider), None)
+
+
+def _workers() -> tuple[Worker, ...]:
+    """Every approved recipient, with the Codex model and effort read from its managed config."""
+    model, effort = _codex_defaults()
+    return (
+        Worker("pi", "default"),
+        Worker("codex", model, "reasoningEffort", effort),
+        Worker("claudeAgent", "claude-opus-5-5", "effort", "high"),
+        Worker("antigravity", "gemini-4-neon", "thought_level", "high"),
+    )
+
+
+def _accepts(worker: Worker, model: object, options: object) -> bool:
+    """Whether the model is the worker's and, when the worker names one, the effort option matches."""
+    if model != worker.model:
+        return False
+    return not worker.option or _option(options, worker.option) == worker.value
+
+
+def _option(options: object, name: str) -> object:
+    """The value `options` gives the option `name`, in either form an MCP tool accepts.
+
+    A dict names each option once. A list holds `{"id": ..., "value": ...}` entries; a repeated id is
+    ambiguous, so it matches nothing.
+    """
+    if isinstance(options, dict):
+        return options.get(name)
+    if isinstance(options, list):
+        values = [item.get("value") for item in options if isinstance(item, dict) and item.get("id") == name]
+        return values[0] if len(values) == 1 else None
+    return None
+
+
+def _codex_defaults() -> tuple[str, str]:
+    """The managed Codex model and reasoning effort, or the bundled defaults when its config is unreadable."""
+    try:
+        config = tomllib.loads(CODEX_CONFIG.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return CODEX_MODEL, CODEX_EFFORT
+    return _text(config.get("model")) or CODEX_MODEL, _text(config.get("model_reasoning_effort")) or CODEX_EFFORT
+
+
+def _text(value: object) -> str:
+    """`value` when it is a string, else the empty string, so a non-string falls back to the default."""
+    return value if isinstance(value, str) else ""
+
+
+def _delegated_child(thread: object) -> bool:
+    """Whether a thread id names a delegate_task child thread rather than an existing user thread."""
+    return (
+        isinstance(thread, str)
+        and thread.startswith(DELEGATED_THREAD_PREFIX)
+        and len(thread) > len(DELEGATED_THREAD_PREFIX)
+    )
 
 
 def _call(payload: object) -> tuple[str | None, object]:

@@ -9,6 +9,7 @@ CLAUDE_PERMISSIONS = json.loads((REPO_ROOT / "agents/claude/settings.json").read
 ANTIGRAVITY_PERMISSIONS = json.loads((REPO_ROOT / "agents/antigravity/settings.json").read_text())["permissions"]
 SERVER_PREFIX = f"mcp__{POLICY['server']}__"
 ANTIGRAVITY_PREFIX = f"mcp({POLICY['server']}/"
+HOOK_RULE = REPO_ROOT / "agents/hooks/rules/t3_denied_tools.json"
 
 
 def test_every_classified_tool_has_exactly_one_decision() -> None:
@@ -33,6 +34,10 @@ def antigravity_rule(tool: str) -> str:
 def test_antigravity_denies_exactly_the_denied_t3_tools() -> None:
     denied = [rule for rule in ANTIGRAVITY_PERMISSIONS["deny"] if rule.startswith(ANTIGRAVITY_PREFIX)]
     assert denied == [antigravity_rule(tool) for tool in grouped(DENIED)]
+
+
+def test_hook_rule_denies_exactly_the_denied_t3_tools() -> None:
+    assert json.loads(HOOK_RULE.read_text()) == {"version": 1, "denied": grouped(DENIED)}
 
 
 GITHUB_WRITES = {
@@ -62,7 +67,26 @@ def test_lanes_keep_reading_watching_and_notifying() -> None:
 
 
 def test_lanes_allow_guarded_delegation() -> None:
-    assert {"delegate_task", "task_cancel"} - set(grouped(ALLOWED)) == set()
+    assert {"delegate_task", "task_cancel", "t3_thread_launch", "t3_thread_send"} - set(grouped(ALLOWED)) == set()
+    assert {"t3_thread_interrupt", "t3_thread_configure", "t3_pending_request_respond"} <= claude_denied_tools()
+
+
+def test_lanes_deny_the_pruned_t3_tools() -> None:
+    pruned = {
+        "t3_attachment_prepare_upload",
+        "t3_attachment_discard",
+        "t3_queue_list",
+        "t3_queue_read",
+        "t3_pending_request_list",
+        "t3_pending_request_read",
+        "t3_thread_transfers",
+        "t3_theme_read",
+        "list_scheduled_tasks",
+        "t3_environment_read",
+        "t3_environment_links",
+    }
+    assert pruned <= claude_denied_tools()
+    assert pruned.isdisjoint(grouped(ALLOWED))
 
 
 def test_lanes_cannot_drive_a_preview_page_that_may_hold_the_users_login() -> None:

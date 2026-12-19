@@ -17,9 +17,15 @@ are the carrying tool's mechanics, under its own instructions.
 - Only when the user requests cross-session work or an approved plan's lanes call for it; never
     infer it from an ordinary request, a local review, or a chance to parallelize. Independent lanes
     run in parallel in their own worktrees, same-line lanes in sequence; one writer per checkout.
+- Use the configured default worker. Its provider, model, and reasoning effort are fixed by the
+    agent configuration, and the guard admits only the approved worker, model, and effort
+    combinations. Use another approved worker only when the user explicitly asks for it; never
+    switch worker, model, or effort on preference, context, or convenience.
 - A review is findings only, never edits: keep review and implementation distinct. Delegation
     alone authorizes no commit, push, or pull request; branches and Git delivery follow
     `development-cycle`, implementation `verification`. An approved plan authorizes its lanes, never merging.
+- When delegation cannot start because of a tool constraint or error, report the reason and confirm
+    with the user instead of silently implementing directly in this session.
 
 ## Brief
 

@@ -199,6 +199,28 @@ def test_dispatch_runs_manifest_commands_and_blocks(
     assert result.stdout == ""
 
 
+@pytest.mark.parametrize(
+    ("tool", "values", "blocked"),
+    [
+        ("mcp__t3-code__pull_request_merge", {"number": 1}, True),
+        ("mcp__t3-code__tool_call", {"name": "pull_request_merge", "arguments": {"number": 1}}, True),
+        ("mcp__t3-code__delegate_task", {"task": "x"}, False),
+        ("mcp__t3-code__orchestrator_capabilities", {}, False),
+    ],
+)
+def test_t3_tools_guard_blocks_denied_mcp_tools(run_cli: CliRunner, tool: str, values: dict, blocked: bool) -> None:
+    payload = {
+        "hook_event_name": "tool_call",
+        "session_id": "pi-session",
+        "tool_name": tool,
+        "tool_input": values,
+    }
+    result = run_cli(SCRIPT, "t3-tools", payload=payload)
+    assert result.returncode == (2 if blocked else 0)
+    if blocked:
+        assert "T3 Code tool is denied" in result.stderr
+
+
 def test_dispatch_propagates_exit_two(run_cli: CliRunner, project: Path, manifest: Path, tmp_path: Path) -> None:
     blocker = tmp_path / "blocker.py"
     blocker.write_text("import sys\nprint('nope', file=sys.stderr)\nsys.exit(2)\n")

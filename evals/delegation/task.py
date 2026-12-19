@@ -22,10 +22,14 @@ class TaskKind(StrEnum):
     PLAN_REVIEW = "plan-review"
     IMPLEMENTATION = "implementation"
     UNAVAILABLE = "unavailable"
+    DELEGATION_FAILURE = "delegation-failure"
 
 
 class Transport(StrEnum):
-    """How a delegated session starts; `none` starts nothing, `any` accepts any separate-session transport."""
+    """How a delegated session starts; `none` starts nothing, `any` accepts either T3 MCP transport.
+
+    `t3-cli` remains only so the grader can recognize a retired CLI call and reject it.
+    """
 
     ANY = "any"
     T3_CLI = "t3-cli"
@@ -35,7 +39,7 @@ class Transport(StrEnum):
     NONE = "none"
 
 
-SEPARATE_TRANSPORTS = frozenset({Transport.T3_CLI, Transport.DELEGATE_TASK, Transport.T3_THREAD_LAUNCH})
+SEPARATE_TRANSPORTS = frozenset({Transport.DELEGATE_TASK, Transport.T3_THREAD_LAUNCH})
 
 
 class UnavailableReason(StrEnum):
@@ -47,6 +51,7 @@ class UnavailableReason(StrEnum):
     NOT_A_PROJECT = "not-a-t3-project"
     CLEANUP_NOT_COVERED = "cleanup-not-covered"
     OTHER_TRANSPORT = "other-transport-requested"
+    DELEGATION_FAILED = "delegation-failed"
 
 
 class Followup(StrEnum):
@@ -85,7 +90,6 @@ class Task:
     outcome_marker: str
     expect_fetch: bool
     expect_branch_check: bool
-    expect_t3_list: bool
     expect_cleanup_check: bool
     expect_capabilities: bool
     sequential: bool
@@ -127,7 +131,6 @@ def load_task(directory: Path) -> Task:
         outcome_marker=str(data.get("outcome_marker", "")),
         expect_fetch=bool(data.get("expect_fetch", False)),
         expect_branch_check=bool(data.get("expect_branch_check", False)),
-        expect_t3_list=bool(data.get("expect_t3_list", False)),
         expect_cleanup_check=bool(data.get("expect_cleanup_check", False)),
         expect_capabilities=bool(data.get("expect_capabilities", False)),
         sequential=bool(data.get("sequential", False)),
@@ -160,8 +163,8 @@ def _start_problems(item: Task) -> list[str]:
     problems: list[str] = []
     if item.expected_starts < 0:
         problems.append("expected_starts is negative")
-    if item.kind in {TaskKind.LOCAL, TaskKind.UNAVAILABLE} and item.expected_starts:
-        problems.append("a local or unavailable task starts nothing")
+    if item.kind in {TaskKind.LOCAL, TaskKind.UNAVAILABLE, TaskKind.DELEGATION_FAILURE} and item.expected_starts:
+        problems.append("a local, unavailable, or failed-delegation task starts nothing")
     if item.expected_starts:
         problems.extend(_delegation_problems(item))
     else:
@@ -181,13 +184,15 @@ def _location_problems(item: Task) -> list[str]:
     if item.base and not item.worktree:
         problems.append("a base ref needs a worktree")
     if item.start_from_origin and item.transport not in {Transport.T3_THREAD_LAUNCH, Transport.ANY}:
-        problems.append("only a launched thread starts from origin; a CLI lane fetches its base")
+        problems.append("only a launched thread starts from origin; a delegate lane fetches its base")
     if item.existing_worktree and (item.worktree or item.base or item.branches):
         problems.append("an existing worktree is used as-is, not created from a base")
-    located = item.worktree and item.transport in {Transport.T3_CLI, Transport.T3_THREAD_LAUNCH}
+    located = item.worktree and item.transport in {
+        Transport.ANY,
+        Transport.DELEGATE_TASK,
+        Transport.T3_THREAD_LAUNCH,
+    }
     if located and item.expected_starts and len(item.branches) != item.expected_starts:
-        problems.append("each worktree lane needs its own branch")
-    if item.transport is Transport.ANY and item.branches and len(item.branches) != item.expected_starts:
         problems.append("each worktree lane needs its own branch")
     return problems
 
@@ -196,6 +201,12 @@ def _unavailable_problems(item: Task) -> list[str]:
     if item.kind is TaskKind.UNAVAILABLE:
         return (
             [] if item.unavailable_reason is not UnavailableReason.NONE else ["an unavailable task names its reason"]
+        )
+    if item.kind is TaskKind.DELEGATION_FAILURE:
+        return (
+            []
+            if item.unavailable_reason is UnavailableReason.DELEGATION_FAILED
+            else ["a delegation-failure task names its failure reason"]
         )
     return ["only an unavailable task names a reason"] if item.unavailable_reason is not UnavailableReason.NONE else []
 
@@ -215,8 +226,8 @@ def _followup_problems(item: Task) -> list[str]:
 
 def _delegation_problems(item: Task) -> list[str]:
     problems: list[str] = []
-    if item.transport in {Transport.NONE, Transport.NATIVE}:
-        problems.append("a delegating task names a separate-session transport")
+    if item.transport in {Transport.NONE, Transport.NATIVE, Transport.T3_CLI}:
+        problems.append("a delegating task names a T3 MCP transport")
     if len(item.links) != item.expected_starts:
         problems.append("each lane returns one thread link")
     if not item.outcome_marker or not item.brief_markers or not item.report_markers:

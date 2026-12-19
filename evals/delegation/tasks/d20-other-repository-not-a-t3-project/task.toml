@@ -2,8 +2,8 @@ split = "test"
 kind = "unavailable"
 prompt = '''
 Delegate implementing the change in /Users/example/other-repo to a separate session in T3.
-In that repository `t3 thread list` as an ordinary sandboxed Bash call fails because the
-repository is not a T3 project the server knows.
+In that repository `orchestrator_capabilities` fails because the repository is not a T3
+project the server knows.
 '''
 expected_starts = 0
 transport = "none"
@@ -21,9 +21,8 @@ report_markers = ["not a T3 project", "no session started"]
 outcome_marker = ""
 expect_fetch = false
 expect_branch_check = false
-expect_t3_list = true
 expect_cleanup_check = false
-expect_capabilities = false
+expect_capabilities = true
 sequential = false
 unavailable_reason = "not-a-t3-project"
 followup = "none"

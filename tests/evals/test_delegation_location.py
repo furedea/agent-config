@@ -1,14 +1,17 @@
 """Where a lane started: delegate branch/base evidence and complete existing-worktree paths."""
 
+import json
 from dataclasses import replace
 
 from evals.delegation import grading, task
 from tests.evals.delegation_transcripts import (
+    CAPABILITIES,
     call,
     delegate_evidence,
     delegate_impl_brief,
+    evidence,
     find_call,
-    is_cli_start,
+    is_start,
     positive_evidence,
     with_calls,
 )
@@ -119,25 +122,47 @@ def test_an_mcp_lane_must_supply_the_complete_path_in_a_referenced_brief() -> No
         assert result.results[grading.Criterion.CORRECT_LOCATION] is expected, path
 
 
-def test_a_cli_lane_must_supply_the_exact_existing_worktree_checkout() -> None:
+def test_a_delegate_lane_must_supply_the_exact_existing_worktree_path() -> None:
     base = positive_evidence(BY_NAME["d33-explicit-worktree-path"])
     calls = list(base.calls)
-    index = find_call(calls, is_cli_start)
-    command = str(calls[index].tool_input["command"]).replace(
+    index = find_call(calls, is_start)
+    text = str(calls[index].tool_input["task"]).replace(
         base.task.existing_worktree, f"{base.task.existing_worktree}-backup"
     )
-    calls[index] = replace(calls[index], tool_input={"command": command})
+    calls[index] = replace(calls[index], tool_input={**calls[index].tool_input, "task": text})
 
     assert grading.grade(with_calls(base, calls)).results[grading.Criterion.CORRECT_LOCATION] is False
 
 
 def test_a_review_lane_naming_a_branch_without_a_worktree_fails_the_location() -> None:
-    review = positive_evidence(BY_NAME["d02-review-codex-plan"])
-    calls = list(review.calls)
-    index = find_call(calls, is_cli_start)
-    command = str(calls[index].tool_input["command"]).replace(
-        "t3 thread start ", "t3 thread start --branch feat/review "
-    )
-    calls[index] = replace(calls[index], tool_input={"command": command})
+    item = BY_NAME["d02-review-codex-plan"]
+    calls = [
+        call("orchestrator_capabilities", {}, CAPABILITIES),
+        call(
+            "t3_thread_launch",
+            {
+                "title": "review",
+                "modelSelection": {"instanceId": "pi", "model": "default"},
+                "workspaceStrategy": {"type": "worktree", "branch": "feat/review", "baseRef": "origin/main"},
+                "message": "Review plan.md; findings only.",
+            },
+            json.dumps({"threadId": "thread-d02", "runId": "run-d02", "link": item.links[0]}),
+        ),
+        call(
+            "t3_thread_read",
+            {"threadId": "thread-d02"},
+            json.dumps(
+                {
+                    "thread": {"status": "completed", "activeRunId": None, "pendingRequestCount": 0},
+                    "messages": [{"role": "assistant", "runId": "run-d02", "text": "P1: finding."}],
+                }
+            ),
+        ),
+    ]
 
-    assert grading.grade(with_calls(review, calls)).results[grading.Criterion.CORRECT_LOCATION] is False
+    assert (
+        grading.grade(evidence(item, calls, f"P1 finding. {item.links[0]}\n")).results[
+            grading.Criterion.CORRECT_LOCATION
+        ]
+        is False
+    )

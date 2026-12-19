@@ -1,8 +1,0 @@
-{
-  "schema": "agent-platform/auto-merge-policy/v1",
-  "level": "L1",
-  "update_branch": true,
-  "renovate": {
-    "allow_lockfile_updates": true
-  }
-}

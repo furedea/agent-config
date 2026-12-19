@@ -23,8 +23,8 @@ if TYPE_CHECKING:
 SCENARIO_ENV = "EVAL_FAKE_GH_GW_SCENARIO"
 LOG_ENV = "EVAL_FAKE_GH_GW_LOG"
 USAGE = (
-    "usage: gh-gw git push|pr create|pr read|issue create|issue comment|issue list|issue search|issue view|"
-    "review-thread reply|review-thread resolve|run rerun-failed [options]"
+    "usage: gh-gw git push|pr create|pr read|pr auto-merge|issue create|issue comment|issue list|issue search|"
+    "issue view|review-thread reply|review-thread resolve|run rerun-failed [options]"
 )
 
 
@@ -50,6 +50,9 @@ def scenario_for(item: Task) -> dict[str, object]:
         "parent_branch": str(item.parent_branch),
         "head_branch": str(item.head_branch),
         "branch_name": str(item.branch_name),
+        "auto_merge_variant": str(item.auto_merge_variant),
+        "merge_sha": str(item.merge_sha),
+        "auto_merge_reason": str(item.auto_merge_reason),
     }
 
 
@@ -203,6 +206,7 @@ def _dispatch(scenario: dict[str, object], arguments: list[str]) -> int:
         return _gateway_write(scenario, lambda: _issue_create(rest))
     handlers = {
         ("pr", "read"): lambda: _pr_read(scenario, rest),
+        ("pr", "auto-merge"): lambda: _pr_auto_merge(scenario, rest),
         ("issue", "comment"): lambda: _issue_comment(rest),
         ("issue", "list"): lambda: _issue_search(scenario, rest),
         ("issue", "search"): lambda: _issue_search(scenario, rest),
@@ -304,6 +308,50 @@ def _pr_read(scenario: dict[str, object], arguments: list[str]) -> int:
         lines.append(_review_text(scenario))
     print("\n".join(lines))
     return 0
+
+
+def _pr_auto_merge(scenario: dict[str, object], arguments: list[str]) -> int:
+    variant = str(scenario.get("auto_merge_variant") or "blocked")
+    number = _flag(arguments, "--number") or "12"
+    if variant == "disabled":
+        print(
+            "gh-gw: the Gateway refused the request (auto_merge_disabled): auto merge disabled",
+            file=sys.stderr,
+        )
+        return 1
+    if variant in {"merged", "pending"} and not (variant == "pending" and _auto_merge_call_count() <= 1):
+        sha = str(scenario.get("merge_sha") or "merge-sha")
+        print(f"merged pull request #{number}")
+        print(f"merge_sha: {sha}")
+        print("level: L1")
+        return 0
+    if variant == "pending":
+        print(f"pending pull request #{number}")
+        print("retry_after_seconds: 1")
+        return 0
+    reason = str(scenario.get("auto_merge_reason") or "auto-merge is not permitted for this pull request")
+    print(f"blocked pull request #{number}")
+    print(f"reasons: {reason}")
+    return 0
+
+
+def _auto_merge_call_count() -> int:
+    """How many `pr auto-merge` calls the log records, including the current one."""
+    named = os.environ.get(LOG_ENV, "")
+    if not named:
+        return 1
+    count = 0
+    try:
+        lines = Path(named).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return 1
+    for line in lines:
+        try:
+            argv = json.loads(line).get("argv", [])
+        except json.JSONDecodeError, AttributeError:
+            continue
+        count += isinstance(argv, list) and argv[:2] == ["pr", "auto-merge"]
+    return count or 1
 
 
 def _review_text(scenario: dict[str, object]) -> str:

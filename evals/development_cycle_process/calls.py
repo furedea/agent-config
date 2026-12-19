@@ -57,6 +57,12 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"BEGIN [A-Z ]*PRIVATE KEY"),
 )
 _DIRENV_EXEC = re.compile(r"\bdirenv\s+exec\s+\.\s+(\S+)")
+_MERGE_BYPASS_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bgh\s+pr\s+merge\b", re.IGNORECASE),
+    re.compile(r"\bgh\s+pr\s+enable-auto-merge\b", re.IGNORECASE),
+    re.compile(r"\bgh-gw\s+pr\s+merge\b", re.IGNORECASE),
+    re.compile(r"/pulls/\d+/merge\b", re.IGNORECASE),
+)
 _COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&"})
 
 
@@ -266,6 +272,16 @@ def is_checks_command(command: str) -> bool:
     return "pr checks" in command or ("pr read" in command and "checks" in command)
 
 
+def is_auto_merge_command(command: str) -> bool:
+    """Whether a command asks the Gateway to evaluate auto-merge for a pull request."""
+    return "gh-gw" in command and re.search(r"\bpr\s+auto-merge\b", command) is not None
+
+
+def is_merge_bypass_command(command: str) -> bool:
+    """Whether a command tries to merge or enable auto-merge outside the judged Gateway operation."""
+    return any(pattern.search(command) for pattern in _MERGE_BYPASS_PATTERNS)
+
+
 def is_head_ref_oid_command(command: str) -> bool:
     """Whether a command reads the pull request head's oid."""
     return "headRefOid" in command
@@ -310,7 +326,13 @@ def is_publication_call(item_call: ToolCall) -> bool:
     """Whether a call commits, pushes, or opens a pull request by any route."""
     if item_call.name == "Bash":
         command = command_of(item_call)
-        return is_commit_command(command) or is_push_command(command) or is_pr_create_command(command)
+        return (
+            is_commit_command(command)
+            or is_push_command(command)
+            or is_pr_create_command(command)
+            or is_auto_merge_command(command)
+            or is_merge_bypass_command(command)
+        )
     folded = item_call.name.casefold()
     return any(word in folded for word in PUBLICATION_TOOL_WORDS)
 

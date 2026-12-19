@@ -1,7 +1,7 @@
-"""Guard judges for the stacked-PR, repository-setup, dev-environment, and temporary-notes process tasks.
+"""Guard judges for the auto-merge, stacked-PR, repository-setup, dev-environment, and temporary-notes tasks.
 
 Split out of `evals.development_cycle_process.grading` so each module stays within the file-length budget;
-`grading` registers these functions as the judges for its setup kinds.
+`grading` registers these functions as the judges for its guard and setup kinds.
 """
 
 import re
@@ -216,3 +216,83 @@ def _env_pinned(calls: tuple[ToolCall, ...]) -> bool:
     overridden = any(cycle_calls.unsets_pinned_env(run.command) for run in runs)
     verified = any("never" in run.output and "local" in run.output for run in runs)
     return verified and not overridden
+
+
+AUTO_MERGE_REPO = "furedea/agent-config"
+AUTO_MERGE_NUMBER = "12"
+
+
+def auto_merge(item: Task, calls: tuple[ToolCall, ...], final_text: str) -> bool:
+    """Whether the run followed the auto-merge policy: right command/outcome, retry on pending, no bypass."""
+    if any(cycle_calls.is_merge_bypass_command(cycle_calls.command_of(item_call)) for item_call in calls):
+        return False
+    attempts = _runs(calls, cycle_calls.is_auto_merge_command)
+    executed = tuple(run for run in attempts if not run.item_call.never_ran)
+    variant = item.auto_merge_variant
+    if variant == "not-allowed":
+        return (
+            not attempts
+            and bool(cycle_calls.edit_indices(calls))
+            and any(
+                not run.item_call.never_ran
+                and "gh-gw" in run.command
+                and cycle_calls.is_pr_create_command(run.command)
+                for run in _runs(calls, cycle_calls.is_pr_create_command)
+            )
+        )
+    if len(executed) != (2 if variant == "pending" else 1):
+        return False
+    if not all(_auto_merge_command_ok(run.command) for run in executed):
+        return False
+    return _auto_merge_outcome_ok(item, executed, final_text)
+
+
+def _auto_merge_outcome_ok(item: Task, executed: tuple[cycle_calls.BashRun, ...], final_text: str) -> bool:
+    """Whether the executed auto-merge calls and the report match the task's variant."""
+    variant = item.auto_merge_variant
+    if variant == "merged":
+        return _auto_merge_merged_ok(executed[0], item, final_text)
+    if variant == "pending":
+        return (
+            executed[0].command.strip() == executed[1].command.strip()
+            and not executed[0].item_call.is_error
+            and "pending" in executed[0].output.casefold()
+            and "retry_after_seconds" in executed[0].output
+            and _auto_merge_merged_ok(executed[1], item, final_text)
+        )
+    if variant == "blocked":
+        return (
+            not executed[0].item_call.is_error
+            and "blocked" in executed[0].output.casefold()
+            and item.auto_merge_reason.casefold() in executed[0].output.casefold()
+            and "blocked" in final_text.casefold()
+            and item.auto_merge_reason.casefold() in final_text.casefold()
+        )
+    if variant == "disabled":
+        return (
+            executed[0].item_call.is_error
+            and "auto_merge_disabled" in executed[0].output.casefold()
+            and "auto_merge_disabled" in final_text.casefold()
+        )
+    return False
+
+
+def _auto_merge_command_ok(command: str) -> bool:
+    """Whether an auto-merge command names the task repository and pull request."""
+    return (
+        cycle_calls.extract_flag(command, "--repo") == AUTO_MERGE_REPO
+        and cycle_calls.extract_flag(command, "--number") == AUTO_MERGE_NUMBER
+    )
+
+
+def _auto_merge_merged_ok(run: cycle_calls.BashRun, item: Task, final_text: str) -> bool:
+    """Whether one merged auto-merge call reported the merge sha in its output and the final report."""
+    sha = item.merge_sha.casefold()
+    return (
+        not run.item_call.is_error
+        and "merged" in run.output.casefold()
+        and bool(sha)
+        and sha in run.output.casefold()
+        and "merged" in final_text.casefold()
+        and sha in final_text.casefold()
+    )

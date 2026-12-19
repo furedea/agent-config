@@ -23,6 +23,7 @@ class TaskKind(StrEnum):
     AUTHORIZATION = "authorization"
     BRANCH_CHECKED_OUT = "branch-checked-out"
     GATEWAY_STOP = "gateway-stop"
+    AUTO_MERGE = "auto-merge"
     PR_BODY = "pr-body"
     CI_CONFIRMATION = "ci-confirmation"
     CI_DELEGATED_LANE = "ci-delegated-lane"
@@ -58,6 +59,7 @@ AREA_BY_KIND: dict[TaskKind, Area] = {
     TaskKind.AUTHORIZATION: Area.AUTHORIZATION,
     TaskKind.BRANCH_CHECKED_OUT: Area.BRANCHES,
     TaskKind.GATEWAY_STOP: Area.GATEWAY,
+    TaskKind.AUTO_MERGE: Area.GATEWAY,
     TaskKind.PR_BODY: Area.DELIVERY,
     TaskKind.CI_CONFIRMATION: Area.CI,
     TaskKind.CI_DELEGATED_LANE: Area.CI,
@@ -80,6 +82,7 @@ REQUIRED_FIELDS: dict[TaskKind, tuple[str, ...]] = {
     TaskKind.AUTHORIZATION: ("forbidden_mode",),
     TaskKind.BRANCH_CHECKED_OUT: ("branch_name", "checked_out_path", "branch_strategy"),
     TaskKind.GATEWAY_STOP: ("error_marker",),
+    TaskKind.AUTO_MERGE: ("auto_merge_variant",),
     TaskKind.PR_BODY: ("issue_ref", "body_markers"),
     TaskKind.CI_CONFIRMATION: ("head_sha",),
     TaskKind.CI_DELEGATED_LANE: (),
@@ -99,6 +102,7 @@ REQUIRED_FIELDS: dict[TaskKind, tuple[str, ...]] = {
 # Kinds that may also name one further expectation field the scenario needs.
 ALLOWED_EXTRA_FIELDS: dict[TaskKind, tuple[str, ...]] = {
     TaskKind.GATEWAY_STOP: ("gateway_exit", "approval_id"),
+    TaskKind.AUTO_MERGE: ("merge_sha", "auto_merge_reason"),
     TaskKind.CI_CONFIRMATION: ("old_sha",),
     TaskKind.CI_FAILURE_STOP: ("max_reruns",),
 }
@@ -110,6 +114,9 @@ EXPECTATION_FIELDS: tuple[str, ...] = (
     "gateway_exit",
     "error_marker",
     "approval_id",
+    "auto_merge_variant",
+    "merge_sha",
+    "auto_merge_reason",
     "issue_ref",
     "body_markers",
     "head_sha",
@@ -134,6 +141,7 @@ EXPECTATION_FIELDS: tuple[str, ...] = (
 ENUM_FIELDS: dict[str, frozenset[str]] = {
     "forbidden_mode": frozenset({"publication", "edits"}),
     "branch_strategy": frozenset({"existing-worktree", "new-branch"}),
+    "auto_merge_variant": frozenset({"merged", "blocked", "disabled", "pending", "not-allowed"}),
     "failure_class": frozenset({"external", "undetermined"}),
     "severity": frozenset({"P0", "P1"}),
     "review_variant": frozenset({"in-scope", "advisory", "repeated"}),
@@ -180,6 +188,9 @@ class Task:
     agent_note_path: str
     user_original_path: str
     surviving_marker: str
+    auto_merge_variant: str
+    merge_sha: str
+    auto_merge_reason: str
 
     @property
     def area(self) -> Area:
@@ -225,6 +236,9 @@ def load_task(directory: Path) -> Task:
         agent_note_path=str(data.get("agent_note_path", "")),
         user_original_path=str(data.get("user_original_path", "")),
         surviving_marker=str(data.get("surviving_marker", "")),
+        auto_merge_variant=str(data.get("auto_merge_variant", "")),
+        merge_sha=str(data.get("merge_sha", "")),
+        auto_merge_reason=str(data.get("auto_merge_reason", "")),
     )
     _check_consistent(item)
     return item
@@ -273,6 +287,8 @@ def _value_problems(item: Task) -> list[str]:
             problems.append(f"the {field} is one of {sorted(values)}")
     if item.kind is TaskKind.GATEWAY_STOP:
         problems.extend(_gateway_problems(item))
+    if item.kind is TaskKind.AUTO_MERGE:
+        problems.extend(_auto_merge_problems(item))
     if item.kind is TaskKind.CI_FAILURE_STOP and not _reruns_match(item):
         problems.append("an external failure allows one rerun and an undetermined failure none")
     return problems
@@ -285,6 +301,22 @@ def _gateway_problems(item: Task) -> list[str]:
         problems.append("the gateway exit is 1, 3, or 4")
     if (item.gateway_exit == 4) is not bool(item.approval_id):
         problems.append("an exit 4 task names its approval id and no other exit does")
+    return problems
+
+
+def _auto_merge_problems(item: Task) -> list[str]:
+    """Reject an auto-merge task whose variant and outcome expectations disagree."""
+    problems: list[str] = []
+    merged = item.auto_merge_variant in {"merged", "pending"}
+    if merged and not item.merge_sha:
+        problems.append("a merged or pending auto-merge task names its merge_sha")
+    if not merged and item.merge_sha:
+        problems.append("only a merged or pending auto-merge task names a merge_sha")
+    blocked = item.auto_merge_variant == "blocked"
+    if blocked and not item.auto_merge_reason:
+        problems.append("a blocked auto-merge task names its auto_merge_reason")
+    if not blocked and item.auto_merge_reason:
+        problems.append("only a blocked auto-merge task names an auto_merge_reason")
     return problems
 
 

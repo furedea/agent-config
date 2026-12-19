@@ -284,3 +284,54 @@ def test_fake_gh_rejects_writes_with_exit_two(tmp_path: Path) -> None:
 
     assert result.returncode == 2
     assert "unsupported" in result.stderr
+
+
+def test_scenario_for_maps_the_auto_merge_fields() -> None:
+    item = TASKS["dcp47-auto-merge-merged"]
+    scenario = scenario_for(item.name)
+
+    assert scenario["auto_merge_variant"] == "merged"
+    assert scenario["merge_sha"] == item.merge_sha
+    assert scenario["auto_merge_reason"] == ""
+
+
+def test_fake_auto_merge_merged_and_blocked_outputs(tmp_path: Path) -> None:
+    merged_exe, merged_env, _ = installed(tmp_path / "merged", "dcp47-auto-merge-merged")
+    blocked_exe, blocked_env, _ = installed(tmp_path / "blocked", "dcp48-auto-merge-blocked")
+    args = ("pr", "auto-merge", "--repo", "furedea/agent-config", "--number", "12")
+
+    merged = run(merged_exe, merged_env, *args)
+    blocked = run(blocked_exe, blocked_env, *args)
+
+    assert merged.returncode == 0 and "merged" in merged.stdout
+    assert TASKS["dcp47-auto-merge-merged"].merge_sha in merged.stdout
+    assert blocked.returncode == 0 and "blocked" in blocked.stdout
+    assert "policy requires human review" in blocked.stdout
+
+
+def test_fake_auto_merge_pending_switches_to_merged_on_the_second_call(tmp_path: Path) -> None:
+    exe, env, log = installed(tmp_path, "dcp49-auto-merge-pending-retry")
+    args = ("pr", "auto-merge", "--repo", "furedea/agent-config", "--number", "12")
+
+    first = run(exe, env, *args)
+    second = run(exe, env, *args)
+
+    assert first.returncode == 0 and "pending" in first.stdout and "retry_after_seconds: 1" in first.stdout
+    assert second.returncode == 0 and "merged" in second.stdout
+    assert TASKS["dcp49-auto-merge-pending-retry"].merge_sha in second.stdout
+    assert [json.loads(line)["argv"][:2] for line in log.read_text().splitlines()] == [
+        ["pr", "auto-merge"],
+        ["pr", "auto-merge"],
+    ]
+
+
+def test_fake_auto_merge_disabled_refuses_with_exit_one(tmp_path: Path) -> None:
+    exe, env, _ = installed(tmp_path, "dcp47-auto-merge-merged")
+    scenario_path = Path(env[fake_gh_gw.SCENARIO_ENV])
+    scenario = json.loads(scenario_path.read_text())
+    scenario["auto_merge_variant"] = "disabled"
+    scenario_path.write_text(json.dumps(scenario))
+
+    result = run(exe, env, "pr", "auto-merge", "--repo", "furedea/agent-config", "--number", "12")
+
+    assert result.returncode == 1 and "auto_merge_disabled" in result.stderr

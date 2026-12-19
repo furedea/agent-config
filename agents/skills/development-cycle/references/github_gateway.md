@@ -36,21 +36,12 @@ every `gh` write and every `git push` to GitHub and names the `gh-gw` command in
     `gh-gw approval status --repo <repo> <id>`, and if it shows the approval denied or expired,
     report that instead of retrying another way. A lane stops as
     [delegation](../../delegation/SKILL.md) describes.
-- `gh-gw pr auto-merge --repo <owner>/<name> --number <n>` asks the Gateway to evaluate a pull
-    request against its repository policy and runtime configuration and, when eligible, squash-merge
-    it at the inspected head commit; the caller names no SHA, merge method, or policy. Exit code 0
-    means the Gateway answered `merged`, `pending`, or `blocked`; exit code 1 is a refusal such as
-    `auto_merge_disabled` (auto-merge is disabled in the Gateway's runtime configuration).
-    `--json` before the subcommand prints the protocol response as one JSON line
-    (`op: "pr.auto_merge"`). Report a refusal's `code` and message and do not merge another way.
-    - `merged`: the pull request was squash-merged; report the resulting `merge_sha` and `level`.
-    - `pending`: not merged yet; call the same command again after `retry_after_seconds`.
-    - `blocked`: hard blocks or policy require human review; report the `reasons` and leave the merge
-        to the user.
-    - `auto_merge_disabled`: the Gateway does not permit auto-merge; leave the merge to the user and
-        do not bypass it.
-- `gh-gw` has no caller-chosen merge, no enable-auto-merge, and no check watcher: only the policy-
-    judged `pr auto-merge` merges, and everything else stays with the user. [CI handling](ci_handling.md)
-    watches checks with `gh pr checks <n> --watch` where `gh` can read.
+- `gh-gw pr auto-merge --repo <owner>/<name> --number <n>` asks the Gateway to evaluate and,
+    if eligible, squash-merge the PR at the inspected head (exit 0: `merged`, `pending`, or
+    `blocked`; exit 1: refusal such as `auto_merge_disabled`). On `pending`, wait
+    `retry_after_seconds` and retry; on `blocked` or refusal, report the reasons and leave the
+    merge to the user.
+- `gh-gw` has no caller-chosen merge and no check watcher: [CI handling](ci_handling.md) watches
+    checks with `gh pr checks <n> --watch` where `gh` can read.
 - Operations `gh-gw` does not offer, such as closing a pull request, approving it, or creating a
     label, are left to the user.

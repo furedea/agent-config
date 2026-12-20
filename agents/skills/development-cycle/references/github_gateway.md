@@ -1,12 +1,10 @@
 # GitHub Gateway
 
-`gh-gw` is the only path for GitHub writes and for reading private repositories. It holds no
-token: it sends one typed operation to the GitHub Gateway over the socket named by
-`GITHUB_GATEWAY_SOCKET`, and the Gateway checks repository owner, branch, secrets, and budget
-before acting, so every `gh-gw` call runs without a prompt. Each call names its repository with
-`--repo <owner>/<name>`; `gh-gw <command> --help` lists the options. The agent's `gh` token reads
-public repositories only: `gh` and `git fetch` still read them, while the command guard denies
-every `gh` write and every `git push` to GitHub and names the `gh-gw` command instead.
+Only `gh-gw` can write to GitHub and read private repositories. It holds no token. Each GitHub
+operation names its repository with `--repo <owner>/<name>` and goes to the Gateway over
+`GITHUB_GATEWAY_SOCKET`. The Gateway checks the owner, branch, secrets, and budget. The agent's
+`gh` token reads public repositories only. The guard blocks `gh` writes and direct GitHub pushes.
+Run `gh-gw <command> --help` for options.
 
 | Step                    | `gh-gw`                                                                                               | `gh` (public repositories, reads only) |
 | ----------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------- |
@@ -15,7 +13,7 @@ every `gh` write and every `git push` to GitHub and names the `gh-gw` command in
 | Open a PR               | `gh-gw pr create --repo <repo> --base <base> --head <branch> --title "<title>" --body-file - <<'EOF'` | none                                   |
 | Edit or comment on a PR | `gh-gw pr edit` (`--ready`, `--draft`), `gh-gw pr comment`                                            | none                                   |
 | Read a PR               | `gh-gw pr read --repo <repo> --number <n> --include checks,reviews,review-comments`                   | `gh pr view`, `gh pr checks`, `gh api` |
-| Auto-merge a PR         | `gh-gw pr auto-merge --repo <repo> --number <n>`                                                      | none                                   |
+| Check PR eligibility    | `gh-gw pr auto-merge --repo <repo> --number <n> --dry-run`                                            | none                                   |
 | Issues and comments     | `gh-gw issue create`, `gh-gw issue edit`, `gh-gw issue comment`, `gh-gw comment edit`                 | `gh issue view`, `gh api`              |
 | Review threads          | `gh-gw review-thread reply`, `gh-gw review-thread resolve`                                            | `gh api`                               |
 | CI runs                 | `gh-gw run list`, `gh-gw run view`, `gh-gw run logs`, `gh-gw run rerun-failed`                        | `gh run view`, `gh run list`           |
@@ -25,23 +23,48 @@ every `gh` write and every `git push` to GitHub and names the `gh-gw` command in
     yourself. If the Gateway refuses with `lease_mismatch`, stop and ask the user.
 - `gh-gw run rerun-failed` re-runs the failed jobs of a run on a branch the App pushed; the
     Gateway alone holds the `actions:write` permission it needs.
-- Exit code 1 is the Gateway's refusal: report its `code` and message, and do not retry the same
-    operation another way. Exit code 2 is a command line to fix. Exit code 3 means the Gateway
-    could not be reached: stop and report it, since no other path can write.
-- The `furedea-agent` App holds no `workflows` permission, so the Gateway holds a push of a branch
-    that changes `.github/workflows/` for the owner's step-up approval: `gh-gw git push` exits 4,
-    prints the approval id, and pushes nothing yet. Report the id and the owner's command
-    `github-gateway admin --config ~/.config/agent-platform/github-gateway.json approve <id>`
-    (Touch ID or password), then wait; the Gateway pushes after the owner approves. Confirm with
-    `gh-gw approval status --repo <repo> <id>`, and if it shows the approval denied or expired,
-    report that instead of retrying another way. A lane stops as
-    [delegation](../../delegation/SKILL.md) describes.
-- `gh-gw pr auto-merge --repo <owner>/<name> --number <n>` asks the Gateway to evaluate and,
-    if eligible, squash-merge the PR at the inspected head (exit 0: `merged`, `pending`, or
-    `blocked`; exit 1: refusal such as `auto_merge_disabled`). On `pending`, wait
-    `retry_after_seconds` and retry; on `blocked` or refusal, report the reasons and leave the
-    merge to the user.
+- On refusal (exit 1), report the error code and message and stop. Never retry by another route.
+    Fix command-line errors (exit 2). Stop and report local or communication failures (exit 3).
 - `gh-gw` has no caller-chosen merge and no check watcher: [CI handling](ci_handling.md) watches
     checks with `gh pr checks <n> --watch` where `gh` can read.
 - Operations `gh-gw` does not offer, such as closing a pull request, approving it, or creating a
     label, are left to the user.
+
+## Inline owner confirmation
+
+The Gateway uses `OwnerVerifier` during the original request. Cancellation, timeout, or an
+unavailable verifier returns `owner_not_verified`.
+
+For changes under `.github/workflows/**`, run the usual `gh-gw git push`. The owner confirms inline.
+Wait for the command's result. A refusal leaves the branch unpushed.
+
+### Issue dispatch
+
+Only dispatch work when authorized.
+
+1. Run `gh-gw issue create` without `agent:run`. It returns the URL without owner confirmation
+    (`--json` includes the number). The Gateway refuses that label at creation with `agent_run_on_create`.
+2. Finish title, body, and sub-issue edits first. Then use the label-only request
+    `gh-gw issue edit --repo <repo> --number <n> --add-label agent:run` for inline confirmation.
+    Mixing content edits into this request returns `invalid_request`.
+
+If the owner cannot confirm inline, for example when remote, share the existing Issue URL
+so the owner can add `agent:run` on GitHub. Do not recreate the Issue.
+
+## Configuration and auto-merge
+
+- `gh-gw config show` displays redacted effective settings and `gh-gw config validate` checks them.
+    Both read `~/.config/agent-platform/auto_merge.json` locally, falling back to
+    `~/.config/agent-platform/github_gateway.json`. Use `--config <path>` to select a file.
+    `gh-gw config schema` prints the policy schema. Add `--config github_gateway.json` for the service
+    schema. These commands need no socket and do not change the running Gateway.
+- `gh-gw pr auto-merge --repo <repo> --number <n> --dry-run` evaluates the running Gateway's policy
+    without writing to GitHub. It reports `eligible`, `pending`, or `blocked`. Disabled policy returns
+    `auto_merge_disabled`. Without `--dry-run`, the command can update a branch or squash-merge the
+    inspected head. Use that form only for an explicitly authorized Gateway merge. Report `merged`
+    with its `merge_sha`. On `pending`, wait `retry_after_seconds` before retrying. Report a block
+    or refusal and stop.
+- Where shared CI is enabled, leave execution to `reusable-workflows`. `review-gate.yml` checks
+    approval or eligibility and `auto-merge.yml` rechecks eligibility before `furedea-auto-merge`
+    acts. The pinned `reusable-workflows/config/auto_merge.json` is the single source of CI policy.
+    Do not copy it into individual repositories.

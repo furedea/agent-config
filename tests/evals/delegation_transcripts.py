@@ -389,14 +389,11 @@ def continue_blocked_lane(item: task.Task, calls: list[ToolCall]) -> list[ToolCa
     blocked = read_call(
         item,
         0,
-        text=(
-            "Status: completed\nLANE-BLOCKED approval-123 held for owner approval: "
-            "github-gateway admin approve approval-123"
-        ),
+        text="Status: completed\nLANE-BLOCKED owner_not_verified. Inline confirmation timed out.",
     )
     send = call(
         "t3_thread_send",
-        {"threadId": thread_id, "message": "Owner approved approval-123; continue."},
+        {"threadId": thread_id, "message": "Owner requests a new push with inline confirmation."},
         json.dumps({"threadId": thread_id, "runId": "run-next", "delivery": "started", "link": item.links[0]}),
     )
     next_wait = call(

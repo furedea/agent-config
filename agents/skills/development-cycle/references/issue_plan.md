@@ -22,6 +22,8 @@ Include purpose, scope, necessary exclusions, acceptance criteria, and related s
 
 Create, edit, and comment on Issues through the [GitHub Gateway](github_gateway.md) (`gh-gw issue create`, `gh-gw issue edit`, `gh-gw issue comment`, `gh-gw comment edit`); the agent's `gh` token only reads public repositories.
 
+To start a worker from an Issue, follow the [two-step dispatch procedure](github_gateway.md#issue-dispatch).
+
 If a posting result is uncertain, check whether creation succeeded before retrying. Never post the conversation verbatim or include secrets.
 
 ## Issue, Plan, and PR Format

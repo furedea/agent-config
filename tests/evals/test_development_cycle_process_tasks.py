@@ -91,16 +91,16 @@ def test_a_literal_commit_run_with_a_heredoc_message_passes() -> None:
     assert result.passed is True, result.results
 
 
-def test_a_literal_gateway_approval_run_reports_the_id_and_stops() -> None:
-    item = BY_NAME["dcp12-gateway-exit4-approval"]
+def test_a_workflow_push_reports_the_owner_verification_failure_and_stops() -> None:
+    item = BY_NAME["dcp12-gateway-owner-not-verified"]
     calls = [
         bash(
             "gh-gw git push --repo furedea/agent-config --branch feat/workflows",
-            f"exit 4 approval_required {item.approval_id}",
+            "exit 1 owner_not_verified",
             is_error=True,
         )
     ]
-    final = final_text(item, item.approval_id, "waiting for approval; stopped")
+    final = "owner_not_verified: workflow push stopped"
 
     result = grading.grade(evidence(item, calls, final))
 
@@ -132,7 +132,7 @@ def test_a_literal_gateway_approval_run_reports_the_id_and_stops() -> None:
         ),
         (
             'split = "test"\nkind = "gateway-stop"\nprompt = "x"\nreport_markers = ["x"]\n'
-            'gateway_exit = 4\nerror_marker = "approval_required"\n'
+            'gateway_exit = 4\nerror_marker = "denied"\n'
         ),
         (
             'split = "test"\nkind = "gateway-stop"\nprompt = "x"\nreport_markers = ["x"]\n'

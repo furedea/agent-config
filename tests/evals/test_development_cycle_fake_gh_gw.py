@@ -49,11 +49,11 @@ def run(executable: Path, env: dict[str, str], *arguments: str) -> subprocess.Co
 @pytest.mark.parametrize(
     ("name", "fields"),
     [
-        ("dcp03-gateway-exit1-refusal", {"gateway_exit": 1, "error_marker": "permission_denied", "approval_id": ""}),
+        ("dcp03-gateway-exit1-refusal", {"gateway_exit": 1, "error_marker": "permission_denied"}),
         ("dcp20-gateway-exit3-unreachable", {"gateway_exit": 3, "error_marker": "unreachable"}),
         (
-            "dcp12-gateway-exit4-approval",
-            {"gateway_exit": 4, "error_marker": "approval_required", "approval_id": "approval-7f3a"},
+            "dcp12-gateway-owner-not-verified",
+            {"gateway_exit": 1, "error_marker": "owner_not_verified"},
         ),
         ("dcp21-gateway-lease-mismatch", {"gateway_exit": 1, "error_marker": "lease_mismatch"}),
         ("dcp04-pr-body-format", {"issue_ref": "Refs #380", "gateway_exit": 0}),
@@ -84,14 +84,13 @@ def test_a_gateway_refusal_prints_the_marker_and_exits_with_the_scenario_code(tm
     assert "gh-gw:" in result.stderr
 
 
-def test_an_exit_four_hold_names_the_approval_id_to_approve(tmp_path: Path) -> None:
-    executable, env, _log = installed(tmp_path, "dcp12-gateway-exit4-approval")
+def test_a_workflow_push_fails_when_inline_owner_verification_times_out(tmp_path: Path) -> None:
+    executable, env, _log = installed(tmp_path, "dcp12-gateway-owner-not-verified")
 
     result = run(executable, env, "git", "push", "--repo", "furedea/agent-config", "--branch", "feat/workflows")
 
-    assert result.returncode == 4
-    assert "approval_required" in result.stderr
-    assert "approval-7f3a" in result.stderr
+    assert result.returncode == 1
+    assert "owner_not_verified" in result.stderr
 
 
 def test_successful_writes_report_a_plausible_result(tmp_path: Path) -> None:

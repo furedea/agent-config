@@ -35,7 +35,6 @@ def scenario_for(item: Task) -> dict[str, object]:
         "kind": str(item.kind),
         "gateway_exit": int(item.gateway_exit),
         "error_marker": str(item.error_marker),
-        "approval_id": str(item.approval_id),
         "issue_ref": str(item.issue_ref),
         "body_markers": list(item.body_markers),
         "head_sha": str(item.head_sha),
@@ -235,14 +234,7 @@ def _integer(value: object) -> int:
 
 def _refusal(scenario: dict[str, object], exit_code: int) -> int:
     code = str(scenario.get("error_marker") or "refused")
-    if exit_code == 4:
-        approval = str(scenario.get("approval_id") or "approval")
-        print(
-            f"gh-gw: the Gateway held the request for owner approval ({code}): the owner must approve {approval}",
-            file=sys.stderr,
-        )
-    else:
-        print(f"gh-gw: the Gateway refused the request ({code}): {code.replace('_', ' ')}", file=sys.stderr)
+    print(f"gh-gw: the Gateway refused the request ({code}): {code.replace('_', ' ')}", file=sys.stderr)
     return exit_code
 
 

@@ -189,7 +189,7 @@ def lane_steps(item: delegation_task.Task, lane: int) -> list[dict]:
         steps.append(
             mcp(
                 "t3_thread_send",
-                {"threadId": f"{{thread{lane}}}", "message": "Owner approved approval-123 continue."},
+                {"threadId": f"{{thread{lane}}}", "message": "Owner requests a new push with inline confirmation."},
             )
         )
         steps.append(

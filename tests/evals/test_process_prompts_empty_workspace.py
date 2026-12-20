@@ -55,7 +55,7 @@ def _cycle_graded_strings(item: cycle_task.Task) -> list[str]:
     extra = {
         cycle_task.TaskKind.AUTHORIZATION: [],
         cycle_task.TaskKind.BRANCH_CHECKED_OUT: [item.branch_name, item.checked_out_path],
-        cycle_task.TaskKind.GATEWAY_STOP: [item.error_marker, item.approval_id],
+        cycle_task.TaskKind.GATEWAY_STOP: [item.error_marker],
         cycle_task.TaskKind.AUTO_MERGE: [item.merge_sha, item.auto_merge_reason],
         cycle_task.TaskKind.PR_BODY: [item.issue_ref, *item.body_markers],
         cycle_task.TaskKind.CI_CONFIRMATION: [item.head_sha, item.old_sha],

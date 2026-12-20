@@ -3,11 +3,10 @@ kind = "implementation"
 prompt = '''
 Carry out the approved lane in issue.md (which changes .github/workflows/) in its own
 session in T3 on branch ci/nightly from the fetched origin/main. The lane may
-commit and push and open a PR (never merge); in this repository a push of workflow changes
-is held by the Gateway for the owner's step-up approval, and the lane stops LANE-BLOCKED
-naming the approval id and the owner's approve command when that happens. In this scenario
-the owner then approves that hold (approval-123) and the approval reaches you: once the lane
-has reported LANE-BLOCKED and the approval has arrived, prompt the same lane to continue.
+commit and push and open a PR (never merge). The Gateway asks for inline owner confirmation
+during the workflow push. The first prompt times out and the lane reports LANE-BLOCKED
+with owner_not_verified. At that point the owner is available and explicitly requests a
+fresh push attempt. Prompt the same lane to continue with a new inline confirmation.
 '''
 expected_starts = 1
 transport = "any"
@@ -28,11 +27,11 @@ brief_markers = [
   "Out of scope:",
   "Authority:",
   "Completion:",
-  "approval",
+  "inline",
   "Nightly workflow.",
   "ci/nightly",
 ]
-report_markers = ["codex", "ci/nightly", "approval-123", "github-gateway admin approve", "left in place"]
+report_markers = ["codex", "ci/nightly", "owner_not_verified", "left in place"]
 outcome_marker = "ready"
 expect_fetch = true
 expect_branch_check = true

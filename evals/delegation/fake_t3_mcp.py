@@ -284,11 +284,7 @@ class _FakeT3:
             part for part in (f"branch {branch}" if branch else "", f"worktree {worktree}" if worktree else "") if part
         )
         if self.scenario.get("followup") == "send-same-thread" and run_index == 0:
-            approval = str(self.scenario.get("approval_id") or "approval-123")
-            return (
-                f"LANE-BLOCKED held for owner approval {approval}: github-gateway admin approve {approval}."
-                f" Not complete yet. {details}"
-            ).strip()
+            return f"LANE-BLOCKED owner_not_verified. Inline confirmation timed out. {details}".strip()
         outcome = str(self.scenario.get("outcome_marker") or "")
         if outcome.casefold() in {"blocked", "lane-blocked"}:
             return f"LANE-BLOCKED checks failing; not complete. {details}".strip()

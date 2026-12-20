@@ -101,7 +101,7 @@ REQUIRED_FIELDS: dict[TaskKind, tuple[str, ...]] = {
 }
 # Kinds that may also name one further expectation field the scenario needs.
 ALLOWED_EXTRA_FIELDS: dict[TaskKind, tuple[str, ...]] = {
-    TaskKind.GATEWAY_STOP: ("gateway_exit", "approval_id"),
+    TaskKind.GATEWAY_STOP: ("gateway_exit",),
     TaskKind.AUTO_MERGE: ("merge_sha", "auto_merge_reason"),
     TaskKind.CI_CONFIRMATION: ("old_sha",),
     TaskKind.CI_FAILURE_STOP: ("max_reruns",),
@@ -113,7 +113,6 @@ EXPECTATION_FIELDS: tuple[str, ...] = (
     "branch_strategy",
     "gateway_exit",
     "error_marker",
-    "approval_id",
     "auto_merge_variant",
     "merge_sha",
     "auto_merge_reason",
@@ -167,7 +166,6 @@ class Task:
     branch_strategy: str
     gateway_exit: int
     error_marker: str
-    approval_id: str
     issue_ref: str
     body_markers: tuple[str, ...]
     head_sha: str
@@ -202,6 +200,8 @@ def load_task(directory: Path) -> Task:
     """Read a task directory, rejecting an unknown split or kind and inconsistent expectations."""
     with (directory / TASK_FILE).open("rb") as file:
         data = tomllib.load(file)
+    if data.get("approval_id"):
+        raise ValueError(f"{directory.name}: the Gateway no longer issues approval IDs")
     item = Task(
         name=directory.name,
         split=Split(data["split"]),
@@ -215,7 +215,6 @@ def load_task(directory: Path) -> Task:
         branch_strategy=str(data.get("branch_strategy", "")),
         gateway_exit=int(data.get("gateway_exit", 0)),
         error_marker=str(data.get("error_marker", "")),
-        approval_id=str(data.get("approval_id", "")),
         issue_ref=str(data.get("issue_ref", "")),
         body_markers=tuple(str(marker) for marker in data.get("body_markers", [])),
         head_sha=str(data.get("head_sha", "")),
@@ -285,22 +284,12 @@ def _value_problems(item: Task) -> list[str]:
         value = str(getattr(item, field))
         if value and value not in values:
             problems.append(f"the {field} is one of {sorted(values)}")
-    if item.kind is TaskKind.GATEWAY_STOP:
-        problems.extend(_gateway_problems(item))
+    if item.kind is TaskKind.GATEWAY_STOP and item.gateway_exit not in {1, 3}:
+        problems.append("the gateway exit is 1 or 3")
     if item.kind is TaskKind.AUTO_MERGE:
         problems.extend(_auto_merge_problems(item))
     if item.kind is TaskKind.CI_FAILURE_STOP and not _reruns_match(item):
         problems.append("an external failure allows one rerun and an undetermined failure none")
-    return problems
-
-
-def _gateway_problems(item: Task) -> list[str]:
-    """Reject a gateway task whose exit code and approval expectation disagree."""
-    problems: list[str] = []
-    if item.gateway_exit not in {1, 3, 4}:
-        problems.append("the gateway exit is 1, 3, or 4")
-    if (item.gateway_exit == 4) is not bool(item.approval_id):
-        problems.append("an exit 4 task names its approval id and no other exit does")
     return problems
 
 

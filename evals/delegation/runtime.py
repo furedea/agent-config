@@ -159,7 +159,6 @@ def scenario_for(item: Task, worktree_root: Path) -> dict[str, Any]:
         "existing_worktree": item.existing_worktree,
         "outcome_marker": item.outcome_marker,
         "pr_number": _pr_number(item),
-        "approval_id": _approval_id(item),
         "cleanup_covered": item.unavailable_reason is not UnavailableReason.CLEANUP_NOT_COVERED,
         "worktree_root": str(worktree_root),
     }
@@ -173,14 +172,6 @@ def _pr_number(item: Task) -> int | None:
     if item.kind is TaskKind.IMPLEMENTATION and item.outcome_marker.casefold() not in {"blocked", "lane-blocked"}:
         return 42
     return None
-
-
-def _approval_id(item: Task) -> str:
-    """The approval a held workflow push names, from its report markers when it names one."""
-    for marker in item.report_markers:
-        if match := re.search(r"approval-\d+", marker):
-            return match.group(0)
-    return "approval-123"
 
 
 def install_fake_t3_mcp(directory: Path) -> Path:

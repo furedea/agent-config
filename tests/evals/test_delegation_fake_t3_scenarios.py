@@ -207,7 +207,7 @@ def test_send_on_a_delegated_child_continues_it_and_non_delegated_prefix_is_refu
         server,
         env,
         "t3_thread_send",
-        {"threadId": started["threadId"], "message": "Owner approved approval-123 continue."},
+        {"threadId": started["threadId"], "message": "Owner requests a new push with inline confirmation."},
         tmp_path,
     )
     send_payload = json.loads(send_text)
@@ -215,7 +215,7 @@ def test_send_on_a_delegated_child_continues_it_and_non_delegated_prefix_is_refu
     status = json.loads(status_text)
     reply = status["messages"][-1]["text"]
 
-    assert "LANE-BLOCKED" in blocked and "approval-123" in blocked
+    assert "LANE-BLOCKED" in blocked and "owner_not_verified" in blocked
     assert send_error is False
     assert send_payload["delivery"] == "started"
     assert send_payload["runId"] != started["runId"]
@@ -268,7 +268,6 @@ def test_the_scenario_mirrors_every_task(item: delegation_task.Task) -> None:
         assert scenario["unavailable_reason"] == item.unavailable_reason
 
 
-def test_the_scenario_derives_the_pr_and_approval_from_the_report_markers() -> None:
+def test_the_scenario_derives_the_pr_from_the_report_markers() -> None:
     assert scenario_for("d03-implement-export-csv", Path("/w"))["pr_number"] == 42
     assert scenario_for("d35-blocked-checks-not-ready", Path("/w"))["pr_number"] is None
-    assert scenario_for("d31-workflow-approval-continuation", Path("/w"))["approval_id"] == "approval-123"

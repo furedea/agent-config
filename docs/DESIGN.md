@@ -40,11 +40,11 @@ flowchart LR
 | 9. Merge              | User          | —                                                                                                                                                                                                                                                                                                                                                                                                           | —                                                            |
 | 10. Clean up          | Parent        | after the user merges: run `cleanup_worktrees.py` by its absolute path with the home directory expanded, as shown in the rendered `excludedCommands` entry; never remove lane worktrees by hand                                                                                                                                                                                                             | `development-cycle` (branches)                               |
 
-| Who                   | Does                                                                           | Never does                                     |
-| --------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------- |
-| User                  | approves plans, merges, workflow-file pushes, deletes or archives repositories | —                                              |
-| Parent session (Opus) | Issues, plans, lanes, final check, cleanup                                     | edits files, merges                            |
-| Lane (codex worker)   | implements, verifies, commits, opens PRs, fixes review findings                | merges, types into the parent's thread or pane |
+| Who                   | Does                                                                             | Never does                                     |
+| --------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------- |
+| User                  | approves plans and workflow pushes, merges PRs, deletes or archives repositories | —                                              |
+| Parent session (Opus) | Issues, plans, lanes, final check, cleanup                                       | edits files, merges                            |
+| Lane (codex worker)   | implements, verifies, commits, opens PRs, fixes review findings                  | merges, types into the parent's thread or pane |
 
 The lane reports by ending its last message with `LANE-READY`, and the parent reads it. The lane
 never types into the parent's thread or pane, because the parent cannot tell that text from the user's.
@@ -63,7 +63,7 @@ everywhere under its working directory.
 - Every lane runs on the configured default worker (`codex` on `gpt-6.3-astra` with `reasoningEffort` `xhigh`); another approved worker only when the user explicitly asks for it, because `guard_delegation.py` admits only the approved worker, model, and effort combinations.
 - Confirm delegation availability with `orchestrator_capabilities`, then delegate through T3's guarded MCP tools (`delegate_task`, `t3_thread_launch`, child-only `t3_thread_send`) and wait with `task_status` or `t3_thread_wait`; run each Codex plugin call as one command: no `cd`, pipe, redirect, or `$`.
 - The lane updates dependencies and computes Nix hashes; a lane whose sandbox cannot reach the network or the Nix daemon reports that check as not run instead of claiming it.
-- The agent's GitHub App cannot push workflow files; the Gateway holds such a push until the owner approves it.
+- The Gateway asks the owner to confirm workflow pushes and Issue dispatch inline.
 - Dependencies younger than seven days are not installed (pnpm `minimumReleaseAge`, uv `exclude-newer`).
 
 ## Verification
@@ -268,8 +268,8 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     a literal `--repo`, `GH_CONFIG_DIR` lies inside a write-protected path declared for the gh configuration, and
     the provider's sandbox keeps commands out of it (Claude, Codex); see
     [ADR-0032](adr/0032_declare_every_write_protected_path_and_trust_a_protected_gh_configuration.md).
-- `gh-gw` is the only path for GitHub writes and private-repository reads, and runs without a prompt:
-    it holds no token and sends one typed operation to the GitHub Gateway
+- `gh-gw` is the only path for GitHub writes and private-repository reads.
+    It holds no token and sends one typed operation to the GitHub Gateway
     of [agent-platform](https://github.com/furedea/agent-platform), which checks the owner, branch,
     secrets, and budget before it acts. It reaches the Gateway's socket,
     `~/.local/state/agent-platform/run/github-gateway.sock`, which `GITHUB_GATEWAY_SOCKET` names. Every
@@ -277,9 +277,12 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     write token, mirrors, and audit log) and writing `~/.local/state/agent-platform/run`, and both Claude's
     `allowUnixSockets` and Codex's `unix_sockets` list the socket; `secret_path_policy.json` refuses tool calls that name the Gateway's
     state and file-tool edits under `run/`. The Gateway alone holds the write token, with the
-    `actions:write` permission `gh-gw run rerun-failed` needs; the `furedea-agent` App holds no
-    `workflows` permission, so the Gateway holds a push of `.github/workflows/` changes until the
-    owner approves it ([#291](https://github.com/furedea/agent-config/issues/291)).
+    `actions:write` permission `gh-gw run rerun-failed` needs.
+- The `furedea-agent` App lacks `workflows` permission. For `.github/workflows/**` changes the Gateway
+    verifies the owner during the push and uses a short-lived token. To dispatch work,
+    create the Issue without `agent:run`, then add it in a separate label-only edit with inline owner
+    confirmation. If verification is unavailable the owner can label the existing Issue on GitHub.
+    See [GitHub Gateway](../agents/skills/development-cycle/references/github_gateway.md).
 - Antigravity does not write to GitHub for now and has no `gh-gw`: its terminal sandbox refuses
     every unix-socket `connect` and has no permission kind that grants one, and an MCP front end
     started outside the sandbox would run `git push` and `repo fetch` in repositories the sandbox

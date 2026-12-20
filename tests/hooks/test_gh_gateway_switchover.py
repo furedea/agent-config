@@ -1,7 +1,7 @@
 """The agent's gh token reads public repositories only, so gh writes are denied and sent to gh-gw (#291).
 
 GitHub would refuse each write anyway; the denial names the GitHub Gateway command that performs it, or says
-that no Gateway operation does and the user acts instead. Reads, and gh-gw itself, keep running unprompted.
+that no Gateway operation does and the user acts instead. The Gateway handles its own owner prompts.
 """
 
 import shutil
@@ -141,10 +141,16 @@ def test_a_write_to_another_owner_is_denied_the_same_way() -> None:
         "gh run download 123 -R furedea/agent-config -D artifacts",
         "gh-gw pr create --repo furedea/agent-config --title T --body-file - --base main --head feat/x",
         "gh-gw pr auto-merge --repo furedea/agent-config --number 7",
+        "gh-gw pr auto-merge --repo furedea/agent-config --number 7 --dry-run",
+        "gh-gw config show",
+        "gh-gw config validate",
+        "gh-gw config schema",
+        "gh-gw issue create --repo furedea/agent-config --title T --body B",
+        "gh-gw issue edit --repo furedea/agent-config --number 7 --add-label agent:run",
         "gh-gw run rerun-failed --repo furedea/agent-config --run-id 1",
     ],
 )
-def test_public_reads_and_gh_gw_still_run_without_a_prompt(command: str) -> None:
+def test_the_guard_allows_public_reads_and_gh_gw_without_its_own_prompt(command: str) -> None:
     assert verdict(command).decision == "allow"
 
 
@@ -198,13 +204,17 @@ def test_a_push_to_github_is_denied_with_its_gh_gw_command(origin: str, command:
 
 
 @pytest.mark.parametrize("command", ["git push origin feat/x", "git push"])
-def test_the_push_denial_describes_the_step_up_approval_of_a_workflow_push(command: str) -> None:
+def test_the_push_denial_explains_inline_owner_confirmation_for_workflow_changes(command: str) -> None:
     subprocess.run(["git", "init", "--quiet", "--initial-branch=feat/x"], check=True)
     subprocess.run(["git", "remote", "add", "origin", "git@github.com:furedea/agent-config.git"], check=True)
     result = git_verdict(command)
     assert ".github/workflows/" in result.reason
-    assert "gh-gw approval status" in result.reason
-    assert "approval" in result.reason
+    assert "inline" in result.reason
+    assert "owner" in result.reason
+    assert "exit 1" in result.reason
+    assert "gh-gw approval" not in result.reason
+    assert "github-gateway admin" not in result.reason
+    assert "exits 4" not in result.reason
     assert "for the user to push" not in result.reason
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/furedea/agent-config/compare/v0.15.0...v0.15.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* align Gateway guidance with inline verification ([#461](https://github.com/furedea/agent-config/issues/461)) ([29ad397](https://github.com/furedea/agent-config/commit/29ad397a58b2946a13e19124f9c8a7666c213b44))
+
 ## [0.15.0](https://github.com/furedea/agent-config/compare/v0.14.0...v0.15.0) (2026-12-19)
 
 

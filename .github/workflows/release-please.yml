@@ -15,7 +15,7 @@ concurrency:
 # CHANGELOG.md. release-pr publishes the release itself; there are no artifacts for release-publish to attach.
 jobs:
   release-pr:
-    uses: furedea/reusable-workflows/.github/workflows/release-pr.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
+    uses: furedea/reusable-workflows/.github/workflows/release-pr.yml@a793686810b5338c406e5b6c054ad83ce95f3326 # v4.0.1
     permissions: {}
     with:
       app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}

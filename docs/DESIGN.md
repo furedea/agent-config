@@ -283,6 +283,13 @@ Without the items, the hook reports `Model rules skipped` at every Stop and does
     create the Issue without `agent:run`, then add it in a separate label-only edit with inline owner
     confirmation. If verification is unavailable the owner can label the existing Issue on GitHub.
     See [GitHub Gateway](../agents/skills/development-cycle/references/github_gateway.md).
+- Pull request approval and low-risk auto-merging run in GitHub Actions rather than on the agent host.
+    `.github/workflows/review-gate.yml` reports the required `review-gate / review-gate` check with a
+    read-only token and passes either on `@furedea`'s approval of the current head SHA or when the PR
+    satisfies the shared static policy (`docs`, `test`, and Renovate updates in `reusable-workflows/config/auto_merge.json`).
+    An isolated `on: workflow_run` workflow (`.github/workflows/auto-merge.yml`) rechecks every gate
+    without checking out PR code and squash-merges eligible PRs at the inspected SHA using a
+    repository-scoped `furedea-auto-merge` App token that has no `workflows` permission.
 - Antigravity does not write to GitHub for now and has no `gh-gw`: its terminal sandbox refuses
     every unix-socket `connect` and has no permission kind that grants one, and an MCP front end
     started outside the sandbox would run `git push` and `repo fetch` in repositories the sandbox

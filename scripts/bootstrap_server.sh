@@ -98,8 +98,8 @@ readonly JQ_TAG="${JQ_TAG:-jq-1.8.1}"
 readonly JQ_SHA256="${JQ_SHA256:-020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d}"
 readonly JQ_VERSION="${JQ_VERSION:-${JQ_TAG#jq-}}"
 # renovate: datasource=github-release-attachments depName=astral-sh/ruff
-readonly RUFF_VERSION="${RUFF_VERSION:-0.17.6}"
-readonly RUFF_SHA256="${RUFF_SHA256:-3c8d5a4264558df8b1587ce32409b658069b6a1ef5bfe4d279431eb1db62a183}"
+readonly RUFF_VERSION="${RUFF_VERSION:-0.17.8}"
+readonly RUFF_SHA256="${RUFF_SHA256:-fdd7fac9ac7658db5c045c6683438e08e3f524f9bad68ed7e898b96e3915b96e}"
 # renovate: datasource=github-release-attachments depName=dprint/dprint
 readonly DPRINT_VERSION="${DPRINT_VERSION:-0.64.1}"
 readonly DPRINT_SHA256="${DPRINT_SHA256:-aad2ee102014c563112dcdad65e131dbcfe123355ef948ae91d806e833cdbf40}"

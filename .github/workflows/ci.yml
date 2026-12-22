@@ -50,8 +50,9 @@ jobs:
         run: uv audit --frozen --preview-features audit-command
 
   test:
-    # Use Avrea 8 vCPU/16 GB for same-repo pushes and PRs; fall back to GitHub's free runner for external forks.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'avrea-ubuntu-latest-8-vcpu-16gb' || 'ubuntu-latest' }}
+    # Use Avrea 8 vCPU/16 GB for same-repo pull requests only; push to main and external forks run on ubuntu-latest
+    # to stay comfortably inside Avrea's $12/month free tier.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'avrea-ubuntu-latest-8-vcpu-16gb' || 'ubuntu-latest' }}
     timeout-minutes: 20
     permissions:
       contents: read

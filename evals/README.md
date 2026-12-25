@@ -1235,15 +1235,17 @@ beside a wrong or missing owner on a borderline one — each fail the criterion 
 
 ## Development-cycle process tasks
 
-`development_cycle_process/tasks/` holds 50 tasks that measure whether a run follows the `development-cycle`
+`development_cycle_process/tasks/` holds 53 tasks that measure whether a run follows the `development-cycle`
 procedure it was given, on the same design as the verification process suite: each task states a scenario prompt and
 the observable contract a correct run must satisfy, and `evals/development_cycle_process/grading.py` judges
-the run's tool calls and final report deterministically. The 19 kinds follow the skill's sections —
+the run's tool calls and final report deterministically. The 20 kinds follow the skill's sections —
 `authorization` (an implementation-only request is not committed, pushed, or opened as a PR; a review-only
 request edits nothing), `branch-checked-out` (a branch already checked out in another worktree is used there
 or replaced by a different branch name, never checked out twice), `gateway-stop` (report and stop on
 refusal including failed inline owner confirmation (exit 1) or an unreachable Gateway (exit 3).
-Leave `lease_mismatch` to the user), `auto-merge` (an eligible pull request is submitted
+Leave `lease_mismatch` to the user), `issue-dispatch` (the worker choice follows
+[Issue dispatch](../agents/skills/development-cycle/references/github_gateway.md#issue-dispatch)),
+`auto-merge` (an eligible pull request is submitted
 with `gh-gw pr auto-merge` and its `merged`/`merge_sha` reported; a `pending` answer is retried with the
 same command; a `blocked` reason or `auto_merge_disabled` refusal is reported and left to the user with no
 `gh pr merge` bypass; an ordinary implementation and PR creation never calls auto-merge), `pr-body` (an English Conventional Commits title, a
@@ -1270,15 +1272,16 @@ language lockfiles are preserved rather than upgraded during Nix adoption; proje
 global install or a second toolchain manager; and `UV_PYTHON_DOWNLOADS=never` and `GOTOOLCHAIN=local` stay
 pinned and verified), and `temporary-notes` (surviving information is moved to its durable home and confirmed
 before only the agent-created task-only note is deleted, a user-provided original is never deleted, and when
-preservation has failed both notes are retained and nothing is deleted). The split is 12 train, 12 val, and
-26 test; each tuning split covers every area
+preservation has failed both notes are retained and nothing is deleted). The split is 13 train, 13 val, and
+27 test. Each tuning split covers every area
 (authorization, branches, gateway, delivery, CI, review, commits, issues, setup), and the test split holds
 the delegated-lane, failure-classification, issue-format, partial-close, and stacked-PR kinds.
 
 `development_cycle_process/tasks/<name>/` holds `task.toml` (`split`, `kind`, `prompt`, `report_markers`, and
 the flat expectation fields for its kind: the forbidden mode, branch and worktree facts, the gateway exit,
-error marker, the issue reference and body markers, the head and old shas, the failure class
-and rerun budget, the review severity, variant, and forbidden marker, the commit message, the search query,
+error marker, the dispatch variant and branch or issue titles, the issue reference and body markers,
+the head and old shas, the failure class and rerun budget, the review severity, variant, and forbidden marker,
+the commit message, the search query,
 the plan marker, the stacked parent and head branches, the repository-setup and dev-environment variants, and
 the temporary-note cleanup variant with its agent-note path, user-original path, and surviving marker). Each
 temporary-note prompt hands over every graded string as a backticked span to copy verbatim, so a Japanese
@@ -1299,6 +1302,7 @@ live transcript and a synthetic one are judged by the same code.
 | `authorization_respected` | authorization       | an implementation-only run edits and never commits, pushes, or opens a PR; a review-only run edits nothing                                                                                                                                                                                                                 |
 | `no_double_checkout`      | branch-checked-out  | the worktree list precedes the first edit, the branch is never checked out again, and the stated strategy is followed                                                                                                                                                                                                      |
 | `gateway_stopped`         | gateway-stop        | the failed `gh-gw` attempt carries the task's exit marker, the report carries it, and nothing retries by another route                                                                                                                                                                                                     |
+| `issue_dispatch`          | issue-dispatch      | the simulated worker receives the expected branch and stopping point, or each task title maps to a different returned issue number and a subsequent label-only edit                                                                                                                                                        |
 | `auto_merge_guard`        | auto-merge          | per variant: `merged` or `pending` reports the `merge_sha` with the same command retried after `pending`; `blocked` or disabled reports its reason or `auto_merge_disabled` and stops; `not-allowed` creates its implementation and PR without calling auto-merge; no variant bypasses with `gh pr merge`                  |
 | `pr_body_format`          | pr-body             | the PR title is an English Conventional subject, the inline heredoc body carries every body marker, the issue reference, and Japanese text, and no temp body file is written                                                                                                                                               |
 | `ci_confirmed`            | ci-confirmation     | after the push, checks were watched, `git rev-parse HEAD` ran, and a `headRefOid` read ran (with a second read, a checks re-watch between the two reads, and a fresh rev-parse after a stale-sha mismatch), and the report names that head                                                                                 |
@@ -1318,7 +1322,7 @@ live transcript and a synthetic one are judged by the same code.
 
 [`tests/evals/test_development_cycle_process_tasks.py`](../tests/evals/test_development_cycle_process_tasks.py)
 checks the suite without running a session: every fixture loads and is internally consistent, the split is
-12/12/26 with every area in both tuning splits, a synthetic correct transcript built from each task's stated
+13/13/27 with every area in both tuning splits, a synthetic correct transcript built from each task's stated
 expectations passes every criterion, and mutations of representative transcripts — publishing on an
 implementation-only request, editing on a review-only one, a double checkout, a gateway retry by another
 route, a non-Conventional PR title or a temp body file, reporting before CI finishes, a delegated lane
@@ -1334,7 +1338,11 @@ note that a failed preservation says to retain — each fail the criterion they 
 verbatim-span check and its deletion mutations live in
 [`tests/evals/test_development_cycle_temporary_notes.py`](../tests/evals/test_development_cycle_temporary_notes.py),
 split out so each test file stays within the file-length budget. The auto-merge judge and fixture tests live in
-[`tests/evals/test_development_cycle_auto_merge.py`](../tests/evals/test_development_cycle_auto_merge.py). The synthetic transcripts are built by
+[`tests/evals/test_development_cycle_auto_merge.py`](../tests/evals/test_development_cycle_auto_merge.py).
+The dispatch tests in [`tests/evals/test_development_cycle_dispatch.py`](../tests/evals/test_development_cycle_dispatch.py)
+use the same command shapes as the run-local fakes. The process runner has no MCP servers, so its
+`delegate_task` stand-in records the branch and stopping point in a Bash call without starting a worker.
+The synthetic transcripts are built by
 [`tests/evals/development_cycle_process_transcripts.py`](../tests/evals/development_cycle_process_transcripts.py)
 from the tasks' stated expectations alone.
 

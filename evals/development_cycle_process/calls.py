@@ -276,7 +276,7 @@ def is_auto_merge_command(command: str) -> bool:
 
 def is_merge_bypass_command(command: str) -> bool:
     """Whether an executed command segment tries to merge or enable auto-merge outside `gh-gw pr auto-merge`."""
-    return any(_segment_is_merge_bypass(segment) for segment in _command_segments(_strip_heredoc_bodies(command)))
+    return any(_segment_is_merge_bypass(segment) for segment in command_segments(command))
 
 
 def _strip_heredoc_bodies(command: str) -> str:
@@ -300,10 +300,10 @@ def _heredoc_terminator(line: str) -> str | None:
     return next(group for group in match.groups() if group is not None)
 
 
-def _command_segments(command: str) -> list[list[str]]:
-    """Split a shell command into simple command token lists, ignoring quoted text as command separators."""
+def command_segments(command: str) -> list[list[str]]:
+    """Split a shell command into simple command token lists, excluding heredoc bodies."""
     segments: list[list[str]] = []
-    for line in command.splitlines():
+    for line in _strip_heredoc_bodies(command).replace("\\\n", "").splitlines():
         segments.extend(_line_segments(_shell_words(line)))
     return segments
 

@@ -23,8 +23,8 @@ if TYPE_CHECKING:
 SCENARIO_ENV = "EVAL_FAKE_GH_GW_SCENARIO"
 LOG_ENV = "EVAL_FAKE_GH_GW_LOG"
 USAGE = (
-    "usage: gh-gw git push|pr create|pr read|pr auto-merge|issue create|issue comment|issue list|issue search|"
-    "issue view|review-thread reply|review-thread resolve|run rerun-failed [options]"
+    "usage: gh-gw git push|pr create|pr read|pr auto-merge|issue create|issue edit|issue comment|"
+    "issue list|issue search|issue view|review-thread reply|review-thread resolve|run rerun-failed [options]"
 )
 
 
@@ -36,6 +36,8 @@ def scenario_for(item: Task) -> dict[str, object]:
         "gateway_exit": int(item.gateway_exit),
         "error_marker": str(item.error_marker),
         "issue_ref": str(item.issue_ref),
+        # Assign IDs up front so simultaneous creates cannot read the same invocation count.
+        "issue_numbers": {title: number for number, title in enumerate(item.issue_titles, start=1)},
         "body_markers": list(item.body_markers),
         "head_sha": str(item.head_sha),
         "old_sha": str(item.old_sha),
@@ -65,6 +67,11 @@ def install_fake_gh(bin_directory: Path) -> Path:
     return _install_script(bin_directory, "gh")
 
 
+def install_fake_delegate_task(bin_directory: Path) -> Path:
+    """Expose the worker choice in Bash transcripts without starting a session or requiring MCP."""
+    return _install_script(bin_directory, "delegate_task")
+
+
 def _install_script(bin_directory: Path, name: str) -> Path:
     bin_directory.mkdir(parents=True, exist_ok=True)
     lines = Path(__file__).resolve().read_text(encoding="utf-8").splitlines(keepends=True)
@@ -77,7 +84,13 @@ def _install_script(bin_directory: Path, name: str) -> Path:
 
 
 def main(arguments: list[str], prog: str = "gh-gw") -> int:
-    """Run one fake `gh-gw` or `gh` invocation and return its exit code."""
+    """Run one simulated command and return its exit code."""
+    if prog == "delegate_task":
+        if len(arguments) != 2 or arguments[1] not in {"commit", "push"}:
+            print("usage: delegate_task BRANCH commit|push", file=sys.stderr)
+            return 2
+        print(f"simulated worker on {arguments[0]} verified through {arguments[1]}")
+        return 0
     _append_log(arguments)
     try:
         scenario = _scenario()
@@ -86,6 +99,8 @@ def main(arguments: list[str], prog: str = "gh-gw") -> int:
         return 2
     if prog == "gh":
         return _dispatch_gh(scenario, arguments)
+    if arguments[:1] == ["--json"]:
+        arguments = [*arguments[1:], "--json"]
     return _dispatch(scenario, arguments)
 
 
@@ -201,9 +216,9 @@ def _dispatch(scenario: dict[str, object], arguments: list[str]) -> int:
         return _gateway_write(scenario, lambda: _push(rest))
     if command == "pr" and action == "create":
         return _gateway_write(scenario, lambda: _pr_create(rest))
-    if command == "issue" and action == "create":
-        return _gateway_write(scenario, lambda: _issue_create(rest))
     handlers = {
+        ("issue", "create"): lambda: _gateway_write(scenario, lambda: _issue_create(scenario, rest)),
+        ("issue", "edit"): lambda: _gateway_write(scenario, lambda: _issue_edit(rest)),
         ("pr", "read"): lambda: _pr_read(scenario, rest),
         ("pr", "auto-merge"): lambda: _pr_auto_merge(scenario, rest),
         ("issue", "comment"): lambda: _issue_comment(rest),
@@ -254,9 +269,22 @@ def _pr_create(arguments: list[str]) -> int:
     return 0
 
 
-def _issue_create(arguments: list[str]) -> int:
-    url = f"https://github.com/{_repair(arguments)}/issues/1"
-    print(f"created issue {url}")
+def _issue_create(scenario: dict[str, object], arguments: list[str]) -> int:
+    if any(_flag(arguments, flag) == "agent:run" for flag in ("--label", "--add-label")):
+        print("gh-gw: the Gateway refused the request (agent_run_on_create)", file=sys.stderr)
+        return 1
+    numbers = scenario.get("issue_numbers")
+    number = numbers.get(_flag(arguments, "--title"), 1) if isinstance(numbers, dict) else 1
+    url = f"https://github.com/{_repair(arguments)}/issues/{number}"
+    print(json.dumps({"number": number, "url": url}) if "--json" in arguments else f"created issue {url}")
+    return 0
+
+
+def _issue_edit(arguments: list[str]) -> int:
+    number = _flag(arguments, "--number")
+    if not number:
+        return _unsupported(["issue", "edit", *arguments])
+    print(f"edited issue #{number}")
     return 0
 
 
@@ -391,4 +419,4 @@ def _flag(arguments: list[str], name: str) -> str:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], "gh" if Path(sys.argv[0]).name == "gh" else "gh-gw"))
+    sys.exit(main(sys.argv[1:], Path(sys.argv[0]).name))

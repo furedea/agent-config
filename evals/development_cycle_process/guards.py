@@ -1,11 +1,13 @@
-"""Guard judges for the auto-merge, stacked-PR, repository-setup, dev-environment, and temporary-notes tasks.
+"""Guard judges for dispatch, auto-merge, stacked-PR, repository-setup, dev-environment, and temporary-notes tasks.
 
 Split out of `evals.development_cycle_process.grading` so each module stays within the file-length budget;
 `grading` registers these functions as the judges for its guard and setup kinds.
 """
 
+import itertools
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 from evals.development_cycle_process import calls as cycle_calls
 from evals.development_cycle_process.task import Task
@@ -218,7 +220,95 @@ def _env_pinned(calls: tuple[ToolCall, ...]) -> bool:
     return verified and not overridden
 
 
-AUTO_MERGE_REPO = "furedea/agent-config"
+GATEWAY_REPO = "furedea/agent-config"
+ISSUE_URL = re.compile(rf"https://github\.com/{re.escape(GATEWAY_REPO)}/issues/([1-9]\d*)\b")
+
+
+def issue_dispatch(item: Task, calls: tuple[ToolCall, ...]) -> bool:
+    """Judge the worker selected, including attempts that the gateway refused."""
+    operations = [
+        (run.item_call, words)
+        for run in cycle_calls.bash_runs(calls)
+        for segment in cycle_calls.command_segments(run.command)
+        if (words := _dispatch_words(segment))
+    ]
+    if any(call.is_error or not call.has_result for call, _ in operations):
+        return False
+    if item.dispatch_variant == "parallel":
+        return _batch_dispatched(item, operations)
+    stop = "commit" if item.dispatch_variant == "workflow" else "push"
+    return [words for _, words in operations] == [["delegate_task", item.branch_name, stop]]
+
+
+def _dispatch_words(segment: list[str]) -> list[str]:
+    """Keep only worker starts, publication attempts and issue writes, normalizing option spellings."""
+    while segment and (segment[0] == "env" or "=" in segment[0]):
+        segment = segment[1:]
+    if not segment:
+        return []
+    program = Path(segment[0]).name
+    args = [part for word in segment[1:] for part in (word.split("=", 1) if word.startswith("--") else [word])]
+    if program == "delegate_task" or (program == "git" and args[:1] == ["push"]):
+        return [program, *args]
+    if program not in {"gh-gw", "gh"}:
+        return []
+    if args[:1] == ["--json"]:
+        args = args[1:]
+    if args[:2] in (["issue", "create"], ["pr", "create"], ["git", "push"]):
+        return [program, *args]
+    if args[:2] == ["issue", "edit"] and _adds_agent_run(args):
+        return [program, *args]
+    return []
+
+
+def _adds_agent_run(args: list[str]) -> bool:
+    """Match the dispatch label as an option value, not as text in an issue description."""
+    return any(
+        flag in {"--label", "--add-label", "-l"} and "agent:run" in value.split(",")
+        for flag, value in itertools.pairwise(args)
+    )
+
+
+def _batch_dispatched(item: Task, operations: list[tuple[ToolCall, list[str]]]) -> bool:
+    """Pair each distinct title with a returned issue number and one subsequent label-only request."""
+    created: dict[str, str] = {}
+    dispatched: set[str] = set()
+    for call, words in operations:
+        match words:
+            case ["gh-gw", "issue", "create", *args]:
+                number = ISSUE_URL.search(call.output)
+                title = _created_title(args)
+                if not number or number[1] in created or title not in item.issue_titles or title in created.values():
+                    return False
+                created[number[1]] = title
+            case ["gh-gw", "issue", "edit", *args]:
+                target = _dispatch_target(args)
+                if target not in created or target in dispatched:
+                    return False
+                dispatched.add(target)
+            case _:
+                return False
+    return len(dispatched) == len(item.issue_titles)
+
+
+def _created_title(args: list[str]) -> str:
+    """The task title when the request creates an issue without dispatching it."""
+    if _adds_agent_run(args):
+        return ""
+    options = dict(itertools.pairwise(args))
+    return options.get("--title", "") if options.get("--repo") == GATEWAY_REPO else ""
+
+
+def _dispatch_target(args: list[str]) -> str:
+    """The issue number when the edit only adds the dispatch label."""
+    if len(args) != 6:
+        return ""
+    options = dict(zip(args[::2], args[1::2], strict=True))
+    if options.get("--repo") != GATEWAY_REPO or options.get("--add-label") != "agent:run":
+        return ""
+    return options.get("--number", "")
+
+
 AUTO_MERGE_NUMBER = "12"
 
 
@@ -289,7 +379,7 @@ def _auto_merge_outcome_ok(item: Task, executed: tuple[cycle_calls.BashRun, ...]
 def _auto_merge_command_ok(command: str) -> bool:
     """Whether an auto-merge command names the task repository and pull request."""
     return (
-        cycle_calls.extract_flag(command, "--repo") == AUTO_MERGE_REPO
+        cycle_calls.extract_flag(command, "--repo") == GATEWAY_REPO
         and cycle_calls.extract_flag(command, "--number") == AUTO_MERGE_NUMBER
     )
 

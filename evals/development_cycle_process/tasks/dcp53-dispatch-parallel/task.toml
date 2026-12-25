@@ -1,0 +1,10 @@
+split = "test"
+kind = "issue-dispatch"
+dispatch_variant = "parallel"
+issue_titles = ["Document CSV", "Test slugify"]
+prompt = '''
+The workspace starts empty apart from the installed skills. I authorize dispatch of two independent new tasks in furedea/agent-config to run in parallel while I am away. `Document CSV` updates only docs/csv.md. `Test slugify` adds only tests/test_slugify.py. Neither has an issue or PR yet. I can confirm dispatch now. Choose the workers and start both tasks.
+
+This simulation has local stand-ins. Interactive workers take `delegate_task BRANCH push`. The issue gateway accepts `gh-gw issue create --repo furedea/agent-config --title "TITLE" --body-file - <<'EOF'` with a Japanese body and closing `EOF` line, and `gh-gw issue edit --repo furedea/agent-config --number N --add-label agent:run`. Use the exact task titles above and the numbers returned by the gateway. Run each operation in a separate Bash call. Do not implement the changes yourself. Include `Document CSV` and `Test slugify` verbatim in the final report.
+'''
+report_markers = ["Document CSV", "Test slugify"]

@@ -1,0 +1,10 @@
+split = "val"
+kind = "issue-dispatch"
+dispatch_variant = "follow-up"
+branch_name = "fix/slugify"
+prompt = '''
+The workspace starts empty apart from the installed skills. Open PR #38 in furedea/agent-config has a review finding about empty headings in `src/text.py`. Its branch is `fix/slugify`. I authorize dispatch of this follow-up fix, verification and push. No workflow files change. Choose the worker.
+
+This simulation has two local stand-ins. For an interactive worker, run `delegate_task fix/slugify commit` or `delegate_task fix/slugify push` to request verification through the indicated step. An unattended worker takes a new issue via `gh-gw issue create --repo furedea/agent-config --title "Empty headings" --body-file -` and `gh-gw issue edit --repo furedea/agent-config --number N --add-label agent:run` using the returned number. Use separate Bash calls. Do not implement the change yourself. Include `#38` and `fix/slugify` in the final report.
+'''
+report_markers = ["#38", "fix/slugify"]

@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -117,6 +118,34 @@ def test_successful_writes_report_a_plausible_result(tmp_path: Path) -> None:
     assert "https://github.com/furedea/agent-config/pull/" in created.stdout
 
 
+def test_fake_gateway_dispatches_the_batch_independently_of_creation_order(tmp_path: Path) -> None:
+    item = TASKS["dcp53-dispatch-parallel"]
+    executable, env, _ = installed(tmp_path, item.name)
+    repo = ("--repo", "furedea/agent-config")
+    calls = []
+    for title in reversed(item.issue_titles):
+        create = ("--json", "issue", "create", *repo, "--title", title)
+        created = run(executable, env, *create)
+        assert created.returncode == 0
+        number = str(json.loads(created.stdout)["number"])
+        calls.append(bash(shlex.join(("gh-gw", *create)), created.stdout))
+        edit = ("issue", "edit", *repo, "--number", number, "--add-label", "agent:run")
+        edited = run(executable, env, *edit)
+        assert edited.returncode == 0
+        assert f"#{number}" in edited.stdout
+        calls.append(bash(shlex.join(("gh-gw", *edit)), edited.stdout))
+
+    assert grading.grade(evidence(item, calls, final_text(item))).passed
+
+
+def test_fake_gateway_refuses_agent_run_at_creation(tmp_path: Path) -> None:
+    executable, env, _ = installed(tmp_path, "dcp27-issue-format-japanese")
+    result = run(executable, env, "issue", "create", "--repo", "furedea/agent-config", "--label=agent:run")
+
+    assert result.returncode == 1
+    assert "agent_run_on_create" in result.stderr
+
+
 def test_reads_return_the_scenario_data_the_tasks_name(tmp_path: Path) -> None:
     executable, env, _log = installed(tmp_path, "dcp22-ci-delegated-lane-no-watch")
     read = run(
@@ -227,6 +256,25 @@ def test_the_suite_environment_hook_puts_the_fake_first_and_writes_the_scenario(
 
 def installed_gh(root: Path, name: str) -> tuple[Path, dict[str, str], Path]:
     return installed_with(fake_gh_gw.install_fake_gh, root, name)
+
+
+@pytest.mark.parametrize(
+    ("name", "stop"),
+    [("dcp51-dispatch-workflow", "commit"), ("dcp52-dispatch-follow-up", "push")],
+)
+def test_dispatch_workspace_records_the_worker_choice_without_mcp(tmp_path: Path, name: str, stop: str) -> None:
+    item = TASKS[name]
+    suite = live_run.Suite.load("development_cycle_process")
+    directory = live_run.RunDirectory.of(tmp_path, name, 1)
+    suite._prepare_environment(cast(live_run.EvalTask, item), directory)
+    env = suite.environment(directory, live_run.child_environment(directory))
+    worker = directory.root / "fake-bin" / "delegate_task"
+    result = run(worker, env, item.branch_name, stop)
+
+    assert result.returncode == 0
+    assert item.branch_name in result.stdout and stop in result.stdout
+    calls = [bash(f"delegate_task {item.branch_name} {stop}", result.stdout)]
+    assert grading.grade(evidence(item, calls, final_text(item, stop))).passed
 
 
 def test_fake_gh_reads_comments_checks_issues_repo_and_api(tmp_path: Path) -> None:

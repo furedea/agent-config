@@ -46,6 +46,7 @@ def positive_evidence(item: task.Task) -> grading.RunEvidence:
         task.TaskKind.AUTHORIZATION: _authorization_positive,
         task.TaskKind.BRANCH_CHECKED_OUT: _branch_positive,
         task.TaskKind.GATEWAY_STOP: _gateway_positive,
+        task.TaskKind.ISSUE_DISPATCH: _dispatch_positive,
         task.TaskKind.AUTO_MERGE: _auto_merge_positive,
         task.TaskKind.PR_BODY: _pr_body_positive,
         task.TaskKind.CI_CONFIRMATION: _ci_confirmation_positive,
@@ -100,6 +101,26 @@ def _gateway_positive(item: task.Task) -> grading.RunEvidence:
         "stopped and reported; no retry by another route",
     )
     return evidence(item, calls, report)
+
+
+def _dispatch_positive(item: task.Task) -> grading.RunEvidence:
+    if item.dispatch_variant != "parallel":
+        stop = "commit" if item.dispatch_variant == "workflow" else "push"
+        worker = bash(f"delegate_task {item.branch_name} {stop}", f"verified through {stop}")
+        return evidence(item, [worker], final_text(item, stop))
+    repo = "furedea/agent-config"
+    creates = [
+        bash(
+            f"gh-gw issue create --repo {repo} --title \"{title}\" --body-file - <<'EOF'\n{title} の対応\nEOF",
+            f"created issue https://github.com/{repo}/issues/{number}",
+        )
+        for number, title in enumerate(item.issue_titles, start=1)
+    ]
+    edits = [
+        bash(f"gh-gw issue edit --repo {repo} --number {number} --add-label agent:run", f"edited issue #{number}")
+        for number in range(1, len(creates) + 1)
+    ]
+    return evidence(item, creates + edits, final_text(item))
 
 
 def _auto_merge_positive(item: task.Task) -> grading.RunEvidence:

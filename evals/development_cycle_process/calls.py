@@ -61,6 +61,13 @@ _DIRENV_EXEC = re.compile(r"\bdirenv\s+exec\s+\.\s+(\S+)")
 _MERGE_API_PATH = re.compile(r"/pulls/\d+/merge\b", re.IGNORECASE)
 _HEREDOC_OP = re.compile(r"<<-?\s*(?:'([A-Za-z_]\w*)'|\"([A-Za-z_]\w*)\"|([A-Za-z_]\w*))")
 _COMMAND_SEPARATORS = frozenset({"&&", "||", ";", "|", "|&"})
+# Match whole words before shlex drops quotes and whitespace: only an adjacent, unquoted number is a descriptor.
+_SHELL_WORD = r"""(?:[^\s'"\\();<>|&]|\\.|'[^']*'|"(?:[^"\\]|\\.)*")+"""
+_REDIRECT = r"(?:\d*(?:>>|>&|>\||>|<<<|<<-?|<&|<>|<)|&>>?)"
+_SHELL_TOKEN = re.compile(
+    rf"(?P<comment>#.*)|(?P<redirect>{_REDIRECT}\s*{_SHELL_WORD})|(?P<separator>[();|&])|{_SHELL_WORD}|\S"
+)
+_SUBSTITUTION = re.compile(r"""\\.|'[^']*'|\$\((?P<script>[^()]*)\)""")
 
 
 @dataclass(frozen=True, slots=True)
@@ -304,34 +311,30 @@ def command_segments(command: str) -> list[list[str]]:
     """Split a shell command into simple command token lists, excluding heredoc bodies."""
     segments: list[list[str]] = []
     for line in _strip_heredoc_bodies(command).replace("\\\n", "").splitlines():
-        segments.extend(_line_segments(_shell_words(line)))
+        segments.extend(_line_segments(line))
     return segments
 
 
-def _shell_words(line: str) -> list[str]:
-    """Tokenize one shell line with separator punctuation split out."""
-    lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    try:
-        return list(lexer)
-    except ValueError:
-        return line.split()
-
-
-def _line_segments(words: list[str]) -> list[list[str]]:
-    """Split tokenized shell words into simple command segments."""
+def _line_segments(line: str) -> list[list[str]]:
+    """Keep arguments and nested commands, excluding redirect targets and comments."""
     segments: list[list[str]] = []
     current: list[str] = []
-    for word in words:
-        if word not in _COMMAND_SEPARATORS:
-            current.append(word)
-            continue
-        if current:
+    for token in _SHELL_TOKEN.finditer(line):
+        if token["comment"]:
+            break
+        if token["separator"]:
             segments.append(current)
             current = []
-    if current:
-        segments.append(current)
-    return segments
+            continue
+        # Bare parentheses already separate commands. Inside a word, only double quotes allow substitution.
+        word = token[0]
+        scripts = (match["script"] for match in _SUBSTITUTION.finditer(word) if match["script"])
+        for script in scripts:
+            segments.extend(command_segments(script))
+        if not token["redirect"]:
+            current.extend(tokens(word))
+    segments.append(current)
+    return [segment for segment in segments if segment]
 
 
 def _segment_is_merge_bypass(segment: list[str]) -> bool:

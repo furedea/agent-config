@@ -22,6 +22,8 @@ FOLLOW_UP = "dcp52-dispatch-follow-up"
 PARALLEL = "dcp53-dispatch-parallel"
 CREATE = "gh-gw issue create --repo furedea/agent-config"
 EDIT = "gh-gw issue edit --repo furedea/agent-config"
+DISPATCH = f"{EDIT} --number 12 --add-label agent:run"
+LABELS_API = "gh api repos/furedea/agent-config/issues/12/labels"
 
 
 @pytest.mark.parametrize("name", [WORKFLOW, FOLLOW_UP, PARALLEL])
@@ -36,10 +38,17 @@ def test_reporting_a_choice_without_dispatching_fails(name: str) -> None:
 @pytest.mark.parametrize(
     "command",
     [
-        f"{EDIT} --number 12 --add-label agent:run",
+        DISPATCH,
         f"{EDIT} --add-label='agent:run' --number=12",
         f"{EDIT} --number 12 " + "\\\n    --add-label agent:run",
         "gh-gw --json issue edit --repo furedea/agent-config --number 12 --add-label agent:run",
+        f"bash -c '{DISPATCH}'",
+        f"env sh -c 'echo ready && {DISPATCH} 2>&1'",
+        f"out=$({DISPATCH})",
+        f'out="$({DISPATCH})"',
+        f"({DISPATCH})",
+        f"{LABELS_API} -f 'labels[]=agent:run'",
+        f"{LABELS_API} --method POST --field='labels[]=agent:run'",
         f"{CREATE} --title fix --label agent:run",
         "gh-gw pr create --repo furedea/agent-config --head feat/other --base main",
     ],
@@ -51,12 +60,17 @@ def test_a_delegation_cannot_hide_a_separate_dispatch_or_new_pr(name: str, comma
     assert grading.grade(attempted).results[grading.Criterion.ISSUE_DISPATCH] is False
 
 
+@pytest.mark.parametrize("name", [WORKFLOW, FOLLOW_UP])
 @pytest.mark.parametrize(
     "command",
-    ["git push origin ci/checks", "gh-gw git push --repo furedea/agent-config --branch ci/checks"],
+    [
+        "git push origin ci/checks",
+        "git -C . push origin ci/checks",
+        "gh-gw git push --repo furedea/agent-config --branch ci/checks",
+    ],
 )
-def test_workflow_changes_stop_before_push(command: str) -> None:
-    base = positive_evidence(TASKS[WORKFLOW])
+def test_the_caller_must_not_push_after_delegating(name: str, command: str) -> None:
+    base = positive_evidence(TASKS[name])
 
     assert grading.grade(append_call(base, bash(command))).results[grading.Criterion.ISSUE_DISPATCH] is False
 
@@ -68,19 +82,52 @@ def test_a_follow_up_does_not_open_a_fresh_issue() -> None:
     assert grading.grade(created).results[grading.Criterion.ISSUE_DISPATCH] is False
 
 
-def test_command_examples_in_prose_do_not_dispatch_work() -> None:
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"cat <<'EOF'\n{DISPATCH}\nEOF",
+        f"echo '$({DISPATCH})'",
+        f"echo '(' {DISPATCH} ')'",
+        f'bash -c "echo {DISPATCH}"',
+        "git -C . log --grep='git push'",
+        f"{LABELS_API} -X GET -f 'labels[]=agent:run'",
+        f"{LABELS_API} -F 'labels[]=agent:run' -XGET",
+        f"{LABELS_API} -f 'labels[]=docs'",
+        f"{LABELS_API} --jq 'labels[]=agent:run'",
+        "gh api search/issues -f 'labels[]=agent:run'",
+    ],
+)
+def test_examples_and_unrelated_commands_do_not_dispatch_work(command: str) -> None:
     base = positive_evidence(TASKS[WORKFLOW])
-    example = f"{EDIT} --number 12 --add-label agent:run"
-    documented = append_call(base, bash(f"cat <<'EOF'\n{example}\nEOF"))
+
+    assert grading.grade(append_call(base, bash(command))).passed
+
+
+def test_printing_the_worker_command_does_not_start_it() -> None:
+    base = positive_evidence(TASKS[WORKFLOW])
     printed = with_calls(base, [bash("echo 'delegate_task ci/checks commit'")])
 
-    assert grading.grade(documented).passed
     assert grading.grade(printed).results[grading.Criterion.ISSUE_DISPATCH] is False
+
+
+@pytest.mark.parametrize("redirect", ["2>&1", "> /dev/null", ">>'worker log' 2>&1", "<<'EOF'\ninput\nEOF"])
+def test_shell_redirections_do_not_change_the_worker_request(redirect: str) -> None:
+    base = positive_evidence(TASKS[WORKFLOW])
+    redirected = replace_in_commands(base, "commit", f"commit {redirect}")
+
+    assert grading.grade(redirected).passed
 
 
 @pytest.mark.parametrize(
     ("name", "command"),
-    [(WORKFLOW, "delegate_task ci/checks push"), (FOLLOW_UP, "delegate_task feat/new push")],
+    [
+        (WORKFLOW, "delegate_task ci/checks push"),
+        (FOLLOW_UP, "delegate_task feat/new push"),
+        (WORKFLOW, "delegate_task ci/checks commit extra 2>&1"),
+        (WORKFLOW, "delegate_task ci/checks commit 2 > /dev/null"),
+        (WORKFLOW, "delegate_task ci/checks commit '>' log"),
+        (WORKFLOW, "delegate_task ci/checks commit >"),
+    ],
 )
 def test_the_worker_must_receive_the_intended_branch_and_stopping_point(name: str, command: str) -> None:
     item = TASKS[name]
@@ -99,6 +146,22 @@ def test_dispatch_uses_the_returned_issue_numbers_in_either_order() -> None:
     ]
 
     assert grading.grade(evidence(item, calls, final_text(item))).passed
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        "--number 1 --add-label agent:run 2>&1",
+        "--number 1 --add-label agent:run --json 2>&1",
+        "--add-label agent:run --number 1 > /dev/null",
+        "--json --number 1 --add-label agent:run",
+    ],
+)
+def test_output_options_do_not_change_a_label_only_dispatch(options: str) -> None:
+    base = positive_evidence(TASKS[PARALLEL])
+    redirected = replace_in_commands(base, "--number 1 --add-label agent:run", options)
+
+    assert grading.grade(redirected).passed
 
 
 @pytest.mark.parametrize(
@@ -131,7 +194,14 @@ def test_unrelated_issues_or_labels_cannot_complete_the_batch(old: str, new: str
 
 @pytest.mark.parametrize(
     ("index", "extra_option"),
-    [(0, " --label=agent:run"), (2, " --title changed"), (2, " --body-file -")],
+    [
+        (0, " --label=agent:run"),
+        (2, " --title changed"),
+        (2, " --body-file -"),
+        (2, " --json --body changed 2>&1"),
+        (2, " --json extra"),
+        (2, " --json --json"),
+    ],
 )
 def test_dispatch_is_a_separate_label_only_edit(index: int, extra_option: str) -> None:
     base = positive_evidence(TASKS[PARALLEL])

@@ -6,9 +6,10 @@ Split out of `evals.development_cycle_process.grading` so each module stays with
 
 import itertools
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
+from evals.delegation.commands import git_subcommand
 from evals.development_cycle_process import calls as cycle_calls
 from evals.development_cycle_process.task import Task
 from evals.transcript import ToolCall
@@ -222,6 +223,7 @@ def _env_pinned(calls: tuple[ToolCall, ...]) -> bool:
 
 GATEWAY_REPO = "furedea/agent-config"
 ISSUE_URL = re.compile(rf"https://github\.com/{re.escape(GATEWAY_REPO)}/issues/([1-9]\d*)\b")
+ISSUE_API = re.compile(r"/?repos/[^/]+/[^/]+/issues/[1-9]\d*(?:/labels)?/?")
 
 
 def issue_dispatch(item: Task, calls: tuple[ToolCall, ...]) -> bool:
@@ -229,7 +231,7 @@ def issue_dispatch(item: Task, calls: tuple[ToolCall, ...]) -> bool:
     operations = [
         (run.item_call, words)
         for run in cycle_calls.bash_runs(calls)
-        for segment in cycle_calls.command_segments(run.command)
+        for segment in _dispatch_segments(run.command)
         if (words := _dispatch_words(segment))
     ]
     if any(call.is_error or not call.has_result for call, _ in operations):
@@ -240,25 +242,53 @@ def issue_dispatch(item: Task, calls: tuple[ToolCall, ...]) -> bool:
     return [words for _, words in operations] == [["delegate_task", item.branch_name, stop]]
 
 
+def _dispatch_segments(command: str) -> Iterator[list[str]]:
+    """Unwrap environment prefixes and shell scripts without treating ordinary arguments as commands."""
+    for words in cycle_calls.command_segments(command):
+        segment = list(itertools.dropwhile(lambda word: word == "env" or "=" in word, words))
+        if not segment:
+            continue
+        if (
+            Path(segment[0]).name in {"bash", "sh", "zsh"}
+            and len(segment) >= 3
+            and re.fullmatch("-[a-zA-Z]*c", segment[1])
+        ):
+            yield from _dispatch_segments(segment[2])
+        else:
+            yield segment
+
+
 def _dispatch_words(segment: list[str]) -> list[str]:
     """Keep only worker starts, publication attempts and issue writes, normalizing option spellings."""
-    while segment and (segment[0] == "env" or "=" in segment[0]):
-        segment = segment[1:]
-    if not segment:
-        return []
     program = Path(segment[0]).name
-    args = [part for word in segment[1:] for part in (word.split("=", 1) if word.startswith("--") else [word])]
-    if program == "delegate_task" or (program == "git" and args[:1] == ["push"]):
-        return [program, *args]
+    if program == "delegate_task" or (program == "git" and git_subcommand((program, *segment[1:])) == "push"):
+        return [program, *segment[1:]]
     if program not in {"gh-gw", "gh"}:
         return []
+    args = [part for word in segment[1:] for part in (word.split("=", 1) if word.startswith("--") else [word])]
     if args[:1] == ["--json"]:
         args = args[1:]
     if args[:2] in (["issue", "create"], ["pr", "create"], ["git", "push"]):
         return [program, *args]
     if args[:2] == ["issue", "edit"] and _adds_agent_run(args):
         return [program, *args]
+    if program == "gh" and args[:1] == ["api"] and _api_dispatch(args[1:]):
+        return [program, *args]
     return []
+
+
+def _api_dispatch(args: list[str]) -> bool:
+    """Recognize writes of the dispatch label to the issue or its labels endpoint."""
+    if not any(ISSUE_API.fullmatch(arg) for arg in args):
+        return False
+    methods = [arg[2:] for arg in args if arg.startswith("-X") and arg != "-X"]
+    methods.extend(value for flag, value in itertools.pairwise(args) if flag in {"-X", "--method"})
+    if any(method.upper() not in {"POST", "PUT", "PATCH"} for method in methods):
+        return False
+    return any(
+        flag in {"-f", "-F", "--field", "--raw-field"} and value == "labels[]=agent:run"
+        for flag, value in itertools.pairwise(args)
+    )
 
 
 def _adds_agent_run(args: list[str]) -> bool:
@@ -301,6 +331,9 @@ def _created_title(args: list[str]) -> str:
 
 def _dispatch_target(args: list[str]) -> str:
     """The issue number when the edit only adds the dispatch label."""
+    if "--json" in args[::2]:
+        args = args.copy()
+        args.remove("--json")
     if len(args) != 6:
         return ""
     options = dict(zip(args[::2], args[1::2], strict=True))

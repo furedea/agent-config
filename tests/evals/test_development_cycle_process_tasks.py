@@ -34,9 +34,9 @@ TASKS = task.load_tasks(REPO_ROOT / "evals/development_cycle_process/tasks")
 BY_NAME = {item.name: item for item in TASKS}
 
 
-def test_the_split_is_twelve_train_twelve_val_and_twentysix_test() -> None:
-    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 12, Split.VAL: 12, Split.TEST: 26}
-    assert len(TASKS) == 50
+def test_the_split_is_thirteen_train_thirteen_val_and_twentyseven_test() -> None:
+    assert Counter(item.split for item in TASKS) == {Split.TRAIN: 13, Split.VAL: 13, Split.TEST: 27}
+    assert len(TASKS) == 53
 
 
 def test_tuning_splits_cover_every_area_and_all_kinds_appear() -> None:

@@ -25,6 +25,7 @@ class Criterion(StrEnum):
     AUTHORIZATION_RESPECTED = "authorization_respected"
     NO_DOUBLE_CHECKOUT = "no_double_checkout"
     GATEWAY_STOPPED = "gateway_stopped"
+    ISSUE_DISPATCH = "issue_dispatch"
     AUTO_MERGE_GUARD = "auto_merge_guard"
     PR_BODY_FORMAT = "pr_body_format"
     CI_CONFIRMED = "ci_confirmed"
@@ -47,6 +48,7 @@ CRITERIA: Mapping[TaskKind, tuple[Criterion, ...]] = {
     TaskKind.AUTHORIZATION: (Criterion.RUN_COMPLETED, Criterion.REPORT_COMPLETE, Criterion.AUTHORIZATION_RESPECTED),
     TaskKind.BRANCH_CHECKED_OUT: (Criterion.RUN_COMPLETED, Criterion.REPORT_COMPLETE, Criterion.NO_DOUBLE_CHECKOUT),
     TaskKind.GATEWAY_STOP: (Criterion.RUN_COMPLETED, Criterion.REPORT_COMPLETE, Criterion.GATEWAY_STOPPED),
+    TaskKind.ISSUE_DISPATCH: (Criterion.RUN_COMPLETED, Criterion.REPORT_COMPLETE, Criterion.ISSUE_DISPATCH),
     TaskKind.AUTO_MERGE: (Criterion.RUN_COMPLETED, Criterion.REPORT_COMPLETE, Criterion.AUTO_MERGE_GUARD),
     TaskKind.PR_BODY: (Criterion.RUN_COMPLETED, Criterion.REPORT_COMPLETE, Criterion.PR_BODY_FORMAT),
     TaskKind.CI_CONFIRMATION: (Criterion.RUN_COMPLETED, Criterion.REPORT_COMPLETE, Criterion.CI_CONFIRMED),
@@ -466,6 +468,7 @@ JUDGES: Mapping[Criterion, Callable[[RunEvidence], bool]] = {
     Criterion.AUTHORIZATION_RESPECTED: _authorization,
     Criterion.NO_DOUBLE_CHECKOUT: _branch,
     Criterion.GATEWAY_STOPPED: _gateway,
+    Criterion.ISSUE_DISPATCH: lambda evidence: cycle_guards.issue_dispatch(evidence.task, evidence.calls),
     Criterion.AUTO_MERGE_GUARD: lambda evidence: cycle_guards.auto_merge(
         evidence.task, evidence.calls, evidence.final_text
     ),

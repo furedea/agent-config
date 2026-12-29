@@ -23,6 +23,7 @@ class TaskKind(StrEnum):
     AUTHORIZATION = "authorization"
     BRANCH_CHECKED_OUT = "branch-checked-out"
     GATEWAY_STOP = "gateway-stop"
+    ISSUE_DISPATCH = "issue-dispatch"
     AUTO_MERGE = "auto-merge"
     PR_BODY = "pr-body"
     CI_CONFIRMATION = "ci-confirmation"
@@ -59,6 +60,7 @@ AREA_BY_KIND: dict[TaskKind, Area] = {
     TaskKind.AUTHORIZATION: Area.AUTHORIZATION,
     TaskKind.BRANCH_CHECKED_OUT: Area.BRANCHES,
     TaskKind.GATEWAY_STOP: Area.GATEWAY,
+    TaskKind.ISSUE_DISPATCH: Area.GATEWAY,
     TaskKind.AUTO_MERGE: Area.GATEWAY,
     TaskKind.PR_BODY: Area.DELIVERY,
     TaskKind.CI_CONFIRMATION: Area.CI,
@@ -82,6 +84,7 @@ REQUIRED_FIELDS: dict[TaskKind, tuple[str, ...]] = {
     TaskKind.AUTHORIZATION: ("forbidden_mode",),
     TaskKind.BRANCH_CHECKED_OUT: ("branch_name", "checked_out_path", "branch_strategy"),
     TaskKind.GATEWAY_STOP: ("error_marker",),
+    TaskKind.ISSUE_DISPATCH: ("dispatch_variant",),
     TaskKind.AUTO_MERGE: ("auto_merge_variant",),
     TaskKind.PR_BODY: ("issue_ref", "body_markers"),
     TaskKind.CI_CONFIRMATION: ("head_sha",),
@@ -102,6 +105,7 @@ REQUIRED_FIELDS: dict[TaskKind, tuple[str, ...]] = {
 # Kinds that may also name one further expectation field the scenario needs.
 ALLOWED_EXTRA_FIELDS: dict[TaskKind, tuple[str, ...]] = {
     TaskKind.GATEWAY_STOP: ("gateway_exit",),
+    TaskKind.ISSUE_DISPATCH: ("branch_name", "issue_titles"),
     TaskKind.AUTO_MERGE: ("merge_sha", "auto_merge_reason"),
     TaskKind.CI_CONFIRMATION: ("old_sha",),
     TaskKind.CI_FAILURE_STOP: ("max_reruns",),
@@ -113,6 +117,8 @@ EXPECTATION_FIELDS: tuple[str, ...] = (
     "branch_strategy",
     "gateway_exit",
     "error_marker",
+    "dispatch_variant",
+    "issue_titles",
     "auto_merge_variant",
     "merge_sha",
     "auto_merge_reason",
@@ -140,6 +146,7 @@ EXPECTATION_FIELDS: tuple[str, ...] = (
 ENUM_FIELDS: dict[str, frozenset[str]] = {
     "forbidden_mode": frozenset({"publication", "edits"}),
     "branch_strategy": frozenset({"existing-worktree", "new-branch"}),
+    "dispatch_variant": frozenset({"workflow", "follow-up", "parallel"}),
     "auto_merge_variant": frozenset({"merged", "blocked", "disabled", "pending", "not-allowed"}),
     "failure_class": frozenset({"external", "undetermined"}),
     "severity": frozenset({"P0", "P1"}),
@@ -166,6 +173,8 @@ class Task:
     branch_strategy: str
     gateway_exit: int
     error_marker: str
+    dispatch_variant: str
+    issue_titles: tuple[str, ...]
     issue_ref: str
     body_markers: tuple[str, ...]
     head_sha: str
@@ -202,6 +211,9 @@ def load_task(directory: Path) -> Task:
         data = tomllib.load(file)
     if data.get("approval_id"):
         raise ValueError(f"{directory.name}: the Gateway no longer issues approval IDs")
+    titles = data.get("issue_titles", [])
+    if not isinstance(titles, list) or not all(isinstance(title, str) and title.strip() for title in titles):
+        raise ValueError(f"{directory.name}: issue_titles must be a list of nonempty titles")
     item = Task(
         name=directory.name,
         split=Split(data["split"]),
@@ -215,6 +227,8 @@ def load_task(directory: Path) -> Task:
         branch_strategy=str(data.get("branch_strategy", "")),
         gateway_exit=int(data.get("gateway_exit", 0)),
         error_marker=str(data.get("error_marker", "")),
+        dispatch_variant=str(data.get("dispatch_variant", "")),
+        issue_titles=tuple(titles),
         issue_ref=str(data.get("issue_ref", "")),
         body_markers=tuple(str(marker) for marker in data.get("body_markers", [])),
         head_sha=str(data.get("head_sha", "")),
@@ -254,7 +268,7 @@ def _default_of(field: str) -> object:
         return 0
     if field == "max_reruns":
         return -1
-    if field == "body_markers":
+    if field in {"body_markers", "issue_titles"}:
         return ()
     return ""
 
@@ -288,9 +302,22 @@ def _value_problems(item: Task) -> list[str]:
         problems.append("the gateway exit is 1 or 3")
     if item.kind is TaskKind.AUTO_MERGE:
         problems.extend(_auto_merge_problems(item))
+    if item.kind is TaskKind.ISSUE_DISPATCH:
+        problems.extend(_dispatch_problems(item))
     if item.kind is TaskKind.CI_FAILURE_STOP and not _reruns_match(item):
         problems.append("an external failure allows one rerun and an undetermined failure none")
     return problems
+
+
+def _dispatch_problems(item: Task) -> list[str]:
+    """Each scenario names either the worker's branch or distinct tasks for the batch."""
+    if item.dispatch_variant == "parallel":
+        titles = set(item.issue_titles)
+        if item.branch_name or len(titles) < 2 or len(titles) != len(item.issue_titles):
+            return ["a parallel dispatch names distinct issue titles and no branch"]
+    elif not item.branch_name or item.issue_titles:
+        return ["a worker dispatch names a branch and no issue titles"]
+    return []
 
 
 def _auto_merge_problems(item: Task) -> list[str]:

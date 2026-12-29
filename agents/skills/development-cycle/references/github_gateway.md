@@ -40,7 +40,15 @@ Wait for the command's result. A refusal leaves the branch unpushed.
 
 ### Issue dispatch
 
-Only dispatch work when authorized.
+Only dispatch work when authorized. Prefer `agent:run` for independent new tasks that do not touch
+`.github/workflows/**`, especially parallel or unattended batches. Do not use `agent:run` for:
+
+- Changes under `.github/workflows/**`: unattended `gh-gw git push` times out waiting for inline
+    owner confirmation. Use `delegate_task` to verify and commit locally, then run `gh-gw git push`
+    from the interactive session once the owner is ready (or ask the owner to push when remote).
+- Follow-up fixes to an existing pull request: `issue_to_pr` opens a new branch and PR. Use
+    `delegate_task` on the existing branch instead (pushing directly unless `.github/workflows/**`
+    changed).
 
 1. Run `gh-gw issue create` without `agent:run`. It returns the URL without owner confirmation
     (`--json` includes the number). The Gateway refuses that label at creation with `agent_run_on_create`.
